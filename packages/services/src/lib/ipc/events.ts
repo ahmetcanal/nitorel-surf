@@ -258,7 +258,14 @@ export interface NitorelMarksLibrary extends IPCEvent {
 }
 
 export interface NitorelMarksCollectionCreate extends IPCEvent {
-  payload: { revision: number; name: string; color?: string }
+  payload: { revision: number; name: string; parentId?: string | null; color?: string }
+  output:
+    | { ok: true; revision: number }
+    | { ok: false; reason: 'signed-out' | 'conflict' | 'failed'; detail?: string }
+}
+
+export interface NitorelMarksCollectionEdit extends IPCEvent {
+  payload: { revision: number; id: string; name: string; parentId?: string | null; color?: string }
   output:
     | { ok: true; revision: number }
     | { ok: false; reason: 'signed-out' | 'conflict' | 'failed'; detail?: string }
@@ -435,6 +442,9 @@ const IPC_EVENTS = ipcService.registerEvents({
   nitorelMarksLibrary: ipcService.addEventWithReturn<NitorelMarksLibrary>('nitorel-marks-library'),
   nitorelMarksCollectionCreate: ipcService.addEventWithReturn<NitorelMarksCollectionCreate>(
     'nitorel-marks-collection-create'
+  ),
+  nitorelMarksCollectionEdit: ipcService.addEventWithReturn<NitorelMarksCollectionEdit>(
+    'nitorel-marks-collection-edit'
   ),
   nitorelSelectionSaveDump: ipcService.addEventWithReturn<NitorelSelectionSaveDump>(
     'nitorel-selection-save-dump'

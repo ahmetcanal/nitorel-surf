@@ -37,11 +37,9 @@
       : false*/
   )
 
-  let treeSidebarOpen = $state(
-    localStorage.getItem('notebook_treeSidebarOpen')
-      ? localStorage.getItem('notebook_treeSidebarOpen') === 'true'
-      : true
-  )
+  // The unified Core left sidebar now houses Collections, Tab Folders, and Local Notebooks;
+  // keep the legacy inner notebook tree closed by default so the New Tab page breathes cleanly.
+  let treeSidebarOpen = $state(localStorage.getItem('notebook_treeSidebarOpen') === 'true')
 
   const MIN_SIDEBAR_WIDTH = 200
   const MAX_SIDEBAR_WIDTH = 350

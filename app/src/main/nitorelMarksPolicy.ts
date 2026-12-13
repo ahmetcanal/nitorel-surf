@@ -226,17 +226,117 @@ export function extractQuotesFromBookmarkNote(note: string, maxCount = 3): strin
   return quotes
 }
 
+export type MarksCollectionColor = 'amber' | 'teal' | 'violet' | 'rose'
+
+export type MarksCollectionTreeNode = {
+  collection: MarksCollection
+  depth: number
+  bookmarks: MarksBookmarkItem[]
+  children: MarksCollectionTreeNode[]
+  totalCount: number
+}
+
+export function normalizeMarksCollectionColor(
+  color: string | null | undefined
+): MarksCollectionColor {
+  const c = (color ?? '').trim().toLowerCase()
+  if (c === 'teal' || c === 'violet' || c === 'rose' || c === 'amber') return c
+  if (c.includes('rose') || c.includes('pink') || c.startsWith('#e8b') || c.startsWith('#f4')) {
+    return 'rose'
+  }
+  if (c.includes('teal') || c.includes('blue') || c.includes('cyan') || c.startsWith('#8f')) {
+    return 'teal'
+  }
+  if (c.includes('violet') || c.includes('purple')) return 'violet'
+  return 'amber'
+}
+
 /**
- * Prevents duplicate network writes when a user double-clicks a save button.
- * Only caches in-flight promises and confirmed-success results; failures can always be retried.
+ * Checks whether a collection with the same Turkish case-insensitive name already exists
+ * under the same parent folder (or globally when `parentId` is omitted).
  */
 export function hasDuplicateCollectionName(
-  collections: Pick<MarksCollection, 'name'>[],
-  candidateName: string
+  collections: Pick<MarksCollection, 'name' | 'id' | 'parentId'>[],
+  candidateName: string,
+  parentId?: string | null,
+  excludeId?: string | null
 ): boolean {
   const norm = candidateName.trim().toLocaleLowerCase('tr')
   if (!norm) return false
-  return collections.some((c) => c.name.trim().toLocaleLowerCase('tr') === norm)
+  const filterByParent = parentId !== undefined
+  const targetParent = parentId ?? null
+  return collections.some((c) => {
+    if (excludeId && c.id === excludeId) return false
+    if (filterByParent && (c.parentId ?? null) !== targetParent) return false
+    return c.name.trim().toLocaleLowerCase('tr') === norm
+  })
+}
+
+/**
+ * Builds a cycle-safe recursive folder/subfolder tree from Marks collections and active bookmarks.
+ * Collections with an unknown/orphan `parentId` or cycle are safely promoted to root.
+ */
+export function buildMarksCollectionTree(
+  collections: MarksCollection[],
+  items: MarksBookmarkItem[]
+): MarksCollectionTreeNode[] {
+  const byId = new Map<string, MarksCollection>()
+  for (const col of collections) {
+    byId.set(col.id, col)
+  }
+
+  const bookmarksByCollection = new Map<string, MarksBookmarkItem[]>()
+  for (const item of items) {
+    if (item.archived || !item.collectionId) continue
+    const list = bookmarksByCollection.get(item.collectionId) ?? []
+    list.push(item)
+    bookmarksByCollection.set(item.collectionId, list)
+  }
+
+  // Detect cycle/orphan parents so every real collection appears once.
+  const effectiveParent = new Map<string, string | null>()
+  for (const col of collections) {
+    let parent =
+      col.parentId && byId.has(col.parentId) && col.parentId !== col.id ? col.parentId : null
+    const seen = new Set<string>([col.id])
+    let cursor = parent
+    while (cursor) {
+      if (seen.has(cursor)) {
+        parent = null
+        break
+      }
+      seen.add(cursor)
+      const next = byId.get(cursor)?.parentId ?? null
+      cursor = next && byId.has(next) ? next : null
+    }
+    effectiveParent.set(col.id, parent)
+  }
+
+  const childrenMap = new Map<string | null, MarksCollection[]>()
+  for (const col of collections) {
+    const p = effectiveParent.get(col.id) ?? null
+    const list = childrenMap.get(p) ?? []
+    list.push(col)
+    childrenMap.set(p, list)
+  }
+
+  const buildNodes = (parentId: string | null, depth: number): MarksCollectionTreeNode[] => {
+    const list = childrenMap.get(parentId) ?? []
+    return list.map((collection) => {
+      const bookmarks = bookmarksByCollection.get(collection.id) ?? []
+      const children = depth < 6 ? buildNodes(collection.id, depth + 1) : []
+      const childTotal = children.reduce((sum, ch) => sum + ch.totalCount, 0)
+      return {
+        collection,
+        depth,
+        bookmarks,
+        children,
+        totalCount: bookmarks.length + childTotal
+      }
+    })
+  }
+
+  return buildNodes(null, 0)
 }
 
 /**

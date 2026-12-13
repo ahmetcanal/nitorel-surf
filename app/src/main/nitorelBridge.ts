@@ -6,6 +6,7 @@ import {
   hasDuplicateCollectionName,
   MARKS_TITLE_MAX,
   mergeSelectionIntoExistingNote,
+  normalizeMarksCollectionColor,
   OperationDeduplicator,
   parseMarksLibraryResponse,
   verifyBookmarkHasQuoteInCollection,
@@ -438,31 +439,36 @@ export async function getMarksLibrary(opts?: {
   }
 }
 
-/** Creates a real Marks collection (notebook) in the user's Marks library. */
+/** Creates a real Marks collection (or subfolder via `parentId`) in the user's Marks library. */
 export async function createMarksCollection(input: {
   revision: number
   name: string
+  parentId?: string | null
   color?: string
 }): Promise<MarksCollectionCreateResult> {
   const cleanName = input.name.trim().slice(0, 80)
   if (!cleanName) return { ok: false, reason: 'failed', detail: 'empty_name' }
+  const parentId =
+    typeof input.parentId === 'string' && input.parentId.trim() ? input.parentId.trim() : null
+  const color = normalizeMarksCollectionColor(input.color)
   try {
     const account = await getNitorelAccount()
     if (!account) return { ok: false, reason: 'signed-out' }
     const currentLib = await getMarksLibrary({ collection: '*', offset: 0 })
-    if (currentLib.ok && hasDuplicateCollectionName(currentLib.collections, cleanName)) {
+    if (currentLib.ok && hasDuplicateCollectionName(currentLib.collections, cleanName, parentId)) {
       return { ok: false, reason: 'failed', detail: 'duplicate_name' }
     }
+    const revisionToUse = currentLib.ok ? currentLib.revision : input.revision
     const answer = await bridgeFetch(
       `${MARKS_LIBRARY}?${new URLSearchParams({ account: account.id })}`,
       {
         method: 'POST',
         body: {
           action: 'create_collection',
-          revision: input.revision,
+          revision: revisionToUse,
           name: cleanName,
-          parentId: null,
-          ...(input.color ? { color: input.color } : {})
+          parentId,
+          color
         }
       }
     )
@@ -474,12 +480,69 @@ export async function createMarksCollection(input: {
         ok: true,
         revision: Number.isSafeInteger(body.revision)
           ? (body.revision as number)
-          : input.revision + 1
+          : revisionToUse + 1
       }
     }
     return { ok: false, reason: 'failed', detail: `http_${answer.status}` }
   } catch (err) {
     log.error('createMarksCollection failed', err)
+    return { ok: false, reason: 'failed', detail: String(err) }
+  }
+}
+
+/** Renames, recolors, or reparents an existing Marks collection by permanent ID. */
+export async function editMarksCollection(input: {
+  revision: number
+  id: string
+  name: string
+  parentId?: string | null
+  color?: string
+}): Promise<MarksCollectionCreateResult> {
+  const id = input.id.trim()
+  const cleanName = input.name.trim().slice(0, 80)
+  if (!id || !cleanName) return { ok: false, reason: 'failed', detail: 'invalid_input' }
+  const parentId =
+    typeof input.parentId === 'string' && input.parentId.trim() ? input.parentId.trim() : null
+  const color = normalizeMarksCollectionColor(input.color)
+  try {
+    const account = await getNitorelAccount()
+    if (!account) return { ok: false, reason: 'signed-out' }
+    const currentLib = await getMarksLibrary({ collection: '*', offset: 0 })
+    if (
+      currentLib.ok &&
+      hasDuplicateCollectionName(currentLib.collections, cleanName, parentId, id)
+    ) {
+      return { ok: false, reason: 'failed', detail: 'duplicate_name' }
+    }
+    const revisionToUse = currentLib.ok ? currentLib.revision : input.revision
+    const answer = await bridgeFetch(
+      `${MARKS_LIBRARY}?${new URLSearchParams({ account: account.id })}`,
+      {
+        method: 'POST',
+        body: {
+          action: 'edit_collection',
+          revision: revisionToUse,
+          id,
+          name: cleanName,
+          parentId,
+          color
+        }
+      }
+    )
+    if (answer.status === 401) return { ok: false, reason: 'signed-out' }
+    if (answer.status === 409) return { ok: false, reason: 'conflict' }
+    const body = answer.body as { ok?: unknown; revision?: unknown } | null
+    if (answer.status >= 200 && answer.status < 300 && body?.ok === true) {
+      return {
+        ok: true,
+        revision: Number.isSafeInteger(body.revision)
+          ? (body.revision as number)
+          : revisionToUse + 1
+      }
+    }
+    return { ok: false, reason: 'failed', detail: `http_${answer.status}` }
+  } catch (err) {
+    log.error('editMarksCollection failed', err)
     return { ok: false, reason: 'failed', detail: String(err) }
   }
 }

@@ -29,6 +29,7 @@ import { getAccount, signIn, signOut, syncRequest } from './nitorelAccount'
 import {
   createMarksCollection,
   createMarksTask,
+  editMarksCollection,
   getMarksAgenda,
   getMarksLibrary,
   MARKS_TASK_TITLE_MAX,
@@ -464,6 +465,26 @@ function setupIpcHandlers(backendRootPath: string) {
     return createMarksCollection({
       revision: input.revision,
       name: input.name,
+      parentId: typeof input.parentId === 'string' ? input.parentId : null,
+      color: typeof input.color === 'string' ? input.color : undefined
+    })
+  })
+
+  IPC_EVENTS_MAIN.nitorelMarksCollectionEdit.handle(async (event, input) => {
+    if (!validateIPCSender(event)) return { ok: false, reason: 'failed', detail: 'invalid_sender' }
+    if (
+      !input ||
+      !Number.isSafeInteger(input.revision) ||
+      typeof input.id !== 'string' ||
+      typeof input.name !== 'string'
+    ) {
+      return { ok: false, reason: 'failed', detail: 'invalid_input' }
+    }
+    return editMarksCollection({
+      revision: input.revision,
+      id: input.id,
+      name: input.name,
+      parentId: typeof input.parentId === 'string' ? input.parentId : null,
       color: typeof input.color === 'string' ? input.color : undefined
     })
   })

@@ -743,6 +743,19 @@ const api = {
   }) => IPC_EVENTS_RENDERER.nitorelMarksTaskCreate.invoke(input),
   nitorelMarksLibrary: (opts?: { collection?: string; q?: string; offset?: number }) =>
     IPC_EVENTS_RENDERER.nitorelMarksLibrary.invoke(opts),
+  nitorelMarksCollectionCreate: (input: {
+    revision: number
+    name: string
+    parentId?: string | null
+    color?: string
+  }) => IPC_EVENTS_RENDERER.nitorelMarksCollectionCreate.invoke(input),
+  nitorelMarksCollectionEdit: (input: {
+    revision: number
+    id: string
+    name: string
+    parentId?: string | null
+    color?: string
+  }) => IPC_EVENTS_RENDERER.nitorelMarksCollectionEdit.invoke(input),
   nitorelSelectionSaveDump: (input: {
     quote: string
     title: string
