@@ -1,14 +1,9 @@
 name: Nightly Build
 
 permissions:
-  id-token: write
-  contents: write
+  contents: read
 
 on:
-  # schedule:
-  #  # every weekday at 20:03 UTC / 21:03 CET
-  #  # 20:03 because if you github runners will be more congested at the exact hours
-  # - cron: '3 20 * * 1-5'
   workflow_dispatch:
 
 jobs:
@@ -18,12 +13,14 @@ jobs:
       version: ${{ steps.latest-nightly-version.outputs.version }}
 
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Get latest nightly version
         id: latest-nightly-version
         run: |
-          git fetch --prune --unshallow --tags
+          git fetch --prune --tags
           echo "version=$(git tag -l | grep nightly | grep -v pre | sort -rV | head -n 1)" >> "$GITHUB_OUTPUT"
 
   next-nightly-version:
@@ -79,12 +76,14 @@ jobs:
 
   build:
     needs: next-nightly-version
+    permissions:
+      contents: read
     strategy:
       matrix:
         os: [macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -92,18 +91,15 @@ jobs:
           node-version: 24.13.1
 
       - name: Set up Rust
-        uses: actions-rs/toolchain@v1
-        with:
-          toolchain: stable
-          override: true
+        uses: dtolnay/rust-toolchain@stable
 
       - name: Cache node_modules
-        uses: actions/cache@v3
+        uses: actions/cache@v4
         with:
           path: '**/node_modules'
-          key: ${{ runner.os }}-${{ matrix.architecture }}-node-${{ hashFiles('**/yarn.lock') }}
+          key: ${{ runner.os }}-${{ runner.arch }}-node-${{ hashFiles('**/yarn.lock') }}
           restore-keys: |
-            ${{ runner.os }}-${{ matrix.architecture }}-node-
+            ${{ runner.os }}-${{ runner.arch }}-node-
 
       - name: Cache Rust
         uses: Swatinem/rust-cache@v2
@@ -111,14 +107,14 @@ jobs:
           workspaces: |
             packages/backend
             packages/backend-server
-          key: ${{ runner.os }}-${{ matrix.architecture }}-rust-${{ hashFiles('**/Cargo.lock') }}
+          key: ${{ runner.os }}-${{ runner.arch }}-rust-${{ hashFiles('**/Cargo.lock') }}
 
       - name: Cache cargo-about binary
         id: cache-cargo-about
-        uses: actions/cache@v3
+        uses: actions/cache@v4
         with:
           path: ~/.cargo/bin/cargo-about
-          key: ${{ runner.os }}-${{ matrix.architecture }}-cargo-about-0.8.2
+          key: ${{ runner.os }}-${{ runner.arch }}-cargo-about-0.8.2
 
       - name: Install cargo-about
         if: steps.cache-cargo-about.outputs.cache-hit != 'true'
@@ -159,13 +155,15 @@ jobs:
 
   create-release:
     needs: [next-nightly-version, build]
+    permissions:
+      contents: write
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/download-artifact@v4
         with:
           path: build/
       - name: create GitHub Release
-        uses: softprops/action-gh-release@v1
+        uses: softprops/action-gh-release@v2
         with:
           draft: false
           prerelease: true

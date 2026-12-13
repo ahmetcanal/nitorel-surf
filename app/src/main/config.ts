@@ -37,7 +37,7 @@ export const getConfig = <T extends Config>(
       const data = JSON.parse(raw)
       return data as T
     } else {
-      fs.writeFileSync(fullPath, JSON.stringify({}))
+      fs.writeFileSync(fullPath, JSON.stringify({}), { mode: 0o600 })
       return {} as T
     }
   } catch (error) {
@@ -53,7 +53,7 @@ export const setConfig = <T extends Config>(
 ) => {
   try {
     const fullPath = path.join(configPath, fileName)
-    fs.writeFileSync(fullPath, JSON.stringify(config))
+    fs.writeFileSync(fullPath, JSON.stringify(config), { mode: 0o600 })
   } catch (error) {
     log.error('Error writing config file:', error)
   }

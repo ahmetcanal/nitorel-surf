@@ -1,0 +1,21 @@
+Nitorel Surf
+Copyright 2026 Nitorel / Chaotic Brain Studio
+
+This product is a derivative work based on Deta Surf (https://github.com/deta/surf):
+  Copyright 2025 Deta GmbH
+  Copyright 2026 Negative Entropy L.L.C
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Summary of modifications in Nitorel Surf:
+- Nitorel Surf branding, UI theme, and Nitorel PKM integration (account OAuth,
+  vault Markdown sync, Marks web clipper, Dump/Marks/Day bridge, sidebar agenda).
+- Arch Linux / Omarchy packaging, Wayland flags, and startup prefetch tooling.
+- Electron runtime, IPC, navigation, download, filesystem, and CI/CD security
+  hardening and regression test suites.
+
+Third-party license notices:
+- Patches under patches/ for @ghostery/adblocker-electron are licensed under the
+  Mozilla Public License 2.0 (MPL-2.0).
+- Vendored Defuddle (app/src/main/vendor/defuddle.full.js) is licensed under the
+  MIT License (see app/src/main/vendor/defuddle.LICENSE).

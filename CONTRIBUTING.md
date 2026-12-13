@@ -8,7 +8,7 @@ We encourage you to review the current issues and feature requests before contri
 
 ## Code of Conduct
 
-This project and everyone participating in it is governed by the [Nitorel Surf Code of Conduct](CODE_OF_CONDUCT.md). By participating, you are expected to uphold this code. Please report unacceptable behavior through GitHub issues.
+This project and everyone participating in it is governed by the [Nitorel Surf Code of Conduct](CODE_OF_CONDUCT.md). By participating, you are expected to uphold this code. Please report unacceptable behavior privately as described in `CODE_OF_CONDUCT.md`.
 
 ## I need help!
 
@@ -16,7 +16,7 @@ If you need help getting started or have questions about the codebase, open an i
 
 ## What's inside?
 
-The Nitorel Surf codebase is structured as a monorepo with several ´packages´ and the core Electron application in `app`. It uses Yarn Workspaces and Turborepo to manage dependencies and build processes.
+The Nitorel Surf codebase is structured as a monorepo with several `packages` and the core Electron application in `app`. It uses Yarn Workspaces and Turborepo to manage dependencies and build processes.
 
 ### Core App
 
@@ -29,7 +29,7 @@ Within the `renderer` there are several different entrypoints for the different 
 - `Core`: main app UI
 - `Resource`: notebooks and resource views like the notes
 - `PDF`: custom PDF viewer
-- `Overlay`: overlay window used for dialogs and other floaty UIs^
+- `Overlay`: overlay window used for dialogs and other floaty UIs
 - `Settings`: settings window
 - `Setup`: setup window
 - `Updates`: updates window
@@ -61,12 +61,7 @@ Each package is either written in [TypeScript](https://www.typescriptlang.org/) 
 
 ## Installation
 
-To use a non-notarized version on MacOS:
-
-- download a suitable `dmg` from [releases](https://github.com/chaoticbrainst-stack/nitorel-surf/releases)
-- move it to your `Applications` folder
-- run `xattr -cr /Applications/{release_name}.app` in your Terminal, replace {release_name} with the actual release name
-- start the app
+See [docs/INSTALL.md](./docs/INSTALL.md) and [docs/OMARCHY.md](./docs/OMARCHY.md) for Linux/Omarchy installation instructions, or build from source below.
 
 ## Local Setup
 
@@ -142,29 +137,29 @@ Small bug fixes and documentation improvements can skip this step.
 
 Write clean, well-documented code. Include tests when applicable.
 
-### 4. Commit with Signed-off-by
+### 4. Commit with Signed-off-by and Cryptographic Signature
 
-This project uses a **Developer Certificate of Origin (DCO)** to certify contribution rights.
+This project enforces two commit requirements on `main`:
 
-Each commit **must be signed** by adding a `Signed-off-by` line to your commit message:
+1. **GitHub Verified cryptographic commit signature** (GPG or SSH signing, checked by `Security commit signatures` and repository rules).
+2. **Developer Certificate of Origin (DCO)** (`Signed-off-by` trailer).
+
+Sign every commit with both `-S` (cryptographic signature) and `-s` (DCO sign-off):
 
 ```bash
-git commit -s -m "Add new feature"
-
+git commit -S -s -m "feat: add new feature"
 ```
 
-This will automatically add:
+This adds a verified signature and the DCO trailer:
 
 ```
 Signed-off-by: Your Name <you@example.com>
-
 ```
 
-If you forgot to sign a commit, you can fix it with:
+If you forgot to sign a commit, you can amend it with:
 
 ```bash
-git commit --amend --signoff
-
+git commit --amend -S --signoff
 ```
 
 ---
@@ -194,9 +189,11 @@ By making a contribution to this project, I certify that:
 
 Before submitting a pull request:
 
-- Make sure your code builds without errors
+- Make sure your code builds without errors (`yarn build:frontend`)
+- Run the security and regression test suite (`node --test app/scripts/test-*.mjs`)
 - Follow existing code style
-- Add tests if needed
+- Add tests for new behavior or bug fixes
+- Ensure every commit is cryptographically signed (`-S`) and DCO signed off (`-s`)
 - Include a clear description of the change
 
 ### Pull Request Title Format

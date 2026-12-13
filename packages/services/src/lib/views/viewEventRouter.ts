@@ -1,9 +1,12 @@
 /** Route view events only to the subscribers of the addressed view. */
 export class ViewEventRouter<T extends { viewId: string }> {
+  private onError: (error: unknown) => void
   private listeners = new Map<string, Set<(event: T) => void>>()
   private disposed = false
 
-  constructor(private onError: (error: unknown) => void) {}
+  constructor(onError: (error: unknown) => void) {
+    this.onError = onError
+  }
 
   subscribe(viewId: string, callback: (event: T) => void): () => void {
     if (this.disposed) return () => {}

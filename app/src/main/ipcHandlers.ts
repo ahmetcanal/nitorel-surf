@@ -14,6 +14,8 @@ import {
 } from '@deta/types'
 import { getPackageRelease, getPlatform, isDefaultBrowser } from './utils'
 import { resolveContainedFile } from './pathPolicy'
+import { isSafeResourceId } from './dragPolicy'
+import { getWebRequestManager } from './webRequestManager'
 import { updateTabOrientationMenuItem } from './appMenu'
 import { createSettingsWindow, getSettingsWindow } from './settingsWindow'
 
@@ -39,6 +41,7 @@ import {
   getClipperSettings,
   notifyClip,
   openClipFolder,
+  setClipperLocalFolder,
   updateClipperSettings
 } from './nitorelClipper'
 import { updateCachedSpaces } from './spaces'
@@ -100,7 +103,10 @@ function setupIpcHandlers(backendRootPath: string) {
     return tokenManager.create(data)
   })
 
-  IPC_EVENTS_MAIN.webviewReadResourceData.handle(async (_, { token, resourceId }) => {
+  IPC_EVENTS_MAIN.webviewReadResourceData.handle(async (_, payload) => {
+    const token = payload?.token
+    const resourceId = payload?.resourceId
+    if (typeof token !== 'string' || !isSafeResourceId(resourceId)) return null
     if (!tokenManager.verify(token, resourceId)) return null
     tokenManager.revoke(token)
 
@@ -230,9 +236,15 @@ function setupIpcHandlers(backendRootPath: string) {
   IPC_EVENTS_MAIN.startDrag.on(async (event, { resourceId, filePath, fileType }) => {
     if (!validateIPCSender(event)) return
 
-    log.debug('Start drag', resourceId, filePath, fileType)
+    log.debug('Start drag', resourceId, fileType)
     const sender = event.sender
-    await handleDragStart(sender, resourceId, filePath, fileType)
+    await handleDragStart(
+      sender,
+      resourceId,
+      filePath,
+      fileType,
+      path.join(backendRootPath, 'resources')
+    )
   })
 
   IPC_EVENTS_MAIN.updateUserConfigSettings.on(async (event, settings) => {
@@ -274,28 +286,46 @@ function setupIpcHandlers(backendRootPath: string) {
 
   IPC_EVENTS_MAIN.interceptRequestHeaders.handle((event, { urls, partition }) => {
     if (!validateIPCSender(event)) return null
+    if (!Array.isArray(urls) || typeof partition !== 'string' || !partition) return null
 
-    const filter = {
-      urls: urls
-    }
+    const targetSession = session.fromPartition(partition)
+    const allowedUrls = urls.filter((u): u is string => typeof u === 'string' && u.length > 0)
+    if (allowedUrls.length === 0) return null
 
-    const webRequest = session.fromPartition(partition).webRequest
-
-    const cleanup = () => webRequest.onBeforeSendHeaders(null)
-
-    return new Promise((resolve, reject) => {
-      let timeout
-
-      webRequest.onBeforeSendHeaders(filter, (details, callback) => {
-        log.debug('Request intercepted:', details)
-
-        callback({})
-        cleanup()
-        clearTimeout(timeout)
-        resolve({ url: details.url, headers: details.requestHeaders })
+    const matchesFilter = (url: string) =>
+      allowedUrls.some((pattern) => {
+        if (pattern === '<all_urls>') return true
+        const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*')
+        return new RegExp(`^${escaped}$`).test(url)
       })
 
+    return new Promise((resolve, reject) => {
+      let settled = false
+      let timeout: ReturnType<typeof setTimeout> | null = null
+      let removeListener: (() => void) | null = null
+
+      const cleanup = () => {
+        if (timeout) clearTimeout(timeout)
+        timeout = null
+        removeListener?.()
+        removeListener = null
+      }
+
+      // Register through WebRequestManager so existing session security hooks are preserved.
+      removeListener = getWebRequestManager().addBeforeSendHeaders(
+        targetSession,
+        (details, callback) => {
+          callback({})
+          if (settled || !matchesFilter(details.url)) return
+          settled = true
+          cleanup()
+          resolve({ url: details.url, headers: details.requestHeaders })
+        }
+      )
+
       timeout = setTimeout(() => {
+        if (settled) return
+        settled = true
         cleanup()
         reject(new Error('Request interception timed out'))
       }, 20000)
@@ -381,7 +411,7 @@ function setupIpcHandlers(backendRootPath: string) {
       ? await dialog.showOpenDialog(owner, options)
       : await dialog.showOpenDialog(options)
     if (result.canceled || !result.filePaths[0]) return getClipperSettings()
-    return updateClipperSettings({ localFolder: result.filePaths[0] })
+    return setClipperLocalFolder(result.filePaths[0])
   })
 
   IPC_EVENTS_MAIN.nitorelClipOpenFolder.handle(async (event) => {
@@ -494,7 +524,7 @@ function setupIpcHandlers(backendRootPath: string) {
   })
 
   IPC_EVENTS_MAIN.openResourceLocally.on((event, resourceId: string) => {
-    if (!validateIPCSender(event)) return
+    if (!validateIPCSender(event) || !isSafeResourceId(resourceId)) return
 
     try {
       const basePath = path.join(backendRootPath, 'resources')
@@ -505,7 +535,7 @@ function setupIpcHandlers(backendRootPath: string) {
   })
 
   IPC_EVENTS_MAIN.exportResource.on((event, resourceId: string) => {
-    if (!validateIPCSender(event)) return
+    if (!validateIPCSender(event) || !isSafeResourceId(resourceId)) return
 
     try {
       const basePath = path.join(backendRootPath, 'resources')
@@ -533,7 +563,8 @@ function setupIpcHandlers(backendRootPath: string) {
     ipcSenders.updateViewBounds(viewId, bounds)
   })
 
-  IPC_EVENTS_MAIN.focusMainRenderer.on((_) => {
+  IPC_EVENTS_MAIN.focusMainRenderer.on((event) => {
+    if (!validateIPCSender(event)) return
     const window = getMainWindow()
     if (!window) {
       log.error('Main window not found')

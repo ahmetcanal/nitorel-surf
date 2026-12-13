@@ -1,8 +1,7 @@
 name: Release
 
 permissions:
-  id-token: write
-  contents: write
+  contents: read
 
 on:
   workflow_dispatch:
@@ -11,7 +10,7 @@ on:
         type: string
         description: 'App Name'
         required: true
-        default: 'Surf'
+        default: 'Nitorel Surf'
       app_version:
         type: string
         description: 'App Version'
@@ -48,33 +47,41 @@ jobs:
       matrix: ${{ steps.set-matrix.outputs.matrix }}
     steps:
       - id: set-matrix
+        env:
+          RUN_MACOS_ARM: ${{ inputs.run_macos_arm }}
+          RUN_MACOS_X64: ${{ inputs.run_macos_x64 }}
+          RUN_WINDOWS_X64: ${{ inputs.run_windows_x64 }}
+          RUN_LINUX_ARM: ${{ inputs.run_linux_arm }}
+          RUN_LINUX_X64: ${{ inputs.run_linux_x64 }}
         run: |
-          matrix="{\"include\":["
-          if [[ "${{ inputs.run_macos_arm }}" == "true" ]]; then
+          matrix='{"include":['
+          if [[ "$RUN_MACOS_ARM" == "true" ]]; then
             matrix="$matrix{\"os\":\"macos-14\",\"architecture\":\"arm\",\"build_command\":\"yarn build:desktop:mac:arm\"},"
           fi
-          if [[ "${{ inputs.run_macos_x64 }}" == "true" ]]; then
+          if [[ "$RUN_MACOS_X64" == "true" ]]; then
             matrix="$matrix{\"os\":\"macos-15-intel\",\"architecture\":\"x64\",\"build_command\":\"yarn build:desktop:mac:x64\"},"
           fi
-          if [[ "${{ inputs.run_windows_x64 }}" == "true" ]]; then
+          if [[ "$RUN_WINDOWS_X64" == "true" ]]; then
             matrix="$matrix{\"os\":\"windows-latest\",\"architecture\":\"x64\",\"build_command\":\"yarn build:desktop:win:x64\"},"
           fi
-          if [[ "${{ inputs.run_linux_arm }}" == "true" ]]; then
+          if [[ "$RUN_LINUX_ARM" == "true" ]]; then
             matrix="$matrix{\"os\":\"linux-arm64-large\",\"architecture\":\"arm\",\"build_command\":\"yarn build:desktop:lin:arm\"},"
           fi
-          if [[ "${{ inputs.run_linux_x64 }}" == "true" ]]; then
+          if [[ "$RUN_LINUX_X64" == "true" ]]; then
             matrix="$matrix{\"os\":\"ubuntu-22.04\",\"architecture\":\"x64\",\"build_command\":\"yarn build:desktop:lin:x64\"},"
           fi
           matrix="${matrix%,}]}"
-          echo "matrix=$matrix" >> $GITHUB_OUTPUT
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
 
   build:
     needs: determine_builds
+    permissions:
+      contents: read
     strategy:
-      matrix: ${{fromJson(needs.determine_builds.outputs.matrix)}}
+      matrix: ${{ fromJson(needs.determine_builds.outputs.matrix) }}
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -82,13 +89,10 @@ jobs:
           node-version: 24.13.1
 
       - name: Set up Rust
-        uses: actions-rs/toolchain@v1
-        with:
-          toolchain: stable
-          override: true
+        uses: dtolnay/rust-toolchain@stable
 
       - name: Cache node_modules
-        uses: actions/cache@v3
+        uses: actions/cache@v4
         with:
           path: '**/node_modules'
           key: ${{ runner.os }}-${{ matrix.architecture }}-node-${{ hashFiles('**/yarn.lock') }}
@@ -105,7 +109,7 @@ jobs:
 
       - name: Cache cargo-about binary
         id: cache-cargo-about
-        uses: actions/cache@v3
+        uses: actions/cache@v4
         with:
           path: ~/.cargo/bin/cargo-about
           key: ${{ runner.os }}-${{ matrix.architecture }}-cargo-about-0.8.2
@@ -148,13 +152,15 @@ jobs:
 
   create-release:
     needs: [build]
+    permissions:
+      contents: write
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/download-artifact@v4
         with:
           path: build/
       - name: create GitHub Release
-        uses: softprops/action-gh-release@v1
+        uses: softprops/action-gh-release@v2
         with:
           draft: false
           prerelease: ${{ inputs.is_prerelease }}

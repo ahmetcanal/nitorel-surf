@@ -1,5 +1,5 @@
 import { isWindows } from '@deta/utils'
-import { spawn, type ChildProcess, execSync } from 'child_process'
+import { spawn, type ChildProcess, execFileSync } from 'child_process'
 
 import EventEmitter from 'events'
 import { basename } from 'path'
@@ -173,9 +173,9 @@ export class SurfBackendServerManager extends EventEmitter {
     try {
       const processName = basename(this.serverPath)
       if (isWindows()) {
-        execSync(`taskkill /F /IM ${processName} /T`)
+        execFileSync('taskkill', ['/F', '/IM', processName, '/T'])
       } else {
-        execSync(`pkill -x ${processName}`)
+        execFileSync('pkill', ['-x', processName])
       }
       this.emit('info', 'killed existing surf backend server process')
     } catch (error) {

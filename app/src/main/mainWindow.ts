@@ -12,6 +12,7 @@ import { PDFViewerParams, parseURL } from '@deta/utils/formatting'
 import { IPC_EVENTS_MAIN } from '@deta/services/ipc'
 import { setupPermissionHandlers } from './permissionHandler'
 import { isBlockedGuestPopup } from './guestPopupPolicy'
+import { isBlockedWebviewSrc } from './viewNavigationPolicy'
 import { httpsNavigationDecision } from './httpsPolicy'
 import { applyCSPToSession } from './csp'
 import { safeRequestHost, isAuthDiagnosticHost, safeNetworkError } from './authDiagnostics'
@@ -24,7 +25,7 @@ import {
 
 import { getWebRequestManager } from './webRequestManager'
 // import electronDragClick from 'electron-drag-click'
-import { writeFile } from 'fs/promises'
+import { mkdir, writeFile } from 'fs/promises'
 import {
   checkSurfProtocolRequest,
   surfInternalProtocolHandler,
@@ -224,7 +225,7 @@ export function createWindow() {
 
     const isMainFrameRequest = details.resourceType === 'mainFrame'
     const urlString = details.webContents && details.webContents.getURL()
-    const url = urlString ? new URL(urlString) : null
+    const url = urlString ? parseURL(urlString) : null
 
     // const isPDFViewerRequest = url && isInternalViewerURL(url, PDFViewerEntryPoint)
     // const isNotebookViewerRequest = url && isInternalViewerURL(url, NotebookViewerEntryPoint)
@@ -359,20 +360,37 @@ export function createWindow() {
     }
 
     if (isPDF && !isAttachment) {
+      const targetUrl = requestData?.url ?? details.url
+      const parsedTarget = parseURL(targetUrl)
+      if (!parsedTarget || (parsedTarget.protocol !== 'http:' && parsedTarget.protocol !== 'https:')) {
+        callback({ cancel: false })
+        return
+      }
+
       callback({ cancel: true })
 
-      const tmpFile = join(app.getPath('temp'), crypto.randomUUID())
-      const url = requestData?.url ?? details.url
+      const pdfTempDir = join(app.getPath('temp'), import.meta.env.M_VITE_PRODUCT_NAME || 'Nitorel Surf')
+      const tmpFile = join(pdfTempDir, `${crypto.randomUUID()}.pdf`)
+      const MAX_PDF_BYTES = 100 * 1024 * 1024
 
       loadPDFViewer({ path: details.url, loading: true, filename })
 
-      fetch(url, {
+      fetch(parsedTarget.href, {
         headers: requestData?.headers,
-        credentials: 'include'
+        credentials: 'include',
+        signal: AbortSignal.timeout(30_000)
       })
         .then(async (resp) => {
+          const contentLength = Number(resp.headers.get('content-length') || 0)
+          if (contentLength > MAX_PDF_BYTES) {
+            throw new Error('PDF exceeds maximum preview size')
+          }
           const buffer = await resp.arrayBuffer()
-          await writeFile(tmpFile, Buffer.from(buffer))
+          if (buffer.byteLength > MAX_PDF_BYTES) {
+            throw new Error('PDF exceeds maximum preview size')
+          }
+          await mkdir(pdfTempDir, { recursive: true, mode: 0o700 })
+          await writeFile(tmpFile, Buffer.from(buffer), { mode: 0o600 })
           loadPDFViewer({
             path: details.url,
             pathOverride: `file://${tmpFile}`,
@@ -544,7 +562,13 @@ function setupMainWindowWebContentsHandlers(
     }
   })
 
-  contents.on('will-attach-webview', (_event, webPreferences, _params) => {
+  contents.on('will-attach-webview', (event, webPreferences, params) => {
+    if (isBlockedWebviewSrc(params?.src)) {
+      log.warn('Blocked webview attachment with disallowed src:', params?.src)
+      event.preventDefault()
+      return
+    }
+    delete (webPreferences as Record<string, unknown>).preloadURL
     webPreferences.webSecurity = true
     webPreferences.sandbox = true
     webPreferences.nodeIntegration = false
@@ -666,7 +690,13 @@ function setupWebContentsViewWebContentsHandlers(contents: Electron.WebContents)
 
   attachContextMenu(contents)
 
-  contents.on('will-attach-webview', (_event, webPreferences, _params) => {
+  contents.on('will-attach-webview', (event, webPreferences, params) => {
+    if (isBlockedWebviewSrc(params?.src)) {
+      log.warn('Blocked webview attachment with disallowed src:', params?.src)
+      event.preventDefault()
+      return
+    }
+    delete (webPreferences as Record<string, unknown>).preloadURL
     webPreferences.webSecurity = true
     webPreferences.sandbox = true
     webPreferences.nodeIntegration = false

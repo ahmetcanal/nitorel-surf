@@ -80,16 +80,37 @@ export function getClipperSettings(): ClipperSettings {
   return settings
 }
 
-export function updateClipperSettings(patch: Partial<ClipperSettings>): ClipperSettings {
+/** Updates non-path clipper preferences sent from renderer IPC.
+ * `localFolder` is intentionally excluded here and may only be changed via `setClipperLocalFolder`
+ * from the native directory picker dialog.
+ */
+export function updateClipperSettings(
+  patch: Partial<Omit<ClipperSettings, 'localFolder'>>
+): ClipperSettings {
   const current = getClipperSettings()
   const next = { ...current }
-  for (const key of Object.keys(current) as (keyof ClipperSettings)[]) {
+  const allowedKeys: (keyof Omit<ClipperSettings, 'localFolder'>)[] = [
+    'marks',
+    'vault',
+    'local',
+    'frontmatter',
+    'tags'
+  ]
+  for (const key of allowedKeys) {
     if (key in patch && typeof patch[key] === typeof current[key]) {
       ;(next as Record<string, unknown>)[key] = patch[key]
     }
   }
-  if (!path.isAbsolute(next.localFolder)) next.localFolder = current.localFolder
   next.tags = next.tags.slice(0, 300)
+  setConfig(app.getPath('userData'), next, SETTINGS_FILE)
+  return next
+}
+
+/** Updates `localFolder` exclusively from a user-confirmed native OS directory picker. */
+export function setClipperLocalFolder(folder: string): ClipperSettings {
+  const current = getClipperSettings()
+  if (typeof folder !== 'string' || !path.isAbsolute(folder)) return current
+  const next: ClipperSettings = { ...current, localFolder: folder }
   setConfig(app.getPath('userData'), next, SETTINGS_FILE)
   return next
 }

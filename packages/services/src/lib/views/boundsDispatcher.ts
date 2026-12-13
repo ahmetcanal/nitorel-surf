@@ -6,15 +6,20 @@ function sameBounds(a: ViewBounds | undefined, b: ViewBounds): boolean {
 
 /** Serialize resize IPC and keep only the latest pending geometry. */
 export class BoundsDispatcher {
+  private send: (bounds: ViewBounds) => Promise<void>
+  private onError: (error: unknown) => void
   private pending: ViewBounds | undefined
   private applied: ViewBounds | undefined
   private running = false
   private disposed = false
 
   constructor(
-    private send: (bounds: ViewBounds) => Promise<void>,
-    private onError: (error: unknown) => void
-  ) {}
+    send: (bounds: ViewBounds) => Promise<void>,
+    onError: (error: unknown) => void
+  ) {
+    this.send = send
+    this.onError = onError
+  }
 
   submit(bounds: ViewBounds): void {
     if (this.disposed) return
