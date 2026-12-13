@@ -89,7 +89,7 @@
     "@tiptap/starter-kit": "^2.1.12",
     "@tiptap/suggestion": "^2.4.0",
     "@tsconfig/svelte": "^5.0.2",
-    "dompurify": "^3.2.4",
+    "dompurify": "^3.5.0",
     "rehype-highlight": "^7.0.0",
     "rehype-katex": "^7.0.1",
     "rehype-raw": "^7.0.0",
