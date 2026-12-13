@@ -1,0 +1,656 @@
+<svelte:options runes={true} />
+
+<script lang="ts">
+  import { onMount } from 'svelte'
+  import type {
+    SurfCollection,
+    SurfCollectionColor,
+    SurfCollectionItem,
+    SurfCollectionsMutation,
+    SurfCollectionsMutationResult,
+    SurfCollectionsSnapshot
+  } from '@deta/services/ipc'
+  import SidebarCollectionsNode from './SidebarCollectionsNode.svelte'
+  import {
+    buildSidebarCollectionsTree,
+    filterSidebarCollectionsTree
+  } from './sidebarCollectionsTree'
+
+  type CoreCollectionsApi = {
+    surfCollectionsGet?: () => Promise<SurfCollectionsSnapshot>
+    surfCollectionsMutate?: (
+      input: SurfCollectionsMutation
+    ) => Promise<SurfCollectionsMutationResult>
+    onSurfCollectionsChanged?: (cb: (snapshot: SurfCollectionsSnapshot) => void) => () => void
+  }
+
+  const COLORS: { id: SurfCollectionColor; hex: string; label: string }[] = [
+    { id: 'amber', hex: '#c68a3f', label: 'Kehribar' },
+    { id: 'teal', hex: '#4b8fa6', label: 'Turkuaz' },
+    { id: 'violet', hex: '#846cb4', label: 'Mor' },
+    { id: 'rose', hex: '#d07d88', label: 'Gül' },
+    { id: 'ink', hex: '#4c463e', label: 'Mürekkep' }
+  ]
+
+  let {
+    collapsed = false,
+    expandedIds,
+    activeUrl = '',
+    activeTitle = '',
+    searchFilter = '',
+    resolveTabById,
+    onToggleSection,
+    onToggleExpand,
+    onEnsureExpanded,
+    onOpenLink,
+    onOpenAllLinks
+  }: {
+    collapsed?: boolean
+    expandedIds: Set<string>
+    activeUrl?: string
+    activeTitle?: string
+    searchFilter?: string
+    resolveTabById?: (tabId: string) => { url: string; title: string } | null
+    onToggleSection: () => void
+    onToggleExpand: (collectionId: string) => void
+    onEnsureExpanded: (collectionId: string) => void
+    onOpenLink: (item: SurfCollectionItem, newTab: boolean) => void
+    onOpenAllLinks: (items: SurfCollectionItem[]) => void
+  } = $props()
+
+  const api = () => window.api as unknown as CoreCollectionsApi
+
+  let collections = $state<SurfCollection[]>([])
+  let items = $state<SurfCollectionItem[]>([])
+  let loaded = $state(false)
+
+  let creatingRoot = $state(false)
+  let rootName = $state('')
+  let rootColor = $state<SurfCollectionColor>('amber')
+  let rootError = $state('')
+  let rootBusy = $state(false)
+
+  let inlineForm = $state<{ mode: 'create-sub' | 'rename' | 'add-link'; targetId: string } | null>(
+    null
+  )
+  let inlineName = $state('')
+  let inlineError = $state('')
+  let inlineBusy = $state(false)
+  let statusBanner = $state('')
+  let bannerTimer: ReturnType<typeof setTimeout> | null = null
+
+  const canSaveActiveTab = $derived(/^https?:\/\//i.test(activeUrl))
+  const rawTree = $derived(buildSidebarCollectionsTree(collections, items))
+  const tree = $derived(filterSidebarCollectionsTree(rawTree, searchFilter))
+  const effectiveExpandedIds = $derived(
+    searchFilter.trim() ? new Set(collections.map((c) => c.id)) : expandedIds
+  )
+
+  const applySnapshot = (snapshot: SurfCollectionsSnapshot | null | undefined) => {
+    if (!snapshot) return
+    collections = Array.isArray(snapshot.collections) ? snapshot.collections : []
+    items = Array.isArray(snapshot.items) ? snapshot.items : []
+    loaded = true
+  }
+
+  const flashBanner = (msg: string) => {
+    statusBanner = msg
+    if (bannerTimer) clearTimeout(bannerTimer)
+    bannerTimer = setTimeout(() => (statusBanner = ''), 2800)
+  }
+
+  const mutate = async (
+    payload: SurfCollectionsMutation
+  ): Promise<SurfCollectionsMutationResult> => {
+    const fn = api().surfCollectionsMutate
+    if (!fn) return { ok: false, error: 'Yerel koleksiyon deposu hazır değil.' }
+    const res = await fn(payload)
+    if (res.ok) {
+      applySnapshot(res.snapshot)
+    }
+    return res
+  }
+
+  onMount(() => {
+    const getFn = api().surfCollectionsGet
+    if (getFn) {
+      void getFn()
+        .then((snap) => applySnapshot(snap))
+        .catch(() => {
+          loaded = true
+        })
+    } else {
+      loaded = true
+    }
+    const unsub = api().onSurfCollectionsChanged?.((snap) => applySnapshot(snap))
+    return () => {
+      if (bannerTimer) clearTimeout(bannerTimer)
+      unsub?.()
+    }
+  })
+
+  const startCreateRoot = () => {
+    inlineForm = null
+    inlineError = ''
+    creatingRoot = true
+    rootName = ''
+    rootError = ''
+    if (collapsed) onToggleSection()
+  }
+
+  const submitCreateRoot = async (e: Event) => {
+    e.preventDefault()
+    const clean = rootName.trim()
+    if (!clean || rootBusy) return
+    rootBusy = true
+    rootError = ''
+    try {
+      const res = await mutate({
+        type: 'create-collection',
+        name: clean,
+        parentId: null,
+        color: rootColor
+      })
+      if (res.ok) {
+        creatingRoot = false
+        rootName = ''
+        if (res.collectionId) onEnsureExpanded(res.collectionId)
+      } else {
+        rootError = res.error
+      }
+    } catch {
+      rootError = 'Oluşturulamadı.'
+    } finally {
+      rootBusy = false
+    }
+  }
+
+  const startCreateSubfolder = (parentId: string) => {
+    creatingRoot = false
+    rootError = ''
+    onEnsureExpanded(parentId)
+    inlineForm = { mode: 'create-sub', targetId: parentId }
+    inlineName = ''
+    inlineError = ''
+  }
+
+  const startAddLink = (collectionId: string) => {
+    creatingRoot = false
+    rootError = ''
+    onEnsureExpanded(collectionId)
+    inlineForm = { mode: 'add-link', targetId: collectionId }
+    inlineName = ''
+    inlineError = ''
+  }
+
+  const startRename = (collection: SurfCollection) => {
+    creatingRoot = false
+    rootError = ''
+    inlineForm = { mode: 'rename', targetId: collection.id }
+    inlineName = collection.name
+    inlineError = ''
+  }
+
+  const cancelInline = () => {
+    inlineForm = null
+    inlineName = ''
+    inlineError = ''
+  }
+
+  const saveUrlToCollection = async (url: string, title: string, collectionId: string) => {
+    if (inlineBusy) return
+    if (!/^https?:\/\//i.test(url)) {
+      flashBanner('! Yalnızca web sekmeleri koleksiyona eklenebilir')
+      return
+    }
+    inlineBusy = true
+    try {
+      const targetName = collections.find((c) => c.id === collectionId)?.name ?? 'Koleksiyon'
+      const res = await mutate({
+        type: 'add-links',
+        collectionId,
+        links: [{ url, title: title || undefined }]
+      })
+      if (res.ok) {
+        onEnsureExpanded(collectionId)
+        if ((res.addedCount ?? 0) > 0) {
+          flashBanner(`✓ ${targetName} içine eklendi`)
+        } else {
+          flashBanner(`✓ Zaten ${targetName} içinde`)
+        }
+      } else {
+        flashBanner(`! ${res.error}`)
+      }
+    } catch {
+      flashBanner('! Bağlantı eklenemedi')
+    } finally {
+      inlineBusy = false
+    }
+  }
+
+  const handleSaveActiveTab = async (collectionId: string) => {
+    if (!canSaveActiveTab) return
+    await saveUrlToCollection(activeUrl, activeTitle, collectionId)
+  }
+
+  const handleDropTabData = async (
+    payload: { tabId?: string; url?: string; title?: string },
+    collectionId: string
+  ) => {
+    let url = payload.url ?? ''
+    let title = payload.title ?? ''
+    if (!url && payload.tabId) {
+      const resolved = resolveTabById?.(payload.tabId)
+      if (resolved) {
+        url = resolved.url
+        title = resolved.title
+      }
+    }
+    if (!url) return
+    await saveUrlToCollection(url, title, collectionId)
+  }
+
+  const handleDeleteCollection = async (collectionId: string) => {
+    const res = await mutate({ type: 'delete-collection', id: collectionId })
+    if (!res.ok) {
+      flashBanner(`! ${res.error}`)
+    }
+  }
+
+  const handleRemoveLink = async (itemId: string) => {
+    await mutate({ type: 'remove-link', itemId })
+  }
+
+  const submitInline = async (e: Event) => {
+    e.preventDefault()
+    if (!inlineForm || inlineBusy) return
+    const clean = inlineName.trim()
+    if (!clean) return
+    inlineBusy = true
+    inlineError = ''
+    try {
+      if (inlineForm.mode === 'create-sub') {
+        const parent = collections.find((c) => c.id === inlineForm!.targetId)
+        const res = await mutate({
+          type: 'create-collection',
+          name: clean,
+          parentId: inlineForm.targetId,
+          color: parent?.color ?? 'amber'
+        })
+        if (res.ok) {
+          const parentId = inlineForm.targetId
+          inlineForm = null
+          inlineName = ''
+          onEnsureExpanded(parentId)
+        } else {
+          inlineError = res.error
+        }
+      } else if (inlineForm.mode === 'add-link') {
+        const collectionId = inlineForm.targetId
+        const targetName = collections.find((c) => c.id === collectionId)?.name ?? 'Koleksiyon'
+        const res = await mutate({
+          type: 'add-links',
+          collectionId,
+          links: [{ url: clean }]
+        })
+        if (res.ok) {
+          inlineForm = null
+          inlineName = ''
+          onEnsureExpanded(collectionId)
+          flashBanner(
+            (res.addedCount ?? 0) > 0
+              ? `✓ ${targetName} içine eklendi`
+              : `✓ Zaten ${targetName} içinde`
+          )
+        } else {
+          inlineError = res.error
+        }
+      } else {
+        const res = await mutate({
+          type: 'edit-collection',
+          id: inlineForm.targetId,
+          name: clean
+        })
+        if (res.ok) {
+          inlineForm = null
+          inlineName = ''
+        } else {
+          inlineError = res.error
+        }
+      }
+    } catch {
+      inlineError = 'İşlem tamamlanamadı.'
+    } finally {
+      inlineBusy = false
+    }
+  }
+</script>
+
+<section class="sidebar-collections" aria-label="Yerel sekme koleksiyonları">
+  <header class="section-head">
+    <button
+      type="button"
+      class="section-toggle"
+      onclick={onToggleSection}
+      aria-expanded={!collapsed}
+    >
+      <span class="sec-chev" class:open={!collapsed} aria-hidden="true">▸</span>
+      <span class="sec-label">KOLEKSİYONLAR</span>
+    </button>
+    <div class="sec-actions">
+      <button
+        type="button"
+        class="sec-btn"
+        data-sidebar-new-collection
+        title="Yeni koleksiyon oluştur"
+        aria-label="Yeni koleksiyon oluştur"
+        onclick={startCreateRoot}
+      >
+        +
+      </button>
+    </div>
+  </header>
+
+  {#if !collapsed}
+    {#if statusBanner}
+      <p class="status-banner" role="status">{statusBanner}</p>
+    {/if}
+
+    {#if creatingRoot}
+      <form class="create-card" onsubmit={submitCreateRoot}>
+        <div class="create-row">
+          <input
+            type="text"
+            bind:value={rootName}
+            placeholder="Koleksiyon adı…"
+            maxlength="80"
+            aria-label="Yeni koleksiyon adı"
+            onkeydown={(e) => {
+              if (e.key === 'Escape') {
+                creatingRoot = false
+                rootError = ''
+              }
+            }}
+          />
+          <button type="submit" class="mini-ok" disabled={rootBusy || !rootName.trim()}>✓</button>
+          <button
+            type="button"
+            class="mini-no"
+            onclick={() => {
+              creatingRoot = false
+              rootError = ''
+            }}
+          >
+            ×
+          </button>
+        </div>
+        <div class="color-row" role="radiogroup" aria-label="Koleksiyon rengi">
+          {#each COLORS as c (c.id)}
+            <button
+              type="button"
+              class="swatch"
+              class:picked={rootColor === c.id}
+              style:background={c.hex}
+              title={c.label}
+              aria-label={c.label}
+              onclick={() => (rootColor = c.id)}
+            ></button>
+          {/each}
+        </div>
+        {#if rootError}
+          <p class="create-err" role="alert">{rootError}</p>
+        {/if}
+      </form>
+    {/if}
+
+    {#if !loaded}
+      <p class="state-note">Yükleniyor…</p>
+    {:else if tree.length === 0 && !creatingRoot}
+      <div class="empty-block">
+        <p class="state-note">
+          {searchFilter.trim()
+            ? 'Eşleşen koleksiyon yok.'
+            : 'Sekmeleri gruplamak için koleksiyon oluştur.'}
+        </p>
+        {#if !searchFilter.trim()}
+          <button type="button" class="inline-cta" onclick={startCreateRoot}>
+            + Koleksiyon oluştur
+          </button>
+        {/if}
+      </div>
+    {:else}
+      <div class="tree-list">
+        {#each tree as node (node.collection.id)}
+          <SidebarCollectionsNode
+            {node}
+            expandedIds={effectiveExpandedIds}
+            {activeUrl}
+            {canSaveActiveTab}
+            {onToggleExpand}
+            {onOpenLink}
+            {onOpenAllLinks}
+            onRemoveLink={handleRemoveLink}
+            onSaveActiveTab={handleSaveActiveTab}
+            onDropTabData={handleDropTabData}
+            onStartAddLink={startAddLink}
+            onStartCreateSubfolder={startCreateSubfolder}
+            onStartRename={startRename}
+            onDeleteCollection={handleDeleteCollection}
+            {inlineForm}
+            {inlineName}
+            {inlineError}
+            {inlineBusy}
+            onInlineNameChange={(v) => (inlineName = v)}
+            onSubmitInline={submitInline}
+            onCancelInline={cancelInline}
+          />
+        {/each}
+      </div>
+    {/if}
+  {/if}
+</section>
+
+<style lang="scss">
+  .sidebar-collections {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 2px 0 4px;
+    app-region: no-drag;
+  }
+
+  .section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    padding: 2px 4px;
+  }
+
+  .section-toggle {
+    flex: 1;
+    min-width: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    border: none;
+    background: transparent;
+    padding: 2px 2px;
+    color: light-dark(#6c6356, #a89f91);
+    font: inherit;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover {
+      color: light-dark(#1b1712, #f4efe5);
+    }
+  }
+
+  .sec-chev {
+    font-size: 9px;
+    transition: transform 120ms ease;
+
+    &.open {
+      transform: rotate(90deg);
+    }
+  }
+
+  .sec-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .sec-btn {
+    width: 22px;
+    height: 22px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: light-dark(#6c6356, #a89f91);
+    font-size: 14px;
+    line-height: 1;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    &:hover {
+      background: light-dark(rgba(27, 23, 18, 0.08), rgba(255, 255, 255, 0.1));
+      color: light-dark(#1b1712, #f4efe5);
+    }
+  }
+
+  .tree-list {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+
+  .create-card {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 7px 8px;
+    border-radius: 9px;
+    border: 1px solid light-dark(rgba(27, 23, 18, 0.14), rgba(255, 255, 255, 0.14));
+    background: light-dark(rgba(255, 255, 255, 0.78), rgba(255, 255, 255, 0.06));
+  }
+
+  .create-row {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+
+    input {
+      flex: 1;
+      min-width: 0;
+      padding: 4px 7px;
+      border-radius: 6px;
+      border: 1px solid light-dark(rgba(27, 23, 18, 0.2), rgba(255, 255, 255, 0.2));
+      background: light-dark(#fff, #1d1a16);
+      color: light-dark(#1b1712, #f4efe5);
+      font: inherit;
+      font-size: 12px;
+      outline: none;
+
+      &:focus {
+        border-color: light-dark(#1b1712, #f4efe5);
+      }
+    }
+  }
+
+  .mini-ok,
+  .mini-no {
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    border: 1px solid light-dark(rgba(27, 23, 18, 0.16), rgba(255, 255, 255, 0.16));
+    background: light-dark(#fff, #26221c);
+    color: light-dark(#1b1712, #f4efe5);
+    font-size: 12px;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .mini-ok {
+    background: light-dark(#1b1712, #f4efe5);
+    color: light-dark(#faf7f0, #1b1712);
+    border-color: transparent;
+
+    &:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+  }
+
+  .color-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .swatch {
+    width: 14px;
+    height: 14px;
+    border-radius: 999px;
+    border: 2px solid transparent;
+    cursor: pointer;
+    padding: 0;
+
+    &.picked {
+      box-shadow: 0 0 0 1.5px light-dark(#1b1712, #f4efe5);
+    }
+  }
+
+  .create-err {
+    margin: 0;
+    font-size: 11px;
+    color: light-dark(#9f2323, #f3a1a1);
+  }
+
+  .status-banner {
+    margin: 0 4px 2px;
+    padding: 4px 7px;
+    border-radius: 7px;
+    background: light-dark(rgba(198, 138, 63, 0.16), rgba(242, 196, 141, 0.18));
+    color: light-dark(#5b3f16, #f4d6a8);
+    font-size: 11px;
+    font-weight: 560;
+    line-height: 1.3;
+  }
+
+  .empty-block {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
+    padding: 4px 8px;
+  }
+
+  .state-note {
+    margin: 0;
+    font-size: 11.5px;
+    line-height: 1.4;
+    color: light-dark(#7c7366, #9d9486);
+  }
+
+  .inline-cta {
+    padding: 4px 9px;
+    border-radius: 7px;
+    border: 1px solid light-dark(rgba(27, 23, 18, 0.18), rgba(255, 255, 255, 0.2));
+    background: light-dark(#fff, rgba(255, 255, 255, 0.08));
+    color: light-dark(#1b1712, #f4efe5);
+    font: inherit;
+    font-size: 11.5px;
+    font-weight: 560;
+    cursor: pointer;
+
+    &:hover {
+      background: light-dark(#f2ece0, rgba(255, 255, 255, 0.14));
+    }
+  }
+</style>

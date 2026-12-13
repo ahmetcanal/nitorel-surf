@@ -1,6 +1,14 @@
 <script lang="ts">
   // https://www.electronjs.org/docs/latest/api/web-contents
   import { useBrowser } from '@deta/services/browser'
+  import { useResourceManager } from '@deta/services/resources'
+  import { useTabs } from '@deta/services/tabs'
+  import type { SurfCollectionsSnapshot } from '@deta/services/ipc'
+  import {
+    extractHostnamePrefixForHistory,
+    rankAddressCompletions,
+    type AddressCompletionCandidate
+  } from './addressAutocomplete'
   import {
     useViewManager,
     ViewManagerEmitterNames,
@@ -38,6 +46,8 @@
 
   const log = useLogScope('LocationBar')
   const browser = useBrowser()
+  const resourceManager = useResourceManager()
+  const tabsService = useTabs()
   const viewManager = useViewManager()
 
   const viewTitle = $derived(view.title)
@@ -86,9 +96,84 @@
     return truncate($viewTitle, 69)
   })
 
-  // Input editing
+  // Input editing & inline web address autocomplete
   let inputEl = $state() as HTMLInputElement
   let inputValue: string = $derived(sanitizeLocationInput($viewLocation))
+  let typedPrefix = $state('')
+  let completionCandidates = $state<AddressCompletionCandidate[]>([])
+  let completionIndex = $state(0)
+  let collectionUrls = $state<string[]>([])
+  let autocompleteSeq = 0
+
+  function applyInlineCompletion(prefix: string, candidate: AddressCompletionCandidate | null) {
+    if (!inputEl || !isEditingUrl) return
+    if (!candidate) {
+      inputValue = prefix
+      return
+    }
+    inputValue = candidate.inlineText
+    inputEl.value = candidate.inlineText
+    inputEl.setSelectionRange(prefix.length, candidate.inlineText.length)
+  }
+
+  function resetAutocomplete() {
+    autocompleteSeq += 1
+    typedPrefix = ''
+    completionCandidates = []
+    completionIndex = 0
+  }
+
+  function getOpenTabUrls(): string[] {
+    return tabsService.tabs
+      .map((t) => t.view?.urlValue ?? '')
+      .filter((u) => /^https?:\/\//i.test(u))
+  }
+
+  function updateAutocomplete(rawTyped: string, allowInlineApply: boolean) {
+    const seq = ++autocompleteSeq
+    typedPrefix = rawTyped
+
+    if (!allowInlineApply || !rawTyped || /\s/.test(rawTyped)) {
+      completionCandidates = []
+      completionIndex = 0
+      return
+    }
+
+    const openTabUrls = getOpenTabUrls()
+    const syncCandidates = rankAddressCompletions(rawTyped, {
+      collectionUrls,
+      openTabUrls
+    })
+    completionCandidates = syncCandidates
+    completionIndex = 0
+    if (syncCandidates.length > 0) {
+      applyInlineCompletion(rawTyped, syncCandidates[0])
+    }
+
+    const hostPrefix = extractHostnamePrefixForHistory(rawTyped)
+    if (hostPrefix.length >= 1) {
+      void resourceManager
+        .searchHistoryEntriesByHostnamePrefix(hostPrefix)
+        .then((historyEntries) => {
+          if (seq !== autocompleteSeq || !isEditingUrl || typedPrefix !== rawTyped) return
+          if (!Array.isArray(historyEntries) || historyEntries.length === 0) return
+          const merged = rankAddressCompletions(rawTyped, {
+            collectionUrls,
+            openTabUrls: getOpenTabUrls(),
+            historyEntries
+          })
+          if (merged.length === 0) return
+          completionCandidates = merged
+          completionIndex = 0
+          if (inputEl && inputEl.selectionStart === rawTyped.length) {
+            applyInlineCompletion(rawTyped, merged[0])
+          }
+        })
+        .catch(() => {
+          // ignore history lookup errors
+        })
+    }
+  }
 
   const hostnameTextController = new RisoTextController({
     rasterDensity: {
@@ -135,7 +220,71 @@
 
   function handleLocationInput(e: InputEvent) {
     e.preventDefault()
-    inputValue = (e.target as HTMLInputElement).value
+    const target = e.target as HTMLInputElement
+    const nextValue = target.value
+    inputValue = nextValue
+
+    const inputType = e.inputType ?? ''
+    const isDeletion =
+      inputType.startsWith('delete') || inputType === 'historyUndo' || inputType === 'historyRedo'
+    const caretAtEnd =
+      target.selectionStart === nextValue.length && target.selectionEnd === nextValue.length
+
+    updateAutocomplete(nextValue, !isDeletion && caretAtEnd)
+  }
+
+  function handleLocationKeydown(e: KeyboardEvent) {
+    if (e.key === 'Enter') {
+      e.preventDefault()
+      e.stopPropagation()
+      handleSubmit()
+      resetAutocomplete()
+      isEditingUrl = false
+      return
+    }
+
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      e.stopPropagation()
+      resetAutocomplete()
+      isEditingUrl = false
+      return
+    }
+
+    if (
+      (e.key === 'Tab' || e.key === 'ArrowRight') &&
+      inputEl &&
+      inputEl.selectionStart !== null &&
+      inputEl.selectionEnd !== null &&
+      inputEl.selectionEnd > inputEl.selectionStart &&
+      inputEl.selectionEnd === inputEl.value.length
+    ) {
+      e.preventDefault()
+      e.stopPropagation()
+      const accepted = inputEl.value
+      inputValue = accepted
+      typedPrefix = accepted
+      inputEl.setSelectionRange(accepted.length, accepted.length)
+      completionCandidates = []
+      completionIndex = 0
+      return
+    }
+
+    if (
+      (e.key === 'ArrowDown' || e.key === 'ArrowUp') &&
+      completionCandidates.length > 1 &&
+      typedPrefix
+    ) {
+      e.preventDefault()
+      e.stopPropagation()
+      const delta = e.key === 'ArrowDown' ? 1 : -1
+      completionIndex =
+        (completionIndex + delta + completionCandidates.length) % completionCandidates.length
+      applyInlineCompletion(typedPrefix, completionCandidates[completionIndex])
+      return
+    }
+
+    e.stopPropagation()
   }
 
   function handleSubmit() {
@@ -303,6 +452,7 @@
   $effect(() => {
     // Autofocus and select when editing
     if (isEditingUrl) {
+      resetAutocomplete()
       tick().then(() => {
         inputEl?.select()
         inputEl?.focus()
@@ -311,6 +461,7 @@
 
     // Reset when exiting editing state
     else {
+      resetAutocomplete()
       inputValue = sanitizeLocationInput($viewLocation)
     }
   })
@@ -327,6 +478,22 @@
   //$effect(() => handleViewChanged(view))
 
   onMount(() => {
+    const api = window.api as unknown as {
+      surfCollectionsGet?: () => Promise<SurfCollectionsSnapshot>
+      onSurfCollectionsChanged?: (cb: (snap: SurfCollectionsSnapshot) => void) => () => void
+    }
+    const syncCollectionUrls = (snap: SurfCollectionsSnapshot | null | undefined) => {
+      if (!snap || !Array.isArray(snap.items)) return
+      collectionUrls = snap.items.map((item) => item.url).filter(Boolean)
+    }
+    if (api?.surfCollectionsGet) {
+      void api
+        .surfCollectionsGet()
+        .then(syncCollectionUrls)
+        .catch(() => {})
+    }
+    const unsubCollections = api?.onSurfCollectionsChanged?.(syncCollectionUrls)
+
     const unsubs = [
       viewManager.on(ViewManagerEmitterNames.CREATED, (view: WebContents) => {
         handleViewChanged(view.view)
@@ -342,6 +509,7 @@
       })
     ]
     return () => {
+      unsubCollections?.()
       viewStates.values().forEach((state) => {
         state.unsubs.forEach((f) => f())
         state.flowTimers.forEach((e) => {
@@ -370,21 +538,10 @@
       type="text"
       value={inputValue}
       placeholder={isNewTabLocation ? 'Adres gir veya web’de ara…' : ''}
+      autocomplete="off"
+      spellcheck="false"
       oninput={handleLocationInput}
-      onkeydown={(e) => {
-        if (e.key === 'Enter') {
-          e.preventDefault()
-          e.stopPropagation()
-          handleSubmit()
-          isEditingUrl = false
-        } else if (e.key === 'Escape') {
-          e.preventDefault()
-          e.stopPropagation()
-          isEditingUrl = false
-        } else {
-          e.stopPropagation()
-        }
-      }}
+      onkeydown={handleLocationKeydown}
       {@attach clickOutside(() => (isEditingUrl = false))}
     />
   {:else}

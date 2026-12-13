@@ -91,11 +91,8 @@ export function createTabsDragAndDrop(tabsService: TabsService) {
           shouldUnpin = true
         }
       } else {
-        // Unpinned tab moved into the pinned section → pin
-        if (targetIndex < pinnedCountExcludingDragged) {
-          shouldPin = true
-        } else if (pinnedCountExcludingDragged === 0 && targetIndex === 0) {
-          // Special case: no pinned tabs exist, dropping at index 0 should pin
+        // Unpinned tab moved into an existing pinned section → pin
+        if (pinnedCountExcludingDragged > 0 && targetIndex < pinnedCountExcludingDragged) {
           shouldPin = true
         }
       }
