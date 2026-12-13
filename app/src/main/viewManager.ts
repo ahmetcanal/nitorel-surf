@@ -18,6 +18,7 @@ import { MessageChannelMain } from 'electron/main'
 import { getUserConfig } from './config'
 import { ListenerScope } from './listenerScope'
 import { planNavigationRestore } from '@deta/services/dist/views/navigationRestore.js'
+import { isCrossSiteNavigation } from '@deta/services/dist/views/siteLock.js'
 
 /*
  * Diagnostics (Linux perf hunt):
@@ -222,6 +223,10 @@ export class WCView {
 
   changePermanentlyActive(value: boolean) {
     this.opts.permanentlyActive = value
+  }
+
+  setLockedToSite(value: boolean) {
+    this.opts.lockedToSite = value
   }
 
   reload(ignoreCache = false) {
@@ -1021,6 +1026,21 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
     view.attachEventListener(
       'will-navigate',
       (event, url, isInPlace, isMainFrame, frameProcessId, frameRoutingId) => {
+        if (
+          isMainFrame !== false &&
+          !isInPlace &&
+          view.opts.lockedToSite &&
+          isCrossSiteNavigation(view.wcv.webContents.getURL(), url)
+        ) {
+          // Pinned tabs never leave their site: open the target in a new tab instead.
+          event.preventDefault()
+          IPC_EVENTS_MAIN.newWindowRequest.sendToWebContents(this.window.webContents, {
+            url,
+            disposition: 'foreground-tab',
+            webContentsId: view.wcv.webContents.id
+          })
+          return
+        }
         if (isMainFrame !== false && guardBoundaryNavigation(event, url)) return
         IPC_EVENTS_MAIN.webContentsViewEvent.sendToWebContents(this.window.webContents, {
           type: WebContentsViewEventType.WILL_NAVIGATE,
@@ -1292,6 +1312,9 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
             return view.wcv.webContents.getURL()
           } else if (type === WebContentsViewActionType.CHANGE_PERMANENTLY_ACTIVE) {
             return view.changePermanentlyActive(payload)
+          } else if (type === WebContentsViewActionType.SET_LOCKED_TO_SITE) {
+            view.setLockedToSite(payload === true)
+            return true
           } else if (type === WebContentsViewActionType.FOCUS) {
             if (view.isOverlay && this.activeOverlayViewId !== view.id) {
               this.bringViewToFront(view.id)

@@ -1,4 +1,5 @@
 import { derived, get, writable, type Readable, type Writable } from 'svelte/store'
+import { isCrossSiteNavigation } from './siteLock'
 
 import {
   type HistoryEntry,
@@ -1453,6 +1454,8 @@ export class WebContentsView extends EventEmitterBase<WebContentsViewEmitterEven
   title: Writable<string>
   faviconURL: Writable<string>
   permanentlyActive: Writable<boolean>
+  /** Set for pinned tabs: cross-site page navigations open in a new tab. */
+  lockedToSite = false
   uiLocation: Writable<ViewLocation | null>
 
   historyStackIds: Writable<string[]>
@@ -1588,6 +1591,19 @@ export class WebContentsView extends EventEmitterBase<WebContentsViewEmitterEven
   get typeDataValue() {
     return get(this.typeData)
   }
+  /** True when this view is a pinned tab and `url` is on a different site. */
+  leavesLockedSite(url: string) {
+    return this.lockedToSite && isCrossSiteNavigation(this.urlValue, url)
+  }
+
+  setLockedToSite(value: boolean) {
+    if (this.lockedToSite === value) return
+    this.lockedToSite = value
+    void this.webContents
+      ?.action(WebContentsViewActionType.SET_LOCKED_TO_SITE, value)
+      .catch((error) => this.log.warn('Failed to update site lock:', error))
+  }
+
   get permanentlyActiveValue() {
     return get(this.permanentlyActive)
   }
@@ -1702,6 +1718,7 @@ export class WebContentsView extends EventEmitterBase<WebContentsViewEmitterEven
       navigationHistory: this.navigationHistoryValue ?? [],
       activate: true,
       permanentlyActive: this.permanentlyActiveValue ?? false,
+      lockedToSite: this.lockedToSite,
       ...opts
     } as WebContentsViewCreateOptions
 
@@ -1759,6 +1776,7 @@ export class WebContentsView extends EventEmitterBase<WebContentsViewEmitterEven
       navigationHistory: this.navigationHistoryValue ?? [],
       activate: true,
       permanentlyActive: this.permanentlyActiveValue ?? false,
+      lockedToSite: this.lockedToSite,
       ...opts
     } as WebContentsViewCreateOptions
 
@@ -1817,11 +1835,15 @@ export class WebContentsView extends EventEmitterBase<WebContentsViewEmitterEven
       partition: this.initialData.partition,
       url: this.urlValue,
       navigationHistoryIndex: this.navigationHistoryIndexValue ?? -1,
-      navigationHistory: this.navigationHistoryValue ?? []
+      navigationHistory: this.navigationHistoryValue ?? [],
+      lockedToSite: this.lockedToSite
     } as WebContentsViewCreateOptions
 
     const webContents = new WebContents(this, webContentsId, options, domElement)
     this.webContents = webContents
+    if (this.lockedToSite) {
+      void webContents.action(WebContentsViewActionType.SET_LOCKED_TO_SITE, true).catch(() => {})
+    }
 
     if (domElement && !options.bounds) {
       const rect = domElement.getBoundingClientRect()

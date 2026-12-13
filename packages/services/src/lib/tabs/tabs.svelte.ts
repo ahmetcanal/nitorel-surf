@@ -61,6 +61,7 @@ export class TabItem extends EventEmitterBase<TabItemEmitterEvents> {
     this.updatedAt = new Date(data.updatedAt)
     this.view = view
     this.pinned = data.pinned ?? false
+    this.view.setLockedToSite(this.pinned)
 
     this.title = derived(this.view.title, (title) => title)
 
@@ -96,6 +97,7 @@ export class TabItem extends EventEmitterBase<TabItemEmitterEvents> {
     this.createdAt = data.createdAt ? new Date(data.createdAt) : this.createdAt
     this.updatedAt = data.updatedAt ? new Date(data.updatedAt) : this.updatedAt
     this.pinned = data.pinned ?? this.pinned
+    this.view.setLockedToSite(this.pinned)
 
     this.log.debug(`Updating tab ${this.id} with data:`, data)
 
@@ -710,6 +712,7 @@ export class TabsService extends EventEmitterBase<TabsServiceEmitterEvents> {
 
       // Update the tab's pinned state
       tab.pinned = true
+      tab.view.setLockedToSite(true)
       await this.update(tabId, { pinned: true })
 
       this.log.debug(`Successfully pinned tab ${tabId}`)
@@ -739,6 +742,7 @@ export class TabsService extends EventEmitterBase<TabsServiceEmitterEvents> {
 
       // Update the tab's pinned state
       tab.pinned = false
+      tab.view.setLockedToSite(false)
       await this.update(tabId, { pinned: false })
 
       this.log.debug(`Successfully unpinned tab ${tabId}`)
@@ -779,6 +783,11 @@ export class TabsService extends EventEmitterBase<TabsServiceEmitterEvents> {
       if (!activeTab.view.webContents) {
         this.log.warn('Active tab has no webContents to load URL')
         return
+      }
+
+      // Pinned tabs never leave their site: open other sites in a new tab.
+      if (activeTab.view.leavesLockedSite(url)) {
+        return this.create(url, { ...opts, active: true, activate: true })
       }
 
       await activeTab.view.webContents.loadURL(url, true)
