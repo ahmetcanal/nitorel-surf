@@ -5,7 +5,7 @@
   "compatibility_date": "2026-12-01",
   "rules": [
     { "type": "Text", "globs": ["**/*.html", "**/*.svg", "**/*.css"], "fallthrough": false },
-    { "type": "Data", "globs": ["**/*.webp", "**/*.woff2"], "fallthrough": false }
+    { "type": "Data", "globs": ["**/*.webp", "**/*.woff2", "**/*.ico"], "fallthrough": false }
   ],
   "routes": [{ "pattern": "surf.nitorel.com", "custom_domain": true }],
   "workers_dev": false

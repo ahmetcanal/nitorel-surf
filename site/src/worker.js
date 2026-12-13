@@ -2,6 +2,7 @@
 // (Workers static assets need an upload JWT that our deploy proxy cannot pass.)
 import html from "../public/index.html";
 import svg from "../public/img/nitorel-surf.svg";
+import favicon from "../public/favicon.ico";
 import split from "../public/img/split-note.webp";
 import frauncesLatin from "../public/fonts/fraunces-latin-opsz-normal.woff2";
 import frauncesExt from "../public/fonts/fraunces-latin-ext-opsz-normal.woff2";
@@ -17,6 +18,7 @@ const WEEK = "public, max-age=604800";
 
 const files = {
   "/": [html, "text/html; charset=utf-8", "public, max-age=300"],
+  "/favicon.ico": [favicon, "image/x-icon", "public, max-age=3600"],
   "/img/nitorel-surf.svg": [svg, "image/svg+xml", WEEK],
   "/img/split-note.webp": [split, "image/webp", WEEK],
   "/fonts/fraunces-latin-opsz-normal.woff2": [frauncesLatin, "font/woff2", LONG],
