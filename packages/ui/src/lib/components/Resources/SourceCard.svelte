@@ -5,6 +5,7 @@
   import { DynamicIcon, Icon } from '@deta/icons'
   import { onMount } from 'svelte'
   import { getFileType, getFileKind, truncate } from '@deta/utils'
+  import { siteFavicon } from '@deta/utils/browser'
 
   // TODO: Decouple this rendering from the Resource?
   let {
@@ -41,7 +42,7 @@
   let data = $state(null)
   let faviconUrl = $derived(
     data.source.imageUrl || data.url
-      ? `https://www.google.com/s2/favicons?domain=${encodeURIComponent(data.url)}&sz=48`
+      ? siteFavicon(data.url) || null
       : null
   )
   let imageError = $state(false)
@@ -153,6 +154,11 @@
               ondragstart={(e) => e.preventDefault()}
               onerror={handleFaviconError}
             />
+          {:else}
+            <!-- No usable favicon (none set, or the site has no /favicon.ico). -->
+            <div class="cover fallback">
+              <DynamicIcon name={`file;;${getFileKind(resource.type)}`} width="1em" height="1em" />
+            </div>
           {/if}
 
           <!--

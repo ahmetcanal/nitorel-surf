@@ -21,6 +21,27 @@ const faviconCache = new Map<
 const CACHE_EXPIRATION = 24 * 60 * 60 * 1000
 
 /**
+ * Favicon URL served by the site itself (`<origin>/favicon.ico`).
+ *
+ * Used instead of a third-party favicon service so that the domains in the user's
+ * library, citations and tabs are never sent to anyone other than the site they
+ * belong to. Accepts a full URL or a bare hostname; returns '' for anything that
+ * is not http(s).
+ */
+export const siteFavicon = (urlOrHost: string | null | undefined): string => {
+  if (!urlOrHost) return ''
+  const input = urlOrHost.trim()
+  try {
+    const url = new URL(/^[a-z][a-z0-9+.-]*:/i.test(input) ? input : `https://${input}`)
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') return ''
+    if (!url.hostname) return ''
+    return `${url.origin}/favicon.ico`
+  } catch {
+    return ''
+  }
+}
+
+/**
  * Extract size from URLs with dimensions pattern (e.g., icon-192x192.png)
  *
  * Looks for patterns like:
@@ -217,7 +238,7 @@ export const getFallbackFavicon = (
     }
   }
 
-  return `https://www.google.com/s2/favicons?domain=${domain}&sz=${size}`
+  return siteFavicon(domain)
 }
 
 export const cleanFaviconCache = (): void => {

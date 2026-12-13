@@ -20,7 +20,7 @@ export class ContextItemWikipedia extends ContextItemBase {
   constructor(service: ContextService) {
     super(service, 'wikipedia', 'search', {
       type: ContextItemIconTypes.IMAGE,
-      data: `https://www.google.com/s2/favicons?domain=https://wikipedia.org&sz=48`
+      data: 'https://wikipedia.org/favicon.ico'
     })
 
     this.label = writable('Wikipedia’ya Sor')

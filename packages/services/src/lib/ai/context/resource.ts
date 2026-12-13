@@ -2,7 +2,7 @@ import { EventContext, GeneratePromptsEventTrigger, ResourceTagsBuiltInKeys } fr
 import { truncateURL, getFileType, getURLBase, getFileKind } from '@deta/utils'
 import { derived, get, type Writable, writable } from 'svelte/store'
 
-import { blobToDataUrl } from '@deta/utils/browser'
+import { blobToDataUrl, siteFavicon } from '@deta/utils/browser'
 import { ResourceJSON, type Resource } from '../../resources'
 
 import type { ContextService } from '../contextManager'
@@ -96,7 +96,7 @@ export class ContextItemResource extends ContextItemBase {
     if (url) {
       this.dynamicIcon.set({
         type: ContextItemIconTypes.IMAGE,
-        data: `https://www.google.com/s2/favicons?domain=${url}&sz=48`
+        data: siteFavicon(url)
       })
     } else {
       this.dynamicIcon.set({

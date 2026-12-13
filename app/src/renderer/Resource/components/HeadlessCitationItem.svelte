@@ -1,5 +1,7 @@
 <script lang="ts">
   import { getHostname, truncate } from '@deta/utils'
+  import { siteFavicon } from '@deta/utils/browser'
+  import { Icon } from '@deta/icons'
 
   export let url: string
   export let title: string
@@ -7,17 +9,24 @@
 
   const hostname = getHostname(url)
   const displayTitle = truncate(title, maxTitleLength)
+  const faviconUrl = siteFavicon(url)
+
+  // Sites without /favicon.ico show a globe instead of a broken image.
+  let faviconFailed = false
 </script>
 
 <!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
 <citation class="headless-citation">
   <div class="citation-content">
-    {#if hostname}
+    {#if hostname && faviconUrl && !faviconFailed}
       <img
-        src="https://www.google.com/s2/favicons?domain={url}&sz=40"
+        src={faviconUrl}
         alt="kaynak simgesi"
         class="citation-icon"
+        on:error={() => (faviconFailed = true)}
       />
+    {:else if hostname}
+      <span class="citation-icon"><Icon name="world" size="100%" /></span>
     {/if}
     <div class="citation-text">
       {displayTitle}
@@ -59,6 +68,7 @@
   }
 
   .citation-icon {
+    display: inline-flex;
     width: 1em;
     height: 1em;
     flex-shrink: 0;

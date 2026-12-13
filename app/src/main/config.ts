@@ -78,6 +78,7 @@ export const getUserConfig = (path?: string) => {
   if (!storedConfig.settings) {
     storedConfig.settings = {
       search_engine: 'google',
+      search_suggestions: false,
       embedding_model: 'multilingual_small',
       tabs_orientation: 'vertical',
       app_style: 'light',
@@ -152,6 +153,13 @@ export const getUserConfig = (path?: string) => {
 
   if (storedConfig.settings.adblockerEnabled === undefined) {
     storedConfig.settings.adblockerEnabled = true
+    changedConfig = true
+  }
+
+  // Search suggestions used to be always on (and fell back to Google for engines
+  // without their own); they are opt-in now, for existing users too.
+  if (typeof storedConfig.settings.search_suggestions !== 'boolean') {
+    storedConfig.settings.search_suggestions = false
     changedConfig = true
   }
 
