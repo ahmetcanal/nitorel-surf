@@ -83,7 +83,7 @@
     "tailwindcss": "^3.4.4",
     "tslib": "^2.6.2",
     "typescript": "^5.5.0",
-    "unzipper": "^0.10.14",
+    "unzipper": "^0.12.5",
     "uuid": "^9.0.1",
     "vite": "^7.1.11",
     "vite-plugin-css-injected-by-js": "^3.5.1",
