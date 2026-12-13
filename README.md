@@ -2,88 +2,76 @@
 
 ![Nitorel Surf](./docs/assets/repo-header.png)
 
-[**Website**](https://surf.nitorel.com/) · [**Nitorel**](https://nitorel.com) · [**Installation**](./docs/INSTALL.md) · [**Omarchy Setup (TR)**](./docs/OMARCHY.md) · [**Nitorel Integration (TR)**](./docs/NITOREL.md)
+# Nitorel Surf
+
+**Change the way you browse.**
+
+An open-source, local-first browser for personal knowledge management (PKM).
+
+[Website](https://surf.nitorel.com/) · [Nitorel](https://nitorel.com/) · [Install](./docs/INSTALL.md) · [Report a bug](https://github.com/chaoticbrainst-stack/nitorel-surf/issues)
 
 </div>
 
-# Nitorel Surf — The open-source PKM browser
+## Close your tabs. Start thinking.
 
-**Turn browsing into knowledge.**
+The web is full of valuable information. Nitorel Surf helps you collect what matters, organize your research and return to it later, rather than leaving everything scattered across tabs.
 
-Nitorel Surf is an open-source, local-first browser designed around personal knowledge management (PKM). Built on [Deta Surf](https://github.com/deta/surf), it brings browsing, collecting, organizing and revisiting information into a single workspace connected to the [Nitorel](https://nitorel.com) ecosystem.
+Designed for Linux, with Arch Linux / Omarchy / Hyprland as the supported desktop environment. Built with Electron and Chromium.
 
-Our current supported desktop is Linux (Arch Linux / Omarchy / Hyprland).
-
-## Why Nitorel Surf?
-
-Useful information should not disappear into forgotten tabs and bookmarks. Nitorel Surf is designed to help you capture ideas and sources while browsing, organize research, and turn what you find into knowledge you can use again.
-
-## Features
+## Browse, capture, organize
 
 | Feature | What it does |
 | --- | --- |
-| Tabs, split view and sidebar | Work with multiple resources side by side and navigate your workspace. |
-| Local library and notebooks | Organize saved resources into notebooks on your computer. |
-| Nitorel Dump | Send selected text with its source title and URL to your Dump inbox. |
-| Nitorel Marks | Save links to your Marks inbox or clip web articles into Markdown. |
-| Markdown web clipper | Extract the main content of a page and save it locally as an Obsidian-compatible Markdown file, including source metadata. |
-| Nitorel account integration | Connect your Nitorel account and access the Nitorel ecosystem. |
-| Day shortcuts | Open Nitorel Day from the new-tab experience. |
-| Vault synchronization (Nitorel Pro) | Synchronize Surf notes as Markdown with your Nitorel vault. |
+| Research Desk | Use a new tab to search, capture ideas, organize links and return to your research. |
+| Tabs and collections | Organize links into local, colored collections; manage your tabs and use split view. |
+| Local library | Keep saved pages, files and notes in notebooks on your computer. |
+| Nitorel Dump | Capture selected text with its source title and URL. |
+| Nitorel Marks | Save links and source-linked quotations, with an optional comment. Collection access depends on your signed-in account and service availability. |
+| Markdown web clipper | Extract article content into a local Markdown file with source metadata, compatible with Obsidian. |
+| Side panel | Access Dump, Marks, Day and the weekly agenda without losing your browsing context. |
+| Nitorel vault (Pro) | Synchronize Surf notes as Markdown; export supported saved pages and YouTube sources, with transcripts when available. |
 
-See [Nitorel integration](./docs/NITOREL.md) for account requirements, capture limits, synchronization behavior and configuration. Local Markdown clipping does not require a Nitorel account. Online capture and vault synchronization have separate account and connectivity requirements.
+These features describe the main-branch implementation. Installed packages may lag behind the source. See [Nitorel integration](./docs/NITOREL.md) for requirements and limits.
 
-## Local-first and open source
+## Your computer. Your information.
 
-The local library uses open data formats. Markdown export keeps clipped content portable. Optional Nitorel account features communicate with Nitorel services; local-first does not mean every network operation is offline.
+- The library and local collections live on your device.
+- Local Markdown clipping does not require a Nitorel account.
+- Nitorel capture and online collection access require an account and connectivity; vault synchronization requires Nitorel Pro.
+- Local-first does not mean all browsing or integrations are offline. See [privacy](./docs/PRIVACY.md) and [browser security](./docs/WEB_SECURITY.md) for the current behavior and limitations.
 
-## Installation
+## Install on Arch Linux / Omarchy
 
-On Arch Linux and Omarchy, the recommended installation is the signed Pacman package. Follow the [Omarchy installation guide](./docs/OMARCHY.md) for the official repository, signing key and installation instructions.
+The recommended installation uses the official signed Pacman package:
 
-For building from source, see [INSTALL.md](./docs/INSTALL.md) and [CONTRIBUTING.md](CONTRIBUTING.md). Other platforms are not currently advertised as supported desktop releases.
+```bash
+curl -fsSL https://nitorel.com/linux/install.sh | sh -s nitorel-surf
+```
 
-## Get involved
+Update with:
 
-Nitorel Surf is actively developed. Try it, report reproducible bugs through [GitHub Issues](https://github.com/chaoticbrainst-stack/nitorel-surf/issues), and share your PKM workflow and feature suggestions.
+```bash
+sudo pacman -Syu
+```
 
-- [Library and notebooks](./docs/LIBRARY.md)
-- [Nitorel integration](./docs/NITOREL.md)
+See the [Omarchy guide](./docs/OMARCHY.md) for the package repository, release signing key, manual installation and troubleshooting. Other operating systems are not currently advertised as supported desktop releases.
+
+## Documentation
+
+- [Installation](./docs/INSTALL.md)
+- [Local library and collections](./docs/LIBRARY.md)
+- [Nitorel integration (TR)](./docs/NITOREL.md)
 - [Keyboard shortcuts](./docs/SHORTCUTS.md)
+- [Privacy](./docs/PRIVACY.md)
+- [Browser security model](./docs/WEB_SECURITY.md)
+- [Contributing](./CONTRIBUTING.md)
 
-## Security
+Nitorel Surf is in active development. Feedback and reproducible bug reports are welcome. For security vulnerabilities, please follow [SECURITY.md](./SECURITY.md) rather than opening a public issue. Contributions are governed by our [Code of Conduct](./CODE_OF_CONDUCT.md).
 
-- To understand Nitorel Surf's browser security model and current limitations, see [docs/WEB_SECURITY.md](./docs/WEB_SECURITY.md).
-- To report a security vulnerability privately, please see [SECURITY.md](./SECURITY.md) or https://github.com/chaoticbrainst-stack/nitorel-surf/security/policy.
+## License and upstream attribution
 
-## Contributing
+The source code is licensed under Apache License 2.0, except where otherwise indicated. The patch for @ghostery/adblocker-electron is licensed under MPL-2.0; individual files and third-party components may have their own licenses. The Nitorel name and logos are not covered by the Apache 2.0 license.
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for details on contributing to the project and an overview of the codebase.
+Nitorel Surf is a derivative of [Deta Surf](https://github.com/deta/surf). We acknowledge its original authors and the open-source projects that make this browser possible, including Electron, Tiptap, Svelte, Rust and Defuddle.
 
-## Code of Conduct
-
-See [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) for details on our code of conduct.
-
-## License
-
-The source code for this project is licensed under the Apache 2.0 license, with the following exceptions:
-
-1. Our patch for the @ghostery/adblocker-electron package is licensed under the Mozilla Public License 2.0 (MPL-2.0), consistent with the upstream project's licensing.
-2. Select files may contain their own specific license headers that override the default license.
-
-Unless otherwise specified in the file or directory, all code defaults to the Apache 2.0 license.
-
-See [LICENSE](LICENSE) and [NOTICE](NOTICE) for full license and attribution details.
-
-**Note:** The Nitorel name and logos are **not** covered by the Apache 2.0 license.
-
-## Acknowledgements
-
-Nitorel Surf is forked from [Deta Surf](https://github.com/deta/surf) (Apache 2.0) and builds on the following open source projects (not a comprehensive list):
-
-- [Deta Surf](https://github.com/deta/surf)
-- [Electron](https://www.electronjs.org/)
-- [Tiptap](https://tiptap.dev/)
-- [Svelte](https://svelte.dev/)
-- [Rust](https://www.rust-lang.org/)
-- [Defuddle](https://github.com/kepano/defuddle)
+See [LICENSE](./LICENSE) and [NOTICE](./NOTICE) for full license and attribution details.
