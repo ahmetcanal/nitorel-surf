@@ -60,27 +60,37 @@ function stripLeadingScheme(value: string): { schemePrefix: string; rest: string
   return { schemePrefix: '', rest: value }
 }
 
+function hasNonHttpScheme(value: string): boolean {
+  const lower = value.toLowerCase()
+  if (lower.startsWith('http://') || lower.startsWith('https://')) return false
+  const colonIdx = value.indexOf(':')
+  if (colonIdx <= 0) return false
+  const slashIdx = value.indexOf('/')
+  if (slashIdx !== -1 && slashIdx < colonIdx) return false
+  const afterColon = value.slice(colonIdx + 1)
+  if (/^\d+(?:\/|$)/.test(afterColon)) return false
+  return true
+}
+
 function normalizeCandidateUrl(raw: string): string | null {
   const trimmed = raw.trim()
   if (!trimmed || /\s/.test(trimmed)) return null
+  if (hasNonHttpScheme(trimmed)) return null
   const lower = trimmed.toLowerCase()
-  if (
-    lower.startsWith('surf://') ||
-    lower.startsWith('surf-internal:') ||
-    lower.startsWith('about:')
-  ) {
-    return null
-  }
   if (lower.startsWith('http://') || lower.startsWith('https://')) {
     try {
-      return new URL(trimmed).toString()
+      const parsed = new URL(trimmed)
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null
+      return parsed.toString()
     } catch {
       return null
     }
   }
   try {
     const parsed = new URL(`https://${trimmed}`)
-    if (!parsed.hostname || !parsed.hostname.includes('.')) return null
+    if (parsed.protocol !== 'https:' || !parsed.hostname || !parsed.hostname.includes('.')) {
+      return null
+    }
     return parsed.toString()
   } catch {
     return null
@@ -104,13 +114,7 @@ export function rankAddressCompletions(
   const trimmed = typed.trimStart()
   if (!trimmed || trimmed.length < 1 || /\s/.test(trimmed)) return []
 
-  const lowerTyped = trimmed.toLowerCase()
-  if (
-    lowerTyped.startsWith('surf:') ||
-    lowerTyped.startsWith('about:') ||
-    lowerTyped.startsWith('file:') ||
-    lowerTyped.startsWith('javascript:')
-  ) {
+  if (hasNonHttpScheme(trimmed)) {
     return []
   }
 
