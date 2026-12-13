@@ -67,7 +67,7 @@
     "svelte": "^5.38.1",
     "typescript": "^5.5.0",
     "unified": "^11.0.5",
-    "uuid": "^9.0.1",
+    "uuid": "^14.0.0",
     "vfile-matter": "^5.0.1"
   },
   "dependencies": {
