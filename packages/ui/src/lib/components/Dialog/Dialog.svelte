@@ -82,6 +82,7 @@
 <script lang="ts">
   import { createEventDispatcher, onDestroy, onMount } from 'svelte'
   import { DynamicIcon } from '@deta/icons'
+  import { sanitizeBasicHtml } from '../../utils/sanitizeHtml'
 
   export let icon: string | undefined
   export let title: string | undefined
@@ -142,9 +143,9 @@ again, as always and this doesnt actually happen. -->
   </div>
   <div class="details">
     {#if title}
-      <h2>{@html title}</h2>
+      <h2>{@html sanitizeBasicHtml(title)}</h2>
     {/if}
-    <p>{@html message}</p>
+    <p>{@html sanitizeBasicHtml(message)}</p>
   </div>
   <form
     method="dialog"

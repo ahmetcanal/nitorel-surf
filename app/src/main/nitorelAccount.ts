@@ -197,9 +197,15 @@ function authorizeInWindow(url: string, state: string, parent?: BrowserWindow): 
     }
 
     const catchRedirect = (event: Electron.Event, target: string) => {
-      if (!target.startsWith(REDIRECT_URI)) return
+      let parsed: URL
+      try {
+        parsed = new URL(target)
+      } catch {
+        return
+      }
+      if (`${parsed.origin}${parsed.pathname}` !== REDIRECT_URI) return
       event.preventDefault()
-      const params = new URL(target).searchParams
+      const params = parsed.searchParams
       if (params.get('state') !== state) return finish(new Error('state mismatch'))
       const code = params.get('code')
       if (!code) return finish(new Error(params.get('error') || 'denied'))
@@ -210,10 +216,36 @@ function authorizeInWindow(url: string, state: string, parent?: BrowserWindow): 
     win.webContents.on('will-frame-navigate', (e) => catchRedirect(e as any, e.url))
     // Google's account chooser may open a popup; anything else goes to a real Surf tab.
     win.webContents.setWindowOpenHandler(({ url: target }) => {
-      if (/^https:\/\/(accounts\.google\.com|auth\.nitorel\.com|nitorel\.com)\//.test(target)) {
-        return { action: 'allow' }
+      let parsed: URL
+      try {
+        parsed = new URL(target)
+      } catch {
+        return { action: 'deny' }
       }
-      if (/^https?:\/\//.test(target)) shell.openExternal(target)
+      if (
+        parsed.protocol === 'https:' &&
+        !parsed.username &&
+        !parsed.password &&
+        (parsed.origin === 'https://accounts.google.com' ||
+          parsed.origin === 'https://auth.nitorel.com' ||
+          parsed.origin === 'https://nitorel.com')
+      ) {
+        return {
+          action: 'allow',
+          outlivesOpener: false,
+          overrideBrowserWindowOptions: {
+            webPreferences: {
+              sandbox: true,
+              contextIsolation: true,
+              nodeIntegration: false,
+              webSecurity: true
+            }
+          }
+        }
+      }
+      if (parsed.protocol === 'https:' && !parsed.username && !parsed.password) {
+        void shell.openExternal(parsed.href).catch(() => {})
+      }
       return { action: 'deny' }
     })
     win.on('closed', () => finish(new Error('cancelled')))

@@ -1,6 +1,7 @@
 import { app, net } from 'electron'
 import { isPathSafe, getContentType } from './utils'
 import { resolveContainedFile } from './pathPolicy'
+import { isSafeResourceId } from './dragPolicy'
 import path, { join } from 'path'
 import { stat, mkdir, rename } from 'fs/promises'
 import { Worker } from 'worker_threads'
@@ -43,7 +44,7 @@ const imageProcessorOnMessage = (result: {
   let response: Response
   if (!result.success) {
     log.error('Image processing error:', result.error)
-    response = new Response(`Image Processing Error: ${result.error}`, { status: 500 })
+    response = new Response('Image Processing Error', { status: 500 })
   } else {
     response = new Response(result.buffer as any)
   }
@@ -97,13 +98,20 @@ const deinitializeImageProcessor = () => {
   imageProcessorDeinitTimeout = null
 }
 
+const clampInt = (raw: string | null, min: number, max: number): number | null => {
+  if (raw === null) return null
+  const parsed = Number.parseInt(raw, 10)
+  if (!Number.isFinite(parsed)) return null
+  return Math.min(Math.max(parsed, min), max)
+}
+
 const extractImageOptions = (url: URL): ImageProcessingOptions => {
   return {
     quality: url.searchParams.has('quality')
-      ? Number.parseInt(url.searchParams.get('quality') ?? '100')
+      ? clampInt(url.searchParams.get('quality'), 1, 100)
       : null,
     maxDimension: url.searchParams.has('maxDimension')
-      ? Number.parseInt(url.searchParams.get('maxDimension')!)
+      ? clampInt(url.searchParams.get('maxDimension'), 1, 4096)
       : null
   }
 }
@@ -206,12 +214,19 @@ const surfProtocolHandleImages = async ({
       })
     }
 
+    if (!isSafeResourceId(resourceId)) {
+      return new Response('Forbidden', { status: 403 })
+    }
+
     const cachedPath = generateCachedPath(resourceId, cacheDir, options)
+    if (!isPathSafe(cacheDir, cachedPath)) {
+      return new Response('Forbidden', { status: 403 })
+    }
 
     // return cached file if exists
     const stats = await stat(cachedPath).catch(() => null)
     if (stats) {
-      const response = await net.fetch(`file://${cachedPath}`)
+      const response = await net.fetch(pathToFileURL(cachedPath).href)
       return new Response(response.body, {
         status: response.status,
         headers: { ...Object.fromEntries(response.headers), ...cacheHeaders }
@@ -235,7 +250,7 @@ const surfProtocolHandleImages = async ({
     })
   } catch (err) {
     log.error('Image processing error:', err)
-    return new Response(`'Internal Server Error: ${err}`, { status: 500 })
+    return new Response('Internal Server Error', { status: 500 })
   }
 }
 
@@ -491,6 +506,9 @@ export const surfProtocolHandler = async (req: GlobalRequest) => {
     if (id) {
       const searchParams = new URL(req.url).searchParams
       if (searchParams.has('raw') && searchParams.get('raw') !== 'false') {
+        if (!isSafeResourceId(id)) {
+          return new Response('Invalid resource ID', { status: 400 })
+        }
         return handleSurfResourceDataRequest(req, id)
       }
     }
@@ -505,7 +523,7 @@ export const surfProtocolHandler = async (req: GlobalRequest) => {
 export const surfletProtocolHandler = async (req: GlobalRequest) => {
   try {
     const cspPolicy =
-      "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com; img-src 'self' data: https://picsum.photos https://via.placeholder.com https://images.unsplash.com; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self';"
+      "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com; img-src 'self' data: https://picsum.photos https://via.placeholder.com https://images.unsplash.com; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self';"
 
     const url = new URL(req.url)
     if (!url.hostname.endsWith('.app.local')) {
@@ -514,6 +532,9 @@ export const surfletProtocolHandler = async (req: GlobalRequest) => {
     const isV2Protocol = url.hostname.endsWith('.v2.app.local')
     const suffix = isV2Protocol ? '.v2.app.local' : '.app.local'
     const id = url.hostname.replace(suffix, '')
+    if (!isSafeResourceId(id)) {
+      return new Response('Invalid Surflet ID', { status: 400 })
+    }
 
     const sffs = useSFFSMain()
     const resource = await sffs?.readResource(id).catch(() => null)

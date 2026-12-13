@@ -1,0 +1,10 @@
+# Default repository owner
+* @chaoticbrainst-stack
+
+# Security-critical surfaces
+/.github/ @chaoticbrainst-stack
+/app/build/ @chaoticbrainst-stack
+/app/src/main/ @chaoticbrainst-stack
+/app/src/preload/ @chaoticbrainst-stack
+/packaging/ @chaoticbrainst-stack
+/SECURITY.md @chaoticbrainst-stack

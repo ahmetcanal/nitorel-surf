@@ -1,6 +1,7 @@
 import { app, BrowserWindow, protocol } from 'electron'
 import { runBareModeIfRequested } from './bareMode'
 import { UNSAFE_SECURITY_SWITCHES } from './httpsPolicy'
+import { extractLaunchUrl, isSafeExternalOpenUrl } from './viewNavigationPolicy'
 import { electronApp, is, optimizer } from '@electron-toolkit/utils'
 import { readdir, unlink, stat } from 'fs/promises'
 import { join, dirname } from 'path'
@@ -120,6 +121,11 @@ const registerProtocols = () => {
 
 const handleOpenUrl = (url: string) => {
   try {
+    if (!isSafeExternalOpenUrl(url)) {
+      if (url) log.warn('Rejected external open URL with unsupported scheme')
+      return
+    }
+
     if (!isAppSetup) {
       log.warn('App not setup yet, cannot handle open URL')
       return
@@ -311,15 +317,25 @@ const setupApplication = () => {
     return
   }
 
-  appOpenedWithURL =
-    process.argv.find((arg) => arg.startsWith('http://') || arg.startsWith('https://')) ?? null
+  appOpenedWithURL = extractLaunchUrl(process.argv)
 
   app
     .on('browser-window-blur', unregisterShortcuts)
     .on('browser-window-focus', registerShortcuts)
     .on('browser-window-blur', () => ipcSenders.browserFocusChanged('unfocused'))
     .on('browser-window-focus', () => ipcSenders.browserFocusChanged('focused'))
-    .on('second-instance', (_event, commandLine) => handleOpenUrl(commandLine.pop() ?? ''))
+    .on('second-instance', (_event, commandLine) => {
+      const targetUrl = extractLaunchUrl(commandLine)
+      if (targetUrl) {
+        handleOpenUrl(targetUrl)
+      } else {
+        const mainWindow = getMainWindow()
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          if (mainWindow.isMinimized()) mainWindow.restore()
+          mainWindow.focus()
+        }
+      }
+    })
     .on('browser-window-created', (_, window) => optimizer.watchWindowShortcuts(window))
     .on('window-all-closed', () => {
       unregisterShortcuts()

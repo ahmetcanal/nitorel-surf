@@ -56,6 +56,7 @@ ana tarayıcın yap.`
   import { Icon } from '@deta/icons'
   import { createEventDispatcher, tick } from 'svelte'
   import type { CloseEventData, DialogButton } from '../Dialog/Dialog.svelte'
+  import { sanitizeBasicHtml } from '../../../utils/sanitizeHtml'
 
   export let title: string
   export let message: string
@@ -135,7 +136,7 @@ ana tarayıcın yap.`
   </svg>-->
     {/if}
     <header>
-      <span>{@html title}</span>
+      <span>{@html sanitizeBasicHtml(title)}</span>
       <!-- old: cancel: handleCancel(e, undefined) -->
       <button
         on:click={(e) => {
@@ -150,7 +151,7 @@ ana tarayıcın yap.`
       </button>
     </header>
     <div class="content">
-      {@html message}
+      {@html sanitizeBasicHtml(message)}
     </div>
     <footer>
       <form on:submit|preventDefault on:reset|preventDefault>

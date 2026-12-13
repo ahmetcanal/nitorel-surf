@@ -3,6 +3,8 @@ pub mod message;
 
 use std::fs;
 #[cfg(not(target_os = "windows"))]
+use std::os::unix::fs::PermissionsExt;
+#[cfg(not(target_os = "windows"))]
 use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -39,6 +41,8 @@ impl LocalAIServer {
         }
 
         let listener = UnixListener::bind(socket_path)?;
+        #[cfg(not(target_os = "windows"))]
+        fs::set_permissions(socket_path, fs::Permissions::from_mode(0o600))?;
 
         if local_llm {
             return Err(BackendError::GenericError(

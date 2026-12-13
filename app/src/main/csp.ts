@@ -1,6 +1,10 @@
 import { getWebRequestManager } from './webRequestManager'
 
 const CSP_API_ENDPOINTS = [import.meta.env.P_VITE_API_BASE ?? 'https://nitorel.com']
+const SENTRY_CONNECT =
+  import.meta.env.M_VITE_SENTRY_DSN || import.meta.env.R_VITE_SENTRY_DSN
+    ? ' https://*.sentry.io'
+    : ''
 
 const CSP_DIRECTIVES = [
   // Only allow resources to be loaded from the same origin (domain)
@@ -28,13 +32,17 @@ const CSP_DIRECTIVES = [
   "frame-ancestors 'self' surf-internal://*",
 
   // Allow connections to same origin, localhost (HTTP/WS), and specific APIs
-  `connect-src 'self' surf-internal: surf: http://localhost:* ws://localhost:* ws://core:* https://*.sentry.io ${CSP_API_ENDPOINTS.join(' ')}`,
+  `connect-src 'self' surf-internal: surf: http://localhost:* ws://localhost:* ws://core:*${SENTRY_CONNECT} ${CSP_API_ENDPOINTS.join(' ')}`,
 
   // Allow web workers from same origin and blob: URLs
   "worker-src 'self' blob: surf-internal:"
 ]
 
+const appliedSessions = new WeakSet<Electron.Session>()
+
 export const applyCSPToSession = (session: Electron.Session) => {
+  if (appliedSessions.has(session)) return
+  appliedSessions.add(session)
   getWebRequestManager().addHeadersReceived(session, (details, callback) => {
     callback({
       responseHeaders: {

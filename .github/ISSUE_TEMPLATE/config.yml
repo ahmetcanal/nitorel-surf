@@ -1,5 +1,8 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Surf Discord
-    url: https://discord.com/invite/r85tk92YXZ
-    about: Have questions about Surf? Try asking on our Discord - this issue tracker is for reporting bugs or feature requests only
+  - name: Report a Security Vulnerability
+    url: https://github.com/chaoticbrainst-stack/nitorel-surf/security/advisories/new
+    about: Please report security vulnerabilities privately instead of opening a public issue.
+  - name: Nitorel Documentation & Website
+    url: https://nitorel.com
+    about: Learn more about Nitorel and Nitorel Surf.

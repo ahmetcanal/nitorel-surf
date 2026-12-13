@@ -1,10 +1,7 @@
 name: Test build on PR label
 
 permissions:
-  id-token: write
-  contents: write
-  issues: write
-  pull-requests: write
+  contents: read
 
 on:
   pull_request:
@@ -19,34 +16,43 @@ jobs:
       version_tag: ${{ steps.set-version-tag.outputs.VERSION_TAG }}
     steps:
       - id: set-matrix
+        env:
+          LABEL_NAME: ${{ github.event.label.name }}
         run: |
-          matrix="{\"include\":["
-          if [[ "${{ github.event.label.name }}" == "pr-build-mac" ]]; then
+          matrix='{"include":['
+          if [[ "$LABEL_NAME" == "pr-build-mac" ]]; then
             matrix="$matrix{\"os\":\"macos-14\",\"architecture\":\"arm\",\"build_command\":\"yarn build:desktop:mac:arm\"},"
           fi
-          if [[ "${{ github.event.label.name }}" == "pr-build-mac-intel" ]]; then
+          if [[ "$LABEL_NAME" == "pr-build-mac-intel" ]]; then
             matrix="$matrix{\"os\":\"macos-14\",\"architecture\":\"arm\",\"build_command\":\"yarn build:desktop:mac:x64\"},"
           fi
-          if [[ "${{ github.event.label.name }}" == "pr-build-win" ]]; then
+          if [[ "$LABEL_NAME" == "pr-build-win" ]]; then
             matrix="$matrix{\"os\":\"windows-latest\",\"architecture\":\"x64\",\"build_command\":\"yarn build:desktop:win:x64\"},"
           fi
-          if [[ "${{ github.event.label.name }}" == "pr-build-linux" ]]; then
+          if [[ "$LABEL_NAME" == "pr-build-linux" ]]; then
             matrix="$matrix{\"os\":\"ubuntu-22.04\",\"architecture\":\"x64\",\"build_command\":\"yarn build:desktop:lin:x64\"},"
           fi
           matrix="${matrix%,}]}"
-          echo "matrix=$matrix" >> $GITHUB_OUTPUT
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
       - id: set-version-tag
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          COMMIT_SHA: ${{ github.sha }}
         run: |
-          SHORT_SHA=$(echo ${{ github.sha }} | cut -c 1-7)
-          echo "VERSION_TAG=${{ github.head_ref }}-$SHORT_SHA" | sed 's/\//-/g' >> $GITHUB_OUTPUT
+          SHORT_SHA="${COMMIT_SHA:0:7}"
+          SAFE_REF=$(printf '%s' "$HEAD_REF" | tr -c 'A-Za-z0-9._-' '-' | sed 's/^-*//;s/-*$//' | cut -c 1-48)
+          [[ -n "$SAFE_REF" ]] || SAFE_REF="pr"
+          echo "VERSION_TAG=${SAFE_REF}-${SHORT_SHA}" >> "$GITHUB_OUTPUT"
 
   build:
     needs: prepare
+    permissions:
+      contents: read
     strategy:
-      matrix: ${{fromJson(needs.prepare.outputs.matrix)}}
+      matrix: ${{ fromJson(needs.prepare.outputs.matrix) }}
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -54,13 +60,10 @@ jobs:
           node-version: 24.13.1
 
       - name: Set up Rust
-        uses: actions-rs/toolchain@v1
-        with:
-          toolchain: stable
-          override: true
+        uses: dtolnay/rust-toolchain@stable
 
       - name: Cache node_modules
-        uses: actions/cache@v3
+        uses: actions/cache@v4
         with:
           path: '**/node_modules'
           key: ${{ runner.os }}-${{ matrix.architecture }}-node-${{ hashFiles('**/yarn.lock') }}
@@ -77,7 +80,7 @@ jobs:
 
       - name: Cache cargo-about binary
         id: cache-cargo-about
-        uses: actions/cache@v3
+        uses: actions/cache@v4
         with:
           path: ~/.cargo/bin/cargo-about
           key: ${{ runner.os }}-${{ matrix.architecture }}-cargo-about-0.8.2
@@ -119,13 +122,19 @@ jobs:
 
   comment-on-pr:
     needs: [prepare, build]
+    permissions:
+      actions: read
+      issues: write
+      pull-requests: write
     runs-on: ubuntu-22.04
     steps:
       - name: Comment on Pull Request
         uses: actions/github-script@v7
+        env:
+          VERSION_TAG: ${{ needs.prepare.outputs.version_tag }}
         with:
           script: |
-            const version = '${{ needs.prepare.outputs.version_tag }}';
+            const version = process.env.VERSION_TAG || 'unknown';
             const runId = context.runId;
 
             const artifacts = await github.rest.actions.listWorkflowRunArtifacts({
@@ -140,9 +149,9 @@ jobs:
               artifactLinks += `- [${artifact.name}](${downloadUrl})\n`;
             }
 
-            const body = `✅ Build completed successfully for version \`${version}\`\n\n**Download artifacts:**\n${artifactLinks}`;
+            const body = `Build completed successfully for version \`${version}\`\n\n**Download artifacts:**\n${artifactLinks}`;
 
-            github.rest.issues.createComment({
+            await github.rest.issues.createComment({
               issue_number: context.issue.number,
               owner: context.repo.owner,
               repo: context.repo.repo,

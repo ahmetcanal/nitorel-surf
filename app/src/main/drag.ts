@@ -3,6 +3,8 @@ import { app, nativeImage } from 'electron'
 import fs from 'fs/promises'
 import path from 'path'
 import { useLogScope } from '@deta/utils'
+import { isPathSafe, resolveContainedFile } from './pathPolicy'
+import { isSafeResourceId, safeImageExtension } from './dragPolicy'
 
 const log = useLogScope('drag')
 
@@ -26,38 +28,50 @@ export const handleDragStart = async (
   webContents: Electron.WebContents,
   resourceId: string,
   filePath: string,
-  fileType: string
+  fileType: string,
+  resourcesBasePath: string = path.join(app.getPath('userData'), 'sffs_backend', 'resources')
 ) => {
   try {
-    log.log('Start drag', filePath)
+    if (
+      !isSafeResourceId(resourceId) ||
+      typeof filePath !== 'string' ||
+      typeof fileType !== 'string'
+    ) {
+      log.warn('Rejected invalid drag start parameters')
+      return
+    }
 
-    const previewImage = getPreviewImage(filePath, fileType)
+    const safeFilePath = await resolveContainedFile(resourcesBasePath, filePath)
+    if (!safeFilePath) {
+      log.warn('Rejected drag start outside resources directory')
+      return
+    }
 
-    if (fileType.startsWith('image')) {
-      const imageType = fileType.split('/')[1]
+    log.log('Start drag', safeFilePath)
 
-      // create a copy of the file with the filetype appended so apps can recognize it and prefixing it so we can recognize it when dropped on horizon
-      const tempFilePath = path.join(
-        app.getPath('temp'),
-        `space_resource_${resourceId}.${imageType}`
-      )
+    const previewImage = getPreviewImage(safeFilePath, fileType)
+    const imageType = safeImageExtension(fileType)
+
+    if (imageType) {
+      // Create a copy with a validated extension so target apps recognize the image type.
+      const tempDir = app.getPath('temp')
+      const tempFilePath = path.join(tempDir, `space_resource_${resourceId}.${imageType}`)
+      if (!isPathSafe(tempDir, tempFilePath)) {
+        log.warn('Rejected unsafe temp drag path')
+        return
+      }
 
       log.log('Temp file path', tempFilePath)
 
-      await fs.copyFile(filePath, tempFilePath)
+      await fs.copyFile(safeFilePath, tempFilePath)
 
       webContents.startDrag({
         file: tempFilePath,
         icon: previewImage
       })
-
-      // remove the temp file after the drag is done, TODO: find a better way to do this
-      // setTimeout(() => {
-      //     fs.unlinkSync(tempFilePath)
-      // }, 1000)
     } else {
       webContents.startDrag({
-        file: filePath,
+        file: safeFilePath,
         icon: previewImage
       })
     }

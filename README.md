@@ -2,15 +2,15 @@
   
 ![splash](./docs/assets/repo-header.png)
 
-[**Nitorel**](https://nitorel.com) · [**Omarchy kurulumu**](./docs/OMARCHY.md) · [**Nitorel entegrasyonu**](./docs/NITOREL.md)
+[**Nitorel**](https://nitorel.com) · [**Omarchy Setup (TR)**](./docs/OMARCHY.md) · [**Nitorel Integration (TR)**](./docs/NITOREL.md) · [**Web Security**](./docs/WEB_SECURITY.md)
 
 </div>
 
 <br>
 
-# Nitorel Surf: PKM destekli tarayıcı
+# Nitorel Surf: PKM-Powered AI Browser
 
-Nitorel Surf is an AI notebook that brings all your files and the web directly into your stream of thought.
+Nitorel Surf is an open-source, local-first AI notebook and browser forked from [Deta Surf](https://github.com/deta/surf) with native [Nitorel](https://nitorel.com) PKM integration and Linux/Omarchy support. It brings all your files and the web directly into your stream of thought.
 
 It’s meant for simultaneous research and thinking that minimizes the grunt work: manually searching, opening windows & tabs, scrolling, copying and pasting into a document editor.
 
@@ -52,7 +52,7 @@ Store almost any media in a private library on your computer, in an open and tra
 
 Nitorel Surf's library is built on a local storage engine called SFFS (Nitorel Surf Flat File System), which stores data in open and transparent formats.
 
-[Details on the library](/docs/LIBRARY.md).
+[Details on the library](./docs/LIBRARY.md).
 
 ### Smart Notes
 
@@ -63,11 +63,11 @@ Explore and think across your digital stuff without opening up a bunch of window
 - `@-mention` and auto-generate from any tab, website or any resource in your [library](./docs/LIBRARY.md).
 - Trigger [web searches](./docs/SMART_NOTES.md#web-search) to do research, and bring the results back in your notes.
 - Integrated [citations](./docs/SMART_NOTES.md#citations) deeplinked to original sources, whether a section on a webpage, a timestamp in a video, or a page in a PDF.
-- Generate interactive applications without writing code using [Surflets](./docs/Surflets.md).
+- Generate interactive applications without writing code using [Surflets](./docs/SURFLETS.md).
 - Paste in images, tables or data from other applications and have Nitorel Surf understand and incorporate them.
-- Use rich formating, code blocks, to-do lists and more in your notes.
+- Use rich formatting, code blocks, to-do lists and more in your notes.
 
-[Read more](/docs/SMART_NOTES.md).
+[Read more](./docs/SMART_NOTES.md).
 
 ### Tabs, Split View & Sidebar
 
@@ -105,7 +105,8 @@ Find the most common shortcuts [here](./docs/SHORTCUTS.md).
 
 ## Security
 
-_To report a security concern, please see_ https://github.com/chaoticbrainst-stack/nitorel-surf/security/policy
+- To understand Nitorel Surf's browser security model and current limitations, see [docs/WEB_SECURITY.md](./docs/WEB_SECURITY.md).
+- To report a security vulnerability privately, please see [SECURITY.md](./SECURITY.md) or https://github.com/chaoticbrainst-stack/nitorel-surf/security/policy.
 
 ## Contributing
 
@@ -124,15 +125,17 @@ The source code for this project is licensed under the Apache 2.0 license, with 
 
 Unless otherwise specified in the file or directory, all code defaults to the Apache 2.0 license.
 
-See [LICENSE](LICENSE) for more details about the Apache 2.0 license.
+See [LICENSE](LICENSE) and [NOTICE](NOTICE) for full license and attribution details.
 
 **Note:** The Nitorel name and logos are **not** covered by the Apache 2.0 license.
 
 ## Acknowledgements
 
-This project makes use of the following open source packages (not a comprehensive list):
+Nitorel Surf is forked from [Deta Surf](https://github.com/deta/surf) (Apache 2.0) and builds on the following open source projects (not a comprehensive list):
 
+- [Deta Surf](https://github.com/deta/surf)
 - [Electron](https://www.electronjs.org/)
 - [Tiptap](https://tiptap.dev/)
 - [Svelte](https://svelte.dev/)
 - [Rust](https://www.rust-lang.org/)
+- [Defuddle](https://github.com/kepano/defuddle)

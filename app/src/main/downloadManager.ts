@@ -7,6 +7,7 @@ import mime from 'mime-types'
 import { IPC_EVENTS_MAIN } from '@deta/services/ipc'
 import type { DownloadPathResponseMessage, SFFSResource } from '@deta/types'
 import { isPathSafe, PDFViewerEntryPoint } from './utils'
+import { resolveContainedFile } from './pathPolicy'
 import { isTopFrame, isCoreDocument, isExpectedDocument } from './ipcSenderPolicy'
 import { isSafeDownloadName, isResourceDownloadDestination } from './downloadPolicy'
 import { htmlToMarkdown, useLogScope } from '@deta/utils'
@@ -245,21 +246,9 @@ export const openResourceAsFile = async (resourceId: string, basePath: string) =
       return
     }
 
-    const resourcePath = resource.path
-
-    if (!isPathSafe(basePath, resourcePath)) {
-      log.error('Resource path is not safe:', basePath, resourcePath)
-      return
-    }
-
-    // check if the file exists
-    const exists = await fs.promises
-      .access(resourcePath)
-      .then(() => true)
-      .catch(() => false)
-
-    if (!exists) {
-      log.error('Resource file not found at', resourcePath)
+    const resourcePath = await resolveContainedFile(basePath, resource.path)
+    if (!resourcePath) {
+      log.error('Resource path is not safe or not found:', basePath, resource.path)
       return
     }
 
@@ -317,21 +306,9 @@ export const exportResource = async (resourceId: string, basePath: string) => {
       return
     }
 
-    const resourcePath = resource.path
-
-    if (!isPathSafe(basePath, resourcePath)) {
-      log.error('Resource path is not safe:', basePath, resourcePath)
-      return
-    }
-
-    // check if the file exists
-    const exists = await fs.promises
-      .access(resourcePath)
-      .then(() => true)
-      .catch(() => false)
-
-    if (!exists) {
-      log.error('Resource file not found at', resourcePath)
+    const resourcePath = await resolveContainedFile(basePath, resource.path)
+    if (!resourcePath) {
+      log.error('Resource path is not safe or not found:', basePath, resource.path)
       return
     }
 

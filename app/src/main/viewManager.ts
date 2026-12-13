@@ -13,6 +13,10 @@ import { EventEmitterBase, useLogScope } from '@deta/utils'
 import path from 'path'
 import { isDev } from '@deta/utils/system'
 import { checkIfSurfProtocolUrl, PDFViewerEntryPoint } from './utils'
+import {
+  crossesPrivilegedViewBoundary,
+  normalizeColorScheme
+} from './viewNavigationPolicy'
 import { MessageChannelMain } from 'electron/main'
 import { getUserConfig } from './config'
 import { ListenerScope } from './listenerScope'
@@ -438,14 +442,15 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
     if (view.wcv && !view.wcv.webContents.isDestroyed() && view.isOverlay) {
       const url = view.wcv.webContents.getURL()
       const isSurfUrl = checkIfSurfProtocolUrl(url) || url.startsWith('surf-internal://')
+      const scheme = normalizeColorScheme(colorScheme)
 
       if (isSurfUrl) {
         view.wcv.webContents
           .executeJavaScript(
             `
           if (document.documentElement) {
-            document.documentElement.dataset.colorScheme = '${colorScheme}';
-            document.documentElement.style.colorScheme = '${colorScheme}';
+            document.documentElement.dataset.colorScheme = ${JSON.stringify(scheme)};
+            document.documentElement.style.colorScheme = ${JSON.stringify(scheme)};
           }
         `
           )
@@ -457,10 +462,11 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
   }
 
   updateAllViewsColorScheme(colorScheme: 'light' | 'dark') {
-    log.log('[main] Updating all WebContentsView color schemes to:', colorScheme)
+    const scheme = normalizeColorScheme(colorScheme)
+    log.log('[main] Updating all WebContentsView color schemes to:', scheme)
 
     // Set nativeTheme to allow websites to detect dark mode preference via prefers-color-scheme
-    nativeTheme.themeSource = colorScheme
+    nativeTheme.themeSource = scheme
 
     // Inject color scheme into all existing views (only for internal surf:// URLs)
     this.views.forEach((view) => {
@@ -473,8 +479,8 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
             .executeJavaScript(
               `
             if (document.documentElement) {
-              document.documentElement.dataset.colorScheme = '${colorScheme}';
-              document.documentElement.style.colorScheme = '${colorScheme}';
+              document.documentElement.dataset.colorScheme = ${JSON.stringify(scheme)};
+              document.documentElement.style.colorScheme = ${JSON.stringify(scheme)};
             }
           `
             )
@@ -984,14 +990,14 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
 
       if (isSurfUrl) {
         const config = getUserConfig()
-        const colorScheme = config.settings?.app_style || 'light'
+        const colorScheme = normalizeColorScheme(config.settings?.app_style)
 
         view.wcv.webContents
           .executeJavaScript(
             `
           if (document.documentElement) {
-            document.documentElement.dataset.colorScheme = '${colorScheme}';
-            document.documentElement.style.colorScheme = '${colorScheme}';
+            document.documentElement.dataset.colorScheme = ${JSON.stringify(colorScheme)};
+            document.documentElement.style.colorScheme = ${JSON.stringify(colorScheme)};
           }
         `
           )
@@ -1001,9 +1007,25 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
       }
     })
 
+    const isPrivilegedResourceUrl = (target: string) =>
+      checkIfSurfProtocolUrl(target) && !target.startsWith(PDFViewerEntryPoint)
+
+    const guardBoundaryNavigation = (event: Electron.Event, targetUrl: string) => {
+      const currentUrl = view.wcv.webContents.getURL()
+      if (!crossesPrivilegedViewBoundary(currentUrl, targetUrl, isPrivilegedResourceUrl)) {
+        return false
+      }
+      // Never allow a sandbox:false resource view to navigate/redirect directly to an external
+      // page (or vice versa) in-place; recreate the WebContentsView with the right sandbox/preload.
+      event.preventDefault()
+      void view.loadURL(targetUrl)
+      return true
+    }
+
     view.attachEventListener(
       'will-navigate',
-      (_, url, isInPlace, isMainFrame, frameProcessId, frameRoutingId) => {
+      (event, url, isInPlace, isMainFrame, frameProcessId, frameRoutingId) => {
+        if (isMainFrame !== false && guardBoundaryNavigation(event, url)) return
         IPC_EVENTS_MAIN.webContentsViewEvent.sendToWebContents(this.window.webContents, {
           type: WebContentsViewEventType.WILL_NAVIGATE,
           viewId: view.id,
@@ -1017,6 +1039,12 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
         })
       }
     )
+
+    view.attachEventListener('will-redirect', (event, url, _isInPlace, isMainFrame) => {
+      if (isMainFrame !== false) {
+        guardBoundaryNavigation(event, url)
+      }
+    })
 
     view.attachEventListener('did-navigate', (_e, url, httpResponseCode, httpStatusText) => {
       IPC_EVENTS_MAIN.webContentsViewEvent.sendToWebContents(this.window.webContents, {

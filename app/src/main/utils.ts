@@ -1,5 +1,5 @@
 import { app } from 'electron'
-import { execSync } from 'child_process'
+import { execFileSync } from 'child_process'
 import path from 'path'
 import { promises as fsp, readFileSync } from 'fs'
 import mimeTypes from 'mime-types'
@@ -12,13 +12,25 @@ export const markAppAsSetup = () => {
 
 const isDefaultBrowserWindows = async () => {
   try {
-    const httpProgId = execSync(
-      'reg query HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\Shell\\Associations\\UrlAssociations\\http\\UserChoice /v ProgId',
+    const httpProgId = execFileSync(
+      'reg',
+      [
+        'query',
+        'HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\Shell\\Associations\\UrlAssociations\\http\\UserChoice',
+        '/v',
+        'ProgId'
+      ],
       { encoding: 'utf-8' }
     ).toString()
 
-    const httpsProgId = execSync(
-      'reg query HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\Shell\\Associations\\UrlAssociations\\https\\UserChoice /v ProgId',
+    const httpsProgId = execFileSync(
+      'reg',
+      [
+        'query',
+        'HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\Shell\\Associations\\UrlAssociations\\https\\UserChoice',
+        '/v',
+        'ProgId'
+      ],
       { encoding: 'utf-8' }
     ).toString()
 
