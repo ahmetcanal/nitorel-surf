@@ -253,9 +253,17 @@ h2{font-size:clamp(2.4rem,5vw,3.8rem);line-height:1.04;margin-top:16px}
 .n-mk{display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:9px;border:1.5px solid var(--ink);background:var(--pink);font:600 12px var(--sans);box-shadow:2px 2px 0 var(--ink)}
 .n-av{width:28px;height:28px;border-radius:50%;background:var(--ink);color:var(--paper);display:grid;place-items:center;font:600 11px var(--sans);position:relative}
 .n-av::after{content:"";position:absolute;right:-2px;bottom:-2px;width:10px;height:10px;border-radius:50%;background:#5cc98f;border:2px solid var(--paper)}
-.n-body{position:absolute;top:46px;left:0;right:0;bottom:0;display:grid;grid-template-columns:1fr 300px}
+.n-body{position:absolute;top:46px;left:0;right:0;bottom:0;display:grid;grid-template-columns:190px 1fr 290px}
+.n-nav{font:600 14px var(--sans);color:var(--ink2);padding:0 6px;white-space:nowrap}
+.n-tabs{border-right:1.5px solid var(--ink);background:var(--paper2);padding:12px 10px;display:flex;flex-direction:column;gap:3px}
+.n-vt{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:9px;font:500 12.5px var(--sans);color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.n-vt i{width:12px;height:12px;border-radius:3px;background:var(--c);flex:none}
+.n-vt img{width:15px;flex:none}
+.n-vt.on{background:#fffdf8;border:1.5px solid var(--ink);color:var(--ink);font-weight:600;box-shadow:2px 2px 0 var(--ink)}
+.n-sep{height:14px}
+.n-new{margin-top:6px;padding:8px 10px;border-radius:9px;border:1.5px solid var(--ink);background:#fffdf8;font:600 12px var(--sans);box-shadow:2px 2px 0 var(--ink);width:max-content}
 .n-main{display:flex;justify-content:center;padding-top:30px}
-.n-col{width:580px}
+.n-col{width:600px}
 .n-hi{display:flex;align-items:center;gap:9px;font:700 18px var(--display)}
 .n-hi img{width:24px}
 .n-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
@@ -405,7 +413,12 @@ h2{font-size:clamp(2.4rem,5vw,3.8rem);line-height:1.04;margin-top:16px}
 /* C: side panel + agenda */
 .sC-win{left:24px;top:24px;right:24px;bottom:24px;overflow:hidden}
 .sC-bar{height:40px;border-bottom:1.5px solid var(--ink);display:flex;align-items:center;gap:8px;padding:0 12px}
-.sC-page{position:absolute;top:40px;left:0;bottom:0;right:0;padding:24px;animation:pageC 8s infinite}
+.sC-tabs{position:absolute;top:40px;left:0;bottom:0;width:46px;border-right:1.5px solid var(--ink);background:var(--paper2);display:flex;flex-direction:column;align-items:center;gap:8px;padding-top:12px}
+.sC-tabs i{width:28px;height:28px;border-radius:8px;border:1.5px solid transparent;display:grid;place-items:center;position:relative}
+.sC-tabs i::before{content:"";width:12px;height:12px;border-radius:3px;background:var(--c)}
+.sC-tabs i.on{border-color:var(--ink);background:#fffdf8;box-shadow:2px 2px 0 var(--ink)}
+.sC-tabs b{font:700 15px var(--sans);margin-top:2px}
+.sC-page{position:absolute;top:40px;left:46px;bottom:0;right:0;padding:24px;animation:pageC 8s infinite}
 @keyframes pageC{0%,6%{right:0}14%,88%{right:236px}96%,100%{right:0}}
 .sC-page h4{font:700 22px/1.2 var(--display);margin-bottom:10px}
 .sC-img{height:120px;border-radius:12px;border:1.5px solid var(--ink);background:linear-gradient(135deg,#bcd2f7,#f6c9d6);margin:14px 0}
@@ -669,14 +682,22 @@ h2{font-size:clamp(2.4rem,5vw,3.8rem);line-height:1.04;margin-top:16px}
             <div class="new" aria-hidden="true">
               <div class="n-bar">
                 <div class="n-dots"><i></i><i></i><i></i></div>
-                <div class="n-tab on"><img src="img/nitorel-surf.svg" alt="" />Yeni sekme</div>
-                <div class="n-tab"><i style="--c:var(--peachB)"></i>Zettelkasten nedir?</div>
-                <div class="n-tab"><i style="--c:var(--blueB)"></i>rapor-2026.pdf</div>
+                <div class="n-nav">←&nbsp; →&nbsp; ↻</div>
                 <div class="n-url"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg>Ara ya da adres yaz</div>
                 <div class="n-mk">+ Marks'a ekle</div>
                 <div class="n-av">N</div>
               </div>
               <div class="n-body">
+                <div class="n-tabs">
+                  <div class="n-vt"><i style="--c:var(--peachB)"></i>Profilim · Kasa</div>
+                  <div class="n-vt"><i style="--c:var(--blueB)"></i>Zettelkasten nedir?</div>
+                  <div class="n-vt"><i style="--c:#c0392b"></i>rapor-2026.pdf</div>
+                  <div class="n-vt"><i style="--c:var(--pinkB)"></i>Derin çalışma</div>
+                  <div class="n-sep"></div>
+                  <div class="n-vt"><i style="--c:#5cc98f"></i>Okuma listesi</div>
+                  <div class="n-vt on"><img src="img/nitorel-surf.svg" alt="" />Yeni sekme</div>
+                  <div class="n-new">+ Yeni sekme</div>
+                </div>
                 <div class="n-main">
                   <div class="n-col">
                     <div class="n-hi"><img src="img/nitorel-surf.svg" alt="" />Günaydın</div>
@@ -846,7 +867,8 @@ h2{font-size:clamp(2.4rem,5vw,3.8rem);line-height:1.04;margin-top:16px}
       <div class="stagebox reveal" style="--d:1">
         <div class="fit" style="--w:640;--h:460"><div class="cv paper scene" aria-hidden="true">
           <div class="card sC-win">
-            <div class="sC-bar"><div class="n-dots"><i></i><i></i><i></i></div><div class="n-tab on" style="padding:4px 9px"><i style="--c:var(--blueB)"></i>Derin çalışma</div><div class="n-url" style="height:24px">nitorel.com/yazi/derin-calisma</div></div>
+            <div class="sC-bar"><div class="n-dots"><i></i><i></i><i></i></div><div class="n-nav">← →</div><div class="n-url" style="height:24px">nitorel.com/yazi/derin-calisma</div></div>
+            <div class="sC-tabs"><i class="on" style="--c:var(--blueB)"></i><i style="--c:var(--peachB)"></i><i style="--c:var(--pinkB)"></i><i style="--c:#5cc98f"></i><b>+</b></div>
             <div class="sC-page">
               <h4>Derin çalışma: 90 dakikalık bloklar</h4>
               <div class="ln" style="width:94%"></div><div class="ln" style="width:86%"></div>
