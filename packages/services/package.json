@@ -127,7 +127,7 @@
     "@sveltejs/package": "^2.4.1",
     "date-fns": "^3.2.0",
     "p-queue": "^8.0.1",
-    "svelte": "^5.38.1",
+    "svelte": "^5.55.7",
     "typescript": "^5.5.0",
     "vite": "^7.1.11",
     "vite-plugin-markdown": "^2.2.0",

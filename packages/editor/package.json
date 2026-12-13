@@ -98,7 +98,7 @@
     "remark-gfm": "^4.0.0",
     "remark-math": "^6.0.0",
     "sass": "^1.70.0",
-    "svelte": "^5.38.1",
+    "svelte": "^5.55.7",
     "svelte-check": "^3.6.2",
     "svelte-exmarkdown": "^3.0.5",
     "svelte-tiptap": "^1.1.2",
