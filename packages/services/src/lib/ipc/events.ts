@@ -271,6 +271,11 @@ export interface NitorelMarksCollectionEdit extends IPCEvent {
     | { ok: false; reason: 'signed-out' | 'conflict' | 'failed'; detail?: string }
 }
 
+export interface NitorelMarksSaveToCollection extends IPCEvent {
+  payload: { url: string; title?: string; note?: string; collectionId: string }
+  output: NitorelSelectionSaveMarksResult
+}
+
 export type NitorelSelectionLocation = {
   exact: string
   prefix: string
@@ -445,6 +450,9 @@ const IPC_EVENTS = ipcService.registerEvents({
   ),
   nitorelMarksCollectionEdit: ipcService.addEventWithReturn<NitorelMarksCollectionEdit>(
     'nitorel-marks-collection-edit'
+  ),
+  nitorelMarksSaveToCollection: ipcService.addEventWithReturn<NitorelMarksSaveToCollection>(
+    'nitorel-marks-save-to-collection'
   ),
   nitorelSelectionSaveDump: ipcService.addEventWithReturn<NitorelSelectionSaveDump>(
     'nitorel-selection-save-dump'

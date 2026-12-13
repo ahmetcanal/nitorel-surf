@@ -764,6 +764,133 @@ export async function saveSelectionToMarks(
   })
 }
 
+/**
+ * Saves a web URL directly into a specific authorized Marks collection (by permanent collection ID).
+ * Preserves existing notes when the URL is already in Marks, and verifies the collection assignment.
+ */
+export async function saveLinkToMarksCollection(input: {
+  url: string
+  title?: string
+  note?: string
+  collectionId: string
+}): Promise<SelectionMarksSaveResult> {
+  const cleanUrl = input.url.trim()
+  if (!isWebUrl(cleanUrl)) return { ok: false, reason: 'failed', detail: 'not_a_web_page' }
+  const targetCollectionId = input.collectionId.trim()
+  if (!targetCollectionId) return { ok: false, reason: 'failed', detail: 'missing_collection' }
+  const cleanTitle = (input.title || cleanUrl).trim().slice(0, MARKS_TITLE_MAX)
+  const cleanNote = (input.note || '').trim().slice(0, TEXT_MAX)
+
+  try {
+    const account = await getNitorelAccount()
+    if (!account) return { ok: false, reason: 'signed-out' }
+
+    const captureAnswer = await bridgeFetch(
+      `${MARKS_CAPTURE}?${new URLSearchParams({ account: account.id })}`,
+      {
+        method: 'POST',
+        body: {
+          url: cleanUrl.slice(0, TEXT_MAX),
+          title: cleanTitle,
+          note: cleanNote
+        }
+      }
+    )
+    if (captureAnswer.status === 401) return { ok: false, reason: 'signed-out' }
+    const captureBody = captureAnswer.body as { status?: unknown; id?: unknown } | null
+    const captureStatus = captureBody?.status
+    const bookmarkId = typeof captureBody?.id === 'string' ? captureBody.id : ''
+    if (
+      captureAnswer.status < 200 ||
+      captureAnswer.status >= 300 ||
+      (captureStatus !== 'saved' && captureStatus !== 'duplicate') ||
+      !bookmarkId
+    ) {
+      return { ok: false, reason: 'failed', detail: `http_${captureAnswer.status}` }
+    }
+
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const lib = await getMarksLibrary({ collection: '*', offset: 0 })
+      if (!lib.ok) {
+        return {
+          ok: true,
+          status: captureStatus,
+          bookmarkId,
+          targetKind: 'inbox',
+          collectionId: null,
+          warning: 'collection_assign_failed'
+        }
+      }
+
+      const matchedCollection = lib.collections.find((c) => c.id === targetCollectionId) ?? null
+      if (!matchedCollection) {
+        return {
+          ok: true,
+          status: captureStatus,
+          bookmarkId,
+          targetKind: 'inbox',
+          collectionId: null,
+          warning: 'collection_assign_failed'
+        }
+      }
+
+      const existing = lib.items.find((item) => item.id === bookmarkId)
+      const nextTitle = (input.title?.trim() || existing?.title || cleanTitle).slice(
+        0,
+        MARKS_TITLE_MAX
+      )
+      const nextNote = existing
+        ? cleanNote
+          ? mergeSelectionIntoExistingNote(existing.note, cleanNote)
+          : existing.note
+        : cleanNote
+
+      const editAnswer = await bridgeFetch(
+        `${MARKS_LIBRARY}?${new URLSearchParams({ account: account.id })}`,
+        {
+          method: 'POST',
+          body: {
+            action: 'edit_bookmark',
+            revision: lib.revision,
+            id: bookmarkId,
+            title: nextTitle,
+            note: nextNote,
+            collectionId: matchedCollection.id
+          }
+        }
+      )
+      if (editAnswer.status === 409 && attempt === 0) continue
+      const editOk =
+        editAnswer.status >= 200 &&
+        editAnswer.status < 300 &&
+        (editAnswer.body as { ok?: unknown } | null)?.ok === true
+      if (editOk) {
+        return {
+          ok: true,
+          status: captureStatus,
+          bookmarkId,
+          targetKind: 'collection',
+          collectionId: matchedCollection.id,
+          collectionName: matchedCollection.name
+        }
+      }
+      break
+    }
+
+    return {
+      ok: true,
+      status: captureStatus,
+      bookmarkId,
+      targetKind: 'inbox',
+      collectionId: null,
+      warning: 'collection_assign_failed'
+    }
+  } catch (err) {
+    log.error('saveLinkToMarksCollection failed', err)
+    return { ok: false, reason: 'failed', detail: String(err) }
+  }
+}
+
 export function notifyResult(
   target: 'Marks' | 'Dump',
   result: BridgeResult,

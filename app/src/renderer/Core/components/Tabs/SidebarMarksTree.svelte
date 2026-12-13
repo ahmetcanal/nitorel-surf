@@ -2,7 +2,11 @@
 
 <script lang="ts">
   import { onMount } from 'svelte'
-  import type { NitorelMarksLibraryResult } from '@deta/services/ipc'
+  import { parseStringIntoBrowserLocation } from '@deta/utils'
+  import type {
+    NitorelMarksLibraryResult,
+    NitorelSelectionSaveMarksResult
+  } from '@deta/services/ipc'
   import SidebarMarksNode from './SidebarMarksNode.svelte'
   import {
     buildMarksSidebarTree,
@@ -35,6 +39,12 @@
       | { ok: true; revision: number }
       | { ok: false; reason: 'signed-out' | 'conflict' | 'failed'; detail?: string }
     >
+    nitorelMarksSaveToCollection?: (input: {
+      url: string
+      title?: string
+      note?: string
+      collectionId: string
+    }) => Promise<NitorelSelectionSaveMarksResult>
     openURL?: (url: string, active: boolean) => void
   }
 
@@ -49,6 +59,9 @@
     collapsed = false,
     expandedIds,
     activeUrl = '',
+    activeTitle = '',
+    searchFilter = '',
+    resolveTabById,
     onToggleSection,
     onToggleExpand,
     onEnsureExpanded,
@@ -57,6 +70,9 @@
     collapsed?: boolean
     expandedIds: Set<string>
     activeUrl?: string
+    activeTitle?: string
+    searchFilter?: string
+    resolveTabById?: (tabId: string) => { url: string; title: string } | null
     onToggleSection: () => void
     onToggleExpand: (collectionId: string) => void
     onEnsureExpanded: (collectionId: string) => void
@@ -76,12 +92,55 @@
   let rootError = $state('')
   let rootBusy = $state(false)
 
-  let inlineForm = $state<{ mode: 'create-sub' | 'rename'; targetId: string } | null>(null)
+  let inlineForm = $state<{ mode: 'create-sub' | 'rename' | 'add-link'; targetId: string } | null>(
+    null
+  )
   let inlineName = $state('')
   let inlineError = $state('')
   let inlineBusy = $state(false)
+  let statusBanner = $state('')
+  let bannerTimer: ReturnType<typeof setTimeout> | null = null
 
-  const tree = $derived(buildMarksSidebarTree(collections, items))
+  const canSaveActiveTab = $derived(/^https?:\/\//i.test(activeUrl))
+  const normalizedFilter = $derived(searchFilter.trim().toLocaleLowerCase('tr'))
+
+  const rawTree = $derived(buildMarksSidebarTree(collections, items))
+  const filterTree = (
+    nodes: ReturnType<typeof buildMarksSidebarTree>,
+    q: string
+  ): ReturnType<typeof buildMarksSidebarTree> => {
+    if (!q) return nodes
+    const out: ReturnType<typeof buildMarksSidebarTree> = []
+    for (const n of nodes) {
+      const nameHit = n.collection.name.toLocaleLowerCase('tr').includes(q)
+      const matchingBookmarks = nameHit
+        ? n.bookmarks
+        : n.bookmarks.filter(
+            (b) =>
+              b.title.toLocaleLowerCase('tr').includes(q) ||
+              b.url.toLocaleLowerCase('tr').includes(q)
+          )
+      const matchingChildren = filterTree(n.children, q)
+      if (nameHit || matchingBookmarks.length > 0 || matchingChildren.length > 0) {
+        out.push({
+          ...n,
+          bookmarks: matchingBookmarks,
+          children: matchingChildren
+        })
+      }
+    }
+    return out
+  }
+  const tree = $derived(filterTree(rawTree, normalizedFilter))
+  const effectiveExpandedIds = $derived(
+    normalizedFilter ? new Set(collections.map((c) => c.id)) : expandedIds
+  )
+
+  const flashBanner = (msg: string) => {
+    statusBanner = msg
+    if (bannerTimer) clearTimeout(bannerTimer)
+    bannerTimer = setTimeout(() => (statusBanner = ''), 3200)
+  }
 
   export async function refresh() {
     const fetchLib = api().nitorelMarksLibrary
@@ -181,6 +240,61 @@
     inlineError = ''
   }
 
+  const startAddLink = (collectionId: string) => {
+    creatingRoot = false
+    rootError = ''
+    onEnsureExpanded(collectionId)
+    inlineForm = { mode: 'add-link', targetId: collectionId }
+    inlineName = ''
+    inlineError = ''
+  }
+
+  const saveUrlToCollection = async (url: string, title: string, collectionId: string) => {
+    if (inlineBusy) return
+    if (!/^https?:\/\//i.test(url)) {
+      flashBanner('! Yalnızca web sayfaları koleksiyona sabitlenebilir')
+      return
+    }
+    const saveFn = api().nitorelMarksSaveToCollection
+    if (!saveFn) return
+    inlineBusy = true
+    try {
+      const res = await saveFn({
+        url,
+        title: title || undefined,
+        collectionId
+      })
+      if (res.ok) {
+        onEnsureExpanded(collectionId)
+        await refresh()
+        flashBanner(
+          res.targetKind === 'collection' && res.collectionName
+            ? `✓ ${res.collectionName} koleksiyonuna sabitlendi`
+            : '✓ Marks Gelen Kutusu’na kaydedildi'
+        )
+      } else if (res.reason === 'signed-out') {
+        status = 'signed-out'
+      } else {
+        flashBanner('! Bağlantı kaydedilemedi')
+      }
+    } catch {
+      flashBanner('! Bağlantı kaydedilemedi')
+    } finally {
+      inlineBusy = false
+    }
+  }
+
+  const handleSaveActiveTabToCollection = async (collectionId: string) => {
+    if (!canSaveActiveTab) return
+    await saveUrlToCollection(activeUrl, activeTitle, collectionId)
+  }
+
+  const handleDropTabToCollection = async (tabId: string, collectionId: string) => {
+    const resolved = resolveTabById?.(tabId)
+    if (!resolved) return
+    await saveUrlToCollection(resolved.url, resolved.title, collectionId)
+  }
+
   const startRename = (collection: MarksSidebarCollection) => {
     creatingRoot = false
     rootError = ''
@@ -227,6 +341,32 @@
           inlineError = 'Marks güncellendi, tekrar dene.'
         } else {
           inlineError = 'Alt klasör oluşturulamadı.'
+        }
+      } else if (inlineForm.mode === 'add-link') {
+        const saveFn = api().nitorelMarksSaveToCollection
+        if (!saveFn) return
+        const resolved = parseStringIntoBrowserLocation(clean)
+        if (!resolved || !/^https?:\/\//i.test(resolved)) {
+          inlineError = 'Geçerli bir bağlantı gir.'
+          return
+        }
+        const collectionId = inlineForm.targetId
+        const res = await saveFn({ url: resolved, collectionId })
+        if (res.ok) {
+          inlineForm = null
+          inlineName = ''
+          onEnsureExpanded(collectionId)
+          await refresh()
+          flashBanner(
+            res.targetKind === 'collection' && res.collectionName
+              ? `✓ ${res.collectionName} koleksiyonuna kaydedildi`
+              : '✓ Marks Gelen Kutusu’na kaydedildi'
+          )
+        } else if (res.reason === 'signed-out') {
+          status = 'signed-out'
+          cancelInline()
+        } else {
+          inlineError = 'Bağlantı kaydedilemedi.'
         }
       } else {
         const editFn = api().nitorelMarksCollectionEdit
@@ -346,6 +486,10 @@
       </form>
     {/if}
 
+    {#if statusBanner}
+      <p class="sec-banner" role="status">{statusBanner}</p>
+    {/if}
+
     {#if status === 'loading'}
       <p class="sec-note">Koleksiyonlar yükleniyor…</p>
     {:else if status === 'signed-out'}
@@ -365,19 +509,27 @@
         <button type="button" class="sec-link" onclick={() => void refresh()}>Tekrar dene</button>
       </div>
     {:else if tree.length === 0}
-      <div class="sec-state">
-        <span>Henüz koleksiyon yok.</span>
-        <button type="button" class="sec-link" onclick={startCreateRoot}>Oluştur</button>
-      </div>
+      {#if normalizedFilter}
+        <p class="sec-note">Eşleşen koleksiyon yok.</p>
+      {:else}
+        <div class="sec-state">
+          <span>Henüz koleksiyon yok.</span>
+          <button type="button" class="sec-link" onclick={startCreateRoot}>Oluştur</button>
+        </div>
+      {/if}
     {:else}
       <div class="marks-tree" role="tree" aria-label="Marks koleksiyon ağacı">
         {#each tree as node (node.collection.id)}
           <SidebarMarksNode
             {node}
-            {expandedIds}
+            expandedIds={effectiveExpandedIds}
             {activeUrl}
+            {canSaveActiveTab}
             {onToggleExpand}
             {onOpenBookmark}
+            onSaveActiveTabToCollection={handleSaveActiveTabToCollection}
+            onDropTabToCollection={handleDropTabToCollection}
+            onStartAddLink={startAddLink}
             onStartCreateSubfolder={startCreateSubfolder}
             onStartRename={startRename}
             {inlineForm}
@@ -552,6 +704,16 @@
     font-size: 11px;
     font-weight: 600;
     color: light-dark(#9a4319, #efb27d);
+  }
+
+  .sec-banner {
+    margin: 0;
+    padding: 4px 8px;
+    border-radius: 7px;
+    background: light-dark(rgba(46, 92, 49, 0.1), rgba(154, 209, 156, 0.14));
+    color: light-dark(#265028, #a9dba9);
+    font-size: 11px;
+    font-weight: 600;
   }
 
   .sec-note,

@@ -8,8 +8,12 @@
     node,
     expandedIds,
     activeUrl = '',
+    canSaveActiveTab = false,
     onToggleExpand,
     onOpenBookmark,
+    onSaveActiveTabToCollection,
+    onDropTabToCollection,
+    onStartAddLink,
     onStartCreateSubfolder,
     onStartRename,
     inlineForm = null,
@@ -23,11 +27,15 @@
     node: MarksSidebarTreeNode
     expandedIds: Set<string>
     activeUrl?: string
+    canSaveActiveTab?: boolean
     onToggleExpand: (collectionId: string) => void
     onOpenBookmark: (bookmark: MarksSidebarBookmark, newTab: boolean) => void
+    onSaveActiveTabToCollection: (collectionId: string) => void
+    onDropTabToCollection: (tabId: string, collectionId: string) => void
+    onStartAddLink: (collectionId: string) => void
     onStartCreateSubfolder: (parentId: string) => void
     onStartRename: (collection: MarksSidebarTreeNode['collection']) => void
-    inlineForm?: { mode: 'create-sub' | 'rename'; targetId: string } | null
+    inlineForm?: { mode: 'create-sub' | 'rename' | 'add-link'; targetId: string } | null
     inlineName?: string
     inlineError?: string
     inlineBusy?: boolean
@@ -36,12 +44,37 @@
     onCancelInline: () => void
   } = $props()
 
+  let dragOver = $state(false)
+
+  const handleDragOver = (e: DragEvent) => {
+    if (!e.dataTransfer?.types.includes('application/x-nitorel-tab-id')) return
+    e.preventDefault()
+    e.dataTransfer.dropEffect = 'copy'
+    dragOver = true
+  }
+
+  const handleDragLeave = () => {
+    dragOver = false
+  }
+
+  const handleDrop = (e: DragEvent) => {
+    dragOver = false
+    const tabId = e.dataTransfer?.getData('application/x-nitorel-tab-id')
+    if (!tabId) return
+    e.preventDefault()
+    e.stopPropagation()
+    onDropTabToCollection(tabId, node.collection.id)
+  }
+
   const isExpanded = $derived(expandedIds.has(node.collection.id))
   const isRenamingHere = $derived(
     inlineForm?.mode === 'rename' && inlineForm.targetId === node.collection.id
   )
   const isCreatingSubHere = $derived(
     inlineForm?.mode === 'create-sub' && inlineForm.targetId === node.collection.id
+  )
+  const isAddingLinkHere = $derived(
+    inlineForm?.mode === 'add-link' && inlineForm.targetId === node.collection.id
   )
 
   const colorToken = $derived.by(() => {
@@ -93,7 +126,15 @@
       <p class="inline-err" style:--depth={node.depth} role="alert">{inlineError}</p>
     {/if}
   {:else}
-    <div class="folder-row" style:--depth={node.depth}>
+    <div
+      class="folder-row"
+      class:drag-over={dragOver}
+      style:--depth={node.depth}
+      role="group"
+      ondragover={handleDragOver}
+      ondragleave={handleDragLeave}
+      ondrop={handleDrop}
+    >
       <button
         type="button"
         class="folder-main"
@@ -110,6 +151,34 @@
       </button>
 
       <div class="row-actions">
+        {#if canSaveActiveTab}
+          <button
+            type="button"
+            class="row-act"
+            data-marks-save-active={node.collection.id}
+            title="Etkin sekmeyi bu koleksiyona kaydet"
+            aria-label={`Etkin sekmeyi ${node.collection.name} koleksiyonuna kaydet`}
+            onclick={(e) => {
+              e.stopPropagation()
+              onSaveActiveTabToCollection(node.collection.id)
+            }}
+          >
+            ↙
+          </button>
+        {/if}
+        <button
+          type="button"
+          class="row-act"
+          data-marks-add-link={node.collection.id}
+          title="Bu koleksiyona bağlantı kaydet"
+          aria-label={`${node.collection.name} koleksiyonuna bağlantı kaydet`}
+          onclick={(e) => {
+            e.stopPropagation()
+            onStartAddLink(node.collection.id)
+          }}
+        >
+          ⛓
+        </button>
         {#if node.depth < 5}
           <button
             type="button"
@@ -161,6 +230,25 @@
     {#if inlineError}
       <p class="inline-err" style:--depth={node.depth + 1} role="alert">{inlineError}</p>
     {/if}
+  {:else if isAddingLinkHere}
+    <form class="inline-row-form" style:--depth={node.depth + 1} onsubmit={onSubmitInline}>
+      <input
+        type="text"
+        value={inlineName}
+        oninput={(e) => onInlineNameChange((e.currentTarget as HTMLInputElement).value)}
+        onkeydown={(e) => {
+          if (e.key === 'Escape') onCancelInline()
+        }}
+        placeholder="https://… bağlantı yapıştır"
+        maxlength="1000"
+        aria-label="Koleksiyona kaydedilecek bağlantı"
+      />
+      <button type="submit" class="mini-save" disabled={inlineBusy || !inlineName.trim()}>✓</button>
+      <button type="button" class="mini-cancel" onclick={onCancelInline}>×</button>
+    </form>
+    {#if inlineError}
+      <p class="inline-err" style:--depth={node.depth + 1} role="alert">{inlineError}</p>
+    {/if}
   {/if}
 
   {#if isExpanded}
@@ -170,8 +258,12 @@
           node={child}
           {expandedIds}
           {activeUrl}
+          {canSaveActiveTab}
           {onToggleExpand}
           {onOpenBookmark}
+          {onSaveActiveTabToCollection}
+          {onDropTabToCollection}
+          {onStartAddLink}
           {onStartCreateSubfolder}
           {onStartRename}
           {inlineForm}
@@ -204,8 +296,15 @@
         </button>
       {/each}
 
-      {#if node.children.length === 0 && node.bookmarks.length === 0 && !isCreatingSubHere}
-        <p class="empty-leaf" style:--depth={node.depth + 1}>Henüz kaynak yok</p>
+      {#if node.children.length === 0 && node.bookmarks.length === 0 && !isCreatingSubHere && !isAddingLinkHere}
+        <button
+          type="button"
+          class="empty-add-btn"
+          style:--depth={node.depth + 1}
+          onclick={() => onStartAddLink(node.collection.id)}
+        >
+          + Bağlantı ekle
+        </button>
       {/if}
     </div>
   {/if}
@@ -233,6 +332,12 @@
       .row-actions {
         opacity: 1;
       }
+    }
+
+    &.drag-over {
+      background: light-dark(rgba(198, 138, 63, 0.2), rgba(242, 196, 141, 0.22));
+      outline: 1.5px dashed light-dark(#c68a3f, #f2c48d);
+      outline-offset: -1px;
     }
   }
 
@@ -385,11 +490,22 @@
     flex-shrink: 0;
   }
 
-  .empty-leaf {
-    margin: 0;
+  .empty-add-btn {
+    border: none;
+    background: transparent;
     padding: 3px 8px 4px calc(var(--depth, 1) * 12px + 14px);
+    font: inherit;
     font-size: 11px;
-    color: light-dark(#8b8276, #8e8579);
+    font-weight: 600;
+    color: light-dark(#7c684e, #b8a78f);
+    text-align: left;
+    cursor: pointer;
+    border-radius: 6px;
+
+    &:hover {
+      background: light-dark(rgba(27, 23, 18, 0.05), rgba(255, 255, 255, 0.06));
+      color: light-dark(#1b1712, #ffffff);
+    }
   }
 
   .inline-row-form {

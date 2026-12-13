@@ -5,7 +5,7 @@
   import { Icon } from '@deta/icons'
   import { ResourceLoader, SourceCard, SurfLoader } from '@deta/ui'
   import { ResourceTypes } from '@deta/types'
-  import { SearchResourceTags } from '@deta/utils'
+  import { parseStringIntoBrowserLocation, SearchResourceTags } from '@deta/utils'
   import { useResourceManager, type Resource } from '@deta/services/resources'
   import { useMessagePortClient } from '@deta/services/messagePort'
   import { promptForFilesAndTurnIntoResources } from '@deta/services'
@@ -15,7 +15,8 @@
     type MarksCollection,
     type MarksCollectionCreateResult,
     type MarksLibraryResult,
-    type SelectionLocation
+    type SelectionLocation,
+    type SelectionMarksSaveResult
   } from '../../../main/nitorelMarksPolicy'
   import {
     filterMarksDesk,
@@ -53,8 +54,15 @@
       nitorelMarksCollectionCreate?: (input: {
         revision: number
         name: string
+        parentId?: string | null
         color?: string
       }) => Promise<MarksCollectionCreateResult>
+      nitorelMarksSaveToCollection?: (input: {
+        url: string
+        title?: string
+        note?: string
+        collectionId: string
+      }) => Promise<SelectionMarksSaveResult>
     }
 
   let status = $state<'loading' | 'ready' | 'signed-out' | 'unavailable' | 'error'>('loading')
@@ -69,6 +77,14 @@
   let createBusy = $state(false)
   let createError = $state('')
   let createInputEl = $state<HTMLInputElement>()
+
+  let addingLink = $state(false)
+  let linkUrl = $state('')
+  let linkTitle = $state('')
+  let linkBusy = $state(false)
+  let linkError = $state('')
+  let linkFeedback = $state('')
+  let linkUrlInputEl = $state<HTMLInputElement>()
 
   let workspace = $state<ResearchDeskWorkspaceState>(loadWorkspaceState(globalThis.localStorage))
 
@@ -293,7 +309,57 @@
 
   const openMarksApp = () => {
     if (api().nitorelOpenApp) api().nitorelOpenApp!('marks')
-    else api().openURL('https://marks.nitorel.com', true)
+    else api().openURL('https://marks.nitorel.com/app', true)
+  }
+
+  const startAddLinkToOpenCollection = () => {
+    addingLink = true
+    linkError = ''
+    linkFeedback = ''
+    queueMicrotask(() => linkUrlInputEl?.focus())
+  }
+
+  const submitAddLinkToOpenCollection = async (e: Event) => {
+    e.preventDefault()
+    if (openPanel.mode !== 'notebook' || linkBusy) return
+    const raw = linkUrl.trim()
+    if (!raw) return
+    const resolved = parseStringIntoBrowserLocation(raw)
+    if (!resolved || !/^https?:\/\//i.test(resolved)) {
+      linkError = 'Geçerli bir web bağlantısı gir (ör. https://… veya alan adı).'
+      return
+    }
+    const saveFn = api().nitorelMarksSaveToCollection
+    if (!saveFn) return
+    linkBusy = true
+    linkError = ''
+    linkFeedback = ''
+    try {
+      const res = await saveFn({
+        url: resolved,
+        title: linkTitle.trim() || undefined,
+        collectionId: openPanel.collection.id
+      })
+      if (res.ok) {
+        linkUrl = ''
+        linkTitle = ''
+        addingLink = false
+        linkFeedback =
+          res.targetKind === 'collection'
+            ? `${openPanel.collection.name} koleksiyonuna kaydedildi.`
+            : 'Marks Gelen Kutusu’na kaydedildi.'
+        await refreshMarksLibrary()
+      } else if (res.reason === 'signed-out') {
+        status = 'signed-out'
+        addingLink = false
+      } else {
+        linkError = 'Bağlantı kaydedilemedi. Tekrar dene.'
+      }
+    } catch {
+      linkError = 'Bağlantı kaydedilemedi. Tekrar dene.'
+    } finally {
+      linkBusy = false
+    }
   }
 </script>
 
@@ -530,6 +596,14 @@
         <div class="card-top">
           <span class="card-kicker">AÇIK DEFTER</span>
           <div class="card-top-actions">
+            <button
+              type="button"
+              class="subtle-link"
+              data-desk-add-link
+              onclick={startAddLinkToOpenCollection}
+            >
+              + Bağlantı ekle
+            </button>
             <button type="button" class="subtle-link" onclick={openMarksApp}>
               Marks’ta aç ↗
             </button>
@@ -538,7 +612,12 @@
               class="close-btn"
               title="Defter seçimini kaldır"
               aria-label="Defter seçimini kaldır"
-              onclick={clearSelection}
+              onclick={() => {
+                addingLink = false
+                linkError = ''
+                linkFeedback = ''
+                clearSelection()
+              }}
             >
               ×
             </button>
@@ -546,6 +625,51 @@
         </div>
 
         <h3 class="open-title">{openPanel.collection.name}</h3>
+
+        {#if addingLink}
+          <form class="add-link-form" onsubmit={submitAddLinkToOpenCollection}>
+            <input
+              bind:this={linkUrlInputEl}
+              type="text"
+              bind:value={linkUrl}
+              placeholder="https://… veya alan adı yapıştır"
+              aria-label="Kaydedilecek bağlantı"
+              onkeydown={(e) => {
+                if (e.key === 'Escape') {
+                  addingLink = false
+                  linkError = ''
+                }
+              }}
+            />
+            <div class="add-link-row">
+              <input
+                type="text"
+                bind:value={linkTitle}
+                placeholder="Başlık (isteğe bağlı)"
+                maxlength="200"
+                aria-label="Bağlantı başlığı"
+              />
+              <button type="submit" class="primary-sm" disabled={linkBusy || !linkUrl.trim()}>
+                {linkBusy ? '…' : 'Kaydet'}
+              </button>
+              <button
+                type="button"
+                class="ghost-sm"
+                onclick={() => {
+                  addingLink = false
+                  linkError = ''
+                }}
+              >
+                Vazgeç
+              </button>
+            </div>
+            {#if linkError}
+              <p class="form-error" role="alert">{linkError}</p>
+            {/if}
+          </form>
+        {:else if linkFeedback}
+          <p class="link-saved-msg" role="status">✓ {linkFeedback}</p>
+        {/if}
 
         <hr class="card-divider" />
 
@@ -570,7 +694,7 @@
           {:else}
             <div class="empty-block">
               <p class="empty-title">Henüz kaynak yok</p>
-              <button type="button" class="open-source-btn" onclick={() => onFocusCapture?.()}>
+              <button type="button" class="open-source-btn" onclick={startAddLinkToOpenCollection}>
                 Bu deftere kaynak kaydet
               </button>
             </div>
@@ -894,6 +1018,52 @@
     margin: 0;
     font-size: 0.75rem;
     color: light-dark(#8a3c22, #f0a9b0);
+  }
+
+  .add-link-form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    margin-top: 0.65rem;
+    padding: 0.65rem;
+    border-radius: 10px;
+    border: 1px solid light-dark(rgba(27, 23, 18, 0.18), rgba(239, 228, 207, 0.2));
+    background: light-dark(#f8f2e6, #2b261f);
+
+    input {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 0.42rem 0.6rem;
+      border-radius: 8px;
+      border: 1px solid light-dark(rgba(27, 23, 18, 0.22), rgba(239, 228, 207, 0.22));
+      background: light-dark(#fffdf8, #1e1a15);
+      color: var(--nt-ink, #1b1712);
+      font: inherit;
+      font-size: 0.83rem;
+      outline: none;
+
+      &:focus {
+        border-color: var(--nt-ink, #1b1712);
+      }
+    }
+  }
+
+  .add-link-row {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+
+    input {
+      flex: 1;
+      min-width: 0;
+    }
+  }
+
+  .link-saved-msg {
+    margin: 0.45rem 0 0;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: light-dark(#2e5c31, #9ad19c);
   }
 
   /* Unclipped, tactile editorial book shelf */
