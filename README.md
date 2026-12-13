@@ -1,107 +1,55 @@
 <div align="center">
-  
-![splash](./docs/assets/repo-header.png)
 
-[**Nitorel**](https://nitorel.com) · [**Omarchy Setup (TR)**](./docs/OMARCHY.md) · [**Nitorel Integration (TR)**](./docs/NITOREL.md) · [**Web Security**](./docs/WEB_SECURITY.md)
+![Nitorel Surf](./docs/assets/repo-header.png)
+
+[**Website**](https://surf.nitorel.com/) · [**Nitorel**](https://nitorel.com) · [**Installation**](./docs/INSTALL.md) · [**Omarchy Setup (TR)**](./docs/OMARCHY.md) · [**Nitorel Integration (TR)**](./docs/NITOREL.md)
 
 </div>
 
-<br>
+# Nitorel Surf — The open-source PKM browser
 
-# Nitorel Surf: PKM-Powered AI Browser
+**Turn browsing into knowledge.**
 
-Nitorel Surf is an open-source, local-first AI notebook and browser forked from [Deta Surf](https://github.com/deta/surf) with native [Nitorel](https://nitorel.com) PKM integration and Linux/Omarchy support. It brings all your files and the web directly into your stream of thought.
+Nitorel Surf is an open-source, local-first browser designed around personal knowledge management (PKM). Built on [Deta Surf](https://github.com/deta/surf), it brings browsing, collecting, organizing and revisiting information into a single workspace connected to the [Nitorel](https://nitorel.com) ecosystem.
 
-It’s meant for simultaneous research and thinking that minimizes the grunt work: manually searching, opening windows & tabs, scrolling, copying and pasting into a document editor.
+Our current supported desktop is Linux (Arch Linux / Omarchy / Hyprland).
 
-Nitorel Surf is primarily built in Svelte, TypeScript and Rust, runs on MacOS, Windows & Linux, stores data locally in open formats, and is open source.
+## Why Nitorel Surf?
 
-![split](./docs/assets/split-note.webp)
-
-## Motivation
-
-Most applications are focused on a single task, or a single media type: notes, websites, or PDFs. Real thinking requires juggling media across sources to make connections and synthesize ideas. We want to help people think better, across all their media.
-
-Nitorel Surf is built to be personal and open, in service of the user. This means local first data, open data formats, open source, and openness with respect to AI models.
-
-## Installation
-
-Checkout the [installation guide](./docs/INSTALL.md) for detailed instructions.
-
-For building from source and local development, see [CONTRIBUTING.md](CONTRIBUTING.md).
-
-## TL;DR - Things to try
-
-- _YouTube Notes_: visit a YouTube video and ask a question
-- _PDF Notes_: open a PDF and ask a question
-- _Create an applet_: use the "app generation" tool and ask for an app
-- _Notes that search the web_: use the "web search" tool and ask a question with "search" in it
+Useful information should not disappear into forgotten tabs and bookmarks. Nitorel Surf is designed to help you capture ideas and sources while browsing, organize research, and turn what you find into knowledge you can use again.
 
 ## Features
 
-### Multi-Media Library & Notebooks
+| Feature | What it does |
+| --- | --- |
+| Tabs, split view and sidebar | Work with multiple resources side by side and navigate your workspace. |
+| Local library and notebooks | Organize saved resources into notebooks on your computer. |
+| Nitorel Dump | Send selected text with its source title and URL to your Dump inbox. |
+| Nitorel Marks | Save links to your Marks inbox or clip web articles into Markdown. |
+| Markdown web clipper | Extract the main content of a page and save it locally as an Obsidian-compatible Markdown file, including source metadata. |
+| Nitorel account integration | Connect your Nitorel account and access the Nitorel ecosystem. |
+| Day shortcuts | Open Nitorel Day from the new-tab experience. |
+| Vault synchronization (Nitorel Pro) | Synchronize Surf notes as Markdown with your Nitorel vault. |
 
-![notebooks](./docs/assets/readme/notebook-grid.png)
+See [Nitorel integration](./docs/NITOREL.md) for account requirements, capture limits, synchronization behavior and configuration. Local Markdown clipping does not require a Nitorel account. Online capture and vault synchronization have separate account and connectivity requirements.
 
-Store almost any media in a private library on your computer, in an open and transparent format.
+## Local-first and open source
 
-- Support for local files, sites & links from the web (YouTube, Tweets & more), or create media directly in Nitorel Surf.
-- Organize this library into Notebooks.
-- Open and use much of your library offline.
-- Use your library to power Nitorel Surf’s AI features.
+The local library uses open data formats. Markdown export keeps clipped content portable. Optional Nitorel account features communicate with Nitorel services; local-first does not mean every network operation is offline.
 
-Nitorel Surf's library is built on a local storage engine called SFFS (Nitorel Surf Flat File System), which stores data in open and transparent formats.
+## Installation
 
-[Details on the library](./docs/LIBRARY.md).
+On Arch Linux and Omarchy, the recommended installation is the signed Pacman package. Follow the [Omarchy installation guide](./docs/OMARCHY.md) for the official repository, signing key and installation instructions.
 
-### Smart Notes
+For building from source, see [INSTALL.md](./docs/INSTALL.md) and [CONTRIBUTING.md](CONTRIBUTING.md). Other platforms are not currently advertised as supported desktop releases.
 
-![smart-notes](./docs/assets/readme/smart-notes.png)
+## Get involved
 
-Explore and think across your digital stuff without opening up a bunch of windows, clicking, scrolling and copying & pasting into your document (or chatbot).
+Nitorel Surf is actively developed. Try it, report reproducible bugs through [GitHub Issues](https://github.com/chaoticbrainst-stack/nitorel-surf/issues), and share your PKM workflow and feature suggestions.
 
-- `@-mention` and auto-generate from any tab, website or any resource in your [library](./docs/LIBRARY.md).
-- Trigger [web searches](./docs/SMART_NOTES.md#web-search) to do research, and bring the results back in your notes.
-- Integrated [citations](./docs/SMART_NOTES.md#citations) deeplinked to original sources, whether a section on a webpage, a timestamp in a video, or a page in a PDF.
-- Generate interactive applications without writing code using [Surflets](./docs/SURFLETS.md).
-- Paste in images, tables or data from other applications and have Nitorel Surf understand and incorporate them.
-- Use rich formatting, code blocks, to-do lists and more in your notes.
-
-[Read more](./docs/SMART_NOTES.md).
-
-### Tabs, Split View & Sidebar
-
-![split](./docs/assets/another-split.webp)
-
-Nitorel Surf is built around tabs, split view and a sidebar for easy navigation.
-
-- Open local notes, files or web pages in tabs.
-- Split view allows you to view and interact with multiple resources side by side.
-- The sidebar provides quick access to your Notebooks & notes.
-
-### Surflets (App Generation)
-
-![surflets](./docs/assets/readme/surflets.png)
-
-Nitorel Surf can code interactive applets to help you visualize, understand or explore concepts or data that are aided with code.
-
-[Read more](./docs/SURFLETS.md).
-
-### AI
-
-![models.png](./docs/assets/readme/models.png)
-
-[Nitorel Surf’s notes](./docs/SMART_NOTES.md) and [Surflets](./docs/SURFLETS.md) are powered by large language models of your choice.
-
-- Bring your own key for popular models
-- Add a cloud model
-- Use Local Language Models
-
-[Read more](./docs/AI_MODELS.md).
-
-### Shortcuts
-
-Find the most common shortcuts [here](./docs/SHORTCUTS.md).
+- [Library and notebooks](./docs/LIBRARY.md)
+- [Nitorel integration](./docs/NITOREL.md)
+- [Keyboard shortcuts](./docs/SHORTCUTS.md)
 
 ## Security
 
