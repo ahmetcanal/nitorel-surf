@@ -291,14 +291,17 @@
     const raw = (inputEl?.value ?? inputValue).trim()
     if (!raw) return
 
-    const url = parseStringIntoBrowserLocation(raw)
-    if (url) {
-      view.webContents.loadURL(url, true)
+    const url = parseStringIntoBrowserLocation(raw) || browser.getSearchUrl(raw)
+
+    // Pinned tabs never leave their site: open other sites in a new tab.
+    if (view.leavesLockedSite(url)) {
+      inputValue = view.urlValue
+      if (inputEl) inputEl.value = view.urlValue
+      tabsService.create(url, { active: true, activate: true })
       return
     }
 
-    const searchUrl = browser.getSearchUrl(raw)
-    view.webContents.loadURL(searchUrl, true)
+    view.webContents.loadURL(url, true)
   }
 
   function handleWCVStartLoading(view: WebContentsView) {

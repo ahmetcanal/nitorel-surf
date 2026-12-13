@@ -25,6 +25,8 @@ export type WebContentsViewCreateOptions = {
   preload?: string
   activate?: boolean
   permanentlyActive?: boolean
+  /** Pinned tabs: cross-site page navigations open in a new tab instead. */
+  lockedToSite?: boolean
   isOverlay?: boolean
   parentViewID?: string
   additionalArguments?: string[]
@@ -77,7 +79,8 @@ export enum WebContentsViewActionType {
   IS_CURRENTLY_AUDIBLE = 'is-currently-audible',
   GET_NAVIGATION_HISTORY = 'get-navigation-history',
   CAPTURE_PAGE = 'capture-page',
-  CHANGE_PERMANENTLY_ACTIVE = 'change-permanently-active'
+  CHANGE_PERMANENTLY_ACTIVE = 'change-permanently-active',
+  SET_LOCKED_TO_SITE = 'set-locked-to-site'
 }
 
 export interface WebContentsViewActionPayloads {
@@ -110,6 +113,7 @@ export interface WebContentsViewActionPayloads {
     | { rect?: Electron.Rectangle; quality?: 'low' | 'medium' | 'high' }
     | undefined
   [WebContentsViewActionType.CHANGE_PERMANENTLY_ACTIVE]: boolean
+  [WebContentsViewActionType.SET_LOCKED_TO_SITE]: boolean
 }
 
 export interface WebContentsViewActionOutputs {
@@ -141,6 +145,7 @@ export interface WebContentsViewActionOutputs {
     index: number
   }
   [WebContentsViewActionType.CHANGE_PERMANENTLY_ACTIVE]: boolean
+  [WebContentsViewActionType.SET_LOCKED_TO_SITE]: boolean
 }
 
 export type WebContentsViewAction = {
