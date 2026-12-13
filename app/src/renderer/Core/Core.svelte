@@ -27,6 +27,7 @@
   import { checkAndCreateDemoItems } from '@deta/services'
   import { NitorelSync } from './nitorel/nitorelSync.svelte'
   import NitorelAccountButton from './nitorel/NitorelAccountButton.svelte'
+  import { SelectionCaptureController } from './handlers/selectionCaptureController'
 
   const log = useLogScope('Core')
 
@@ -44,12 +45,15 @@
 
   // One Nitorel account for the browser and Surf's notes (see nitorel/nitorelSync.svelte.ts).
   const nitorelSync = new NitorelSync(resourceManager, notebookManager)
+  const selectionCapture = new SelectionCaptureController(tabsService)
   onMount(() => {
     nitorelSync.start()
+    const stopSelectionCapture = selectionCapture.start()
     const onFocus = () => nitorelSync.refreshAccount()
     window.addEventListener('focus', onFocus)
     return () => {
       window.removeEventListener('focus', onFocus)
+      stopSelectionCapture()
       nitorelSync.stop()
     }
   })

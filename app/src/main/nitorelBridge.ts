@@ -1,6 +1,20 @@
 import { BrowserWindow, Notification, session } from 'electron'
 import { randomUUID } from 'crypto'
 import { useLogScope } from '@deta/utils'
+import {
+  formatSelectionMarksNote,
+  hasDuplicateCollectionName,
+  MARKS_TITLE_MAX,
+  mergeSelectionIntoExistingNote,
+  OperationDeduplicator,
+  parseMarksLibraryResponse,
+  verifyBookmarkHasQuoteInCollection,
+  type MarksCollectionCreateResult,
+  type MarksLibraryResult,
+  type SelectionDumpSaveInput,
+  type SelectionMarksSaveInput,
+  type SelectionMarksSaveResult
+} from './nitorelMarksPolicy'
 
 /*
  * Nitorel bridge: sends what the user picks in Nitorel Surf to their Nitorel account.
@@ -21,10 +35,29 @@ const AUTH_SESSION = 'https://auth.nitorel.com/api/auth/get-session'
 const DUMP_CAPTURE = 'https://dump.nitorel.com/api/dump/capture'
 const MARKS_CAPTURE = 'https://marks.nitorel.com/api/marks/capture'
 const MARKS_PROJECTS = 'https://marks.nitorel.com/api/marks/one/projects'
+const MARKS_LIBRARY = 'https://marks.nitorel.com/api/marks/one/library'
 const DAY_ENTRIES = 'https://day.nitorel.com/api/one/entries'
 const TEXT_MAX = 2000
 const DAY_TEXT_MAX = 20_000
 const REQUEST_TIMEOUT_MS = 10_000
+
+const marksSelectionDedup = new OperationDeduplicator<SelectionMarksSaveResult>()
+const dumpSelectionDedup = new OperationDeduplicator<BridgeResult>()
+
+function getLoopbackFixtureOrigin(): string | null {
+  const raw = process.env.NITOREL_SURF_FIXTURE_ORIGIN?.trim()
+  if (!raw) return null
+  try {
+    const parsed = new URL(raw)
+    if (
+      parsed.protocol === 'http:' &&
+      (parsed.hostname === '127.0.0.1' || parsed.hostname === 'localhost')
+    ) {
+      return parsed.origin
+    }
+  } catch {}
+  return null
+}
 
 export type BridgeResult =
   | { ok: true; status: 'saved' | 'duplicate' }
@@ -88,6 +121,34 @@ async function bridgeFetch(
   url: string,
   init: { method: 'GET' | 'POST'; body?: unknown }
 ): Promise<FetchAnswer> {
+  const fixtureOrigin = getLoopbackFixtureOrigin()
+  if (fixtureOrigin) {
+    const target = new URL(url)
+    const fixtureUrl = `${fixtureOrigin}${target.pathname}${target.search}`
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
+    try {
+      const response = await fetch(fixtureUrl, {
+        method: init.method,
+        headers: {
+          origin: NITOREL_ORIGIN,
+          ...(init.body !== undefined ? { 'content-type': 'application/json' } : {})
+        },
+        body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
+        signal: controller.signal
+      })
+      let body: unknown = null
+      try {
+        body = await response.json()
+      } catch {}
+      return { status: response.status, body }
+    } catch (error) {
+      return { status: 0, body: String(error) }
+    } finally {
+      clearTimeout(timer)
+    }
+  }
+
   const win = await getBridge()
   // Fail closed if the bridge no longer points to the expected document.
   if (win.isDestroyed() || win.webContents.getURL() !== BRIDGE_PAGE) {
@@ -351,6 +412,293 @@ export function selectionNote(selection: string, title: string, url: string): st
   const room = Math.max(0, TEXT_MAX - tail.length - 2)
   const quote = selection.trim().slice(0, room)
   return `> ${quote.replace(/\n/g, '\n> ')}${tail}`.slice(0, TEXT_MAX)
+}
+
+/** Reads real Marks collections & active bookmarks for the Araştırma Masası shelf. */
+export async function getMarksLibrary(opts?: {
+  collection?: string
+  q?: string
+  offset?: number
+}): Promise<MarksLibraryResult> {
+  try {
+    const account = await getNitorelAccount()
+    if (!account) return { ok: false, reason: 'signed-out' }
+    const params = new URLSearchParams({
+      account: account.id,
+      collection: opts?.collection || '*',
+      view: 'active',
+      offset: String(Math.max(0, Math.floor(opts?.offset ?? 0)))
+    })
+    if (opts?.q?.trim()) params.set('q', opts.q.trim().slice(0, 200))
+    const answer = await bridgeFetch(`${MARKS_LIBRARY}?${params}`, { method: 'GET' })
+    return parseMarksLibraryResponse(answer.status, answer.body)
+  } catch (err) {
+    log.error('getMarksLibrary failed', err)
+    return { ok: false, reason: 'failed', detail: String(err) }
+  }
+}
+
+/** Creates a real Marks collection (notebook) in the user's Marks library. */
+export async function createMarksCollection(input: {
+  revision: number
+  name: string
+  color?: string
+}): Promise<MarksCollectionCreateResult> {
+  const cleanName = input.name.trim().slice(0, 80)
+  if (!cleanName) return { ok: false, reason: 'failed', detail: 'empty_name' }
+  try {
+    const account = await getNitorelAccount()
+    if (!account) return { ok: false, reason: 'signed-out' }
+    const currentLib = await getMarksLibrary({ collection: '*', offset: 0 })
+    if (currentLib.ok && hasDuplicateCollectionName(currentLib.collections, cleanName)) {
+      return { ok: false, reason: 'failed', detail: 'duplicate_name' }
+    }
+    const answer = await bridgeFetch(
+      `${MARKS_LIBRARY}?${new URLSearchParams({ account: account.id })}`,
+      {
+        method: 'POST',
+        body: {
+          action: 'create_collection',
+          revision: input.revision,
+          name: cleanName,
+          parentId: null,
+          ...(input.color ? { color: input.color } : {})
+        }
+      }
+    )
+    if (answer.status === 401) return { ok: false, reason: 'signed-out' }
+    if (answer.status === 409) return { ok: false, reason: 'conflict' }
+    const body = answer.body as { ok?: unknown; revision?: unknown } | null
+    if (answer.status >= 200 && answer.status < 300 && body?.ok === true) {
+      return {
+        ok: true,
+        revision: Number.isSafeInteger(body.revision)
+          ? (body.revision as number)
+          : input.revision + 1
+      }
+    }
+    return { ok: false, reason: 'failed', detail: `http_${answer.status}` }
+  } catch (err) {
+    log.error('createMarksCollection failed', err)
+    return { ok: false, reason: 'failed', detail: String(err) }
+  }
+}
+
+/** Sends a web text selection directly to Dump (never writes to a Marks notebook). */
+export async function sendSelectionToDump(input: SelectionDumpSaveInput): Promise<BridgeResult> {
+  const note = selectionNote(input.quote, input.title, input.url)
+  if (!note) return { ok: false, reason: 'failed', detail: 'empty' }
+  const opKey = input.operationId?.trim() || randomUUID()
+  return dumpSelectionDedup.run(opKey, async () => {
+    try {
+      const account = await getNitorelAccount()
+      if (!account) return { ok: false, reason: 'signed-out' }
+      const answer = await bridgeFetch(
+        `${DUMP_CAPTURE}?${new URLSearchParams({ account: account.id })}`,
+        { method: 'POST', body: { text: note, operation_id: `surf-sel-${opKey}` } }
+      )
+      if (answer.status === 401) return { ok: false, reason: 'signed-out' }
+      if (answer.status >= 200 && answer.status < 300) return { ok: true, status: 'saved' }
+      return { ok: false, reason: 'failed', detail: `http_${answer.status}` }
+    } catch (err) {
+      log.error('sendSelectionToDump failed', err)
+      return { ok: false, reason: 'failed', detail: String(err) }
+    }
+  })
+}
+
+/**
+ * Saves a web text selection with source and optional comment to Marks.
+ * When `collectionId` is a real Marks collection ID, assigns the bookmark to that exact
+ * collection via `/api/marks/one/library` (`edit_bookmark`), preserving existing notes on duplicate URLs.
+ * Never claims a collection save unless the server explicitly confirms it.
+ */
+export async function saveSelectionToMarks(
+  input: SelectionMarksSaveInput
+): Promise<SelectionMarksSaveResult> {
+  const cleanUrl = input.url.trim()
+  if (!isWebUrl(cleanUrl)) return { ok: false, reason: 'failed', detail: 'not_a_web_page' }
+  const formattedNote = formatSelectionMarksNote(input.quote, input.comment ?? '')
+  if (!formattedNote) return { ok: false, reason: 'failed', detail: 'empty_quote' }
+  const cleanTitle = (input.title || cleanUrl).trim().slice(0, MARKS_TITLE_MAX)
+  const targetCollectionId =
+    typeof input.collectionId === 'string' && input.collectionId.trim()
+      ? input.collectionId.trim()
+      : null
+  const opKey = input.operationId?.trim() || randomUUID()
+
+  return marksSelectionDedup.run(opKey, async () => {
+    try {
+      const account = await getNitorelAccount()
+      if (!account) return { ok: false, reason: 'signed-out' }
+
+      const captureAnswer = await bridgeFetch(
+        `${MARKS_CAPTURE}?${new URLSearchParams({ account: account.id })}`,
+        {
+          method: 'POST',
+          body: {
+            url: cleanUrl.slice(0, TEXT_MAX),
+            title: cleanTitle,
+            note: formattedNote
+          }
+        }
+      )
+      if (captureAnswer.status === 401) return { ok: false, reason: 'signed-out' }
+      const captureBody = captureAnswer.body as { status?: unknown; id?: unknown } | null
+      const captureStatus = captureBody?.status
+      const bookmarkId = typeof captureBody?.id === 'string' ? captureBody.id : ''
+      if (
+        captureAnswer.status < 200 ||
+        captureAnswer.status >= 300 ||
+        (captureStatus !== 'saved' && captureStatus !== 'duplicate') ||
+        !bookmarkId
+      ) {
+        return { ok: false, reason: 'failed', detail: `http_${captureAnswer.status}` }
+      }
+
+      // If saving straight to inbox on a brand-new bookmark, capture already stored the quote & title.
+      if (!targetCollectionId && captureStatus === 'saved') {
+        return {
+          ok: true,
+          status: 'saved',
+          bookmarkId,
+          targetKind: 'inbox',
+          collectionId: null
+        }
+      }
+
+      // Assign to the chosen Marks collection (by permanent ID) and/or append the quote on duplicate URLs.
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const lib = await getMarksLibrary({ collection: '*', offset: 0 })
+        if (!lib.ok) {
+          if (captureStatus === 'duplicate') {
+            return { ok: false, reason: 'failed', detail: 'quote_append_failed' }
+          }
+          if (targetCollectionId) {
+            return {
+              ok: true,
+              status: captureStatus,
+              bookmarkId,
+              targetKind: 'inbox',
+              collectionId: null,
+              warning: 'collection_assign_failed'
+            }
+          }
+          return {
+            ok: true,
+            status: captureStatus,
+            bookmarkId,
+            targetKind: 'inbox',
+            collectionId: null
+          }
+        }
+
+        const matchedCollection = targetCollectionId
+          ? (lib.collections.find((c) => c.id === targetCollectionId) ?? null)
+          : null
+        if (targetCollectionId && !matchedCollection) {
+          return {
+            ok: true,
+            status: captureStatus,
+            bookmarkId,
+            targetKind: 'inbox',
+            collectionId: null,
+            warning: 'collection_assign_failed'
+          }
+        }
+
+        const existing = lib.items.find((item) => item.id === bookmarkId)
+        const nextTitle = (existing?.title || cleanTitle).trim().slice(0, MARKS_TITLE_MAX)
+        const nextNote = existing
+          ? mergeSelectionIntoExistingNote(existing.note, formattedNote)
+          : formattedNote
+        const nextCollectionId = matchedCollection
+          ? matchedCollection.id
+          : (existing?.collectionId ?? null)
+
+        const editAnswer = await bridgeFetch(
+          `${MARKS_LIBRARY}?${new URLSearchParams({ account: account.id })}`,
+          {
+            method: 'POST',
+            body: {
+              action: 'edit_bookmark',
+              revision: lib.revision,
+              id: bookmarkId,
+              title: nextTitle,
+              note: nextNote,
+              collectionId: nextCollectionId
+            }
+          }
+        )
+        if (editAnswer.status === 409 && attempt === 0) continue
+        const editOk =
+          editAnswer.status >= 200 &&
+          editAnswer.status < 300 &&
+          (editAnswer.body as { ok?: unknown } | null)?.ok === true
+        if (editOk) {
+          if (matchedCollection) {
+            // Read back from the target collection to prove BOTH the link AND the quote landed there.
+            const verifyLib = await getMarksLibrary({
+              collection: matchedCollection.id,
+              offset: 0
+            })
+            const verified =
+              verifyLib.ok &&
+              verifyBookmarkHasQuoteInCollection(
+                verifyLib.items,
+                bookmarkId,
+                matchedCollection.id,
+                input.quote
+              )
+            if (verified) {
+              return {
+                ok: true,
+                status: captureStatus,
+                bookmarkId,
+                targetKind: 'collection',
+                collectionId: matchedCollection.id,
+                collectionName: matchedCollection.name
+              }
+            }
+            if (captureStatus === 'duplicate') {
+              return { ok: false, reason: 'failed', detail: 'quote_verify_failed' }
+            }
+            return {
+              ok: true,
+              status: captureStatus,
+              bookmarkId,
+              targetKind: 'inbox',
+              collectionId: null,
+              warning: 'collection_assign_failed'
+            }
+          }
+          return {
+            ok: true,
+            status: captureStatus,
+            bookmarkId,
+            targetKind: 'inbox',
+            collectionId: null
+          }
+        }
+        break
+      }
+
+      if (captureStatus === 'duplicate') {
+        return { ok: false, reason: 'failed', detail: 'quote_append_failed' }
+      }
+      return {
+        ok: true,
+        status: captureStatus,
+        bookmarkId,
+        targetKind: 'inbox',
+        collectionId: null,
+        ...(targetCollectionId ? { warning: 'collection_assign_failed' as const } : {})
+      }
+    } catch (err) {
+      log.error('saveSelectionToMarks failed', err)
+      return { ok: false, reason: 'failed', detail: String(err) }
+    }
+  })
 }
 
 export function notifyResult(

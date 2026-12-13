@@ -24,6 +24,7 @@ import { htmlToMarkdown } from '@deta/utils/formatting'
 import { setupChromeWebStoreApi } from './helpers/chrome-web-store'
 import { indexCitationTexts } from './helpers/citationIndex'
 import { observeFormActivity } from './helpers/formActivity'
+import { highlightVerifiedWebQuote, observeWebSelection } from './helpers/selectionCapture'
 
 const PDFViewerEntryPoint =
   process.argv.find((arg) => arg.startsWith('--pdf-viewer-entry-point='))?.split('=')[1] || ''
@@ -669,6 +670,13 @@ ipcRenderer.on('webview-event', (_event, payload) => {
     runServiceAction(data.id, data.inputs)
   } else if (type === WebViewEventReceiveNames.HighlightText) {
     handleHighlightText(data)
+  } else if (type === WebViewEventReceiveNames.HighlightSelectionQuote) {
+    highlightVerifiedWebQuote(document, {
+      exact: data?.exact ?? '',
+      prefix: data?.prefix ?? '',
+      suffix: data?.suffix ?? '',
+      unambiguous: data?.unambiguous === true
+    })
   } else if (type == WebViewEventReceiveNames.SeekToTimestamp) {
     handleSeekToTimestamp(data)
   } else if (type === WebViewEventReceiveNames.GoToPDFPage) {
@@ -709,3 +717,12 @@ window.addEventListener('fullscreenchange', (e: Event) => {
     fullscreen: document.fullscreenElement != undefined
   })
 })
+
+if (window.top === window) {
+  observeWebSelection({
+    isPdfViewer: () => isInternalViewerURL(window.location.href, PDFViewerEntryPoint),
+    onShow: (payload) => sendPageEvent(WebViewEventSendNames.SelectionCaptureShow, payload),
+    onHide: () => sendPageEvent(WebViewEventSendNames.SelectionCaptureHide),
+    onEscape: () => sendPageEvent(WebViewEventSendNames.SelectionCaptureEscape)
+  })
+}

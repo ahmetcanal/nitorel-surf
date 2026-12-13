@@ -1242,6 +1242,20 @@ export class WebContents extends EventEmitterBase<WebContentsEmitterEvents> {
 
   async highlightSelection(selectionData: PageHighlightSelectionData) {
     const { source, text: answerText, timestamp } = selectionData
+    const verified = selectionData as PageHighlightSelectionData & {
+      prefix?: string
+      suffix?: string
+      unambiguous?: boolean
+    }
+    if (verified.unambiguous === true && typeof answerText === 'string' && answerText.trim()) {
+      this.sendPageAction(WebViewEventReceiveNames.HighlightSelectionQuote, {
+        exact: answerText,
+        prefix: verified.prefix ?? '',
+        suffix: verified.suffix ?? '',
+        unambiguous: true
+      })
+      return
+    }
     const pdfPage = source?.metadata?.page ?? null
 
     if (timestamp !== undefined && timestamp !== null) {
@@ -1704,8 +1718,11 @@ export class WebContentsView extends EventEmitterBase<WebContentsViewEmitterEven
     this.log.debug('Creating WebContents with options:', options)
 
     const created = await this.ensureNativeContents(options, domElement)
-    if (this.isPermanentlyClosed || !this.webContents ||
-        this.webContents.webContentsId !== created.webContentsId) {
+    if (
+      this.isPermanentlyClosed ||
+      !this.webContents ||
+      this.webContents.webContentsId !== created.webContentsId
+    ) {
       throw new Error('View was closed or superseded during mount')
     }
 

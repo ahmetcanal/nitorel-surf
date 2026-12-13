@@ -122,7 +122,10 @@
   const viewStates = new SvelteMap<string, ViewState>()
   const activeViewState = $derived(viewStates.get(view.id))
 
+  const isNewTabLocation = $derived($viewTypeData.type === ViewType.NotebookHome)
+
   function sanitizeLocationInput(value: string): string {
+    if (isNewTabLocation) return ''
     if (isInternalRendererURL(value)) {
       const url = isInternalRendererURL(value)
       return url.toString().replace(/\/+$/, '')
@@ -132,11 +135,12 @@
 
   function handleLocationInput(e: InputEvent) {
     e.preventDefault()
-    inputValue = sanitizeLocationInput((e.target as HTMLInputElement).value)
+    inputValue = (e.target as HTMLInputElement).value
   }
 
   function handleSubmit() {
-    const raw = inputEl?.value.trim()
+    const raw = (inputEl?.value ?? inputValue).trim()
+    if (!raw) return
 
     const url = parseStringIntoBrowserLocation(raw)
     if (url) {
@@ -365,11 +369,14 @@
       bind:this={inputEl}
       type="text"
       value={inputValue}
+      placeholder={isNewTabLocation ? 'Adres gir veya web’de ara…' : ''}
       oninput={handleLocationInput}
       onkeydown={(e) => {
         if (e.key === 'Enter') {
-          isEditingUrl = false
+          e.preventDefault()
+          e.stopPropagation()
           handleSubmit()
+          isEditingUrl = false
         } else if (e.key === 'Escape') {
           e.preventDefault()
           e.stopPropagation()

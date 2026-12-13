@@ -27,10 +27,14 @@ import fs from 'fs/promises'
 import tokenManager from './token'
 import { getAccount, signIn, signOut, syncRequest } from './nitorelAccount'
 import {
+  createMarksCollection,
   createMarksTask,
   getMarksAgenda,
+  getMarksLibrary,
   MARKS_TASK_TITLE_MAX,
+  saveSelectionToMarks,
   saveToMarks,
+  sendSelectionToDump,
   sendToDay,
   sendToDump,
   setMarksTaskDone
@@ -50,6 +54,7 @@ import {
   isTopFrame,
   isResourceDocument,
   isCoreDocument,
+  isOverlayDocument,
   isExpectedDocument
 } from './ipcSenderPolicy'
 import { pathToFileURL } from 'node:url'
@@ -86,7 +91,7 @@ export const validateIPCSender = (event: Electron.IpcMainEvent | Electron.IpcMai
             ).href
       return isExpectedDocument(frame.url, expected)
     }
-    if (isResourceDocument(frame.url)) {
+    if (isResourceDocument(frame.url) || isOverlayDocument(frame.url)) {
       return getWebContentsViews().some(
         (view) => !view.webContents.isDestroyed() && view.webContents.id === event.sender.id
       )
@@ -443,6 +448,85 @@ function setupIpcHandlers(backendRootPath: string) {
   IPC_EVENTS_MAIN.nitorelMarksAgenda.handle(async (event) => {
     if (!validateIPCSender(event)) return { ok: false, reason: 'failed' }
     return getMarksAgenda()
+  })
+
+  // Araştırma Masası & selection preview: authorized Marks collections & items.
+  IPC_EVENTS_MAIN.nitorelMarksLibrary.handle(async (event, opts) => {
+    if (!validateIPCSender(event)) return { ok: false, reason: 'failed', detail: 'invalid_sender' }
+    return getMarksLibrary(opts ?? undefined)
+  })
+
+  IPC_EVENTS_MAIN.nitorelMarksCollectionCreate.handle(async (event, input) => {
+    if (!validateIPCSender(event)) return { ok: false, reason: 'failed', detail: 'invalid_sender' }
+    if (!input || !Number.isSafeInteger(input.revision) || typeof input.name !== 'string') {
+      return { ok: false, reason: 'failed', detail: 'invalid_input' }
+    }
+    return createMarksCollection({
+      revision: input.revision,
+      name: input.name,
+      color: typeof input.color === 'string' ? input.color : undefined
+    })
+  })
+
+  IPC_EVENTS_MAIN.nitorelSelectionSaveDump.handle(async (event, input) => {
+    if (!validateIPCSender(event)) return { ok: false, reason: 'failed', detail: 'invalid_sender' }
+    if (
+      !input ||
+      typeof input.quote !== 'string' ||
+      typeof input.url !== 'string' ||
+      typeof input.operationId !== 'string'
+    ) {
+      return { ok: false, reason: 'failed', detail: 'invalid_input' }
+    }
+    return sendSelectionToDump({
+      quote: input.quote,
+      title: typeof input.title === 'string' ? input.title : '',
+      url: input.url,
+      operationId: input.operationId
+    })
+  })
+
+  IPC_EVENTS_MAIN.nitorelSelectionSaveMarks.handle(async (event, input) => {
+    if (!validateIPCSender(event)) return { ok: false, reason: 'failed', detail: 'invalid_sender' }
+    if (
+      !input ||
+      typeof input.quote !== 'string' ||
+      typeof input.url !== 'string' ||
+      typeof input.operationId !== 'string'
+    ) {
+      return { ok: false, reason: 'failed', detail: 'invalid_input' }
+    }
+    return saveSelectionToMarks({
+      quote: input.quote,
+      title: typeof input.title === 'string' ? input.title : '',
+      url: input.url,
+      comment: typeof input.comment === 'string' ? input.comment : '',
+      collectionId:
+        typeof input.collectionId === 'string' || input.collectionId === null
+          ? input.collectionId
+          : null,
+      location: input.location ?? null,
+      operationId: input.operationId
+    })
+  })
+
+  // Relay overlay state from Core -> managed overlay views, and actions from overlay -> Core.
+  IPC_EVENTS_MAIN.selectionOverlayUpdate.on((event, payload) => {
+    if (!validateIPCSender(event)) return
+    for (const view of getWebContentsViews()) {
+      if (view.webContents.isDestroyed()) continue
+      const viewUrl = view.webContents.getURL()
+      if (isOverlayDocument(viewUrl) && viewUrl.includes('overlayId=selection-capture')) {
+        IPC_EVENTS_MAIN.selectionOverlayUpdate.sendToWebContents(view.webContents, payload)
+      }
+    }
+  })
+
+  IPC_EVENTS_MAIN.selectionOverlayAction.on((event, payload) => {
+    if (!validateIPCSender(event)) return
+    const mainWindow = getMainWindow()
+    if (!mainWindow || mainWindow.isDestroyed()) return
+    IPC_EVENTS_MAIN.selectionOverlayAction.sendToWebContents(mainWindow.webContents, payload)
   })
 
   IPC_EVENTS_MAIN.nitorelMarksTaskDone.handle(async (event, input) => {

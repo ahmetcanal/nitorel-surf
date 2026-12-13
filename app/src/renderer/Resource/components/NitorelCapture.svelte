@@ -1,6 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { useConfig } from '@deta/services'
+  import { resolveNewTabSubmitTarget, resolveNavigationInput } from '@deta/services/browser'
+  import { useMessagePortClient } from '@deta/services/messagePort'
+  import { ViewLocation } from '@deta/types'
   import {
     DEFAULT_SEARCH_ENGINE,
     SEARCH_ENGINES,
@@ -8,17 +11,24 @@
   } from '@deta/utils'
 
   /*
-   * The new-tab box: one field for everything that comes to mind.
-   * - Enter: open the link or search the web (a browser stays a browser).
-   * - Ctrl+Enter: smart save. A link goes to Marks, anything else to Dump.
+   * Araştırma Masası capture & search box:
+   * - Enter / "Ara": navigates in the SAME tab (preserves tab ID; never opens a duplicate tab).
+   * - Ctrl+Enter: smart save (link -> Marks, text -> Dump).
    * - Alt+1 / Alt+2 / Alt+3: straight to Dump / Marks / Day.
-   * The draft is kept between tabs and restarts, so a half-written thought is never lost.
    */
 
   type Target = 'dump' | 'marks' | 'day'
   type Result =
     | { ok: true; status: 'saved' | 'duplicate' }
     | { ok: false; reason: 'signed-out' | 'failed'; detail?: string }
+
+  let {
+    viewLocation = null,
+    onCaptured
+  }: {
+    viewLocation?: ViewLocation | null
+    onCaptured?: (target: Target) => void
+  } = $props()
 
   const DRAFT_KEY = 'nitorel-capture-draft'
   const PROFILE = 'https://nitorel.com/profil'
@@ -30,6 +40,7 @@
   ]
 
   const config = useConfig()
+  const messagePort = useMessagePortClient()
   const api = () =>
     window.api as unknown as {
       openURL: (url: string, active: boolean) => void
@@ -55,6 +66,10 @@
   )
   const smart = $derived<Target>(hasLink || isOnlyLocation ? 'marks' : 'dump')
 
+  export function focusInput() {
+    field?.focus()
+  }
+
   $effect(() => {
     if (text) localStorage.setItem(DRAFT_KEY, text)
     else localStorage.removeItem(DRAFT_KEY)
@@ -73,18 +88,25 @@
     noticeTimer = setTimeout(() => (notice = null), next.tone === 'ok' ? 5000 : 9000)
   }
 
-  const go = () => {
-    if (!trimmed) return
-    const location = parseStringIntoBrowserLocation(trimmed)
-    let url = location
-    if (!url) {
-      const engine =
-        SEARCH_ENGINES.find((e) => e.key === config.settingsValue?.search_engine) ??
-        SEARCH_ENGINES.find((e) => e.key === DEFAULT_SEARCH_ENGINE)
-      if (!engine) return
-      url = engine.getUrl(encodeURIComponent(trimmed))
+  const getSearchUrl = (query: string) => {
+    const engine =
+      SEARCH_ENGINES.find((e) => e.key === config.settingsValue?.search_engine) ??
+      SEARCH_ENGINES.find((e) => e.key === DEFAULT_SEARCH_ENGINE)
+    return engine ? engine.getUrl(encodeURIComponent(query)) : ''
+  }
+
+  const go = (explicitNewTab = false) => {
+    const url = resolveNavigationInput(trimmed, parseStringIntoBrowserLocation, getSearchUrl)
+    if (!url) return
+    const target = resolveNewTabSubmitTarget(
+      viewLocation === ViewLocation.Sidebar ? 'sidebar' : 'tab',
+      explicitNewTab
+    )
+    if (target === 'tab') {
+      api().openURL(url, true)
+    } else {
+      void messagePort.navigateURL.send({ url, target: 'active_tab' })
     }
-    api().openURL(url, true)
     text = ''
   }
 
@@ -93,7 +115,6 @@
     const capture = api().nitorelCapture
     if (!capture) return
 
-    // A bare "example.com" is a link too: give Marks a full address.
     let payload = trimmed
     if (target === 'marks' && !hasLink && isOnlyLocation) {
       payload = parseStringIntoBrowserLocation(trimmed) ?? trimmed
@@ -114,6 +135,7 @@
           text: result.status === 'duplicate' ? 'Bu link Marks’ta zaten var' : meta.done,
           open: target
         })
+        onCaptured?.(target)
         field?.focus()
       } else if (result.reason === 'signed-out') {
         show({ tone: 'warn', text: 'Nitorel oturumu yok. Metnin duruyor.', signIn: true })
@@ -123,7 +145,7 @@
           text: `Kaydedilemedi${result.detail ? ` (${result.detail})` : ''}. Metnin duruyor.`
         })
       }
-    } catch (err) {
+    } catch {
       show({ tone: 'warn', text: 'Kaydedilemedi. Metnin duruyor.' })
     } finally {
       busy = null
@@ -135,7 +157,7 @@
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault()
       if (e.ctrlKey || e.metaKey) save(smart)
-      else go()
+      else go(false)
       return
     }
     if (e.altKey && !e.ctrlKey && !e.metaKey) {
@@ -165,6 +187,7 @@
     <div class="targets">
       {#each TARGETS as t (t.id)}
         <button
+          type="button"
           class="target"
           class:smart={trimmed.length > 0 && smart === t.id}
           style="--tint: {t.tint}"
@@ -172,14 +195,20 @@
           title={`${t.label} (Alt+${t.key})`}
           onclick={() => save(t.id)}
         >
-          {busy === t.id ? 'Kaydediliyor…' : t.label}
+          <span>{busy === t.id ? 'Kaydediliyor…' : t.label}</span>
           <kbd>Alt {t.key}</kbd>
         </button>
       {/each}
     </div>
 
-    <button class="search" disabled={!trimmed} onclick={go} title="Linki aç ya da web'de ara">
-      {isOnlyLocation ? 'Aç' : 'Ara'}
+    <button
+      type="button"
+      class="search"
+      disabled={!trimmed}
+      onclick={(e) => go(e.ctrlKey || e.metaKey)}
+      title="Aynı sekmede aç ya da web’de ara (Ctrl+Tık: yeni sekme)"
+    >
+      <span>{isOnlyLocation ? 'Aç' : 'Ara'}</span>
       <kbd>↵</kbd>
     </button>
   </div>
@@ -187,13 +216,13 @@
   <div class="foot">
     {#if notice}
       <p class="notice" data-tone={notice.tone} role="status">
-        {notice.tone === 'ok' ? '✓' : '!'}
-        {notice.text}
+        <span>{notice.tone === 'ok' ? '✓' : '!'}</span>
+        <span>{notice.text}</span>
         {#if notice.open}
-          <button class="link" onclick={() => openApp(notice!.open!)}>Aç</button>
+          <button type="button" class="link" onclick={() => openApp(notice!.open!)}>Aç</button>
         {/if}
         {#if notice.signIn}
-          <button class="link" onclick={() => api().openURL(PROFILE, true)}>
+          <button type="button" class="link" onclick={() => api().openURL(PROFILE, true)}>
             nitorel.com'da giriş yap
           </button>
         {/if}
@@ -214,10 +243,10 @@
     width: 100%;
     display: flex;
     flex-direction: column;
-    gap: 0.55rem;
-    padding: 0.85rem 0.9rem 0.6rem;
+    gap: 0.6rem;
+    padding: 0.9rem 1rem 0.65rem;
     border-radius: 16px;
-    border: 2px solid var(--nt-line, #1b1712);
+    border: 1.75px solid var(--nt-line, #1b1712);
     background: light-dark(#fefcf9, var(--nt-card, #26221c));
     box-shadow: 4px 4px 0 var(--nt-shadow, #1b1712);
     transition:
@@ -259,7 +288,7 @@
 
   .targets {
     display: flex;
-    gap: 0.4rem;
+    gap: 0.45rem;
     flex-wrap: wrap;
   }
 
@@ -273,9 +302,9 @@
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;
-    padding: 0.3rem 0.6rem;
+    padding: 0.34rem 0.68rem;
     border-radius: 10px;
-    font-size: 0.8rem;
+    font-size: 0.82rem;
     font-weight: 600;
     color: var(--nt-ink, #1b1712);
     border: 1.5px solid var(--nt-line, #1b1712);
@@ -289,9 +318,14 @@
       box-shadow: 2px 2px 0 var(--nt-shadow, #1b1712);
     }
 
+    &:focus-visible {
+      outline: 2px solid var(--nt-ink, #1b1712);
+      outline-offset: 2px;
+    }
+
     &:disabled {
       cursor: default;
-      opacity: 0.45;
+      opacity: 0.46;
     }
   }
 
@@ -312,20 +346,20 @@
 
     kbd {
       color: inherit;
-      opacity: 0.7;
+      opacity: 0.72;
       border-color: currentColor;
     }
   }
 
   kbd {
     font-family: inherit;
-    font-size: 0.66rem;
+    font-size: 0.67rem;
     font-weight: 600;
-    padding: 0 0.3rem;
+    padding: 0 0.32rem;
     border-radius: 5px;
     border: 1px solid var(--nt-ink-soft, #848078);
     color: var(--nt-ink-soft, #5b544a);
-    line-height: 1.4;
+    line-height: 1.45;
   }
 
   .foot {
@@ -337,7 +371,7 @@
   .hint,
   .notice {
     margin: 0;
-    font-size: 0.75rem;
+    font-size: 0.76rem;
     color: var(--nt-ink-soft, #5b544a);
     display: flex;
     align-items: center;
@@ -346,12 +380,12 @@
   }
 
   .notice[data-tone='ok'] {
-    color: light-dark(#534f48, #83bedc);
+    color: light-dark(#3b5c3d, #9ad19c);
     font-weight: 600;
   }
 
   .notice[data-tone='warn'] {
-    color: light-dark(#5c5851, #e5ba86);
+    color: light-dark(#8a4b1f, #e5ba86);
     font-weight: 600;
   }
 

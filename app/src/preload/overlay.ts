@@ -43,6 +43,19 @@ const eventHandlers = {
         console.error(error)
       }
     })
+  },
+  onSelectionOverlayUpdate: (
+    callback: (
+      payload: Parameters<typeof IPC_EVENTS_RENDERER.selectionOverlayUpdate.send>[0]
+    ) => void
+  ) => {
+    return IPC_EVENTS_RENDERER.selectionOverlayUpdate.on((_, payload) => {
+      try {
+        callback(payload)
+      } catch (error) {
+        console.error(error)
+      }
+    })
   }
 }
 
@@ -79,7 +92,31 @@ const api = {
     }
 
     IPC_EVENTS_RENDERER.updateViewBounds.send({ viewId: overlayId, bounds })
-  }
+  },
+
+  nitorelMarksLibrary: (opts?: { collection?: string; q?: string; offset?: number }) =>
+    IPC_EVENTS_RENDERER.nitorelMarksLibrary.invoke(opts),
+
+  nitorelSelectionSaveDump: (input: {
+    quote: string
+    title: string
+    url: string
+    operationId: string
+  }) => IPC_EVENTS_RENDERER.nitorelSelectionSaveDump.invoke(input),
+
+  nitorelSelectionSaveMarks: (input: {
+    quote: string
+    title: string
+    url: string
+    comment?: string
+    collectionId?: string | null
+    location?: { exact: string; prefix: string; suffix: string; unambiguous: boolean } | null
+    operationId: string
+  }) => IPC_EVENTS_RENDERER.nitorelSelectionSaveMarks.invoke(input),
+
+  sendSelectionOverlayAction: (
+    payload: Parameters<typeof IPC_EVENTS_RENDERER.selectionOverlayAction.send>[0]
+  ) => IPC_EVENTS_RENDERER.selectionOverlayAction.send(payload)
 }
 
 if (process.contextIsolated) {

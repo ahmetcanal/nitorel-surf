@@ -122,6 +122,10 @@ const api = {
   nitorelCapture: (target: 'dump' | 'marks' | 'day', text: string) =>
     IPC_EVENTS_RENDERER.nitorelCapture.invoke({ target, text }),
   nitorelOpenApp: (app: 'dump' | 'marks' | 'day') => IPC_EVENTS_RENDERER.nitorelOpenApp.send(app),
+  nitorelMarksLibrary: (opts?: { collection?: string; q?: string; offset?: number }) =>
+    IPC_EVENTS_RENDERER.nitorelMarksLibrary.invoke(opts),
+  nitorelMarksCollectionCreate: (input: { revision: number; name: string; color?: string }) =>
+    IPC_EVENTS_RENDERER.nitorelMarksCollectionCreate.invoke(input),
 
   openSettings: (tab?: SettingsWindowTab) => {
     IPC_EVENTS_RENDERER.openSettings.send(tab)

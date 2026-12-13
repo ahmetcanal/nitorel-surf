@@ -1,0 +1,371 @@
+import type {
+  MarksBookmarkItem,
+  MarksCollection,
+  SelectionLocation
+} from '../../../main/nitorelMarksPolicy'
+
+function extractQuotesFromNote(note: string, maxCount = 3): string[] {
+  const clean = note.replace(/\r\n/g, '\n').trim()
+  if (!clean) return []
+  const blocks = clean.split(/\n\s*---\s*\n/)
+  const quotes: string[] = []
+  const seen = new Set<string>()
+  for (const block of blocks) {
+    const quoteLines = block
+      .split('\n')
+      .map((l) => l.trim())
+      .filter((l) => l.startsWith('>'))
+      .map((l) => l.replace(/^>\s?/, '').trim())
+      .filter(Boolean)
+    if (quoteLines.length > 0) {
+      const joined = quoteLines.join(' ').replace(/\s+/g, ' ').trim()
+      const key = joined.toLocaleLowerCase('tr')
+      if (joined.length >= 3 && !seen.has(key)) {
+        seen.add(key)
+        quotes.push(joined)
+        if (quotes.length >= maxCount) return quotes
+      }
+    }
+  }
+  return quotes
+}
+
+export const RESEARCH_DESK_STORAGE_KEY = 'nitorel-research-desk-v1'
+
+export type WorkedSource = {
+  collectionId: string | null
+  bookmarkId?: string
+  url: string
+  title: string
+  openedAt: number
+  location?: SelectionLocation | null
+}
+
+export type ResearchDeskWorkspaceState = {
+  selectedCollectionId: string | null
+  lastOpenedByCollection: Record<string, WorkedSource>
+  lastGlobalSource: WorkedSource | null
+  quoteLocations: Record<string, SelectionLocation>
+}
+
+export type DeskQuoteEntry = {
+  quote: string
+  bookmarkId: string
+  title: string
+  url: string
+  collectionId: string | null
+  location?: SelectionLocation | null
+}
+
+export type OpenDeskPanelState =
+  | {
+      mode: 'notebook'
+      collection: MarksCollection
+      lastSource: WorkedSource | null
+      quotes: DeskQuoteEntry[]
+      recentItems: MarksBookmarkItem[]
+      bookmarkCount: number
+    }
+  | {
+      mode: 'resume'
+      lastSource: WorkedSource
+      quotes: DeskQuoteEntry[]
+    }
+  | {
+      mode: 'first-use'
+    }
+
+export type DeskCoverPalette = {
+  bg: string
+  spine: string
+  text: string
+  ribbon: string
+}
+
+const DESK_COVER_PALETTES: DeskCoverPalette[] = [
+  { bg: '#47423a', spine: '#221f1a', text: '#fbf6ec', ribbon: '#c9853e' },
+  { bg: '#e3bc89', spine: '#5c4424', text: '#1b1712', ribbon: '#6f4e28' },
+  { bg: '#504b43', spine: '#26221c', text: '#fbf6ec', ribbon: '#d99a55' },
+  { bg: '#e8b9be', spine: '#6f4348', text: '#1b1712', ribbon: '#7c474d' },
+  { bg: '#b8d7e8', spine: '#3b5c70', text: '#1b1712', ribbon: '#3b5c70' },
+  { bg: '#efe4cf', spine: '#706556', text: '#1b1712', ribbon: '#7c5c36' }
+]
+
+export function createEmptyWorkspaceState(): ResearchDeskWorkspaceState {
+  return {
+    selectedCollectionId: null,
+    lastOpenedByCollection: {},
+    lastGlobalSource: null,
+    quoteLocations: {}
+  }
+}
+
+export function loadWorkspaceState(
+  storage?: Pick<Storage, 'getItem'> | null
+): ResearchDeskWorkspaceState {
+  if (!storage) return createEmptyWorkspaceState()
+  try {
+    const raw = storage.getItem(RESEARCH_DESK_STORAGE_KEY)
+    if (!raw) return createEmptyWorkspaceState()
+    const parsed = JSON.parse(raw) as Partial<ResearchDeskWorkspaceState>
+    return {
+      selectedCollectionId:
+        typeof parsed.selectedCollectionId === 'string' && parsed.selectedCollectionId.trim()
+          ? parsed.selectedCollectionId
+          : null,
+      lastOpenedByCollection:
+        parsed.lastOpenedByCollection && typeof parsed.lastOpenedByCollection === 'object'
+          ? parsed.lastOpenedByCollection
+          : {},
+      lastGlobalSource:
+        parsed.lastGlobalSource && typeof parsed.lastGlobalSource.url === 'string'
+          ? parsed.lastGlobalSource
+          : null,
+      quoteLocations:
+        parsed.quoteLocations && typeof parsed.quoteLocations === 'object'
+          ? parsed.quoteLocations
+          : {}
+    }
+  } catch {
+    return createEmptyWorkspaceState()
+  }
+}
+
+export function saveWorkspaceState(
+  state: ResearchDeskWorkspaceState,
+  storage?: Pick<Storage, 'setItem'> | null
+): void {
+  if (!storage) return
+  try {
+    storage.setItem(RESEARCH_DESK_STORAGE_KEY, JSON.stringify(state))
+  } catch {}
+}
+
+export function quoteLocationKey(url: string, quote: string): string {
+  return `${url.trim()}::${quote.replace(/\s+/g, ' ').trim().slice(0, 140)}`
+}
+
+export function recordWorkedSource(
+  state: ResearchDeskWorkspaceState,
+  source: WorkedSource
+): ResearchDeskWorkspaceState {
+  const nextByCollection = { ...state.lastOpenedByCollection }
+  if (source.collectionId) {
+    nextByCollection[source.collectionId] = source
+  }
+  const nextLocations = { ...state.quoteLocations }
+  if (source.location && source.location.unambiguous && source.location.exact) {
+    nextLocations[quoteLocationKey(source.url, source.location.exact)] = source.location
+  }
+  return {
+    ...state,
+    lastOpenedByCollection: nextByCollection,
+    lastGlobalSource: source,
+    quoteLocations: nextLocations
+  }
+}
+
+export function resolveCoverPalette(
+  color: string | null | undefined,
+  index: number
+): DeskCoverPalette {
+  const raw = (color ?? '').trim().toLowerCase()
+  if (raw) {
+    if (
+      raw.includes('pink') ||
+      raw.includes('rose') ||
+      raw.startsWith('#f0') ||
+      raw.startsWith('#e8b') ||
+      raw.startsWith('#f4') ||
+      raw.startsWith('#e9')
+    ) {
+      return DESK_COVER_PALETTES[3]
+    }
+    if (
+      raw.includes('amber') ||
+      raw.includes('peach') ||
+      raw.includes('gold') ||
+      raw.includes('orange') ||
+      raw.includes('yellow') ||
+      raw.startsWith('#f2') ||
+      raw.startsWith('#d9') ||
+      raw.startsWith('#e3')
+    ) {
+      return DESK_COVER_PALETTES[1]
+    }
+    if (
+      raw.includes('blue') ||
+      raw.includes('sky') ||
+      raw.includes('cyan') ||
+      raw.includes('teal') ||
+      raw.startsWith('#8f') ||
+      raw.startsWith('#5a') ||
+      raw.startsWith('#3b') ||
+      raw.startsWith('#60')
+    ) {
+      return DESK_COVER_PALETTES[4]
+    }
+    if (
+      raw.includes('slate') ||
+      raw.includes('stone') ||
+      raw.includes('gray') ||
+      raw.includes('black') ||
+      raw.includes('ink') ||
+      raw.startsWith('#1b') ||
+      raw.startsWith('#2') ||
+      raw.startsWith('#3') ||
+      raw.startsWith('#4')
+    ) {
+      return DESK_COVER_PALETTES[0]
+    }
+  }
+  return DESK_COVER_PALETTES[Math.abs(index) % DESK_COVER_PALETTES.length]
+}
+
+export function extractQuotesForItems(
+  items: MarksBookmarkItem[],
+  quoteLocations: Record<string, SelectionLocation>,
+  maxCount = 3
+): DeskQuoteEntry[] {
+  const result: DeskQuoteEntry[] = []
+  for (const item of items) {
+    const quotes = extractQuotesFromNote(item.note, maxCount - result.length)
+    for (const quote of quotes) {
+      result.push({
+        quote,
+        bookmarkId: item.id,
+        title: item.title,
+        url: item.url,
+        collectionId: item.collectionId,
+        location: quoteLocations[quoteLocationKey(item.url, quote)] ?? null
+      })
+      if (result.length >= maxCount) return result
+    }
+  }
+  return result
+}
+
+export function filterMarksDesk(
+  collections: MarksCollection[],
+  items: MarksBookmarkItem[],
+  rawQuery: string
+): { collections: MarksCollection[]; items: MarksBookmarkItem[] } {
+  const query = rawQuery.trim().toLocaleLowerCase('tr')
+  if (!query) return { collections, items }
+
+  const matchingItems = items.filter((item) => {
+    const haystack = [item.title, item.url, item.note, ...item.tags]
+      .join(' ')
+      .toLocaleLowerCase('tr')
+    return haystack.includes(query)
+  })
+  const matchedCollectionIds = new Set(
+    matchingItems.map((i) => i.collectionId).filter((id): id is string => Boolean(id))
+  )
+
+  const matchingCollections = collections.filter(
+    (c) => c.name.toLocaleLowerCase('tr').includes(query) || matchedCollectionIds.has(c.id)
+  )
+
+  return { collections: matchingCollections, items: matchingItems }
+}
+
+export function resolveLastSourceForCollection(
+  collectionId: string,
+  items: MarksBookmarkItem[],
+  workspaceState: ResearchDeskWorkspaceState
+): WorkedSource | null {
+  const collectionItems = items.filter((item) => item.collectionId === collectionId)
+  const recorded = workspaceState.lastOpenedByCollection[collectionId]
+  if (recorded) {
+    const stillPresent = collectionItems.find(
+      (item) =>
+        (recorded.bookmarkId && item.id === recorded.bookmarkId) || item.url === recorded.url
+    )
+    if (stillPresent) {
+      return {
+        ...recorded,
+        bookmarkId: stillPresent.id,
+        title: stillPresent.title || recorded.title
+      }
+    }
+  }
+  const latest = collectionItems[0]
+  if (!latest) return null
+  return {
+    collectionId,
+    bookmarkId: latest.id,
+    url: latest.url,
+    title: latest.title,
+    openedAt: 0
+  }
+}
+
+export function resolveOpenDeskPanel(
+  collections: MarksCollection[],
+  items: MarksBookmarkItem[],
+  workspaceState: ResearchDeskWorkspaceState
+): OpenDeskPanelState {
+  const selectedId = workspaceState.selectedCollectionId
+  if (selectedId) {
+    const collection = collections.find((c) => c.id === selectedId)
+    if (collection) {
+      const collectionItems = items.filter((item) => item.collectionId === collection.id)
+      return {
+        mode: 'notebook',
+        collection,
+        lastSource: resolveLastSourceForCollection(collection.id, items, workspaceState),
+        quotes: extractQuotesForItems(collectionItems, workspaceState.quoteLocations, 3),
+        recentItems: collectionItems.slice(0, 4),
+        bookmarkCount: collectionItems.length
+      }
+    }
+  }
+
+  // No collection selected: show "Kaldığın yer" with the most recent worked real source.
+  const globalSource = workspaceState.lastGlobalSource
+  if (globalSource) {
+    const matched = items.find(
+      (item) =>
+        (globalSource.bookmarkId && item.id === globalSource.bookmarkId) ||
+        item.url === globalSource.url
+    )
+    if (matched) {
+      return {
+        mode: 'resume',
+        lastSource: {
+          ...globalSource,
+          bookmarkId: matched.id,
+          title: matched.title || globalSource.title,
+          collectionId: matched.collectionId
+        },
+        quotes: extractQuotesForItems(items, workspaceState.quoteLocations, 3)
+      }
+    }
+  }
+
+  const latestItem = items[0]
+  if (latestItem) {
+    return {
+      mode: 'resume',
+      lastSource: {
+        collectionId: latestItem.collectionId,
+        bookmarkId: latestItem.id,
+        url: latestItem.url,
+        title: latestItem.title,
+        openedAt: 0
+      },
+      quotes: extractQuotesForItems(items, workspaceState.quoteLocations, 3)
+    }
+  }
+
+  return { mode: 'first-use' }
+}
+
+export function formatSourceHost(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '')
+  } catch {
+    return url
+  }
+}

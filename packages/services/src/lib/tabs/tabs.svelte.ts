@@ -781,7 +781,7 @@ export class TabsService extends EventEmitterBase<TabsServiceEmitterEvents> {
         return
       }
 
-      activeTab.view.webContents.loadURL(url)
+      await activeTab.view.webContents.loadURL(url, true)
 
       if (opts?.selectionHighlight) {
         activeTab.view.highlightSelection(opts.selectionHighlight)
