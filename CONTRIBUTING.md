@@ -97,19 +97,7 @@ yarn build
 
 To create the final distributable build, run the following command:
 
-Mac (Arm):
-
-```sh
-yarn build:desktop:mac:arm
-```
-
-or for Windows (x64):
-
-```sh
-yarn build:desktop:win:x64
-```
-
-Check the `package.json` scripts section for more build options.
+For the supported Arch Linux / Omarchy desktop, follow [docs/OMARCHY.md](./docs/OMARCHY.md) and [packaging/arch/README.md](./packaging/arch/README.md). Other platform build targets in the source tree are not supported desktop releases.
 
 # 📌 How to Contribute
 

@@ -39,7 +39,7 @@ notlar `Surf/Taslaklar/`. Nitorel web ve Linux uygulamasında `Surf` klasörü o
 | Pro yok | Rozet "Senkron Pro ile", tıklayınca fiyatlandırma |
 
 Sınırlar: not başına 2 MB; resim/PDF gömmeleri Markdown'a çevrilen kadarıyla gider; sekme,
-geçmiş, yer imi ve şifre senkronu yok.
+geçmiş, yer imi ve şifre senkronu yok. Defterlerdeki desteklenen web kaynakları ve YouTube videoları ayrıca tek yönlü (Surf → kasa) Markdown olarak dışa aktarılır; video transkripti yalnız erişilebildiğinde eklenir. PDF ve diğer dosya türleri bu kaynak dışa aktarımına dahil değildir.
 
 ## Görünüm
 
@@ -115,4 +115,6 @@ Sonuç masaüstü bildirimi olarak gelir (Omarchy'de mako). Oturum yoksa Profil 
 
 - Çevrimdışı kuyruk yok: ağ yoksa bildirim "kaydedilemedi" der, tekrar gönder.
 - Metin üst sınırı 2000 karakter (Nitorel ile aynı).
-- Marks proje/koleksiyon seçimi yok; her şey gelen kutusuna düşer.
+- Marks'a kaynaklı alıntı gönderirken yorum ve koleksiyon hedefi kullanılabilir; koleksiyon ataması başarısız olursa gelen kutusuna düşebilir. Bu özellik geçerli oturum ve Marks servisinin desteğine bağlıdır.
+- Surf'ün yerel sekme koleksiyonları ile Marks koleksiyonları farklı veri alanlarıdır; otomatik eşitleme varsayılmamalıdır.
+- Araştırma Masası'ndan arama, bağlantı ve metin yakalama; Dump, Marks, Day ve haftalık ajandaya yan panelden erişim ana dalda yer alır. Kurulu paket sürümü ana daldan geride olabilir.
