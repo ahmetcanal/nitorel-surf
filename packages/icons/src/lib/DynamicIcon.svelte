@@ -14,6 +14,18 @@
   $: isIcon = name.startsWith('icon;;') // icon;;check
   $: isFile = name.startsWith('file;;') // file;;document
 
+  // The site's own favicon: no third-party favicon service sees the domain.
+  const siteFaviconUrl = (raw: string) => {
+    try {
+      const url = new URL(/^[a-z][a-z0-9+.-]*:/i.test(raw) ? raw : `https://${raw}`)
+      return url.protocol === 'https:' || url.protocol === 'http:'
+        ? `${url.origin}/favicon.ico`
+        : ''
+    } catch {
+      return ''
+    }
+  }
+
   const getData = (name: string) => {
     if (isImage) {
       return {
@@ -23,7 +35,7 @@
     } else if (isFavicon) {
       return {
         type: 'image',
-        data: `https://www.google.com/s2/favicons?sz=64&domain_url=${encodeURIComponent(name.split(';;')[1])}`
+        data: siteFaviconUrl(name.split(';;')[1])
       } as IconImage
     } else if (isEmoji) {
       return {
@@ -57,10 +69,23 @@
   }
 
   $: icon = getData(name)
+
+  let imageFailed = false
+  // A new image source gets a fresh chance to load.
+  $: icon, (imageFailed = false)
 </script>
 
-{#if icon.type === 'image'}
-  <img src={icon.data} alt="icon" style="width: {size}; height: {size}" class="image" />
+{#if icon.type === 'image' && icon.data && !imageFailed}
+  <img
+    src={icon.data}
+    alt="icon"
+    style="width: {size}; height: {size}"
+    class="image"
+    on:error={() => (imageFailed = true)}
+  />
+{:else if icon.type === 'image'}
+  <!-- Missing or broken image (e.g. a site without /favicon.ico): show a globe instead. -->
+  <Icon name="world" {size} />
 {:else if icon.type === 'emoji'}
   <div style="max-height: {size};" class="flex items-center justify-center">
     <span style="font-size: {size}; transfrom: scale(0.95);">{icon.data}</span>

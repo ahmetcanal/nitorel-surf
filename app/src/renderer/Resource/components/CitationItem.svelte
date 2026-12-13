@@ -25,6 +25,7 @@
     normalizeURL,
     hover
   } from '@deta/utils'
+  import { siteFavicon } from '@deta/utils/browser'
   import {
     DragTypeNames,
     ResourceTagsBuiltInKeys,
@@ -49,6 +50,9 @@
   export let toasts = useToasts()
 
   const log = useLogScope('CitationItem')
+
+  // Sites without /favicon.ico fall back to the file/world icon instead of a broken image.
+  let faviconFailed = false
   const resourceManager = useResourceManager()
 
   const dispatch = createEventDispatcher<{
@@ -373,10 +377,7 @@
   {#if skipContext}
     <div class="inline-flex items-center justify-center gap-1 select-none">
       {#if source?.metadata?.timestamp !== undefined && source.metadata.timestamp !== null}
-        <img
-          src="https://www.google.com/s2/favicons?domain=https://youtube.com&sz=40"
-          alt="YouTube simgesi"
-        />
+        <img src="https://www.youtube.com/favicon.ico" alt="YouTube simgesi" />
         {#if !hideText}
           <div class="select-none">
             {#if general}
@@ -389,11 +390,11 @@
       {:else if source?.metadata?.url}
         {#if resource?.type.startsWith('image/')}
           <ResourceSmallImagePreview {resource} />
-        {:else if canonicalUrl || isURL(source.metadata.url)}
+        {:else if (canonicalUrl || isURL(source.metadata.url)) && !faviconFailed}
           <img
-            src="https://www.google.com/s2/favicons?domain={canonicalUrl ||
-              source.metadata.url}&sz=40"
+            src={siteFavicon(canonicalUrl || source.metadata.url)}
             alt="kaynak simgesi"
+            on:error={() => (faviconFailed = true)}
           />
         {:else if resource?.type}
           <DynamicIcon name="file;;{getFileKind(resource.type)}" width="1em" height="1em" />
@@ -440,10 +441,7 @@
   {:else}
     <div class="inline-flex items-center justify-center gap-1 select-none">
       {#if source?.metadata?.timestamp !== undefined && source.metadata.timestamp !== null}
-        <img
-          src="https://www.google.com/s2/favicons?domain=https://youtube.com&sz=40"
-          alt="YouTube simgesi"
-        />
+        <img src="https://www.youtube.com/favicon.ico" alt="YouTube simgesi" />
         {#if !hideText}
           <div class="select-none">
             {#if general}
@@ -456,11 +454,11 @@
       {:else if source?.metadata?.url}
         {#if resource?.type.startsWith('image/')}
           <ResourceSmallImagePreview {resource} />
-        {:else if canonicalUrl || isURL(source.metadata.url)}
+        {:else if (canonicalUrl || isURL(source.metadata.url)) && !faviconFailed}
           <img
-            src="https://www.google.com/s2/favicons?domain={canonicalUrl ||
-              source.metadata.url}&sz=40"
+            src={siteFavicon(canonicalUrl || source.metadata.url)}
             alt="kaynak simgesi"
+            on:error={() => (faviconFailed = true)}
           />
         {:else if resource?.type}
           <DynamicIcon name="file;;{getFileKind(resource.type)}" width="1em" height="1em" />

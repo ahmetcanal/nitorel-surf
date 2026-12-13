@@ -28,6 +28,11 @@ export type UserSettings = {
   cleanup_filenames: boolean
   save_to_active_context: boolean
   search_engine: string
+  /**
+   * Ask the search engine for suggestions while typing in the address bar. Off by
+   * default: every keystroke would otherwise be sent to the search engine.
+   */
+  search_suggestions: boolean
   onboarding: {
     completed_welcome: boolean
     completed_welcome_v2: boolean

@@ -29,6 +29,7 @@ import {
   parseStringIntoUrl,
   ResourceTag,
   SEARCH_ENGINES,
+  getSearchSuggestionEngine,
   SearchResourceTags,
   wait
 } from '@deta/utils'
@@ -373,6 +374,10 @@ export class BrowserService {
           this.getSearchUrl(q)
         )
         if (!resolved) return
+        if (sourceTab.view.leavesLockedSite(resolved)) {
+          this.tabsManager.create(resolved, { active: true, activate: true })
+          return
+        }
         await sourceTab.view.webContents.loadURL(resolved, true)
         this.tabsManager.setActiveTab(sourceTab.id)
         return
@@ -799,36 +804,13 @@ export class BrowserService {
   }
 
   async getSearchSuggestions(query: string): Promise<string[]> {
+    // Opt-in, and only ever the engine the user picked (see getSearchSuggestionEngine).
+    const engine = getSearchSuggestionEngine(this.config.settingsValue)
+    if (!engine?.getCompletions) return []
+
     try {
-      const defaultSearchEngine =
-        SEARCH_ENGINES.find((e) => e.key === this.config.settingsValue.search_engine) ??
-        SEARCH_ENGINES.find((e) => e.key === DEFAULT_SEARCH_ENGINE)
-
-      if (!defaultSearchEngine)
-        throw new Error('No search engine / default engine found, config error?')
-
-      if (defaultSearchEngine.getCompletions) {
-        this.log.debug('Fetching search suggestions from', defaultSearchEngine.key)
-        const suggestions = await defaultSearchEngine.getCompletions(query)
-        return suggestions
-      } else {
-        this.log.debug(
-          'Search engine does not support suggestions:',
-          defaultSearchEngine.key,
-          'using fallback'
-        )
-
-        const fallbackSearchEngine = SEARCH_ENGINES.find((e) => e.key === 'google')
-        if (!fallbackSearchEngine || !fallbackSearchEngine.getCompletions) {
-          this.log.error(
-            'Fallback search engine does not support suggestions, returning empty list'
-          )
-          return []
-        }
-
-        const suggestions = await fallbackSearchEngine.getCompletions(query)
-        return suggestions
-      }
+      this.log.debug('Fetching search suggestions from', engine.key)
+      return await engine.getCompletions(query)
     } catch (error) {
       this.log.error('Error fetching search suggestions:', error)
       return []

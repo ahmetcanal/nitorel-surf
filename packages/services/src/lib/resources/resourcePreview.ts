@@ -1,3 +1,4 @@
+import { siteFavicon } from '@deta/utils/browser'
 import type { Icons } from '@deta/icons'
 import { ResourceJSON, ResourceNote, type Resource } from '@deta/services/resources'
 import {
@@ -195,7 +196,7 @@ export const getResourcePreview = async (resource: Resource, opts?: PreviewOptio
             text: data.provider
               ? cleanSource(data.provider)
               : hostname || getFileType(resource.type),
-            imageUrl: data.icon ?? `https://www.google.com/s2/favicons?domain=${hostname}&sz=48`,
+            imageUrl: data.icon ?? siteFavicon(hostname),
             icon: 'link'
           },
           theme: undefined
@@ -237,8 +238,7 @@ export const getResourcePreview = async (resource: Resource, opts?: PreviewOptio
             text: data.site_name
               ? cleanSource(data.site_name)
               : hostname || getFileType(resource.type),
-            imageUrl:
-              data.site_icon ?? `https://www.google.com/s2/favicons?domain=${hostname}&sz=48`,
+            imageUrl: data.site_icon ?? siteFavicon(hostname),
             icon: 'link'
           },
           // author: {
@@ -300,7 +300,7 @@ export const getResourcePreview = async (resource: Resource, opts?: PreviewOptio
               (resource.type === ResourceTypes.POST_REDDIT ? data.parent_title : data.site_name) ||
               hostname ||
               getFileType(resource.type),
-            imageUrl: `https://www.google.com/s2/favicons?domain=${hostname}&sz=48`,
+            imageUrl: siteFavicon(hostname),
             icon: 'link'
           },
           author: {
@@ -325,7 +325,7 @@ export const getResourcePreview = async (resource: Resource, opts?: PreviewOptio
           url: data.url,
           source: {
             text: data.editor_name,
-            imageUrl: `https://www.google.com/s2/favicons?domain=${hostname}&sz=48`
+            imageUrl: siteFavicon(hostname)
           },
           author: {
             text: data.author || undefined,
@@ -354,7 +354,7 @@ export const getResourcePreview = async (resource: Resource, opts?: PreviewOptio
           url: canonicalUrl ?? data.data.url ?? '',
           source: {
             text: hostname ?? getFileType(resource.type),
-            imageUrl: `https://www.google.com/s2/favicons?domain=${hostname}&sz=48`
+            imageUrl: siteFavicon(hostname)
           },
           author: {
             text: sourceClean || undefined,
@@ -377,7 +377,7 @@ export const getResourcePreview = async (resource: Resource, opts?: PreviewOptio
             text: data.provider
               ? cleanSource(data.provider)
               : hostname || getFileType(resource.type),
-            imageUrl: data.icon ?? `https://www.google.com/s2/favicons?domain=${hostname}&sz=48`,
+            imageUrl: data.icon ?? siteFavicon(hostname),
             icon: 'link'
           },
           theme: undefined
@@ -422,9 +422,7 @@ export const getResourcePreview = async (resource: Resource, opts?: PreviewOptio
         url: canonicalUrl ?? parseStringIntoUrl(resource.metadata?.sourceURI ?? '')?.href ?? '',
         source: {
           text: resource?.metadata?.name || hostname || canonicalUrl || getFileType(resource.type),
-          imageUrl: hostname
-            ? `https://www.google.com/s2/favicons?domain=${hostname}&sz=48`
-            : undefined
+          imageUrl: hostname ? siteFavicon(hostname) : undefined
         },
         theme: undefined
       }
@@ -469,9 +467,7 @@ export const getResourcePreview = async (resource: Resource, opts?: PreviewOptio
         url: canonicalUrl ?? parseStringIntoUrl(resource.metadata?.sourceURI ?? '')?.href ?? '',
         source: {
           text: sourceText,
-          imageUrl: hostname
-            ? `https://www.google.com/s2/favicons?domain=${hostname}&sz=48`
-            : undefined
+          imageUrl: hostname ? siteFavicon(hostname) : undefined
         },
         theme: undefined
       }
@@ -482,9 +478,7 @@ export const getResourcePreview = async (resource: Resource, opts?: PreviewOptio
         ...conditionalArrayItem(true, {
           text: previewData?.author?.text,
           icon: !canonicalUrl ? 'file' : undefined,
-          imageUrl: canonicalUrl
-            ? `https://www.google.com/s2/favicons?domain=${getHostname(canonicalUrl)}&sz=48`
-            : undefined
+          imageUrl: canonicalUrl ? siteFavicon(canonicalUrl) : undefined
         })
       ]
     } else {

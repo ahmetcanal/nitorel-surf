@@ -120,3 +120,20 @@ export const SEARCH_ENGINES: {
     getUrl: (query: string) => `https://kagi.com/search?q=${query}`
   }
 ]
+
+/**
+ * The engine to ask for search suggestions while typing, or null when nothing may be sent.
+ *
+ * Suggestions are opt-in (`search_suggestions`), and only the engine the user picked is
+ * ever asked: an engine without completions means no suggestions, never a fallback to
+ * another provider.
+ */
+export const getSearchSuggestionEngine = (
+  settings: { search_engine?: string; search_suggestions?: boolean } | null | undefined
+) => {
+  if (settings?.search_suggestions !== true) return null
+  const engine =
+    SEARCH_ENGINES.find((e) => e.key === settings.search_engine) ??
+    SEARCH_ENGINES.find((e) => e.key === DEFAULT_SEARCH_ENGINE)
+  return engine?.getCompletions ? engine : null
+}

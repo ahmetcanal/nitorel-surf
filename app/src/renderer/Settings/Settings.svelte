@@ -64,6 +64,12 @@
     save()
   }
 
+  const setSearchSuggestions = (on: boolean) => {
+    if (!settings) return
+    settings.search_suggestions = on
+    save()
+  }
+
   const setSearchEngine = (key: string) => {
     if (!settings) return
     settings.search_engine = key
@@ -234,6 +240,23 @@
                   <option value={engine.key}>{engineLabel(engine.key)}</option>
                 {/each}
               </select>
+            </label>
+
+            <label class="row">
+              <span class="row-text">
+                <strong>Yazarken arama önerileri</strong>
+                <small>
+                  Açıksa adres çubuğuna yazdıkların, öneri almak için yazarken arama motoruna
+                  gönderilir. Şimdilik yalnız Google öneri sunar; başka motorda hiçbir şey
+                  gönderilmez.
+                </small>
+              </span>
+              <input
+                type="checkbox"
+                class="switch"
+                checked={!!settings.search_suggestions}
+                on:change={(e) => setSearchSuggestions(e.currentTarget.checked)}
+              />
             </label>
           </section>
         {/if}
