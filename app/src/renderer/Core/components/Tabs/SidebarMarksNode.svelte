@@ -52,9 +52,15 @@
     return '#c68a3f'
   })
 
+  const stripTrailingSlashes = (value: string) => {
+    let end = value.length
+    while (end > 0 && value.charCodeAt(end - 1) === 47) end -= 1
+    return end === value.length ? value : value.slice(0, end)
+  }
+
   const isActiveUrl = (url: string) => {
     if (!activeUrl || !url) return false
-    return activeUrl.replace(/\/+$/, '') === url.replace(/\/+$/, '')
+    return stripTrailingSlashes(activeUrl) === stripTrailingSlashes(url)
   }
 
   const hostOf = (url: string) => {

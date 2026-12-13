@@ -1,8 +1,16 @@
 export type NewTabViewLocation = 'tab' | 'sidebar' | null | undefined
 
+function stripTrailingSlashes(value: string): string {
+  let end = value.length
+  while (end > 0 && value.charCodeAt(end - 1) === 47) {
+    end -= 1
+  }
+  return end === value.length ? value : value.slice(0, end)
+}
+
 export function isNewTabHomeUrl(url: string | null | undefined): boolean {
   if (!url) return false
-  const normalized = url.replace(/\/+$/, '').toLowerCase()
+  const normalized = stripTrailingSlashes(url).toLowerCase()
   return (
     normalized === 'surf://notebook' ||
     normalized === 'surf://surf/notebook' ||

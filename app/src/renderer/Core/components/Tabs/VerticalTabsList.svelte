@@ -107,12 +107,18 @@
     tabsService.openNewTabPage()
   }
 
+  const stripTrailingSlashes = (value: string) => {
+    let end = value.length
+    while (end > 0 && value.charCodeAt(end - 1) === 47) end -= 1
+    return end === value.length ? value : value.slice(0, end)
+  }
+
   const handleOpenMarksBookmark = (bm: MarksSidebarBookmark, newTab: boolean) => {
     if (!bm.url) return
     if (!newTab) {
-      const normalized = bm.url.replace(/\/+$/, '')
+      const normalized = stripTrailingSlashes(bm.url)
       const existingTab = tabsService.tabs.find(
-        (t) => (t.view?.urlValue ?? '').replace(/\/+$/, '') === normalized
+        (t) => stripTrailingSlashes(t.view?.urlValue ?? '') === normalized
       )
       if (existingTab) {
         tabsService.setActiveTab(existingTab.id)
