@@ -61,7 +61,7 @@
     "perfect-freehand": "^1.2.2",
     "postcss": "^8.4.38",
     "sass": "^1.70.0",
-    "style-dictionary": "^4.0.0",
+    "style-dictionary": "^5.4.4",
     "svelte": "^5.38.1",
     "svelte-autosize": "^1.1.0",
     "svelte-check": "^4.0.0",
