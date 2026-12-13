@@ -59,7 +59,7 @@
     "emoji-picker-element": "^1.23.0",
     "emoji-picker-element-data": "^1",
     "perfect-freehand": "^1.2.2",
-    "postcss": "^8.4.38",
+    "postcss": "^8.5.23",
     "sass": "^1.70.0",
     "style-dictionary": "^4.0.0",
     "svelte": "^5.38.1",
