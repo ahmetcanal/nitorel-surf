@@ -1,20 +1,20 @@
 # Library
 
-Nitorel Surf’s foundation is a multi-media library that lives on your computer. You can add many different “resources” to this library: local files, sites from the web, or media created in Nitorel Surf.
+Nitorel Surf’s foundation is a multi-media library that lives on your computer. You can add many different “resources” to this library: local files, sites from the web, or notes created in Nitorel Surf.
 
 ![notebooks](./assets/readme/notebook-grid.png)
 
-Each resource lives on your device in [local and open data formats] through a Rust storage engine called SFFS. Resources can be organized into [Notebooks](/docs/LIBRARY.md#notebooks), their text content is accessible [offline](/docs/LIBRARY.md#offline) and can be used alone or together to power Nitorel Surf’s generative notes.
+Each resource lives on your device in [local and open data formats] through a Rust storage engine called SFFS. Resources can be organized into [Notebooks](/docs/LIBRARY.md#notebooks), their text content is accessible [offline](/docs/LIBRARY.md#offline).
 
 ## Your Library
 
-Whether a website, YouTube video, or file — you can save most kinds of digital “stuff” in Nitorel Surf. In most cases it is as easy as clicking a single button and Nitorel Surf will figure out what it is and save it. Once saved in Nitorel Surf you can **search** for it, organize it into **Notebooks** and use it to generate **Smart Notes.** All the data is stored locally on your machine.
+Whether a website, YouTube video, or file — you can save most kinds of digital “stuff” in Nitorel Surf. In most cases it is as easy as clicking a single button and Nitorel Surf will figure out what it is and save it. Once saved in Nitorel Surf you can **search** for it, organize it into **Notebooks**. All the data is stored locally on your machine.
 
 ### Adding resources to your Library
 
 Simply click the blue “Nitorel Surf” button from any tab to add it to Nitorel Surf. You can also click on the “media” tab and “Import Files” to add local files into Nitorel Surf.
 
-For each item added into Nitorel Surf, Nitorel Surf will create a local file, database entry, and a vector embedding (if it has a text representation).
+For each item added into Nitorel Surf, Nitorel Surf will create a local file, database entry,.
 
 ### Supported Resources
 
@@ -22,8 +22,8 @@ You can add any file or web page into Nitorel Surf. There is special support for
 
 **Files:**
 
-- PDFs (full text embedding)
-- Images (automatic OCR)
+- PDFs
+- Images
 
 **Webpages:**
 
@@ -41,7 +41,7 @@ From any new tab or notebook, you can navigate by notes & media. Right clicking 
 
 ## Notebooks
 
-**Notebooks** are containers for digital media. They can help you organize your digital life — but can also power Nitorel Surf's AI features!
+**Notebooks** are containers for digital media. They can help you organize your digital life.
 
 ![notebooks](/docs/assets/readme/notebook-grid.png)
 
@@ -55,7 +55,7 @@ You can right click any notebook and scribble to customize its cover.
 
 ## Data Ownership
 
-The data Nitorel Surf stores is saved fully on your device. This includes a local files, a local database, and local embeddings. The only time this data leaves your computer is when using AI powered features like Smart Notes with a hosted AI model. If you want you can configure Nitorel Surf to use a local model.
+The local library stores resources and associated data on your device. Optional Nitorel capture and vault synchronization communicate with Nitorel services. See [Nitorel integration](NITOREL.md) for details and requirements.
 
 You can view all the data that Nitorel Surf is storing on your computer by selecting “Show Nitorel Surf Data in Finder/Explorer” from the Nitorel Surf menu:
 

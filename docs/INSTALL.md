@@ -1,14 +1,18 @@
 # Installing Nitorel Surf
 
-Nitorel Surf is built from source. The supported desktop is Linux (Omarchy / Arch + Hyprland).
+Nitorel Surf is an open-source personal knowledge management (PKM) browser. The supported desktop is Linux (Omarchy / Arch + Hyprland).
 
-- **Omarchy / Arch:** follow [OMARCHY.md](OMARCHY.md) (`./scripts/omarchy/install.sh`).
-- **Other platforms:** see [CONTRIBUTING.md](../CONTRIBUTING.md) for building from source.
+## Recommended: signed Pacman package
 
-## AI
+Follow [OMARCHY.md](OMARCHY.md) for the official package repository, signing key, installation and updates.
 
-To get the AI in Nitorel Surf working, make sure to get an API Key and follow the instructions in [AI Models](AI_MODELS.md#configuring-the-built-in-models).
+## Building from source
 
-## Nitorel
+- **Omarchy / Arch:** see [OMARCHY.md](OMARCHY.md) for the development installation script.
+- **Other platforms:** see [CONTRIBUTING.md](../CONTRIBUTING.md) for development instructions. Other platforms are not currently advertised as supported desktop releases.
 
-To connect your Nitorel account, see [NITOREL.md](NITOREL.md).
+## Nitorel integration
+
+See [NITOREL.md](NITOREL.md) for connecting a Nitorel account, capturing information with Dump and Marks, local Markdown clipping, and optional Nitorel Pro vault synchronization.
+
+Local Markdown clipping does not require an account.
