@@ -562,6 +562,95 @@ h2{font-size:clamp(2.4rem,5vw,3.8rem);line-height:1.04;margin-top:16px}
 .final .ctas{display:flex;justify-content:center;flex-wrap:wrap;gap:14px;margin-top:40px}
 .final .mascot2{width:90px;margin:0 auto 18px;animation:bob 3s ease-in-out infinite}
 
+/* E: tab management + collections */
+.sE-win{left:24px;top:24px;right:24px;bottom:24px;overflow:hidden}
+.sE-side{position:absolute;left:0;top:0;bottom:0;width:244px;border-right:1.5px solid var(--ink);background:var(--paper2);padding:12px 12px 0}
+.sE-search{display:flex;align-items:center;gap:7px;height:30px;padding:0 10px;border:1.5px solid var(--ink);border-radius:9px;background:#fffdf8;font:500 11.5px var(--sans);color:var(--ink3);white-space:nowrap}
+.sE-search svg{width:13px;height:13px;flex:none;color:var(--ink2)}
+.sE-lbl{display:flex;justify-content:space-between;margin:12px 2px 5px;font:600 9.5px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--ink3)}
+.sE-rule{border-top:1px solid #dcd2bf;padding-top:10px;margin-top:8px}
+.sE-sep{height:1px;background:#dcd2bf;margin:6px 2px 7px}
+.sE-pin{display:flex;align-items:center;gap:9px;height:28px;padding:0 10px;margin-bottom:4px;border-radius:9px;background:#fffdf8;border:1px solid #e2d8c6;font:500 12.5px var(--sans);color:var(--ink2);white-space:nowrap;overflow:hidden}
+.sE-pin i{width:12px;height:12px;border-radius:3px;background:var(--c);flex:none}
+.sE-pin.new{animation:pinE 10s infinite}
+.sE-newtab{height:28px;display:flex;align-items:center;padding:0 10px;border:1.5px solid var(--ink);border-radius:9px;background:#fffdf8;box-shadow:2px 2px 0 var(--ink);font:500 12px var(--sans);color:var(--ink)}
+.sE-tab,.sE-col,.sE-ghost{display:flex;align-items:center;gap:9px;height:28px;padding:0 10px;border-radius:9px;font:500 12.5px var(--sans);color:var(--ink2);white-space:nowrap;overflow:hidden}
+.sE-tab{margin-bottom:3px}
+.sE-tab i,.sE-col i,.sE-ghost i{width:12px;height:12px;border-radius:3px;background:var(--c);flex:none}
+.sE-tab.on{background:#fffdf8;border:1.5px solid var(--ink);color:var(--ink);font-weight:600;box-shadow:2px 2px 0 var(--ink)}
+.sE-tab.t2{animation:t2E 10s infinite}
+.sE-tab.t3{animation:t3E 10s infinite}
+.sE-col{margin-bottom:1px;color:var(--ink);font-weight:600;padding-left:4px;gap:7px}
+.sE-col u{text-decoration:none;font-size:8px;color:var(--ink3)}
+.sE-col i{border-radius:50%;width:9px;height:9px}
+.sE-col .n{margin-left:auto;position:relative;width:16px;height:16px;font:500 11px/16px var(--mono);color:var(--ink2);text-align:right}
+.sE-col .n b{position:absolute;inset:0}
+.sE-col.hot{animation:hotE 10s infinite}
+.sE-col.hot .n b:first-child{animation:n1E 10s infinite}
+.sE-col.hot .n b:last-child{opacity:0;animation:n2E 10s infinite}
+.sE-ghost{position:absolute;left:12px;top:var(--gy,225px);width:220px;background:#fffdf8;border:1.5px solid var(--ink);color:var(--ink);font-weight:600;box-shadow:5px 5px 0 var(--ink);opacity:0;animation:ghostE 10s infinite}
+.sE-menu{position:absolute;left:118px;top:var(--my,240px);z-index:3;width:186px;padding:5px;border:1.5px solid var(--ink);border-radius:11px;background:#fffdf8;box-shadow:5px 5px 0 var(--ink);display:grid;gap:2px;opacity:0;transform-origin:0 0;animation:menuE 10s infinite}
+.sE-menu span{padding:7px 9px;border-radius:7px;font:500 12px var(--sans);color:var(--ink);white-space:nowrap}
+.sE-menu span.hl{animation:hlE 10s infinite}
+.sE-main{position:absolute;left:244px;top:0;right:0;bottom:0;padding:12px 16px}
+.sE-url{height:30px;border:1.5px solid var(--ink);border-radius:9px;background:#fffdf8;display:flex;align-items:center;padding:0 11px;font:12px var(--mono);color:var(--ink)}
+.sE-url span{display:inline-block;overflow:hidden;white-space:nowrap;max-width:0;animation:typE 10s steps(13,end) infinite}
+.sE-url::after{content:"";width:1.5px;height:15px;background:var(--ink);margin-left:1px;animation:blink 1s steps(1) infinite}
+.sE-ac{position:relative;z-index:2;margin-top:6px;border:1.5px solid var(--ink);border-radius:10px;background:#fffdf8;box-shadow:4px 4px 0 var(--ink);padding:4px;opacity:0;transform:translateY(-6px);animation:acE 10s infinite}
+.sE-ac div{display:flex;gap:8px;align-items:center;padding:7px 8px;border-radius:7px;font:11.5px var(--mono);color:var(--ink2);white-space:nowrap;overflow:hidden}
+.sE-ac div::before{content:"↗";font:700 11px var(--sans);color:var(--ink3)}
+.sE-ac div.on{background:var(--bluep);color:var(--ink)}
+.sE-pg{position:absolute;left:16px;right:16px;top:58px}
+.sE-pg h4{font:700 20px/1.2 var(--display);margin:6px 0 8px}
+@keyframes menuE{0%,3%{opacity:0;transform:scale(.9)}6%,17%{opacity:1;transform:none}20%,100%{opacity:0;transform:scale(.96)}}
+@keyframes hlE{0%,9%{background:transparent}11%,20%{background:var(--bluep)}21%,100%{background:transparent}}
+@keyframes t2E{0%,19%{height:28px;margin-bottom:3px;opacity:1}24%,96%{height:0;margin-bottom:0;opacity:0}99%,100%{height:28px;margin-bottom:3px;opacity:1}}
+@keyframes pinE{0%,20%{height:0;margin-bottom:0;opacity:0;border-width:0}25%,96%{height:28px;margin-bottom:4px;opacity:1;border-width:1px}99%,100%{height:0;margin-bottom:0;opacity:0;border-width:0}}
+@keyframes t3E{0%,29%{opacity:1;height:28px;margin-bottom:3px}31%,52%{opacity:.3;height:28px;margin-bottom:3px}56%,96%{opacity:0;height:0;margin-bottom:0}99%,100%{opacity:1;height:28px;margin-bottom:3px}}
+@keyframes ghostE{0%,29%{opacity:0;transform:none}31%{opacity:1;transform:translate(6px,2px) rotate(-2deg)}50%{opacity:1;transform:translate(70px,var(--gd,-140px)) rotate(3deg) scale(.86)}54%,100%{opacity:0;transform:translate(70px,var(--gd,-140px)) scale(.6)}}
+@keyframes hotE{0%,43%{background:transparent;box-shadow:none}46%,55%{background:#fbe9cf;box-shadow:inset 0 0 0 1.5px var(--ink)}60%,100%{background:transparent;box-shadow:none}}
+@keyframes n1E{0%,53%{opacity:1}54%,96%{opacity:0}99%,100%{opacity:1}}
+@keyframes n2E{0%,53%{opacity:0;transform:scale(.6)}56%{opacity:1;transform:scale(1.25)}60%,96%{opacity:1;transform:none}99%,100%{opacity:0}}
+@keyframes typE{0%,62%{max-width:0}74%,94%{max-width:13ch}97%,100%{max-width:0}}
+@keyframes acE{0%,72%{opacity:0;transform:translateY(-6px)}75%,93%{opacity:1;transform:none}96%,100%{opacity:0;transform:translateY(-6px)}}
+
+/* F: research desk */
+.sF-desk{left:24px;top:24px;right:24px;bottom:24px;padding:20px 22px;overflow:hidden}
+.sF-desk h4{font:700 24px/1.1 var(--display)}
+.sF-back{display:inline-flex;gap:8px;align-items:center;margin-top:8px;padding:6px 10px;border-radius:8px;background:var(--paper2);font:500 11.5px var(--sans);color:var(--ink2)}
+.sF-back b{font:600 9.5px var(--mono);letter-spacing:.1em;color:var(--ink3)}
+.sF-lbl{margin:13px 0 7px;font:600 9.5px var(--mono);letter-spacing:.12em;color:var(--ink3);display:flex;justify-content:space-between}
+.sF-cols{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.sF-cov{position:relative;border:1.5px solid var(--ink);border-radius:12px;background:#fffdf8;overflow:hidden;box-shadow:3px 3px 0 var(--ink)}
+.sF-cov .top{height:36px;background:var(--c);border-bottom:1.5px solid var(--ink)}
+.sF-cov .bd{padding:9px 11px 10px}
+.sF-cov b{display:block;font:700 13.5px var(--sans)}
+.sF-cov small{font:10.5px var(--mono);color:var(--ink3);position:relative;display:inline-block;min-width:52px;height:14px}
+.sF-cov small span{position:absolute;left:0;top:0;white-space:nowrap}
+.sF-dots{display:flex;gap:5px;margin-top:8px}
+.sF-dots i{width:14px;height:14px;border-radius:4px;border:1.5px solid var(--ink);background:var(--d)}
+.sF-dots i.new{animation:dotF 9s infinite}
+.sF-cov.tgt{animation:tgtF 9s infinite}
+.sF-cov.tgt small span:first-child{animation:c1F 9s infinite}
+.sF-cov.tgt small span:last-child{opacity:0;animation:c2F 9s infinite}
+.sF-add{display:flex;gap:8px;margin-top:12px}
+.sF-in{flex:1;height:32px;border:1.5px solid var(--ink);border-radius:9px;background:#fffdf8;display:flex;align-items:center;padding:0 11px;font:12px var(--mono);color:var(--ink3);position:relative;overflow:hidden}
+.sF-in .ph{position:absolute;left:11px;animation:phF 9s infinite}
+.sF-in .tx{color:var(--ink);display:inline-block;overflow:hidden;white-space:nowrap;max-width:0;animation:txF 9s steps(23,end) infinite}
+.sF-btn{height:32px;padding:0 14px;border-radius:9px;background:var(--ink);color:var(--paper);font:600 12px/32px var(--sans);animation:btnF 9s infinite}
+.sF-lib{display:flex;gap:8px;flex-wrap:wrap}
+.sF-lib span{display:inline-flex;align-items:center;gap:6px;padding:7px 10px;border:1.5px solid var(--ink);border-radius:9px;background:#fffdf8;font:500 11.5px var(--sans)}
+.sF-lib em{font:700 9.5px var(--mono);font-style:normal;padding:2px 5px;border-radius:5px;background:var(--c)}
+.sF-toast{position:absolute;right:22px;bottom:18px;display:flex;align-items:center;gap:8px;padding:9px 13px;border-radius:10px;background:var(--ink);color:var(--paper);font:600 12px var(--sans);opacity:0;transform:translateY(10px);animation:toastF 9s infinite}
+@keyframes phF{0%,8%{opacity:1}10%,94%{opacity:0}97%,100%{opacity:1}}
+@keyframes txF{0%,10%{max-width:0}38%,94%{max-width:23ch}97%,100%{max-width:0}}
+@keyframes btnF{0%,40%{transform:none;box-shadow:none}42%,45%{transform:translateY(2px);background:#4b8fa6}48%,100%{transform:none}}
+@keyframes tgtF{0%,46%{transform:none}50%{transform:translateY(-6px)}55%,100%{transform:none}}
+@keyframes dotF{0%,47%{transform:scale(0)}52%{transform:scale(1.3)}56%,94%{transform:none}98%,100%{transform:scale(0)}}
+@keyframes c1F{0%,49%{opacity:1}50%,94%{opacity:0}98%,100%{opacity:1}}
+@keyframes c2F{0%,49%{opacity:0}50%,94%{opacity:1}98%,100%{opacity:0}}
+@keyframes toastF{0%,52%{opacity:0;transform:translateY(10px)}56%,86%{opacity:1;transform:none}90%,100%{opacity:0;transform:translateY(10px)}}
+
 @media (max-width:640px){
   .storm{height:220vh}.tchip{font-size:.74rem;padding:7px 10px}.book{width:160px;height:214px;margin:-107px 0 0 -80px;padding:20px 14px 0 30px}.book b{font-size:1.2rem}
   .feats{gap:100px;padding-top:90px}.marquee{margin-top:40px}.track span{font-size:1.4rem}
@@ -600,6 +689,8 @@ h2{font-size:clamp(2.4rem,5vw,3.8rem);line-height:1.04;margin-top:16px}
               <a href="#ozellikler"><span>Smart Notes</span><small>Kaynağıyla yazan notlar</small></a>
               <a href="#ozellikler"><span>Kitaplık</span><small>Sayfa, PDF, video, dosya</small></a>
               <a href="#ozellikler"><span>Surflet'ler</span><small>Notun içinde küçük uygulamalar</small></a>
+              <a href="#sekmeler"><span>Sekmeler</span><small>Sabitle, koleksiyonla, ara</small></a>
+              <a href="#masa"><span>Araştırma Masası</span><small>Koleksiyonlar tek rafta</small></a>
             </div>
           </div>
           <div class="hd-group" role="group" aria-label="Bağla" style="--i:2">
@@ -756,8 +847,8 @@ h2{font-size:clamp(2.4rem,5vw,3.8rem);line-height:1.04;margin-top:16px}
   </section>
 
   <div class="marquee" aria-hidden="true"><div class="track">
-    <span style="--c:var(--amber)">Dump'a at</span><span style="--c:var(--rose)">Marks'a kaydet</span><span style="--c:var(--sky)">Day'e yaz</span><span style="--c:var(--violet)">.md olarak kırp</span><span style="--c:var(--teal)">Haftalık ajanda</span><span style="--c:var(--lime)">Defterler</span><span style="--c:var(--amber)">Kasa senkronu</span><span style="--c:var(--sky)">Wayland'de yerel</span>
-    <span style="--c:var(--amber)">Dump'a at</span><span style="--c:var(--rose)">Marks'a kaydet</span><span style="--c:var(--sky)">Day'e yaz</span><span style="--c:var(--violet)">.md olarak kırp</span><span style="--c:var(--teal)">Haftalık ajanda</span><span style="--c:var(--lime)">Defterler</span><span style="--c:var(--amber)">Kasa senkronu</span><span style="--c:var(--sky)">Wayland'de yerel</span>
+    <span style="--c:var(--amber)">Dump'a at</span><span style="--c:var(--rose)">Marks'a kaydet</span><span style="--c:var(--sky)">Day'e yaz</span><span style="--c:var(--violet)">.md olarak kırp</span><span style="--c:var(--teal)">Haftalık ajanda</span><span style="--c:var(--lime)">Defterler</span><span style="--c:var(--amber)">Kasa senkronu</span><span style="--c:var(--sky)">Wayland'de yerel</span><span style="--c:var(--teal)">Sekme koleksiyonları</span><span style="--c:var(--lime)">Araştırma Masası</span>
+    <span style="--c:var(--amber)">Dump'a at</span><span style="--c:var(--rose)">Marks'a kaydet</span><span style="--c:var(--sky)">Day'e yaz</span><span style="--c:var(--violet)">.md olarak kırp</span><span style="--c:var(--teal)">Haftalık ajanda</span><span style="--c:var(--lime)">Defterler</span><span style="--c:var(--amber)">Kasa senkronu</span><span style="--c:var(--sky)">Wayland'de yerel</span><span style="--c:var(--teal)">Sekme koleksiyonları</span><span style="--c:var(--lime)">Araştırma Masası</span>
   </div></div>
   <div class="marquee rev" aria-hidden="true"><div class="track">
     <span style="--c:var(--peachB)">sekme yığını değil</span><span style="--c:var(--pinkB)">okuduğun her şey bir yerde</span><span style="--c:var(--blueB)">reklamsız öz</span><span style="--c:var(--peachB)">tek tuş</span><span style="--c:var(--pinkB)">açık format</span>
@@ -788,7 +879,7 @@ h2{font-size:clamp(2.4rem,5vw,3.8rem);line-height:1.04;margin-top:16px}
       <div class="fcopy reveal">
         <span class="idx"><b>02</b> Yakala</span>
         <h2 class="big">Seç.<br /><em>Dump'a</em> at.</h2>
-        <p class="sub">Satırı işaretle, kaynağıyla birlikte gelen kutuna düşsün.</p>
+        <p class="sub">Satırı işaretle, kaynağıyla birlikte gelen kutuna düşsün. İstersen kaynaklı alıntı olarak Marks'a, bir satır yorumunla.</p>
         <div class="keys-inline"><span class="kbd">Ctrl Shift D</span><span class="kbd">Alt 1</span></div>
       </div>
       <div class="stagebox reveal" style="--d:1">
@@ -929,6 +1020,81 @@ h2{font-size:clamp(2.4rem,5vw,3.8rem);line-height:1.04;margin-top:16px}
         </div></div>
       </div>
     </div>
+
+    <!-- E -->
+    <div class="feat" id="sekmeler" style="--tone:var(--teal)">
+      <div class="fcopy reveal">
+        <span class="idx"><b>06</b> Düzenle</span>
+        <h2 class="big">Sekmeler<br /><em>yerli yerinde.</em></h2>
+        <p class="sub">Sabitle, çoğalt, gerisini tek tıkla kapat. Sekmeyi sürükleyip renkli bir koleksiyona bırak, kenar çubuğunda ara; adres çubuğu sen yazarken tamamlasın.</p>
+        <div class="keys-inline"><span class="kbd">Sağ tık</span><span class="kbd">Sürükle · bırak</span><span class="kbd">Tab ↹</span></div>
+      </div>
+      <div class="stagebox reveal" style="--d:1">
+        <div class="fit" style="--w:640;--h:460"><div class="cv paper scene" aria-hidden="true">
+          <div class="card sE-win">
+            <div class="sE-side">
+              <div class="sE-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>Sekme veya koleksiyon ara…</div>
+              <div class="sE-lbl"><span>▾ Koleksiyonlar</span><span>+</span></div>
+              <div class="sE-col hot" style="--c:#c68a3f"><u>▸</u><i></i>Okuma<span class="n"><b>3</b><b>4</b></span></div>
+              <div class="sE-col" style="--c:#4b8fa6"><u>▸</u><i></i>Araştırma<span class="n"><b>7</b></span></div>
+              <div class="sE-col" style="--c:#846cb4"><u>▸</u><i></i>Proje<span class="n"><b>2</b></span></div>
+              <div class="sE-lbl sE-rule"><span>Sekmeler</span></div>
+              <div class="sE-tab on" style="--c:var(--blueB)"><i></i>Zettelkasten nedir?</div>
+              <div class="sE-tab t2" style="--c:#5cc98f"><i></i>Haftalık ajanda</div>
+              <div class="sE-tab t3" style="--c:var(--pinkB)"><i></i>Derin çalışma</div>
+              <div class="sE-tab" style="--c:var(--peachB)"><i></i>Podcast notları</div>
+              <div class="sE-sep"></div>
+              <div class="sE-pin" style="--c:var(--skyB,#8fd0f2)"><i></i>Nitorel Surf</div>
+              <div class="sE-pin new" style="--c:#5cc98f"><i></i>Haftalık ajanda</div>
+              <div class="sE-newtab">+ Yeni sekme</div>
+              <div class="sE-ghost" style="--c:var(--pinkB)"><i></i>Derin çalışma</div>
+              <div class="sE-menu"><span class="hl">Sekmeyi Sabitle</span><span>Sekmeyi Çoğalt</span><span>Diğer Sekmeleri Kapat</span></div>
+            </div>
+            <div class="sE-main">
+              <div class="sE-url"><span>nitorel.com/y</span></div>
+              <div class="sE-pg">
+                <h4>Zettelkasten nedir?</h4>
+                <div class="ln" style="width:94%"></div><div class="ln" style="width:82%"></div><div class="ln" style="width:90%"></div><div class="ln" style="width:66%"></div><div class="ln" style="width:88%"></div><div class="ln" style="width:74%"></div>
+              </div>
+              <div class="sE-ac"><div class="on">nitorel.com/yazi/zettelkasten</div><div>nitorel.com/yazi/derin-calisma</div><div>nitorel.com/profil</div></div>
+            </div>
+          </div>
+        </div></div>
+      </div>
+    </div>
+
+    <!-- F -->
+    <div class="feat flip" id="masa" style="--tone:var(--lime)">
+      <div class="fcopy reveal">
+        <span class="idx"><b>07</b> Masa</span>
+        <h2 class="big">Yeni sekme,<br /><em>araştırma masası.</em></h2>
+        <p class="sub">Kaldığın yer, sekme koleksiyonların ve kitaplığın tek rafta. Bağlantıyı doğrudan bir koleksiyona ekle; Nitorel'e giriş yaptıysan Marks koleksiyonların da yan panelde.</p>
+        <div class="keys-inline"><span class="kbd">Yeni sekme</span><span class="kbd">Yerel koleksiyonlar</span><span class="kbd">Marks</span></div>
+      </div>
+      <div class="stagebox reveal" style="--d:1">
+        <div class="fit" style="--w:640;--h:460"><div class="cv paper scene" aria-hidden="true">
+          <div class="card sF-desk">
+            <h4>Araştırma Masası</h4>
+            <div class="sF-back"><b>KALDIĞIN YER</b>Zettelkasten nedir? →</div>
+            <div class="sF-lbl"><span>SEKME KOLEKSİYONLARI</span><span>+ yeni</span></div>
+            <div class="sF-cols">
+              <div class="sF-cov" style="--c:#c68a3f"><div class="top"></div><div class="bd"><b>Okuma</b><small><span>4 sekme</span></small><div class="sF-dots"><i style="--d:var(--blueB)"></i><i style="--d:var(--pinkB)"></i><i style="--d:var(--peachB)"></i></div></div></div>
+              <div class="sF-cov tgt" style="--c:#4b8fa6"><div class="top"></div><div class="bd"><b>Araştırma</b><small><span>7 sekme</span><span>8 sekme</span></small><div class="sF-dots"><i style="--d:#5cc98f"></i><i style="--d:var(--blueB)"></i><i class="new" style="--d:var(--peachB)"></i></div></div></div>
+              <div class="sF-cov" style="--c:#846cb4"><div class="top"></div><div class="bd"><b>Proje</b><small><span>2 sekme</span></small><div class="sF-dots"><i style="--d:var(--pinkB)"></i><i style="--d:#5cc98f"></i></div></div></div>
+            </div>
+            <div class="sF-add"><div class="sF-in"><span class="ph">x.com veya https://…</span><span class="tx">arxiv.org/abs/2412.0193</span></div><div class="sF-btn">Ekle</div></div>
+            <div class="sF-lbl"><span>KİTAPLIĞIN</span><span>128 kaynak</span></div>
+            <div class="sF-lib">
+              <span><em style="--c:var(--pink)">PDF</em>Derin çalışma</span>
+              <span><em style="--c:var(--bluep)">MD</em>Okuma notları</span>
+              <span><em style="--c:var(--peach)">VİDEO</em>Not Masası #12</span>
+              <span><em style="--c:#dff5e9">LİNK</em>nitorel.com/yazi</span>
+            </div>
+            <div class="sF-toast"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M5 12l5 5L20 7"/></svg>Araştırma koleksiyonuna eklendi</div>
+          </div>
+        </div></div>
+      </div>
+    </div>
   </section>
 
   <!-- ECOSYSTEM -->
@@ -943,7 +1109,7 @@ h2{font-size:clamp(2.4rem,5vw,3.8rem);line-height:1.04;margin-top:16px}
         </div>
       </div>
       <div>
-        <span class="idx reveal"><b>06</b> Nitorel</span>
+        <span class="idx reveal"><b>08</b> Nitorel</span>
         <h2 class="big reveal">Surf okur.<br /><em style="--tone:var(--violet)">Nitorel</em> hatırlar.</h2>
         <div class="links">
           <a class="lk reveal" style="--tone:var(--amber);--d:1" href="https://dump.nitorel.com"><span class="sw"></span><b>Dump</b><span class="kbd">Ctrl Shift D</span></a>
@@ -957,7 +1123,7 @@ h2{font-size:clamp(2.4rem,5vw,3.8rem);line-height:1.04;margin-top:16px}
 
   <!-- BENTO -->
   <section class="shell" style="padding:40px 0 120px">
-    <span class="idx reveal"><b>07</b> Senin makinen</span>
+    <span class="idx reveal"><b>09</b> Senin makinen</span>
     <h2 class="big reveal">Senin bilgisayarında.<br /><em style="--tone:var(--teal)">Senin kurallarınla.</em></h2>
     <div class="bento">
       <div class="tile w2 reveal scene">
@@ -993,7 +1159,7 @@ h2{font-size:clamp(2.4rem,5vw,3.8rem);line-height:1.04;margin-top:16px}
   <section id="kurulum" class="shell install" style="padding:60px 0 40px">
     <div class="two">
       <div class="reveal">
-        <span class="idx"><b>08</b> Kurulum</span>
+        <span class="idx"><b>10</b> Kurulum</span>
         <h2 class="big">Tek satır.<br /><em style="--tone:var(--lime)">Hazır.</em></h2>
         <div class="facts">
           <span class="fact" style="--tone:var(--sky)"><i></i>Arch + Hyprland</span>
