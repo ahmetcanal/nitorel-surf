@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { isTopFrame, isResourceDocument, isCoreDocument, isExpectedDocument } from '../src/main/ipcSenderPolicy.ts'
+import { isTopFrame, isResourceDocument, isCoreDocument, isOverlayDocument, isExpectedDocument } from '../src/main/ipcSenderPolicy.ts'
 
 test('subframes and other renderer processes are not main frames', () => {
   const main = { processId: 1, routingId: 2, url: 'surf-internal://Core/Core/core.html' }
@@ -25,4 +25,10 @@ test('settings IPC binds to the exact document and allows tab query parameters',
 test('core IPC only accepts the actual application document', () => {
   assert.equal(isCoreDocument('surf-internal://Core/Core/core.html'), true)
   for (const url of ['https://core/Core/core.html', 'surf-internal://core.example/Core/core.html', 'surf-internal://Core/Overlay/overlay.html', 'surf://core/Core/core.html']) assert.equal(isCoreDocument(url), false, url)
+})
+
+test('overlay IPC only accepts the exact overlay document and rejects web pages', () => {
+  assert.equal(isOverlayDocument('surf-internal://Core/Overlay/overlay.html'), true)
+  assert.equal(isOverlayDocument('surf-internal://Core/Overlay/overlay.html?overlayId=selection-capture'), true)
+  for (const url of ['https://example.com/Overlay/overlay.html', 'surf-internal://Core/Core/core.html', 'surf-internal://core.evil/Overlay/overlay.html', 'http://surf.nitorel.com']) assert.equal(isOverlayDocument(url), false, url)
 })

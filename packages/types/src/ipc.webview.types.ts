@@ -15,6 +15,7 @@ export enum WebViewEventReceiveNames {
   RestoreAnnotation = 'restore_annotation',
   ScrollToAnnotation = 'scroll_to_annotation',
   HighlightText = 'highlight_text',
+  HighlightSelectionQuote = 'highlight_selection_quote',
   SeekToTimestamp = 'seek_to_timestamp',
   SimulateDragStart = 'simulate_drag_start',
   SimulateDragUpdate = 'simulate_drag_update',
@@ -53,7 +54,10 @@ export enum WebViewEventSendNames {
   UpdateAnnotation = 'update_annotation',
   AddToChat = 'add_to_chat',
   FullscreenChange = 'fullscreen_change',
-  PIPState = 'picture_in_picture_state'
+  PIPState = 'picture_in_picture_state',
+  SelectionCaptureShow = 'selection_capture_show',
+  SelectionCaptureHide = 'selection_capture_hide',
+  SelectionCaptureEscape = 'selection_capture_escape'
 }
 
 // NOTE: This is separate from the IPC events, as some actions
@@ -170,6 +174,23 @@ export type WebViewEventGoToPDFPage = {
   targetText?: string
 }
 
+export type WebViewEventHighlightSelectionQuote = {
+  exact: string
+  prefix?: string
+  suffix?: string
+  unambiguous: boolean
+}
+
+export type WebViewEventSelectionCaptureShow = {
+  text: string
+  rect: { left: number; top: number; right: number; bottom: number; width: number; height: number }
+  viewport: { width: number; height: number }
+  location: { exact: string; prefix: string; suffix: string; unambiguous: boolean }
+  url?: string
+  title?: string
+  viewBounds?: { x: number; y: number; width: number; height: number }
+}
+
 export type WebViewReceiveEvents = {
   [WebViewEventReceiveNames.GetSelection]: void
   [WebViewEventReceiveNames.GetResource]: void
@@ -179,6 +200,7 @@ export type WebViewReceiveEvents = {
   [WebViewEventReceiveNames.RestoreAnnotation]: WebViewEventAnnotation
   [WebViewEventReceiveNames.ScrollToAnnotation]: WebViewEventAnnotation
   [WebViewEventReceiveNames.HighlightText]: WebViewEventHighlightText
+  [WebViewEventReceiveNames.HighlightSelectionQuote]: WebViewEventHighlightSelectionQuote
   [WebViewEventReceiveNames.SeekToTimestamp]: WebViewEventSeekToTimestamp
   [WebViewEventReceiveNames.SimulateDragStart]: WebViewEventSimulateDragStart
   [WebViewEventReceiveNames.SimulateDragUpdate]: WebViewEventSimulateDragUpdate
@@ -216,6 +238,9 @@ export type WebViewSendEvents = {
   [WebViewEventSendNames.Copy]: string
   [WebViewEventSendNames.PIPState]: { pip: boolean }
   [WebViewEventSendNames.FullscreenChange]: { fullscreen: boolean }
+  [WebViewEventSendNames.SelectionCaptureShow]: WebViewEventSelectionCaptureShow
+  [WebViewEventSendNames.SelectionCaptureHide]: void
+  [WebViewEventSendNames.SelectionCaptureEscape]: void
 }
 
 export enum WebviewAnnotationEventNames {

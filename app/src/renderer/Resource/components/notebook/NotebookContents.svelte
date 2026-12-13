@@ -512,14 +512,10 @@
                 {/if}
                 <div class="notebook-grid">
                   {#each notebooksList as notebook, i (notebook.id + i)}
-                    <div
-                      class="notebook-wrapper"
-                      style="width: 100%;max-width: 11.25ch;"
-                      style:--delay={100 + i * 10 + 'ms'}
-                    >
+                    <div class="notebook-wrapper" style:--delay={100 + i * 10 + 'ms'}>
                       <NotebookCover
                         {notebook}
-                        height="17.25ch"
+                        height="auto"
                         fontSize="0.85rem"
                         onclick={(e) => onNotebookClick(notebook, e)}
                         canPin={notebook.id !== 'drafts'}
@@ -781,8 +777,14 @@
 
   .notebook-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(11.3ch, 1fr));
-    gap: 0.5rem;
+    grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+    gap: 0.75rem;
+    padding: 6px 6px 10px 4px;
+  }
+
+  .notebook-wrapper {
+    width: 100%;
+    min-width: 0;
   }
 
   .sources-grid {

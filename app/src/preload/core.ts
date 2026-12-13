@@ -741,6 +741,45 @@ const api = {
     title: string
     due_date: string | null
   }) => IPC_EVENTS_RENDERER.nitorelMarksTaskCreate.invoke(input),
+  nitorelMarksLibrary: (opts?: { collection?: string; q?: string; offset?: number }) =>
+    IPC_EVENTS_RENDERER.nitorelMarksLibrary.invoke(opts),
+  nitorelMarksCollectionCreate: (input: {
+    revision: number
+    name: string
+    parentId?: string | null
+    color?: string
+  }) => IPC_EVENTS_RENDERER.nitorelMarksCollectionCreate.invoke(input),
+  nitorelMarksCollectionEdit: (input: {
+    revision: number
+    id: string
+    name: string
+    parentId?: string | null
+    color?: string
+  }) => IPC_EVENTS_RENDERER.nitorelMarksCollectionEdit.invoke(input),
+  nitorelSelectionSaveDump: (input: {
+    quote: string
+    title: string
+    url: string
+    operationId: string
+  }) => IPC_EVENTS_RENDERER.nitorelSelectionSaveDump.invoke(input),
+  nitorelSelectionSaveMarks: (input: {
+    quote: string
+    title: string
+    url: string
+    comment?: string
+    collectionId?: string | null
+    location?: { exact: string; prefix: string; suffix: string; unambiguous: boolean } | null
+    operationId: string
+  }) => IPC_EVENTS_RENDERER.nitorelSelectionSaveMarks.invoke(input),
+  sendSelectionOverlayUpdate: (
+    payload: Parameters<typeof IPC_EVENTS_RENDERER.selectionOverlayUpdate.send>[0]
+  ) => IPC_EVENTS_RENDERER.selectionOverlayUpdate.send(payload),
+  onSelectionOverlayAction: (
+    cb: (payload: Parameters<typeof IPC_EVENTS_RENDERER.selectionOverlayAction.send>[0]) => void
+  ) =>
+    IPC_EVENTS_RENDERER.selectionOverlayAction.on((_, payload) => {
+      cb(payload)
+    }),
   nitorelSignIn: () => IPC_EVENTS_RENDERER.nitorelSignIn.invoke(),
   nitorelSignOut: () => IPC_EVENTS_RENDERER.nitorelSignOut.invoke(),
   nitorelSync: (req: NitorelSyncRequestPayload) => IPC_EVENTS_RENDERER.nitorelSync.invoke(req),

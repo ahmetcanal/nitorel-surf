@@ -34,6 +34,7 @@ import {
 } from '@deta/utils'
 import { useConfig } from '../config'
 import type { NewWindowRequest, OpenURL } from '../ipc/events'
+import { resolveNavigationInput } from './newTabNavigation'
 import { useAI } from '../ai'
 import { extractAndCreateWebResource } from '../mediaImporter'
 
@@ -363,6 +364,19 @@ export class BrowserService {
   ) {
     if (target === 'auto') {
       target = viewId ? await this.getViewOpenTarget(viewId) : 'tab'
+    }
+
+    if (target === 'active_tab' && viewId) {
+      const sourceTab = this.tabsManager.getTabByViewId(viewId)
+      if (sourceTab && sourceTab.view.webContents) {
+        const resolved = resolveNavigationInput(url, parseStringIntoBrowserLocation, (q) =>
+          this.getSearchUrl(q)
+        )
+        if (!resolved) return
+        await sourceTab.view.webContents.loadURL(resolved, true)
+        this.tabsManager.setActiveTab(sourceTab.id)
+        return
+      }
     }
 
     this.navigateToUrl(url, { target })
@@ -825,10 +839,10 @@ export class BrowserService {
     this.log.debug('Navigating to URL:', rawUrl, opts)
     const target = opts?.target ?? 'tab'
 
-    let url = parseStringIntoBrowserLocation(rawUrl)
-    if (!url) {
-      url = this.getSearchUrl(rawUrl)
-    }
+    const url = resolveNavigationInput(rawUrl, parseStringIntoBrowserLocation, (q) =>
+      this.getSearchUrl(q)
+    )
+    if (!url) return
 
     if (target === 'sidebar') {
       return this.viewManager.openURLInSidebar(url)

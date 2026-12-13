@@ -217,6 +217,121 @@ export interface NitorelMarksTaskCreate extends IPCEvent {
   output: 'ok' | 'conflict' | 'signed-out' | 'failed'
 }
 
+export type NitorelMarksCollection = {
+  id: string
+  name: string
+  parentId: string | null
+  color: string | null
+}
+
+export type NitorelMarksBookmarkItem = {
+  id: string
+  url: string
+  title: string
+  note: string
+  collectionId: string | null
+  tags: string[]
+  favorite: boolean
+  read: boolean
+  readLater: boolean
+  archived: boolean
+}
+
+export type NitorelMarksLibraryResult =
+  | {
+      ok: true
+      revision: number
+      count: number
+      management: boolean
+      collections: NitorelMarksCollection[]
+      items: NitorelMarksBookmarkItem[]
+    }
+  | {
+      ok: false
+      reason: 'signed-out' | 'unavailable' | 'failed'
+      detail?: string
+    }
+
+export interface NitorelMarksLibrary extends IPCEvent {
+  payload: { collection?: string; q?: string; offset?: number } | void
+  output: NitorelMarksLibraryResult
+}
+
+export interface NitorelMarksCollectionCreate extends IPCEvent {
+  payload: { revision: number; name: string; parentId?: string | null; color?: string }
+  output:
+    | { ok: true; revision: number }
+    | { ok: false; reason: 'signed-out' | 'conflict' | 'failed'; detail?: string }
+}
+
+export interface NitorelMarksCollectionEdit extends IPCEvent {
+  payload: { revision: number; id: string; name: string; parentId?: string | null; color?: string }
+  output:
+    | { ok: true; revision: number }
+    | { ok: false; reason: 'signed-out' | 'conflict' | 'failed'; detail?: string }
+}
+
+export type NitorelSelectionLocation = {
+  exact: string
+  prefix: string
+  suffix: string
+  unambiguous: boolean
+}
+
+export type NitorelSelectionSaveMarksResult =
+  | {
+      ok: true
+      status: 'saved' | 'duplicate'
+      bookmarkId: string
+      targetKind: 'collection' | 'inbox'
+      collectionId: string | null
+      collectionName?: string
+      warning?: 'collection_assign_failed'
+    }
+  | { ok: false; reason: 'signed-out' | 'failed'; detail?: string }
+
+export interface NitorelSelectionSaveDump extends IPCEvent {
+  payload: { quote: string; title: string; url: string; operationId: string }
+  output: NitorelCaptureResult
+}
+
+export interface NitorelSelectionSaveMarks extends IPCEvent {
+  payload: {
+    quote: string
+    title: string
+    url: string
+    comment?: string
+    collectionId?: string | null
+    location?: NitorelSelectionLocation | null
+    operationId: string
+  }
+  output: NitorelSelectionSaveMarksResult
+}
+
+export type SelectionOverlayPayload =
+  | {
+      visible: false
+      token: string
+    }
+  | {
+      visible: true
+      token: string
+      mode: 'toolbar' | 'preview'
+      viewId: string
+      quote: string
+      title: string
+      url: string
+      location?: NitorelSelectionLocation | null
+      preferredCollectionId?: string | null
+    }
+
+export type SelectionOverlayActionPayload =
+  | { type: 'ready'; token: string }
+  | { type: 'open-preview'; token: string }
+  | { type: 'close'; token: string; restoreFocus?: boolean }
+  | { type: 'open-profile'; token: string }
+  | { type: 'saved-marks'; token: string; collectionId: string | null; bookmarkId: string }
+
 export type SpaceBasicData = {
   id: string
   name: string
@@ -323,6 +438,23 @@ const IPC_EVENTS = ipcService.registerEvents({
     ipcService.addEventWithReturn<NitorelMarksTaskDone>('nitorel-marks-task-done'),
   nitorelMarksTaskCreate: ipcService.addEventWithReturn<NitorelMarksTaskCreate>(
     'nitorel-marks-task-create'
+  ),
+  nitorelMarksLibrary: ipcService.addEventWithReturn<NitorelMarksLibrary>('nitorel-marks-library'),
+  nitorelMarksCollectionCreate: ipcService.addEventWithReturn<NitorelMarksCollectionCreate>(
+    'nitorel-marks-collection-create'
+  ),
+  nitorelMarksCollectionEdit: ipcService.addEventWithReturn<NitorelMarksCollectionEdit>(
+    'nitorel-marks-collection-edit'
+  ),
+  nitorelSelectionSaveDump: ipcService.addEventWithReturn<NitorelSelectionSaveDump>(
+    'nitorel-selection-save-dump'
+  ),
+  nitorelSelectionSaveMarks: ipcService.addEventWithReturn<NitorelSelectionSaveMarks>(
+    'nitorel-selection-save-marks'
+  ),
+  selectionOverlayUpdate: ipcService.addEvent<SelectionOverlayPayload>('selection-overlay-update'),
+  selectionOverlayAction: ipcService.addEvent<SelectionOverlayActionPayload>(
+    'selection-overlay-action'
   ),
   nitorelClip: ipcService.addEventWithReturn<NitorelClip>('nitorel-clip'),
   nitorelClipperSettingsGet: ipcService.addEventWithReturn<NitorelClipperSettingsGet>(

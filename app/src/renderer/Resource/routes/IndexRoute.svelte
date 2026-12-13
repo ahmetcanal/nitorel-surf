@@ -19,6 +19,7 @@
   import { MentionItemType } from '@deta/editor'
   import NitorelStrip from '../components/NitorelStrip.svelte'
   import NitorelCapture from '../components/NitorelCapture.svelte'
+  import ResearchDeskLibrary from '../components/ResearchDeskLibrary.svelte'
 
   let {
     onopensidebar,
@@ -31,6 +32,8 @@
   let isCustomizingNotebook = $state(null)
   let viewLocation = $state<ViewLocation | null>(null)
   let isTtyInitializing = $state(true)
+  let captureBox: NitorelCapture | undefined = $state()
+  let deskLibrary: ResearchDeskLibrary | undefined = $state()
 
   const log = useLogScope('IndexRoute')
   const resourceManager = useResourceManager()
@@ -233,141 +236,60 @@
 {/if}
 
 <NotebookLayout>
-  <main>
-    {#if viewLocation !== ViewLocation.Sidebar && $ttyQuery.length <= 0}
-      <NitorelStrip />
-    {/if}
-    <div class="tty-wrapper">
-      <!--<h1>
-        {title}
-      </h1>-->
-      <NitorelCapture />
+  <main class="research-desk">
+    <div class="desk-top">
+      {#if viewLocation !== ViewLocation.Sidebar && $ttyQuery.length <= 0}
+        <NitorelStrip />
+      {/if}
+      <div class="tty-wrapper">
+        <NitorelCapture
+          bind:this={captureBox}
+          {viewLocation}
+          onCaptured={(target) => {
+            if (target === 'marks') void deskLibrary?.refreshMarksLibrary()
+          }}
+        />
+      </div>
     </div>
 
     {#if $ttyQuery.length <= 0}
-      <section class="contents-wrapper">
-        <NotebookContents />
+      <section class="desk-contents">
+        <ResearchDeskLibrary
+          bind:this={deskLibrary}
+          onFocusCapture={() => captureBox?.focusInput()}
+        />
       </section>
     {/if}
   </main>
-
-  <!-- <NotebookSidebar title="Nitorel Surf" bind:open={resourcesPanelOpen} /> -->
 </NotebookLayout>
 
 <style lang="scss">
-  main {
+  main.research-desk {
     width: 100%;
-    height: 100%;
-    max-width: 680px;
+    min-height: 100%;
+    max-width: 1100px;
     margin: 0 auto;
     position: relative;
+    z-index: 1;
 
     display: flex;
     flex-direction: column;
-    gap: 1rem;
+    gap: 1.6rem;
+    padding-bottom: 2.5rem;
+  }
 
-    section {
-      flex-shrink: 1;
-      padding-inline: 0.5rem;
-
-      transition:
-        opacity 223ms ease-out,
-        transform 223ms ease-out;
-      transition-delay: var(--delay, 0ms);
-      @starting-style {
-        transform: translateY(2px);
-        opacity: 0;
-      }
-    }
+  .desk-top {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
   }
 
   .tty-wrapper {
     width: 100%;
-
-    h1 {
-      font-size: 30px;
-      margin-bottom: 0.75rem;
-      font-family: 'Gambarino';
-      text-align: center;
-      color: light-dark(var(--on-surface, #48443e), var(--on-surface-dark, #d5d0c7));
-    }
-
-    .empty {
-      width: 100%;
-      border: 1px dashed light-dark(rgba(27, 23, 18, 0.2), rgba(94, 90, 83, 0.4));
-      padding: 0.5rem 0.75rem;
-      border-radius: 10px;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      color: light-dark(rgba(27, 23, 18, 0.25), rgba(255, 255, 255, 0.3));
-
-      p {
-        max-width: 40ch;
-        text-align: center;
-        text-wrap: pretty;
-      }
-    }
-
-    .notebook-grid {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 0.75rem;
-
-      display: flex;
-      flex-wrap: wrap;
-      //justify-content: space-between;
-      justify-items: center;
-    }
-    .notebook-wrapper {
-      opacity: 1;
-
-      transform: translateY(0px);
-      transition:
-        opacity 223ms ease-out,
-        transform 123ms ease-out,
-        box-shadow 123ms ease-out;
-      transition-delay: var(--delay, 0ms);
-      @starting-style {
-        transform: translateY(2px);
-        opacity: 0;
-      }
-    }
   }
 
-  .notebook-grid {
-    display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    gap: 0.75rem;
-
-    display: flex;
-    flex-wrap: wrap;
-    //justify-content: space-between;
-    justify-items: center;
-  }
-
-  .contents-wrapper {
-    margin-left: calc(-50vw + 50%);
-    margin-right: calc(-50vw + 50%);
-    padding-left: calc(50vw - 50%);
-    padding-right: calc(50vw - 50%);
-    margin-top: 1rem;
-    opacity: 0.5;
-    transition: opacity 223ms ease-out;
-
-    &:hover {
-      opacity: 1;
-    }
-
-    > :global(*) {
-      max-width: 680px;
-      margin: 0 auto;
-      padding-inline: 1.5rem;
-    }
-  }
-
-  .prompts-wrapper {
-    padding-left: 1.25rem;
-    margin-bottom: -1rem;
+  .desk-contents {
+    width: 100%;
   }
 </style>

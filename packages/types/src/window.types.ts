@@ -54,6 +54,7 @@ export type SearchResultLink = {
 // --- WebContentsView Actions ---
 export enum WebContentsViewActionType {
   ACTIVATE = 'activate',
+  BRING_TO_FRONT = 'bring-to-front',
   HIDE = 'hide',
   DESTROY = 'destroy',
   RELOAD = 'reload',
@@ -81,6 +82,7 @@ export enum WebContentsViewActionType {
 
 export interface WebContentsViewActionPayloads {
   [WebContentsViewActionType.ACTIVATE]: undefined
+  [WebContentsViewActionType.BRING_TO_FRONT]: undefined
   [WebContentsViewActionType.DESTROY]: undefined
   [WebContentsViewActionType.HIDE]: undefined
   [WebContentsViewActionType.RELOAD]: { ignoreCache?: boolean } | undefined
@@ -112,6 +114,7 @@ export interface WebContentsViewActionPayloads {
 
 export interface WebContentsViewActionOutputs {
   [WebContentsViewActionType.ACTIVATE]: boolean
+  [WebContentsViewActionType.BRING_TO_FRONT]: boolean
   [WebContentsViewActionType.DESTROY]: boolean
   [WebContentsViewActionType.HIDE]: boolean
   [WebContentsViewActionType.RELOAD]: boolean

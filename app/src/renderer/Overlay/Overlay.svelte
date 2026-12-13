@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { wait } from '@deta/utils'
+  import SelectionCaptureOverlay from './SelectionCaptureOverlay.svelte'
 
   const searchParams = new URLSearchParams(window.location.search)
   let overlayId: string = searchParams.get('overlayId') || 'default'
@@ -38,18 +39,24 @@
     // Initialize dark mode
     try {
       // @ts-ignore - window.api is injected
-      const settings = await window.api.getSettings()
+      const settings = (await window.api.getSettings?.()) ?? window.api.getUserConfigSettings?.()
       const appStyle = settings?.app_style || 'light'
       document.documentElement.dataset.colorScheme = appStyle
       document.documentElement.style.colorScheme = appStyle
 
       // Listen for theme changes
       // @ts-ignore - window.api is injected
-      const cleanup = window.api.onSettingsChanged?.((newSettings) => {
-        const newAppStyle = newSettings?.app_style || 'light'
-        document.documentElement.dataset.colorScheme = newAppStyle
-        document.documentElement.style.colorScheme = newAppStyle
-      })
+      const cleanup =
+        window.api.onSettingsChanged?.((newSettings) => {
+          const newAppStyle = newSettings?.app_style || 'light'
+          document.documentElement.dataset.colorScheme = newAppStyle
+          document.documentElement.style.colorScheme = newAppStyle
+        }) ??
+        window.api.onUserConfigSettingsChange?.((newSettings) => {
+          const newAppStyle = newSettings?.app_style || 'light'
+          document.documentElement.dataset.colorScheme = newAppStyle
+          document.documentElement.style.colorScheme = newAppStyle
+        })
 
       return () => cleanup?.()
     } catch (error) {
@@ -98,6 +105,9 @@
     <button on:click={() => (count += 1)}>Count: {count}</button>
   </div> -->
 
+  {#if overlayId === 'selection-capture'}
+    <SelectionCaptureOverlay />
+  {/if}
   <div id="wcv-overlay-content"></div>
 </div>
 
@@ -106,8 +116,10 @@
     height: 100%;
     width: 100%;
     margin: 0;
-    padding: 10px;
+    padding: 4px;
+    box-sizing: border-box;
     background: transparent;
+    overflow: hidden;
   }
 
   .overlay-wrapper {

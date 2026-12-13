@@ -16,6 +16,7 @@
   .notebook {
     position: relative;
     overflow-x: hidden;
+    overflow-y: auto;
     height: 100vh;
     width: 100%;
     display: flex;
@@ -23,7 +24,12 @@
 
     // default for laptops (13-15")
     padding-inline: 2rem;
-    padding-block: 2rem;
+    padding-block: 1.75rem;
+
+    @media screen and (max-width: 899px) {
+      padding-inline: 1.15rem;
+      padding-block: 1.25rem;
+    }
 
     // larger laptops and small external monitors (15-24")
     @media screen and (min-width: 1440px) {

@@ -13,10 +13,7 @@ import { EventEmitterBase, useLogScope } from '@deta/utils'
 import path from 'path'
 import { isDev } from '@deta/utils/system'
 import { checkIfSurfProtocolUrl, PDFViewerEntryPoint } from './utils'
-import {
-  crossesPrivilegedViewBoundary,
-  normalizeColorScheme
-} from './viewNavigationPolicy'
+import { crossesPrivilegedViewBoundary, normalizeColorScheme } from './viewNavigationPolicy'
 import { MessageChannelMain } from 'electron/main'
 import { getUserConfig } from './config'
 import { ListenerScope } from './listenerScope'
@@ -65,7 +62,7 @@ export class WCView {
     // Get user theme to set initial background color and prevent white flash
     const userConfig = getUserConfig()
     const isDarkMode = userConfig.settings?.app_style === 'dark'
-    const backgroundColor = isDarkMode ? '#1a1a1a' : '#ffffff'
+    const backgroundColor = this.opts.transparent ? '#00000000' : isDarkMode ? '#1a1a1a' : '#ffffff'
 
     const view = new WebContentsView({
       ...extraOpts,
@@ -88,8 +85,11 @@ export class WCView {
     })
 
     this.wcv = view
+    if (opts.transparent) {
+      this.wcv.setBackgroundColor('#00000000')
+    }
     this.id = opts.id || view.webContents.id + ''
-    this.isOverlay = opts.isOverlay ?? false
+    this.isOverlay = opts.isOverlay ?? Boolean(opts.overlayId)
     this.attached = false
 
     if (opts.bounds) {
@@ -139,7 +139,7 @@ export class WCView {
     // Get user theme to set initial background color and prevent white flash
     const userConfig = getUserConfig()
     const isDarkMode = userConfig.settings?.app_style === 'dark'
-    const backgroundColor = isDarkMode ? '#1a1a1a' : '#ffffff'
+    const backgroundColor = this.opts.transparent ? '#00000000' : isDarkMode ? '#1a1a1a' : '#ffffff'
 
     this.wcv = new WebContentsView({
       webPreferences: {
@@ -216,16 +216,8 @@ export class WCView {
   }
 
   async loadOverlay() {
-    this.wcv.webContents.loadURL('surf-internal://Core/Overlay/overlay.html')
-    // if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
-    //   this.wcv.webContents.loadURL(
-    //     `${process.env['ELECTRON_RENDERER_URL']}/Overlay/overlay.html?overlayId=${this.opts.overlayId}`
-    //   )
-    // } else {
-    //   this.wcv.webContents.loadFile(
-    //     join(__dirname, `../renderer/Overlay/overlay.html?overlayId=${this.opts.overlayId}`)
-    //   )
-    // }
+    const qs = this.opts.overlayId ? `?overlayId=${encodeURIComponent(this.opts.overlayId)}` : ''
+    void this.wcv.webContents.loadURL(`surf-internal://Core/Overlay/overlay.html${qs}`)
   }
 
   changePermanentlyActive(value: boolean) {
@@ -605,6 +597,7 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
         additionalArguments: additionalArgs,
         sandbox: false,
         transparent: true,
+        isOverlay: true,
         ...opts
       },
       this,
@@ -635,7 +628,7 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
         opts.overlayId
       )
 
-      view.loadOverlay()
+      void view.loadOverlay()
     }
 
     // view.wcv.webContents.on('blur', () => {
@@ -794,6 +787,9 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
 
     try {
       this.removeChildView(view)
+      if (view.isOverlay && this.activeOverlayViewId === view.id) {
+        this.activeOverlayViewId = null
+      }
       log.log('[main] webcontentsview-hide: view with id', id, 'hidden successfully')
     } catch (e) {
       log.warn('[main] Could not hide WebContentsView', e)
@@ -1145,6 +1141,33 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
     })
 
     view.attachEventListener('ipc-message', (_e, channel, ...args) => {
+      if (channel === 'webview-page-event' && args[0] === 'selection_capture_show') {
+        if (this.activeViewId !== view.id) return
+        const pageUrl = view.wcv.webContents.getURL()
+        if (!/^https?:\/\//i.test(pageUrl)) return
+        const rawPayload = (args[1] && typeof args[1] === 'object' ? args[1] : null) as Record<
+          string,
+          unknown
+        > | null
+        if (!rawPayload || typeof rawPayload.text !== 'string') return
+        IPC_EVENTS_MAIN.webContentsViewEvent.sendToWebContents(this.window.webContents, {
+          type: WebContentsViewEventType.IPC_MESSAGE,
+          viewId: view.id,
+          payload: {
+            channel,
+            args: [
+              args[0],
+              {
+                ...rawPayload,
+                url: pageUrl,
+                title: view.wcv.webContents.getTitle(),
+                viewBounds: view.getBounds()
+              }
+            ]
+          }
+        })
+        return
+      }
       IPC_EVENTS_MAIN.webContentsViewEvent.sendToWebContents(this.window.webContents, {
         type: WebContentsViewEventType.IPC_MESSAGE,
         viewId: view.id,
@@ -1239,6 +1262,8 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
 
           if (type === WebContentsViewActionType.ACTIVATE) {
             return this.activateView(view.id)
+          } else if (type === WebContentsViewActionType.BRING_TO_FRONT) {
+            return this.bringViewToFront(view.id)
           } else if (type === WebContentsViewActionType.RELOAD) {
             view.reload()
             return true

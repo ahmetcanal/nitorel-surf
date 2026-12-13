@@ -2,9 +2,9 @@
   import { onMount } from 'svelte'
 
   /*
-   * New-tab greeting and shortcuts to the Nitorel apps. No counts: those would need extra
-   * read scopes on the Surf token; the apps open in the side panel (mobile layout) with the
-   * shared .nitorel.com session.
+   * New-tab greeting and shortcuts to the Nitorel apps.
+   * Each app opens in the side panel with the shared .nitorel.com session;
+   * a tab is used only as a fallback.
    */
 
   type Account = { signedIn: false } | { signedIn: true; email: string; name: string }
@@ -31,7 +31,7 @@
       url: 'https://day.nitorel.com/today',
       tint: '#e8eefb'
     }
-  ]
+  ] as const
 
   let account = $state<Account>({ signedIn: false })
 
@@ -51,7 +51,6 @@
     } catch {}
   })
 
-  // Each app opens in the side panel, like the agenda; a tab only as a fallback.
   const open = (id: string, url: string) => {
     const api = window.api as unknown as { nitorelOpenApp?: (app: string) => void }
     if (api.nitorelOpenApp) api.nitorelOpenApp(id)
@@ -59,8 +58,8 @@
   }
 </script>
 
-<section class="nitorel-strip">
-  <h2 class="hello">
+<section class="nitorel-strip" aria-label="Nitorel kısayolları">
+  <h1 class="hello">
     <svg class="logo" viewBox="0 0 64 64" aria-hidden="true">
       <rect
         x="6"
@@ -83,11 +82,16 @@
         stroke-linecap="round"
       />
     </svg>
-    {greeting()}{firstName ? ` ${firstName}` : ''}
-  </h2>
+    <span>{greeting()}{firstName ? ` ${firstName}` : ''}</span>
+  </h1>
   <div class="apps">
     {#each APPS as app (app.id)}
-      <button class="app" style="--tint: {app.tint}" onclick={() => open(app.id, app.url)}>
+      <button
+        type="button"
+        class="app"
+        style="--tint: {app.tint}"
+        onclick={() => open(app.id, app.url)}
+      >
         <b>{app.name}</b>
         <span>{app.hint}</span>
       </button>
@@ -100,35 +104,38 @@
     width: 100%;
     display: flex;
     flex-direction: column;
-    gap: 0.6rem;
+    gap: 0.65rem;
   }
 
   .hello {
+    margin: 0;
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.55rem;
     font-family: 'Fraunces', 'Gambarino', Georgia, serif;
     font-weight: 700;
-    font-size: 1.05rem;
+    font-size: 1.08rem;
+    line-height: 1.25;
     color: var(--nt-ink, #1b1712);
   }
 
   .logo {
-    width: 22px;
-    height: 22px;
+    width: 24px;
+    height: 24px;
+    flex-shrink: 0;
   }
 
   .apps {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 0.6rem;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.7rem;
   }
 
   .app {
     text-align: left;
-    padding: 0.55rem 0.75rem;
-    border-radius: 12px;
-    border: 2px solid var(--nt-line, #1b1712);
+    padding: 0.65rem 0.85rem;
+    border-radius: 13px;
+    border: 1.6px solid var(--nt-line, #1b1712);
     background: light-dark(var(--tint), var(--nt-card, #26221c));
     color: var(--nt-ink, #1b1712);
     cursor: pointer;
@@ -139,16 +146,32 @@
 
     b {
       display: block;
-      font-size: 0.85rem;
+      font-size: 0.9rem;
+      font-weight: 700;
+      line-height: 1.3;
     }
+
     span {
-      font-size: 0.75rem;
+      display: block;
+      margin-top: 0.14rem;
+      font-size: 0.78rem;
       color: var(--nt-ink-soft, #5b544a);
     }
 
     &:hover {
       transform: translate(-1px, -1px);
       box-shadow: 3px 3px 0 var(--nt-shadow, #1b1712);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--nt-ink, #1b1712);
+      outline-offset: 2px;
+    }
+  }
+
+  @media (max-width: 620px) {
+    .apps {
+      grid-template-columns: 1fr;
     }
   }
 </style>
