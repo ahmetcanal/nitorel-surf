@@ -68,6 +68,7 @@
 
   // Arc / Ardia-style unified sidebar state (Marks tree expansion + tab folders)
   let sidebarState = $state<SidebarFoldersState>(loadSidebarFoldersState(globalThis.localStorage))
+  let sidebarFilter = $state('')
 
   let creatingTabFolder = $state(false)
   let newTabFolderName = $state('')
@@ -86,12 +87,20 @@
   }
 
   const expandedMarksSet = $derived(new Set(sidebarState.expandedMarksIds))
-  const pinnedTabs = $derived(tabsService.tabs.filter((t) => t.pinned))
-  const unpinnedTabs = $derived(tabsService.tabs.filter((t) => !t.pinned))
+  const normalizedSidebarFilter = $derived(sidebarFilter.trim().toLocaleLowerCase('tr'))
+  const matchesTabFilter = (tab: (typeof tabsService.tabs)[number]) => {
+    if (!normalizedSidebarFilter) return true
+    const title = (tab.view?.titleValue ?? '').toLocaleLowerCase('tr')
+    const url = (tab.view?.urlValue ?? '').toLocaleLowerCase('tr')
+    return title.includes(normalizedSidebarFilter) || url.includes(normalizedSidebarFilter)
+  }
+  const pinnedTabs = $derived(tabsService.tabs.filter((t) => t.pinned && matchesTabFilter(t)))
+  const unpinnedTabs = $derived(tabsService.tabs.filter((t) => !t.pinned && matchesTabFilter(t)))
   const tabTree = $derived(
     buildTabFolderTree(sidebarState.folders, unpinnedTabs, sidebarState.tabAssignments)
   )
   const activeUrl = $derived(tabsService.activeTab?.view?.urlValue ?? '')
+  const activeTitle = $derived(tabsService.activeTab?.view?.titleValue ?? '')
   const localNotebooks = $derived(notebookManager.sortedNotebooks ?? [])
 
   // Prune assignments for tabs that have been closed.
@@ -337,6 +346,30 @@
     }}
     onDrop={dnd.handleTabDrop}
   >
+    <!-- Compact live filter across Marks collections & open tabs -->
+    <div class="sidebar-filter">
+      <input
+        type="search"
+        bind:value={sidebarFilter}
+        placeholder="Sekme veya koleksiyon ara…"
+        aria-label="Sekme veya koleksiyon ara"
+        spellcheck="false"
+        onkeydown={(e) => {
+          if (e.key === 'Escape') sidebarFilter = ''
+        }}
+      />
+      {#if sidebarFilter}
+        <button
+          type="button"
+          class="filter-clear"
+          aria-label="Aramayı temizle"
+          onclick={() => (sidebarFilter = '')}
+        >
+          ×
+        </button>
+      {/if}
+    </div>
+
     <!-- Pin zone indicator when no pinned tabs exist -->
     {#if pinnedTabs.length === 0}
       <div
@@ -365,6 +398,14 @@
       collapsed={sidebarState.marksSectionCollapsed}
       expandedIds={expandedMarksSet}
       {activeUrl}
+      {activeTitle}
+      searchFilter={sidebarFilter}
+      resolveTabById={(tabId) => {
+        const found = tabsService.tabs.find((t) => t.id === tabId)
+        return found
+          ? { url: found.view?.urlValue ?? '', title: found.view?.titleValue ?? '' }
+          : null
+      }}
       onToggleSection={() =>
         persistSidebarState({
           ...sidebarState,
@@ -380,7 +421,10 @@
     <!-- 2. Tab Management (Arc/Ardia-style folders, subfolders & open tabs) -->
     <section class="tabs-section" aria-label="Sekme yönetimi">
       <header class="tabs-section-head">
-        <span class="tabs-section-label">SEKMELER</span>
+        <span class="tabs-section-label">
+          SEKMELER{#if tabsService.tabs.length > 0}
+            · {tabsService.tabs.length}{/if}
+        </span>
         <button
           type="button"
           class="new-folder-btn"
@@ -449,6 +493,8 @@
               onToggleCollapse={(id) =>
                 persistSidebarState(toggleTabFolderCollapsed(sidebarState, id))}
               onAssignActiveTab={handleAssignActiveTab}
+              onDropTabIntoFolder={(tabId, folderId) =>
+                persistSidebarState(assignTabToFolder(sidebarState, tabId, folderId))}
               onStartCreateSubfolder={handleStartTfSubfolder}
               onStartRename={handleStartTfRename}
               onDeleteFolder={(id) => persistSidebarState(deleteTabFolder(sidebarState, id))}
@@ -560,6 +606,48 @@
     display: flex;
     flex-direction: column;
     gap: 2px;
+  }
+
+  .sidebar-filter {
+    position: relative;
+    display: flex;
+    align-items: center;
+    padding: 0 2px 4px;
+    app-region: no-drag;
+
+    input {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 5px 24px 5px 9px;
+      border-radius: 8px;
+      border: 1px solid light-dark(rgba(27, 23, 18, 0.14), rgba(239, 228, 207, 0.16));
+      background: light-dark(rgba(255, 253, 248, 0.72), rgba(38, 34, 28, 0.6));
+      color: light-dark(#1b1712, #f4efe5);
+      font: inherit;
+      font-size: 11.5px;
+      outline: none;
+
+      &::placeholder {
+        color: light-dark(#887f72, #8e8579);
+      }
+
+      &:focus {
+        border-color: light-dark(rgba(27, 23, 18, 0.45), rgba(239, 228, 207, 0.4));
+        background: light-dark(#fffdf8, #24201a);
+      }
+    }
+  }
+
+  .filter-clear {
+    position: absolute;
+    right: 6px;
+    border: none;
+    background: transparent;
+    color: light-dark(#766d60, #9b9182);
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+    padding: 0 3px;
   }
 
   .sidebar-divider {

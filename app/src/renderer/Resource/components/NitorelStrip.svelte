@@ -21,7 +21,7 @@
       id: 'marks',
       name: 'Marks',
       hint: 'Okuma listesi, projeler',
-      url: 'https://marks.nitorel.com',
+      url: 'https://marks.nitorel.com/app',
       tint: '#fde8ea'
     },
     {

@@ -12,6 +12,7 @@
     isResizing = false,
     onToggleCollapse,
     onAssignActiveTab,
+    onDropTabIntoFolder,
     onStartCreateSubfolder,
     onStartRename,
     onDeleteFolder,
@@ -28,6 +29,7 @@
     isResizing?: boolean
     onToggleCollapse: (folderId: string) => void
     onAssignActiveTab: (folderId: string) => void
+    onDropTabIntoFolder: (tabId: string, folderId: string) => void
     onStartCreateSubfolder: (parentId: string) => void
     onStartRename: (folder: TabFolderTreeNode<TabItem>['folder']) => void
     onDeleteFolder: (folderId: string) => void
@@ -39,6 +41,28 @@
     onSubmitInline: (e: Event) => void
     onCancelInline: () => void
   } = $props()
+
+  let dragOver = $state(false)
+
+  const handleDragOver = (e: DragEvent) => {
+    if (!e.dataTransfer?.types.includes('application/x-nitorel-tab-id')) return
+    e.preventDefault()
+    e.dataTransfer.dropEffect = 'move'
+    dragOver = true
+  }
+
+  const handleDragLeave = () => {
+    dragOver = false
+  }
+
+  const handleDrop = (e: DragEvent) => {
+    dragOver = false
+    const tabId = e.dataTransfer?.getData('application/x-nitorel-tab-id')
+    if (!tabId) return
+    e.preventDefault()
+    e.stopPropagation()
+    onDropTabIntoFolder(tabId, node.folder.id)
+  }
 
   const isRenamingHere = $derived(
     inlineForm?.mode === 'rename' && inlineForm.targetId === node.folder.id
@@ -84,7 +108,15 @@
       <p class="tf-err" style:--depth={node.depth} role="alert">{inlineError}</p>
     {/if}
   {:else}
-    <div class="tf-row" style:--depth={node.depth}>
+    <div
+      class="tf-row"
+      class:drag-over={dragOver}
+      style:--depth={node.depth}
+      role="group"
+      ondragover={handleDragOver}
+      ondragleave={handleDragLeave}
+      ondrop={handleDrop}
+    >
       <button
         type="button"
         class="tf-main"
@@ -197,6 +229,7 @@
           {isResizing}
           {onToggleCollapse}
           {onAssignActiveTab}
+          {onDropTabIntoFolder}
           {onStartCreateSubfolder}
           {onStartRename}
           {onDeleteFolder}
@@ -262,6 +295,12 @@
       .tf-actions {
         opacity: 1;
       }
+    }
+
+    &.drag-over {
+      background: light-dark(rgba(198, 138, 63, 0.18), rgba(242, 196, 141, 0.2));
+      outline: 1.5px dashed light-dark(#c68a3f, #f2c48d);
+      outline-offset: -1px;
     }
   }
 

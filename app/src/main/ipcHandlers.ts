@@ -33,6 +33,7 @@ import {
   getMarksAgenda,
   getMarksLibrary,
   MARKS_TASK_TITLE_MAX,
+  saveLinkToMarksCollection,
   saveSelectionToMarks,
   saveToMarks,
   sendSelectionToDump,
@@ -486,6 +487,24 @@ function setupIpcHandlers(backendRootPath: string) {
       name: input.name,
       parentId: typeof input.parentId === 'string' ? input.parentId : null,
       color: typeof input.color === 'string' ? input.color : undefined
+    })
+  })
+
+  IPC_EVENTS_MAIN.nitorelMarksSaveToCollection.handle(async (event, input) => {
+    if (!validateIPCSender(event)) return { ok: false, reason: 'failed', detail: 'invalid_sender' }
+    if (
+      !input ||
+      typeof input.url !== 'string' ||
+      typeof input.collectionId !== 'string' ||
+      !input.collectionId.trim()
+    ) {
+      return { ok: false, reason: 'failed', detail: 'invalid_input' }
+    }
+    return saveLinkToMarksCollection({
+      url: input.url,
+      title: typeof input.title === 'string' ? input.title : undefined,
+      note: typeof input.note === 'string' ? input.note : undefined,
+      collectionId: input.collectionId
     })
   })
 

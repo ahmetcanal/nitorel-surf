@@ -11,7 +11,7 @@ export type NitorelApp = 'dump' | 'marks' | 'day'
 
 const APPS: Record<NitorelApp, string> = {
   dump: 'https://dump.nitorel.com',
-  marks: 'https://marks.nitorel.com',
+  marks: 'https://marks.nitorel.com/app',
   day: 'https://day.nitorel.com/today'
 }
 

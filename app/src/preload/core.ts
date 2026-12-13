@@ -756,6 +756,12 @@ const api = {
     parentId?: string | null
     color?: string
   }) => IPC_EVENTS_RENDERER.nitorelMarksCollectionEdit.invoke(input),
+  nitorelMarksSaveToCollection: (input: {
+    url: string
+    title?: string
+    note?: string
+    collectionId: string
+  }) => IPC_EVENTS_RENDERER.nitorelMarksSaveToCollection.invoke(input),
   nitorelSelectionSaveDump: (input: {
     quote: string
     title: string
