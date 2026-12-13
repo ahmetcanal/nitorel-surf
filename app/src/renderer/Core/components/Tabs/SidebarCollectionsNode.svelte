@@ -1,8 +1,13 @@
 <svelte:options runes={true} />
 
 <script lang="ts">
-  import Self from './SidebarMarksNode.svelte'
-  import type { MarksSidebarBookmark, MarksSidebarTreeNode } from './sidebarFoldersState'
+  import { HTMLDragZone, type DragculaDragEvent } from '@deta/dragcula'
+  import { DragTypeNames, type DragTypes } from '@deta/types'
+  import type { TabItem } from '@deta/services/tabs'
+  import type { SurfCollectionItem } from '@deta/services/ipc'
+  import { cleanupDropIndicators } from './TabsList/dnd.svelte'
+  import Self from './SidebarCollectionsNode.svelte'
+  import { collectSubtreeLinks, type SidebarCollectionTreeNode } from './sidebarCollectionsTree'
 
   let {
     node,
@@ -10,12 +15,15 @@
     activeUrl = '',
     canSaveActiveTab = false,
     onToggleExpand,
-    onOpenBookmark,
-    onSaveActiveTabToCollection,
-    onDropTabToCollection,
+    onOpenLink,
+    onOpenAllLinks,
+    onRemoveLink,
+    onSaveActiveTab,
+    onDropTabData,
     onStartAddLink,
     onStartCreateSubfolder,
     onStartRename,
+    onDeleteCollection,
     inlineForm = null,
     inlineName = '',
     inlineError = '',
@@ -24,17 +32,23 @@
     onSubmitInline,
     onCancelInline
   }: {
-    node: MarksSidebarTreeNode
+    node: SidebarCollectionTreeNode
     expandedIds: Set<string>
     activeUrl?: string
     canSaveActiveTab?: boolean
     onToggleExpand: (collectionId: string) => void
-    onOpenBookmark: (bookmark: MarksSidebarBookmark, newTab: boolean) => void
-    onSaveActiveTabToCollection: (collectionId: string) => void
-    onDropTabToCollection: (tabId: string, collectionId: string) => void
+    onOpenLink: (item: SurfCollectionItem, newTab: boolean) => void
+    onOpenAllLinks: (items: SurfCollectionItem[]) => void
+    onRemoveLink: (itemId: string) => void
+    onSaveActiveTab: (collectionId: string) => void
+    onDropTabData: (
+      payload: { tabId?: string; url?: string; title?: string },
+      collectionId: string
+    ) => void
     onStartAddLink: (collectionId: string) => void
     onStartCreateSubfolder: (parentId: string) => void
-    onStartRename: (collection: MarksSidebarTreeNode['collection']) => void
+    onStartRename: (collection: SidebarCollectionTreeNode['collection']) => void
+    onDeleteCollection: (collectionId: string) => void
     inlineForm?: { mode: 'create-sub' | 'rename' | 'add-link'; targetId: string } | null
     inlineName?: string
     inlineError?: string
@@ -44,26 +58,63 @@
     onCancelInline: () => void
   } = $props()
 
-  let dragOver = $state(false)
+  let nativeDragOver = $state(false)
 
-  const handleDragOver = (e: DragEvent) => {
-    if (!e.dataTransfer?.types.includes('application/x-nitorel-tab-id')) return
+  const acceptSurfTabDrag = (dragOperation: any) => {
+    return Boolean(dragOperation?.item?.data?.hasData?.(DragTypeNames.SURF_TAB))
+  }
+
+  const handleDragculaDrop = (dragEvent: DragculaDragEvent<DragTypes>) => {
+    nativeDragOver = false
+    if (!dragEvent.item?.data?.hasData(DragTypeNames.SURF_TAB)) {
+      return
+    }
+    const draggedTab = dragEvent.item.data.getData(DragTypeNames.SURF_TAB) as TabItem | undefined
+    if (draggedTab) {
+      onDropTabData(
+        {
+          tabId: draggedTab.id,
+          url: draggedTab.view?.urlValue ?? '',
+          title: draggedTab.view?.titleValue ?? ''
+        },
+        node.collection.id
+      )
+    }
+    dragEvent.continue()
+    cleanupDropIndicators()
+  }
+
+  const handleNativeDragOver = (e: DragEvent) => {
+    if (
+      !e.dataTransfer?.types.includes('application/x-nitorel-tab-id') &&
+      !e.dataTransfer?.types.includes('text/uri-list')
+    ) {
+      return
+    }
     e.preventDefault()
     e.dataTransfer.dropEffect = 'copy'
-    dragOver = true
+    nativeDragOver = true
   }
 
-  const handleDragLeave = () => {
-    dragOver = false
+  const handleNativeDragLeave = () => {
+    nativeDragOver = false
   }
 
-  const handleDrop = (e: DragEvent) => {
-    dragOver = false
+  const handleNativeDrop = (e: DragEvent) => {
+    nativeDragOver = false
     const tabId = e.dataTransfer?.getData('application/x-nitorel-tab-id')
-    if (!tabId) return
-    e.preventDefault()
-    e.stopPropagation()
-    onDropTabToCollection(tabId, node.collection.id)
+    if (tabId) {
+      e.preventDefault()
+      e.stopPropagation()
+      onDropTabData({ tabId }, node.collection.id)
+      return
+    }
+    const uri = e.dataTransfer?.getData('text/uri-list')?.trim()
+    if (uri && !uri.startsWith('#')) {
+      e.preventDefault()
+      e.stopPropagation()
+      onDropTabData({ url: uri.split('\n')[0]?.trim() }, node.collection.id)
+    }
   }
 
   const isExpanded = $derived(expandedIds.has(node.collection.id))
@@ -78,11 +129,18 @@
   )
 
   const colorToken = $derived.by(() => {
-    const raw = (node.collection.color ?? '').toLowerCase()
-    if (raw === 'rose' || raw.includes('pink') || raw.startsWith('#e8b')) return '#d07d88'
-    if (raw === 'teal' || raw.includes('blue') || raw.startsWith('#8f')) return '#4b8fa6'
-    if (raw === 'violet' || raw.includes('purple')) return '#846cb4'
-    return '#c68a3f'
+    switch (node.collection.color) {
+      case 'rose':
+        return '#d07d88'
+      case 'teal':
+        return '#4b8fa6'
+      case 'violet':
+        return '#846cb4'
+      case 'ink':
+        return '#4c463e'
+      default:
+        return '#c68a3f'
+    }
   })
 
   const stripTrailingSlashes = (value: string) => {
@@ -105,7 +163,7 @@
   }
 </script>
 
-<div class="marks-node" data-marks-collection-id={node.collection.id}>
+<div class="col-node" data-surf-collection-id={node.collection.id}>
   {#if isRenamingHere}
     <form class="inline-row-form" style:--depth={node.depth} onsubmit={onSubmitInline}>
       <input
@@ -128,12 +186,18 @@
   {:else}
     <div
       class="folder-row"
-      class:drag-over={dragOver}
+      class:drag-over={nativeDragOver}
       style:--depth={node.depth}
       role="group"
-      ondragover={handleDragOver}
-      ondragleave={handleDragLeave}
-      ondrop={handleDrop}
+      data-collection-dropzone={node.collection.id}
+      use:HTMLDragZone.action={{
+        id: `surf-collection-drop-${node.collection.id}`,
+        accepts: acceptSurfTabDrag
+      }}
+      onDrop={handleDragculaDrop}
+      ondragover={handleNativeDragOver}
+      ondragleave={handleNativeDragLeave}
+      ondrop={handleNativeDrop}
     >
       <button
         type="button"
@@ -151,16 +215,31 @@
       </button>
 
       <div class="row-actions">
+        {#if node.totalCount > 0}
+          <button
+            type="button"
+            class="row-act"
+            data-col-open-all={node.collection.id}
+            title="Koleksiyondaki tüm bağlantıları sekme olarak aç"
+            aria-label={`${node.collection.name} içindeki tüm bağlantıları aç`}
+            onclick={(e) => {
+              e.stopPropagation()
+              onOpenAllLinks(collectSubtreeLinks(node))
+            }}
+          >
+            ↗
+          </button>
+        {/if}
         {#if canSaveActiveTab}
           <button
             type="button"
             class="row-act"
-            data-marks-save-active={node.collection.id}
-            title="Etkin sekmeyi bu koleksiyona kaydet"
-            aria-label={`Etkin sekmeyi ${node.collection.name} koleksiyonuna kaydet`}
+            data-col-save-active={node.collection.id}
+            title="Etkin sekmeyi bu koleksiyona ekle"
+            aria-label={`Etkin sekmeyi ${node.collection.name} koleksiyonuna ekle`}
             onclick={(e) => {
               e.stopPropagation()
-              onSaveActiveTabToCollection(node.collection.id)
+              onSaveActiveTab(node.collection.id)
             }}
           >
             ↙
@@ -169,9 +248,9 @@
         <button
           type="button"
           class="row-act"
-          data-marks-add-link={node.collection.id}
-          title="Bu koleksiyona bağlantı kaydet"
-          aria-label={`${node.collection.name} koleksiyonuna bağlantı kaydet`}
+          data-col-add-link={node.collection.id}
+          title="Bağlantı ekle"
+          aria-label={`${node.collection.name} koleksiyonuna bağlantı ekle`}
           onclick={(e) => {
             e.stopPropagation()
             onStartAddLink(node.collection.id)
@@ -183,7 +262,7 @@
           <button
             type="button"
             class="row-act"
-            data-marks-add-sub={node.collection.id}
+            data-col-add-sub={node.collection.id}
             title="Alt klasör oluştur"
             aria-label={`${node.collection.name} içine alt klasör oluştur`}
             onclick={(e) => {
@@ -197,7 +276,7 @@
         <button
           type="button"
           class="row-act"
-          data-marks-rename={node.collection.id}
+          data-col-rename={node.collection.id}
           title="Yeniden adlandır"
           aria-label={`${node.collection.name} adını değiştir`}
           onclick={(e) => {
@@ -206,6 +285,19 @@
           }}
         >
           ✎
+        </button>
+        <button
+          type="button"
+          class="row-act danger"
+          data-col-delete={node.collection.id}
+          title="Koleksiyonu sil"
+          aria-label={`${node.collection.name} koleksiyonunu sil`}
+          onclick={(e) => {
+            e.stopPropagation()
+            onDeleteCollection(node.collection.id)
+          }}
+        >
+          ×
         </button>
       </div>
     </div>
@@ -239,9 +331,9 @@
         onkeydown={(e) => {
           if (e.key === 'Escape') onCancelInline()
         }}
-        placeholder="https://… bağlantı yapıştır"
+        placeholder="x.com veya https://…"
         maxlength="1000"
-        aria-label="Koleksiyona kaydedilecek bağlantı"
+        aria-label="Koleksiyona eklenecek web adresi"
       />
       <button type="submit" class="mini-save" disabled={inlineBusy || !inlineName.trim()}>✓</button>
       <button type="button" class="mini-cancel" onclick={onCancelInline}>×</button>
@@ -260,12 +352,15 @@
           {activeUrl}
           {canSaveActiveTab}
           {onToggleExpand}
-          {onOpenBookmark}
-          {onSaveActiveTabToCollection}
-          {onDropTabToCollection}
+          {onOpenLink}
+          {onOpenAllLinks}
+          {onRemoveLink}
+          {onSaveActiveTab}
+          {onDropTabData}
           {onStartAddLink}
           {onStartCreateSubfolder}
           {onStartRename}
+          {onDeleteCollection}
           {inlineForm}
           {inlineName}
           {inlineError}
@@ -276,34 +371,51 @@
         />
       {/each}
 
-      {#each node.bookmarks as bm (bm.id)}
-        <button
-          type="button"
-          class="bookmark-row"
-          class:active={isActiveUrl(bm.url)}
+      {#each node.items as item (item.id)}
+        <div
+          class="link-row"
+          class:active={isActiveUrl(item.url)}
           style:--depth={node.depth + 1}
-          title={`${bm.title}\n${bm.url}`}
-          onclick={(e) => onOpenBookmark(bm, e.ctrlKey || e.metaKey || e.shiftKey)}
-          onauxclick={(e) => {
-            if (e.button === 1) onOpenBookmark(bm, true)
-          }}
+          data-col-link-id={item.id}
         >
-          <span class="bm-glyph" aria-hidden="true">↗</span>
-          <span class="bm-title">{bm.title}</span>
-          {#if hostOf(bm.url)}
-            <span class="bm-host">{hostOf(bm.url)}</span>
-          {/if}
-        </button>
+          <button
+            type="button"
+            class="link-main"
+            title={`${item.title}\n${item.url}`}
+            onclick={(e) => onOpenLink(item, e.ctrlKey || e.metaKey || e.shiftKey)}
+            onauxclick={(e) => {
+              if (e.button === 1) onOpenLink(item, true)
+            }}
+          >
+            <span class="bm-glyph" aria-hidden="true">↗</span>
+            <span class="bm-title">{item.title}</span>
+            {#if hostOf(item.url)}
+              <span class="bm-host">{hostOf(item.url)}</span>
+            {/if}
+          </button>
+          <button
+            type="button"
+            class="link-remove"
+            title="Koleksiyondan çıkar"
+            aria-label={`${item.title} bağlantısını çıkar`}
+            onclick={(e) => {
+              e.stopPropagation()
+              onRemoveLink(item.id)
+            }}
+          >
+            ×
+          </button>
+        </div>
       {/each}
 
-      {#if node.children.length === 0 && node.bookmarks.length === 0 && !isCreatingSubHere && !isAddingLinkHere}
+      {#if node.children.length === 0 && node.items.length === 0 && !isCreatingSubHere && !isAddingLinkHere}
         <button
           type="button"
           class="empty-add-btn"
           style:--depth={node.depth + 1}
           onclick={() => onStartAddLink(node.collection.id)}
         >
-          + Bağlantı ekle
+          Sekme sürükle veya + bağlantı ekle
         </button>
       {/if}
     </div>
@@ -311,19 +423,22 @@
 </div>
 
 <style lang="scss">
-  .marks-node {
+  .col-node {
     display: flex;
     flex-direction: column;
     gap: 1px;
   }
 
   .folder-row {
+    position: relative;
     display: flex;
     align-items: center;
     gap: 2px;
     padding-left: calc(var(--depth, 0) * 12px);
     border-radius: 8px;
-    transition: background-color 110ms ease;
+    transition:
+      background-color 110ms ease,
+      outline-color 110ms ease;
 
     &:hover,
     &:focus-within {
@@ -331,11 +446,13 @@
 
       .row-actions {
         opacity: 1;
+        pointer-events: auto;
       }
     }
 
-    &.drag-over {
-      background: light-dark(rgba(198, 138, 63, 0.2), rgba(242, 196, 141, 0.22));
+    &.drag-over,
+    &:global([data-drag-target='true']) {
+      background: light-dark(rgba(198, 138, 63, 0.24), rgba(242, 196, 141, 0.25));
       outline: 1.5px dashed light-dark(#c68a3f, #f2c48d);
       outline-offset: -1px;
     }
@@ -403,22 +520,29 @@
   }
 
   .row-actions {
+    position: absolute;
+    right: 4px;
+    top: 50%;
+    transform: translateY(-50%);
     display: inline-flex;
     align-items: center;
     gap: 1px;
-    padding-right: 4px;
+    padding: 1px 3px;
+    border-radius: 6px;
+    background: light-dark(rgba(244, 237, 223, 0.96), rgba(38, 34, 28, 0.96));
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
     opacity: 0;
+    pointer-events: none;
     transition: opacity 110ms ease;
   }
 
   .row-act {
-    width: 20px;
-    height: 20px;
+    width: 19px;
+    height: 19px;
     border: none;
     border-radius: 5px;
     background: transparent;
     color: light-dark(#5b544a, #c7bfb2);
-    font: inherit;
     font-size: 12px;
     line-height: 1;
     cursor: pointer;
@@ -430,6 +554,11 @@
       background: light-dark(rgba(27, 23, 18, 0.1), rgba(255, 255, 255, 0.14));
       color: light-dark(#1b1712, #ffffff);
     }
+
+    &.danger:hover {
+      background: rgba(180, 42, 42, 0.14);
+      color: light-dark(#9f2323, #f3a1a1);
+    }
   }
 
   .node-children {
@@ -438,37 +567,74 @@
     gap: 1px;
   }
 
-  .bookmark-row {
-    width: 100%;
+  .link-row {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding-left: calc(var(--depth, 1) * 12px + 4px);
+    padding-right: 4px;
+    border-radius: 7px;
+    transition: background-color 100ms ease;
+
+    &:hover,
+    &:focus-within {
+      background: light-dark(rgba(27, 23, 18, 0.055), rgba(255, 255, 255, 0.07));
+
+      .link-remove {
+        opacity: 1;
+      }
+    }
+
+    &.active {
+      background: light-dark(rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.14));
+      box-shadow: inset 0 0 0 1px light-dark(rgba(27, 23, 18, 0.12), rgba(255, 255, 255, 0.14));
+    }
+  }
+
+  .link-main {
+    flex: 1;
+    min-width: 0;
     display: flex;
     align-items: center;
     gap: 6px;
-    padding: 4px 8px 4px calc(var(--depth, 1) * 12px + 10px);
+    padding: 4px 4px;
     border: none;
-    border-radius: 7px;
     background: transparent;
-    color: light-dark(#443e36, #d4ccc0);
+    color: light-dark(#3b352d, #ddd6ca);
     font: inherit;
     font-size: 12px;
     text-align: left;
     cursor: pointer;
-    transition: background-color 100ms ease;
+
+    .link-row.active & {
+      color: light-dark(#1b1712, #fff);
+      font-weight: 560;
+    }
+  }
+
+  .link-remove {
+    width: 18px;
+    height: 18px;
+    border: none;
+    border-radius: 5px;
+    background: transparent;
+    color: light-dark(#7c7366, #9d9486);
+    font-size: 12px;
+    line-height: 1;
+    cursor: pointer;
+    opacity: 0;
+    flex-shrink: 0;
+    transition: opacity 100ms ease;
 
     &:hover {
-      background: light-dark(rgba(27, 23, 18, 0.055), rgba(255, 255, 255, 0.07));
-      color: light-dark(#1b1712, #ffffff);
-    }
-
-    &.active {
-      background: light-dark(rgba(198, 138, 63, 0.16), rgba(242, 196, 141, 0.16));
-      color: light-dark(#1b1712, #fff8ec);
-      font-weight: 600;
+      background: rgba(180, 42, 42, 0.14);
+      color: light-dark(#9f2323, #f3a1a1);
     }
   }
 
   .bm-glyph {
-    font-size: 10.5px;
-    color: light-dark(#8a7d6c, #9a9081);
+    font-size: 10px;
+    color: light-dark(#8a7f70, #968c7e);
     flex-shrink: 0;
   }
 
@@ -482,49 +648,53 @@
 
   .bm-host {
     font-size: 10px;
-    color: light-dark(#8b8276, #8f8679);
+    color: light-dark(#8a7f70, #8f8678);
+    flex-shrink: 0;
     max-width: 68px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    flex-shrink: 0;
   }
 
   .empty-add-btn {
+    margin: 2px 6px 2px calc(var(--depth, 1) * 12px + 12px);
+    padding: 3px 6px;
     border: none;
+    border-radius: 6px;
     background: transparent;
-    padding: 3px 8px 4px calc(var(--depth, 1) * 12px + 14px);
+    color: light-dark(#7c7366, #9d9486);
     font: inherit;
     font-size: 11px;
-    font-weight: 600;
-    color: light-dark(#7c684e, #b8a78f);
     text-align: left;
     cursor: pointer;
-    border-radius: 6px;
 
     &:hover {
-      background: light-dark(rgba(27, 23, 18, 0.05), rgba(255, 255, 255, 0.06));
-      color: light-dark(#1b1712, #ffffff);
+      background: light-dark(rgba(27, 23, 18, 0.06), rgba(255, 255, 255, 0.08));
+      color: light-dark(#1b1712, #f4efe5);
     }
   }
 
   .inline-row-form {
     display: flex;
     align-items: center;
-    gap: 3px;
-    padding: 3px 4px 3px calc(var(--depth, 0) * 12px + 6px);
+    gap: 4px;
+    padding: 3px 4px 3px calc(var(--depth, 0) * 12px + 4px);
 
     input {
       flex: 1;
       min-width: 0;
       padding: 4px 7px;
       border-radius: 6px;
-      border: 1px solid light-dark(rgba(27, 23, 18, 0.35), rgba(239, 228, 207, 0.3));
-      background: light-dark(#fffdf8, #24201a);
+      border: 1px solid light-dark(rgba(27, 23, 18, 0.22), rgba(255, 255, 255, 0.22));
+      background: light-dark(#fff, #1d1a16);
       color: light-dark(#1b1712, #f4efe5);
       font: inherit;
       font-size: 12px;
       outline: none;
+
+      &:focus {
+        border-color: light-dark(#1b1712, #f4efe5);
+      }
     }
   }
 
@@ -533,13 +703,15 @@
     width: 22px;
     height: 22px;
     border-radius: 6px;
-    border: 1px solid light-dark(rgba(27, 23, 18, 0.2), rgba(239, 228, 207, 0.2));
-    background: light-dark(#f2e6d3, #332d26);
+    border: 1px solid light-dark(rgba(27, 23, 18, 0.16), rgba(255, 255, 255, 0.18));
+    background: light-dark(#fff, #26221c);
     color: light-dark(#1b1712, #f4efe5);
-    font: inherit;
     font-size: 12px;
     cursor: pointer;
     flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
 
     &:disabled {
       opacity: 0.45;
@@ -547,15 +719,15 @@
     }
   }
 
-  .mini-cancel {
-    background: transparent;
+  .mini-save {
+    background: light-dark(#1b1712, #f4efe5);
+    color: light-dark(#faf7f0, #1b1712);
+    border-color: transparent;
   }
 
   .inline-err {
-    margin: 0;
-    padding: 1px 6px 3px calc(var(--depth, 0) * 12px + 8px);
+    margin: 0 6px 2px calc(var(--depth, 0) * 12px + 8px);
     font-size: 11px;
-    font-weight: 600;
-    color: light-dark(#9a4319, #efb27d);
+    color: light-dark(#9f2323, #f3a1a1);
   }
 </style>

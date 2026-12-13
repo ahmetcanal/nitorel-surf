@@ -1,0 +1,64 @@
+import fs from 'node:fs/promises'
+import path from 'node:path'
+import { app } from 'electron'
+import {
+  applySurfCollectionsMutation,
+  defaultSurfCollectionsSnapshot,
+  sanitizeSurfCollectionsSnapshot,
+  type SurfCollectionsMutation,
+  type SurfCollectionsMutationResult,
+  type SurfCollectionsSnapshot
+} from './surfCollectionsPolicy'
+
+const STORAGE_FILENAME = 'surf-collections.json'
+
+let cachedSnapshot: SurfCollectionsSnapshot | null = null
+let writeQueue: Promise<unknown> = Promise.resolve()
+
+function getStoragePath(): string {
+  return path.join(app.getPath('userData'), STORAGE_FILENAME)
+}
+
+async function readSnapshotFromDisk(): Promise<SurfCollectionsSnapshot> {
+  if (cachedSnapshot) return cachedSnapshot
+  const filePath = getStoragePath()
+  try {
+    const raw = await fs.readFile(filePath, 'utf-8')
+    const parsed = JSON.parse(raw)
+    cachedSnapshot = sanitizeSurfCollectionsSnapshot(parsed)
+    return cachedSnapshot
+  } catch {
+    cachedSnapshot = defaultSurfCollectionsSnapshot()
+    return cachedSnapshot
+  }
+}
+
+async function writeSnapshotToDisk(snapshot: SurfCollectionsSnapshot): Promise<void> {
+  const filePath = getStoragePath()
+  const dir = path.dirname(filePath)
+  await fs.mkdir(dir, { recursive: true })
+  const tmpPath = `${filePath}.${process.pid}.${Date.now()}.tmp`
+  await fs.writeFile(tmpPath, JSON.stringify(snapshot, null, 2), 'utf-8')
+  await fs.rename(tmpPath, filePath)
+  cachedSnapshot = snapshot
+}
+
+export async function getSurfCollections(): Promise<SurfCollectionsSnapshot> {
+  return readSnapshotFromDisk()
+}
+
+export function mutateSurfCollections(
+  mutation: SurfCollectionsMutation,
+  onChanged?: (snapshot: SurfCollectionsSnapshot) => void
+): Promise<SurfCollectionsMutationResult> {
+  const task = writeQueue.then(async () => {
+    const current = await readSnapshotFromDisk()
+    const result = applySurfCollectionsMutation(current, mutation)
+    if (!result.ok) return result
+    await writeSnapshotToDisk(result.snapshot)
+    onChanged?.(result.snapshot)
+    return result
+  })
+  writeQueue = task.catch(() => {})
+  return task
+}

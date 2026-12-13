@@ -56,14 +56,16 @@ export const optimisticCheckIfUrl = (url: string, base?: URL) => {
       return u
     }
   } catch {
-    // NOTE: using http here to parse incomplete URLs like example.com
-    // we default to using http as sites will usually redirect to https if supported
-    // but we don't want to assume https
     try {
-      const u = new URL(`http://${url}`, base?.origin)
-      // at least one dot and valid TLD (2+ chars)
-      if (/^[\w-]+\.[\w-]{2,}/.test(u.hostname)) {
-        return u
+      const probe = new URL(`https://${url}`, base?.origin)
+      if (probe.hostname === 'localhost' || isIP(probe.hostname)) {
+        return new URL(`http://${url}`, base?.origin)
+      }
+      const labels = probe.hostname.split('.')
+      const tld = labels[labels.length - 1] ?? ''
+      const validTld = /^[a-z]{2,}$/i.test(tld) || tld.startsWith('xn--')
+      if (labels.length >= 2 && validTld && labels.every((label) => label.length > 0)) {
+        return probe
       }
     } catch {
       return null

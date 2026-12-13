@@ -762,6 +762,16 @@ const api = {
     note?: string
     collectionId: string
   }) => IPC_EVENTS_RENDERER.nitorelMarksSaveToCollection.invoke(input),
+  surfCollectionsGet: () => IPC_EVENTS_RENDERER.surfCollectionsGet.invoke(),
+  surfCollectionsMutate: (
+    input: Parameters<typeof IPC_EVENTS_RENDERER.surfCollectionsMutate.invoke>[0]
+  ) => IPC_EVENTS_RENDERER.surfCollectionsMutate.invoke(input),
+  onSurfCollectionsChanged: (
+    cb: (snapshot: Parameters<typeof IPC_EVENTS_RENDERER.surfCollectionsChanged.send>[0]) => void
+  ) =>
+    IPC_EVENTS_RENDERER.surfCollectionsChanged.on((_, snapshot) => {
+      cb(snapshot)
+    }),
   nitorelSelectionSaveDump: (input: {
     quote: string
     title: string

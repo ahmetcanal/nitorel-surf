@@ -61,12 +61,25 @@
     tabsService.delete(tab.id, true, false)
   }
 
-  function handleDragStart() {
+  function handleDragStart(event: DragEvent) {
+    event.dataTransfer?.setData('application/x-nitorel-tab-id', tab.id)
     tabsService.setActiveTab(tab.id, false)
   }
 
   function handleDragEnd() {
     // no-op
+  }
+
+  function duplicateTab() {
+    const currentUrl = tab.view.urlValue || 'surf://surf/notebook'
+    void tabsService.create(currentUrl, { active: true, activate: true })
+  }
+
+  function closeOtherTabs() {
+    const others = tabsService.tabs.filter((t) => t.id !== tab.id && !t.pinned)
+    for (const other of others) {
+      tabsService.delete(other.id, true)
+    }
   }
 
   const items = [
@@ -75,6 +88,12 @@
       icon: 'reload',
       text: 'Sekmeyi Yenile',
       action: () => tab.view.webContents?.reload()
+    },
+    {
+      type: 'action',
+      icon: 'add',
+      text: 'Sekmeyi Çoğalt',
+      action: () => duplicateTab()
     },
     {
       type: 'action',
@@ -105,6 +124,12 @@
           tabsService.reorderTab(tab.id, pinnedCount - 1)
         }
       }
+    },
+    {
+      type: 'action',
+      icon: 'close',
+      text: 'Diğer Sekmeleri Kapat',
+      action: () => closeOtherTabs()
     },
     {
       type: 'action',

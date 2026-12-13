@@ -2,32 +2,27 @@
 
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { Icon } from '@deta/icons'
   import { ResourceLoader, SourceCard, SurfLoader } from '@deta/ui'
   import { ResourceTypes } from '@deta/types'
-  import { parseStringIntoBrowserLocation, SearchResourceTags } from '@deta/utils'
+  import { SearchResourceTags } from '@deta/utils'
   import { useResourceManager, type Resource } from '@deta/services/resources'
   import { useMessagePortClient } from '@deta/services/messagePort'
   import { promptForFilesAndTurnIntoResources } from '@deta/services'
+  import type {
+    SurfCollection,
+    SurfCollectionColor,
+    SurfCollectionItem,
+    SurfCollectionsMutation,
+    SurfCollectionsMutationResult,
+    SurfCollectionsSnapshot
+  } from '@deta/services/ipc'
   import { handleResourceClick } from '../handlers/notebookOpenHandlers'
   import {
-    type MarksBookmarkItem,
-    type MarksCollection,
-    type MarksCollectionCreateResult,
-    type MarksLibraryResult,
-    type SelectionLocation,
-    type SelectionMarksSaveResult
-  } from '../../../main/nitorelMarksPolicy'
-  import {
-    filterMarksDesk,
     formatSourceHost,
     loadWorkspaceState,
     recordWorkedSource,
     resolveCoverPalette,
-    resolveLastSourceForCollection,
-    resolveOpenDeskPanel,
     saveWorkspaceState,
-    type DeskQuoteEntry,
     type ResearchDeskWorkspaceState,
     type WorkedSource
   } from './researchDeskState'
@@ -38,42 +33,36 @@
     onFocusCapture?: () => void
   } = $props()
 
-  const PROFILE_URL = 'https://nitorel.com/profil'
+  const COLORS: { id: SurfCollectionColor; hex: string; label: string }[] = [
+    { id: 'amber', hex: '#c68a3f', label: 'Kehribar' },
+    { id: 'teal', hex: '#4b8fa6', label: 'Turkuaz' },
+    { id: 'violet', hex: '#846cb4', label: 'Mor' },
+    { id: 'rose', hex: '#d07d88', label: 'Gül' },
+    { id: 'ink', hex: '#4c463e', label: 'Mürekkep' }
+  ]
+
   const resourceManager = useResourceManager()
   const messagePort = useMessagePortClient()
 
   const api = () =>
     window.api as unknown as {
       openURL: (url: string, active: boolean) => void
-      nitorelOpenApp?: (app: 'dump' | 'marks' | 'day') => void
-      nitorelMarksLibrary?: (opts?: {
-        collection?: string
-        q?: string
-        offset?: number
-      }) => Promise<MarksLibraryResult>
-      nitorelMarksCollectionCreate?: (input: {
-        revision: number
-        name: string
-        parentId?: string | null
-        color?: string
-      }) => Promise<MarksCollectionCreateResult>
-      nitorelMarksSaveToCollection?: (input: {
-        url: string
-        title?: string
-        note?: string
-        collectionId: string
-      }) => Promise<SelectionMarksSaveResult>
+      surfCollectionsGet?: () => Promise<SurfCollectionsSnapshot>
+      surfCollectionsMutate?: (
+        input: SurfCollectionsMutation
+      ) => Promise<SurfCollectionsMutationResult>
+      onSurfCollectionsChanged?: (cb: (snapshot: SurfCollectionsSnapshot) => void) => () => void
     }
 
-  let status = $state<'loading' | 'ready' | 'signed-out' | 'unavailable' | 'error'>('loading')
-  let revision = $state(0)
-  let collections = $state<MarksCollection[]>([])
-  let items = $state<MarksBookmarkItem[]>([])
+  let loaded = $state(false)
+  let collections = $state<SurfCollection[]>([])
+  let items = $state<SurfCollectionItem[]>([])
   let searchQuery = $state('')
   let mediaExpanded = $state(false)
 
   let creatingCollection = $state(false)
   let newCollectionName = $state('')
+  let newCollectionColor = $state<SurfCollectionColor>('amber')
   let createBusy = $state(false)
   let createError = $state('')
   let createInputEl = $state<HTMLInputElement>()
@@ -93,80 +82,160 @@
     saveWorkspaceState(next, globalThis.localStorage)
   }
 
-  export async function refreshMarksLibrary() {
-    const fetchLibrary = api().nitorelMarksLibrary
-    if (!fetchLibrary) {
-      status = 'unavailable'
-      collections = []
-      items = []
-      return
-    }
-    if (status !== 'ready') status = 'loading'
-    try {
-      const result = await fetchLibrary({ collection: '*', offset: 0 })
-      if (result.ok) {
-        revision = result.revision
-        collections = result.collections
-        items = result.items
-        status = 'ready'
-        if (
-          workspace.selectedCollectionId &&
-          !result.collections.some((c) => c.id === workspace.selectedCollectionId)
-        ) {
-          persistWorkspace({ ...workspace, selectedCollectionId: null })
-        }
-      } else if (result.reason === 'signed-out') {
-        status = 'signed-out'
-        collections = []
-        items = []
-      } else if (result.reason === 'unavailable') {
-        status = 'unavailable'
-        collections = []
-        items = []
-      } else {
-        status = 'error'
-        collections = []
-        items = []
-      }
-    } catch {
-      status = 'error'
-      collections = []
-      items = []
+  const applySnapshot = (snapshot: SurfCollectionsSnapshot | null | undefined) => {
+    if (!snapshot) return
+    collections = Array.isArray(snapshot.collections) ? snapshot.collections : []
+    items = Array.isArray(snapshot.items) ? snapshot.items : []
+    loaded = true
+    if (
+      workspace.selectedCollectionId &&
+      !collections.some((c) => c.id === workspace.selectedCollectionId)
+    ) {
+      persistWorkspace({ ...workspace, selectedCollectionId: collections[0]?.id ?? null })
     }
   }
 
-  onMount(() => {
-    void refreshMarksLibrary()
-    const onFocus = () => {
-      void refreshMarksLibrary()
+  const mutate = async (
+    payload: SurfCollectionsMutation
+  ): Promise<SurfCollectionsMutationResult> => {
+    const fn = api().surfCollectionsMutate
+    if (!fn) return { ok: false, error: 'Koleksiyon deposu hazır değil.' }
+    const res = await fn(payload)
+    if (res.ok) {
+      applySnapshot(res.snapshot)
     }
+    return res
+  }
+
+  onMount(() => {
+    const getFn = api().surfCollectionsGet
+    if (getFn) {
+      void getFn()
+        .then((snap) => applySnapshot(snap))
+        .catch(() => {
+          loaded = true
+        })
+    } else {
+      loaded = true
+    }
+
+    const unsub = api().onSurfCollectionsChanged?.((snap) => applySnapshot(snap))
     const onStorage = (e: StorageEvent) => {
       if (e.key === 'nitorel-research-desk-v1') {
         workspace = loadWorkspaceState(globalThis.localStorage)
       }
     }
-    window.addEventListener('focus', onFocus)
     window.addEventListener('storage', onStorage)
     return () => {
-      window.removeEventListener('focus', onFocus)
+      unsub?.()
       window.removeEventListener('storage', onStorage)
     }
   })
 
-  const filtered = $derived(filterMarksDesk(collections, items, searchQuery))
-  const openPanel = $derived(resolveOpenDeskPanel(collections, items, workspace))
-  const filteredQuotesForOpenNotebook = $derived.by(() => {
-    if (openPanel.mode !== 'notebook') return [] as DeskQuoteEntry[]
-    const q = searchQuery.trim().toLocaleLowerCase('tr')
-    if (!q) return openPanel.quotes
-    return openPanel.quotes.filter(
-      (entry) =>
-        entry.quote.toLocaleLowerCase('tr').includes(q) ||
-        entry.title.toLocaleLowerCase('tr').includes(q)
+  const normalizedQuery = $derived(searchQuery.trim().toLocaleLowerCase('tr'))
+
+  const itemsByCollection = $derived.by(() => {
+    const map = new Map<string, SurfCollectionItem[]>()
+    for (const item of items) {
+      const list = map.get(item.collectionId)
+      if (list) list.push(item)
+      else map.set(item.collectionId, [item])
+    }
+    return map
+  })
+
+  const countItemsRecursive = (collectionId: string): number => {
+    const visited = new Set<string>()
+    const stack = [collectionId]
+    let total = 0
+    while (stack.length > 0) {
+      const current = stack.pop()!
+      if (visited.has(current)) continue
+      visited.add(current)
+      total += itemsByCollection.get(current)?.length ?? 0
+      for (const child of collections) {
+        if (child.parentId === current) stack.push(child.id)
+      }
+    }
+    return total
+  }
+
+  const collectItemsRecursive = (collectionId: string): SurfCollectionItem[] => {
+    const visited = new Set<string>()
+    const result: SurfCollectionItem[] = []
+    const walk = (id: string) => {
+      if (visited.has(id)) return
+      visited.add(id)
+      const direct = itemsByCollection.get(id) ?? []
+      result.push(...direct)
+      for (const child of collections) {
+        if (child.parentId === id) walk(child.id)
+      }
+    }
+    walk(collectionId)
+    return result
+  }
+
+  const filteredCollections = $derived.by(() => {
+    if (!normalizedQuery) return collections
+    return collections.filter((col) => {
+      if (col.name.toLocaleLowerCase('tr').includes(normalizedQuery)) return true
+      const colItems = itemsByCollection.get(col.id) ?? []
+      return colItems.some(
+        (item) =>
+          item.title.toLocaleLowerCase('tr').includes(normalizedQuery) ||
+          item.url.toLocaleLowerCase('tr').includes(normalizedQuery)
+      )
+    })
+  })
+
+  const selectedCollection = $derived(
+    workspace.selectedCollectionId
+      ? (collections.find((c) => c.id === workspace.selectedCollectionId) ?? null)
+      : null
+  )
+
+  const selectedSubfolders = $derived(
+    selectedCollection ? collections.filter((c) => c.parentId === selectedCollection.id) : []
+  )
+
+  const selectedParent = $derived(
+    selectedCollection?.parentId
+      ? (collections.find((c) => c.id === selectedCollection.parentId) ?? null)
+      : null
+  )
+
+  const selectedDirectItems = $derived.by(() => {
+    if (!selectedCollection) return [] as SurfCollectionItem[]
+    const list = itemsByCollection.get(selectedCollection.id) ?? []
+    if (!normalizedQuery) return list
+    if (selectedCollection.name.toLocaleLowerCase('tr').includes(normalizedQuery)) return list
+    return list.filter(
+      (item) =>
+        item.title.toLocaleLowerCase('tr').includes(normalizedQuery) ||
+        item.url.toLocaleLowerCase('tr').includes(normalizedQuery)
     )
   })
 
+  const selectedAllItems = $derived(
+    selectedCollection ? collectItemsRecursive(selectedCollection.id) : []
+  )
+
+  const resolveLastLink = (collectionId: string): SurfCollectionItem | null => {
+    const colItems = collectItemsRecursive(collectionId)
+    if (colItems.length === 0) return null
+    const lastWorked = workspace.lastOpenedByCollection?.[collectionId]
+    if (lastWorked) {
+      const match = colItems.find((it) => it.url === lastWorked.url)
+      if (match) return match
+    }
+    return colItems[0]
+  }
+
   const selectCollection = (collectionId: string) => {
+    addingLink = false
+    linkError = ''
+    linkFeedback = ''
     persistWorkspace({
       ...workspace,
       selectedCollectionId: workspace.selectedCollectionId === collectionId ? null : collectionId
@@ -174,45 +243,27 @@
   }
 
   const clearSelection = () => {
+    addingLink = false
+    linkError = ''
+    linkFeedback = ''
     persistWorkspace({ ...workspace, selectedCollectionId: null })
   }
 
-  const navigateToSource = (
-    source: {
-      url: string
-      title: string
-      collectionId: string | null
-      bookmarkId?: string
-      location?: SelectionLocation | null
-    },
+  const openSingleLink = (
+    source: { url: string; title: string; collectionId: string | null; itemId?: string },
     e?: MouseEvent
   ) => {
     const worked: WorkedSource = {
       collectionId: source.collectionId,
-      bookmarkId: source.bookmarkId,
+      bookmarkId: source.itemId,
       url: source.url,
       title: source.title,
       openedAt: Date.now(),
-      location: source.location ?? null
+      location: null
     }
     persistWorkspace(recordWorkedSource(workspace, worked))
 
     const openInNewTab = Boolean(e && (e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1))
-    if (source.location && source.location.unambiguous && source.location.exact) {
-      void messagePort.citationClick.send({
-        url: source.url,
-        preview: openInNewTab ? 'tab' : 'active_tab',
-        skipHighlight: false,
-        selection: {
-          text: source.location.exact,
-          prefix: source.location.prefix,
-          suffix: source.location.suffix,
-          unambiguous: true
-        } as any
-      })
-      return
-    }
-
     if (openInNewTab) {
       api().openURL(source.url, true)
     } else {
@@ -220,18 +271,40 @@
     }
   }
 
-  const openBookmarkRibbon = (collection: MarksCollection, e: MouseEvent) => {
+  const openAllLinksInCollection = (list: SurfCollectionItem[]) => {
+    if (list.length === 0) return
+    const [first, ...rest] = list
+    for (const extra of rest) {
+      api().openURL(extra.url, false)
+    }
+    openSingleLink({
+      url: first.url,
+      title: first.title,
+      collectionId: first.collectionId,
+      itemId: first.id
+    })
+  }
+
+  const openBookmarkRibbon = (collection: SurfCollection, e: MouseEvent) => {
     e.stopPropagation()
-    const last = resolveLastSourceForCollection(collection.id, items, workspace)
+    const last = resolveLastLink(collection.id)
     if (last) {
-      navigateToSource(last, e)
+      openSingleLink(
+        {
+          url: last.url,
+          title: last.title,
+          collectionId: collection.id,
+          itemId: last.id
+        },
+        e
+      )
     } else {
       persistWorkspace({ ...workspace, selectedCollectionId: collection.id })
     }
   }
 
   const onCoverKeydown = (e: KeyboardEvent, index: number) => {
-    const list = filtered.collections
+    const list = filteredCollections
     if (!list.length) return
     if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
       e.preventDefault()
@@ -253,10 +326,6 @@
   }
 
   const startCreateCollection = () => {
-    if (status !== 'ready') {
-      if (status === 'signed-out') api().openURL(PROFILE_URL, true)
-      return
-    }
     creatingCollection = true
     createError = ''
     newCollectionName = ''
@@ -267,34 +336,23 @@
     e.preventDefault()
     const clean = newCollectionName.trim()
     if (!clean || createBusy) return
-    const existing = collections.find(
-      (c) => c.name.trim().toLocaleLowerCase('tr') === clean.toLocaleLowerCase('tr')
-    )
-    if (existing) {
-      createError = 'Bu adda bir koleksiyon zaten var.'
-      persistWorkspace({ ...workspace, selectedCollectionId: existing.id })
-      return
-    }
-    const createFn = api().nitorelMarksCollectionCreate
-    if (!createFn) return
     createBusy = true
     createError = ''
     try {
-      const res = await createFn({ revision, name: clean })
+      const res = await mutate({
+        type: 'create-collection',
+        name: clean,
+        parentId: null,
+        color: newCollectionColor
+      })
       if (res.ok) {
         creatingCollection = false
         newCollectionName = ''
-        await refreshMarksLibrary()
-      } else if (res.reason === 'conflict') {
-        await refreshMarksLibrary()
-        createError = 'Marks güncellendi, tekrar kaydet.'
-      } else if (res.reason === 'signed-out') {
-        status = 'signed-out'
-        creatingCollection = false
-      } else if (res.detail === 'duplicate_name') {
-        createError = 'Bu adda bir koleksiyon zaten var.'
+        if (res.collectionId) {
+          persistWorkspace({ ...workspace, selectedCollectionId: res.collectionId })
+        }
       } else {
-        createError = 'Koleksiyon oluşturulamadı.'
+        createError = res.error
       }
     } catch {
       createError = 'Koleksiyon oluşturulamadı.'
@@ -303,67 +361,60 @@
     }
   }
 
-  const handleUploadFiles = async () => {
-    await promptForFilesAndTurnIntoResources(resourceManager)
-  }
-
-  const openMarksApp = () => {
-    if (api().nitorelOpenApp) api().nitorelOpenApp!('marks')
-    else api().openURL('https://marks.nitorel.com/app', true)
-  }
-
-  const startAddLinkToOpenCollection = () => {
+  const startAddLink = () => {
     addingLink = true
     linkError = ''
     linkFeedback = ''
     queueMicrotask(() => linkUrlInputEl?.focus())
   }
 
-  const submitAddLinkToOpenCollection = async (e: Event) => {
+  const submitAddLink = async (e: Event) => {
     e.preventDefault()
-    if (openPanel.mode !== 'notebook' || linkBusy) return
+    if (!selectedCollection || linkBusy) return
     const raw = linkUrl.trim()
     if (!raw) return
-    const resolved = parseStringIntoBrowserLocation(raw)
-    if (!resolved || !/^https?:\/\//i.test(resolved)) {
-      linkError = 'Geçerli bir web bağlantısı gir (ör. https://… veya alan adı).'
-      return
-    }
-    const saveFn = api().nitorelMarksSaveToCollection
-    if (!saveFn) return
     linkBusy = true
     linkError = ''
     linkFeedback = ''
     try {
-      const res = await saveFn({
-        url: resolved,
-        title: linkTitle.trim() || undefined,
-        collectionId: openPanel.collection.id
+      const res = await mutate({
+        type: 'add-links',
+        collectionId: selectedCollection.id,
+        links: [{ url: raw, title: linkTitle.trim() || undefined }]
       })
       if (res.ok) {
         linkUrl = ''
         linkTitle = ''
         addingLink = false
         linkFeedback =
-          res.targetKind === 'collection'
-            ? `${openPanel.collection.name} koleksiyonuna kaydedildi.`
-            : 'Marks Gelen Kutusu’na kaydedildi.'
-        await refreshMarksLibrary()
-      } else if (res.reason === 'signed-out') {
-        status = 'signed-out'
-        addingLink = false
+          (res.addedCount ?? 0) > 0
+            ? `${selectedCollection.name} koleksiyonuna eklendi.`
+            : 'Bu bağlantı koleksiyonda zaten var.'
       } else {
-        linkError = 'Bağlantı kaydedilemedi. Tekrar dene.'
+        linkError = res.error
       }
     } catch {
-      linkError = 'Bağlantı kaydedilemedi. Tekrar dene.'
+      linkError = 'Bağlantı eklenemedi.'
     } finally {
       linkBusy = false
     }
   }
+
+  const handleRemoveLink = async (itemId: string) => {
+    await mutate({ type: 'remove-link', itemId })
+  }
+
+  const handleDeleteOpenCollection = async () => {
+    if (!selectedCollection) return
+    await mutate({ type: 'delete-collection', id: selectedCollection.id })
+  }
+
+  const handleUploadFiles = async () => {
+    await promptForFilesAndTurnIntoResources(resourceManager)
+  }
 </script>
 
-<section class="desk-workspace" aria-label="Kitaplığın ve açık defter">
+<section class="desk-workspace" aria-label="Kitaplığın ve sekme koleksiyonları">
   <div class="desk-left">
     <div class="library-top">
       <h2 class="library-heading">Kitaplığın</h2>
@@ -371,8 +422,8 @@
         <input
           type="search"
           bind:value={searchQuery}
-          placeholder="Kitaplıkta ara…"
-          aria-label="Kitaplıkta ara"
+          placeholder="Koleksiyonlarda ara…"
+          aria-label="Koleksiyonlarda ara"
           spellcheck="false"
         />
         {#if searchQuery}
@@ -389,12 +440,13 @@
     </div>
 
     <div class="section-row">
-      <span class="section-label">MARKS KOLEKSİYONLARI</span>
+      <span class="section-label">SEKME KOLEKSİYONLARI</span>
       <button
         type="button"
         class="icon-action"
-        title="Yeni Marks koleksiyonu oluştur"
-        aria-label="Yeni Marks koleksiyonu oluştur"
+        data-desk-new-collection
+        title="Yeni sekme koleksiyonu oluştur"
+        aria-label="Yeni sekme koleksiyonu oluştur"
         onclick={startCreateCollection}
       >
         +
@@ -430,51 +482,47 @@
         >
           Vazgeç
         </button>
+        <div class="swatch-row" role="radiogroup" aria-label="Kapak rengi">
+          {#each COLORS as c (c.id)}
+            <button
+              type="button"
+              class="swatch"
+              class:picked={newCollectionColor === c.id}
+              style:background={c.hex}
+              title={c.label}
+              aria-label={c.label}
+              onclick={() => (newCollectionColor = c.id)}
+            ></button>
+          {/each}
+        </div>
         {#if createError}
           <p class="form-error" role="alert">{createError}</p>
         {/if}
       </form>
     {/if}
 
-    {#if status === 'loading'}
+    {#if !loaded}
       <div class="shelf-state" role="status">
-        <p>Marks koleksiyonları yükleniyor…</p>
-      </div>
-    {:else if status === 'signed-out'}
-      <div class="shelf-state">
-        <p>Marks koleksiyonlarını görmek için Nitorel hesabınla giriş yap.</p>
-        <button type="button" class="state-btn" onclick={() => api().openURL(PROFILE_URL, true)}>
-          nitorel.com'da giriş yap
-        </button>
-      </div>
-    {:else if status === 'unavailable' || status === 'error'}
-      <div class="shelf-state">
-        <p>Marks koleksiyonlarına şu an ulaşılamıyor.</p>
-        <button type="button" class="state-btn" onclick={() => refreshMarksLibrary()}>
-          Tekrar dene
-        </button>
+        <p>Koleksiyonlar hazırlanıyor…</p>
       </div>
     {:else if collections.length === 0}
       <div class="shelf-state">
-        <p>Henüz Marks koleksiyonu yok.</p>
+        <p>Sekme gruplarını ve sık kullandığın siteleri burada topla.</p>
         <button type="button" class="state-btn" onclick={startCreateCollection}>
           + İlk koleksiyonu oluştur
         </button>
       </div>
-    {:else if filtered.collections.length === 0}
+    {:else if filteredCollections.length === 0}
       <div class="shelf-state">
         <p>“{searchQuery}” için koleksiyon bulunamadı.</p>
       </div>
     {:else}
-      <div class="notebook-shelf" role="list" aria-label="Marks koleksiyonları">
-        {#each filtered.collections as collection, idx (collection.id)}
+      <div class="notebook-shelf" role="list" aria-label="Yerel sekme koleksiyonları">
+        {#each filteredCollections as collection, idx (collection.id)}
           {@const isSelected = workspace.selectedCollectionId === collection.id}
           {@const palette = resolveCoverPalette(collection.color, idx)}
-          {@const lastInCollection = resolveLastSourceForCollection(
-            collection.id,
-            items,
-            workspace
-          )}
+          {@const count = countItemsRecursive(collection.id)}
+          {@const lastLink = resolveLastLink(collection.id)}
           <div class="book-slot" class:selected={isSelected} role="listitem">
             <button
               type="button"
@@ -490,20 +538,21 @@
             >
               <span class="book-spine" aria-hidden="true"></span>
               <span class="book-title">{collection.name}</span>
+              <span class="book-meta">{count > 0 ? `${count} sekme` : 'Boş'}</span>
             </button>
 
-            {#if isSelected || lastInCollection}
+            {#if isSelected || lastLink}
               <button
                 type="button"
                 class="book-ribbon"
                 class:visible={isSelected}
                 style:--ribbon-color={palette.ribbon}
-                title={lastInCollection
-                  ? `Son kaynağı aç: ${lastInCollection.title}`
-                  : `${collection.name} defterini aç`}
-                aria-label={lastInCollection
-                  ? `${collection.name} — son kaynağı aç: ${lastInCollection.title}`
-                  : `${collection.name} defterini seç`}
+                title={lastLink
+                  ? `Son sekmeyi aç: ${lastLink.title}`
+                  : `${collection.name} koleksiyonunu seç`}
+                aria-label={lastLink
+                  ? `${collection.name} — son sekmeyi aç: ${lastLink.title}`
+                  : `${collection.name} koleksiyonunu seç`}
                 onclick={(e) => openBookmarkRibbon(collection, e)}
               >
                 <svg viewBox="0 0 16 24" aria-hidden="true">
@@ -590,50 +639,83 @@
     </div>
   </div>
 
-  <aside class="desk-right" aria-label="Açık defter ve kaldığın yer">
+  <aside class="desk-right" aria-label="Açık sekme koleksiyonu">
     <div class="open-card">
-      {#if openPanel.mode === 'notebook'}
+      {#if selectedCollection}
+        {@const lastLink = resolveLastLink(selectedCollection.id)}
         <div class="card-top">
-          <span class="card-kicker">AÇIK DEFTER</span>
+          <span class="card-kicker">
+            {#if selectedParent}
+              <button
+                type="button"
+                class="parent-crumb"
+                onclick={() => selectCollection(selectedParent.id)}
+              >
+                {selectedParent.name}
+              </button>
+              /
+            {/if}
+            AÇIK KOLEKSİYON
+          </span>
           <div class="card-top-actions">
-            <button
-              type="button"
-              class="subtle-link"
-              data-desk-add-link
-              onclick={startAddLinkToOpenCollection}
-            >
+            {#if selectedAllItems.length > 0}
+              <button
+                type="button"
+                class="subtle-link"
+                data-desk-open-all
+                onclick={() => openAllLinksInCollection(selectedAllItems)}
+              >
+                Tümünü aç ({selectedAllItems.length}) ↗
+              </button>
+            {/if}
+            <button type="button" class="subtle-link" data-desk-add-link onclick={startAddLink}>
               + Bağlantı ekle
             </button>
-            <button type="button" class="subtle-link" onclick={openMarksApp}>
-              Marks’ta aç ↗
+            <button
+              type="button"
+              class="subtle-link danger"
+              data-desk-delete-collection
+              onclick={handleDeleteOpenCollection}
+            >
+              Sil
             </button>
             <button
               type="button"
               class="close-btn"
-              title="Defter seçimini kaldır"
-              aria-label="Defter seçimini kaldır"
-              onclick={() => {
-                addingLink = false
-                linkError = ''
-                linkFeedback = ''
-                clearSelection()
-              }}
+              title="Seçimi kaldır"
+              aria-label="Seçimi kaldır"
+              onclick={clearSelection}
             >
               ×
             </button>
           </div>
         </div>
 
-        <h3 class="open-title">{openPanel.collection.name}</h3>
+        <h3 class="open-title">{selectedCollection.name}</h3>
+
+        {#if selectedSubfolders.length > 0}
+          <div class="subfolder-chips" aria-label="Alt klasörler">
+            {#each selectedSubfolders as sub (sub.id)}
+              <button
+                type="button"
+                class="sub-chip"
+                onclick={() => persistWorkspace({ ...workspace, selectedCollectionId: sub.id })}
+              >
+                <span>{sub.name}</span>
+                <span class="sub-chip-count">{countItemsRecursive(sub.id)}</span>
+              </button>
+            {/each}
+          </div>
+        {/if}
 
         {#if addingLink}
-          <form class="add-link-form" onsubmit={submitAddLinkToOpenCollection}>
+          <form class="add-link-form" onsubmit={submitAddLink}>
             <input
               bind:this={linkUrlInputEl}
               type="text"
               bind:value={linkUrl}
-              placeholder="https://… veya alan adı yapıştır"
-              aria-label="Kaydedilecek bağlantı"
+              placeholder="x.com veya https://…"
+              aria-label="Eklenecek web adresi"
               onkeydown={(e) => {
                 if (e.key === 'Escape') {
                   addingLink = false
@@ -650,7 +732,7 @@
                 aria-label="Bağlantı başlığı"
               />
               <button type="submit" class="primary-sm" disabled={linkBusy || !linkUrl.trim()}>
-                {linkBusy ? '…' : 'Kaydet'}
+                {linkBusy ? '…' : 'Ekle'}
               </button>
               <button
                 type="button"
@@ -675,78 +757,58 @@
 
         <div class="card-section">
           <span class="card-kicker">KALDIĞIN YER</span>
-          {#if openPanel.lastSource}
+          {#if lastLink}
             <div class="resume-row">
               <div class="resume-copy">
-                <p class="resume-title">{openPanel.lastSource.title}</p>
-                <p class="resume-meta">
-                  {formatSourceHost(openPanel.lastSource.url)} · Son açılan kaynak
-                </p>
+                <p class="resume-title">{lastLink.title}</p>
+                <p class="resume-meta">{formatSourceHost(lastLink.url)} · Son açılan sekme</p>
               </div>
               <button
                 type="button"
                 class="open-source-btn"
-                onclick={(e) => navigateToSource(openPanel.lastSource!, e)}
+                onclick={(e) =>
+                  openSingleLink(
+                    {
+                      url: lastLink.url,
+                      title: lastLink.title,
+                      collectionId: selectedCollection.id,
+                      itemId: lastLink.id
+                    },
+                    e
+                  )}
               >
-                Kaynağı aç ↗
+                Sekmeyi aç ↗
               </button>
             </div>
           {:else}
             <div class="empty-block">
-              <p class="empty-title">Henüz kaynak yok</p>
-              <button type="button" class="open-source-btn" onclick={startAddLinkToOpenCollection}>
-                Bu deftere kaynak kaydet
+              <p class="empty-title">
+                Henüz sekme yok — sol kenar çubuğundan sürükleyip bırak veya bağlantı ekle.
+              </p>
+              <button type="button" class="open-source-btn" onclick={startAddLink}>
+                + Bağlantı ekle
               </button>
             </div>
           {/if}
         </div>
 
-        {#if filteredQuotesForOpenNotebook.length > 0}
+        {#if selectedDirectItems.length > 0}
           <hr class="card-divider" />
           <div class="card-section">
-            <span class="card-kicker">SON ALINTILAR</span>
-            <ul class="quotes-list">
-              {#each filteredQuotesForOpenNotebook as entry, i (`${entry.bookmarkId}-${i}`)}
-                <li>
-                  <button
-                    type="button"
-                    class="quote-item"
-                    onclick={(e) =>
-                      navigateToSource(
-                        {
-                          url: entry.url,
-                          title: entry.title,
-                          collectionId: entry.collectionId,
-                          bookmarkId: entry.bookmarkId,
-                          location: entry.location ?? null
-                        },
-                        e
-                      )}
-                  >
-                    <span class="quote-text">“{entry.quote}”</span>
-                    <span class="quote-source">{entry.title} ↗</span>
-                  </button>
-                </li>
-              {/each}
-            </ul>
-          </div>
-        {:else if openPanel.recentItems.length > 1}
-          <hr class="card-divider" />
-          <div class="card-section">
-            <span class="card-kicker">SON KAYNAKLAR</span>
+            <span class="card-kicker">KAYITLI SEKMELER ({selectedDirectItems.length})</span>
             <ul class="links-list">
-              {#each openPanel.recentItems.slice(1, 4) as item (item.id)}
-                <li>
+              {#each selectedDirectItems as item (item.id)}
+                <li class="source-row-item">
                   <button
                     type="button"
                     class="source-row-link"
                     onclick={(e) =>
-                      navigateToSource(
+                      openSingleLink(
                         {
                           url: item.url,
                           title: item.title,
                           collectionId: item.collectionId,
-                          bookmarkId: item.id
+                          itemId: item.id
                         },
                         e
                       )}
@@ -754,84 +816,71 @@
                     <span class="source-row-title">{item.title}</span>
                     <span class="source-row-host">{formatSourceHost(item.url)} ↗</span>
                   </button>
-                </li>
-              {/each}
-            </ul>
-          </div>
-        {/if}
-      {:else if openPanel.mode === 'resume'}
-        <div class="card-top">
-          <span class="card-kicker">KALDIĞIN YER</span>
-          <button type="button" class="subtle-link" onclick={openMarksApp}>Marks’ta aç ↗</button>
-        </div>
-
-        <div class="resume-row resume-hero">
-          <div class="resume-copy">
-            <h3 class="open-title open-title--sm">{openPanel.lastSource.title}</h3>
-            <p class="resume-meta">
-              {formatSourceHost(openPanel.lastSource.url)} · Son çalışılan kaynak
-            </p>
-          </div>
-          <button
-            type="button"
-            class="open-source-btn"
-            onclick={(e) => navigateToSource(openPanel.lastSource, e)}
-          >
-            Kaynağı aç ↗
-          </button>
-        </div>
-
-        {#if openPanel.quotes.length > 0}
-          <hr class="card-divider" />
-          <div class="card-section">
-            <span class="card-kicker">SON ALINTILAR</span>
-            <ul class="quotes-list">
-              {#each openPanel.quotes as entry, i (`${entry.bookmarkId}-${i}`)}
-                <li>
                   <button
                     type="button"
-                    class="quote-item"
-                    onclick={(e) =>
-                      navigateToSource(
-                        {
-                          url: entry.url,
-                          title: entry.title,
-                          collectionId: entry.collectionId,
-                          bookmarkId: entry.bookmarkId,
-                          location: entry.location ?? null
-                        },
-                        e
-                      )}
+                    class="source-row-remove"
+                    title="Koleksiyondan çıkar"
+                    aria-label={`${item.title} bağlantısını çıkar`}
+                    onclick={() => handleRemoveLink(item.id)}
                   >
-                    <span class="quote-text">“{entry.quote}”</span>
-                    <span class="quote-source">{entry.title} ↗</span>
+                    ×
                   </button>
                 </li>
               {/each}
             </ul>
           </div>
         {/if}
+      {:else if workspace.lastGlobalSource}
+        <div class="card-top">
+          <span class="card-kicker">KALDIĞIN YER</span>
+        </div>
+
+        <div class="resume-row resume-hero">
+          <div class="resume-copy">
+            <h3 class="open-title open-title--sm">{workspace.lastGlobalSource.title}</h3>
+            <p class="resume-meta">
+              {formatSourceHost(workspace.lastGlobalSource.url)} · Son çalışılan sekme
+            </p>
+          </div>
+          <button
+            type="button"
+            class="open-source-btn"
+            onclick={(e) =>
+              openSingleLink(
+                {
+                  url: workspace.lastGlobalSource!.url,
+                  title: workspace.lastGlobalSource!.title,
+                  collectionId: workspace.lastGlobalSource!.collectionId,
+                  itemId: workspace.lastGlobalSource!.bookmarkId
+                },
+                e
+              )}
+          >
+            Sekmeyi aç ↗
+          </button>
+        </div>
       {:else}
         <div class="card-top">
-          <span class="card-kicker">ARAŞTIRMA MASASI</span>
+          <span class="card-kicker">SEKME ÇALIŞMA ALANI</span>
         </div>
-        <h3 class="open-title open-title--sm">Kaldığın yer burada görünür</h3>
+        <h3 class="open-title open-title--sm">Sekme koleksiyonların burada</h3>
         <p class="first-use-copy">
-          Soldan bir Marks defteri seç ya da bir web sayfasında metin seçip Marks’a kaydet; son
-          açtığın kaynak ve alıntıların bu masada toplanır.
+          Sık kullandığın sekmeleri projelere veya konulara göre grupla. Sol kenar çubuğundan açık
+          sekmeleri doğrudan bir koleksiyonun üzerine sürükleyip bırakabilirsin.
         </p>
         <div class="first-use-actions">
-          {#if status === 'signed-out'}
+          {#if collections.length === 0}
+            <button type="button" class="open-source-btn" onclick={startCreateCollection}>
+              + İlk koleksiyonu oluştur
+            </button>
+          {:else}
             <button
               type="button"
               class="open-source-btn"
-              onclick={() => api().openURL(PROFILE_URL, true)}
+              onclick={() =>
+                persistWorkspace({ ...workspace, selectedCollectionId: collections[0].id })}
             >
-              Nitorel ile giriş yap
-            </button>
-          {:else}
-            <button type="button" class="open-source-btn" onclick={() => onFocusCapture?.()}>
-              İlk bağlantını kaydet
+              {collections[0].name} koleksiyonunu aç
             </button>
           {/if}
         </div>
@@ -966,9 +1015,9 @@
   .create-form {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.4rem;
+    gap: 0.45rem;
     align-items: center;
-    padding: 0.55rem 0.65rem;
+    padding: 0.6rem 0.7rem;
     border-radius: 10px;
     border: 1px solid light-dark(rgba(27, 23, 18, 0.2), rgba(239, 228, 207, 0.22));
     background: light-dark(#fffdf8, var(--nt-card, #26221c));
@@ -976,13 +1025,34 @@
     input {
       flex: 1 1 140px;
       min-width: 0;
-      padding: 0.32rem 0.55rem;
+      padding: 0.34rem 0.55rem;
       border-radius: 7px;
       border: 1px solid light-dark(rgba(27, 23, 18, 0.2), rgba(239, 228, 207, 0.22));
       background: transparent;
       color: var(--nt-ink, #1b1712);
       font: inherit;
       font-size: 0.82rem;
+    }
+  }
+
+  .swatch-row {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding-top: 0.1rem;
+  }
+
+  .swatch {
+    width: 15px;
+    height: 15px;
+    border-radius: 999px;
+    border: 2px solid transparent;
+    padding: 0;
+    cursor: pointer;
+
+    &.picked {
+      box-shadow: 0 0 0 1.5px var(--nt-ink, #1b1712);
     }
   }
 
@@ -1084,11 +1154,11 @@
     position: relative;
     width: 100%;
     aspect-ratio: 3 / 4.15;
-    padding: 0.75rem 0.65rem 0.75rem 1.05rem;
+    padding: 0.75rem 0.65rem 0.65rem 1.05rem;
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    justify-content: flex-start;
+    justify-content: space-between;
     text-align: left;
     border-radius: 4px 10px 10px 4px;
     border: 1.5px solid light-dark(rgba(27, 23, 18, 0.55), rgba(239, 228, 207, 0.35));
@@ -1140,11 +1210,17 @@
     letter-spacing: -0.01em;
     overflow: hidden;
     display: -webkit-box;
-    line-clamp: 4;
-    -webkit-line-clamp: 4;
+    line-clamp: 3;
+    -webkit-line-clamp: 3;
     -webkit-box-orient: vertical;
     word-break: break-word;
     padding-right: 0.4rem;
+  }
+
+  .book-meta {
+    font-size: 0.67rem;
+    font-weight: 600;
+    opacity: 0.7;
   }
 
   .book-ribbon {
@@ -1277,7 +1353,7 @@
     background: light-dark(#fffdf8, var(--nt-card, #26221c));
   }
 
-  /* Right panel: Open Notebook / Resume */
+  /* Right panel: Open Local Tab Collection */
   .desk-right {
     min-width: 0;
   }
@@ -1299,6 +1375,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 0.75rem;
+    flex-wrap: wrap;
   }
 
   .card-kicker {
@@ -1307,12 +1384,30 @@
     letter-spacing: 0.08em;
     text-transform: uppercase;
     color: light-dark(#6c5234, #c9b597);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  .parent-crumb {
+    border: none;
+    background: none;
+    padding: 0;
+    font: inherit;
+    color: inherit;
+    text-transform: uppercase;
+    cursor: pointer;
+
+    &:hover {
+      text-decoration: underline;
+    }
   }
 
   .card-top-actions {
     display: flex;
     align-items: center;
-    gap: 0.55rem;
+    gap: 0.65rem;
+    flex-wrap: wrap;
   }
 
   .subtle-link {
@@ -1329,6 +1424,10 @@
       color: var(--nt-ink, #1b1712);
       text-decoration: underline;
       text-underline-offset: 2px;
+    }
+
+    &.danger:hover {
+      color: light-dark(#9f2323, #f3a1a1);
     }
   }
 
@@ -1364,6 +1463,36 @@
       font-size: clamp(1.2rem, 1.7vw, 1.45rem);
       margin-top: 0;
     }
+  }
+
+  .subfolder-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+
+  .sub-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.25rem 0.6rem;
+    border-radius: 999px;
+    border: 1px solid light-dark(rgba(27, 23, 18, 0.16), rgba(239, 228, 207, 0.18));
+    background: light-dark(rgba(239, 228, 207, 0.45), rgba(255, 255, 255, 0.05));
+    color: var(--nt-ink, #1b1712);
+    font: inherit;
+    font-size: 0.76rem;
+    font-weight: 600;
+    cursor: pointer;
+
+    &:hover {
+      border-color: var(--nt-line, #1b1712);
+    }
+  }
+
+  .sub-chip-count {
+    opacity: 0.65;
+    font-size: 0.72rem;
   }
 
   .card-divider {
@@ -1404,6 +1533,7 @@
     font-weight: 700;
     line-height: 1.3;
     color: var(--nt-ink, #1b1712);
+    word-break: break-word;
   }
 
   .resume-meta {
@@ -1448,63 +1578,38 @@
 
   .empty-title {
     margin: 0;
-    font-size: 0.9rem;
+    font-size: 0.88rem;
     color: var(--nt-ink-soft, #5b544a);
   }
 
-  .quotes-list,
   .links-list {
     list-style: none;
     margin: 0;
     padding: 0;
     display: flex;
     flex-direction: column;
-    gap: 0.55rem;
+    gap: 0.35rem;
   }
 
-  .quote-item {
-    width: 100%;
-    text-align: left;
-    padding: 0.55rem 0.7rem;
-    border-radius: 9px;
-    border: 1px solid transparent;
-    border-left: 2.5px solid light-dark(#b07d44, #d99a55);
-    background: light-dark(rgba(239, 228, 207, 0.34), rgba(255, 255, 255, 0.03));
-    color: var(--nt-ink, #1b1712);
-    font: inherit;
-    cursor: pointer;
+  .source-row-item {
     display: flex;
-    flex-direction: column;
-    gap: 0.2rem;
-    transition:
-      background-color 110ms ease,
-      border-color 110ms ease;
+    align-items: center;
+    gap: 0.25rem;
+    border-radius: 8px;
 
-    &:hover {
-      background: light-dark(rgba(239, 228, 207, 0.62), rgba(255, 255, 255, 0.06));
-      border-color: light-dark(rgba(27, 23, 18, 0.16), rgba(239, 228, 207, 0.18));
-      border-left-color: light-dark(#8c5d2a, #f2c48d);
+    &:hover,
+    &:focus-within {
+      background: light-dark(rgba(239, 228, 207, 0.45), rgba(255, 255, 255, 0.05));
+
+      .source-row-remove {
+        opacity: 1;
+      }
     }
-
-    &:focus-visible {
-      outline: 2px solid var(--nt-ink, #1b1712);
-      outline-offset: 2px;
-    }
-  }
-
-  .quote-text {
-    font-size: 0.93rem;
-    line-height: 1.45;
-    color: var(--nt-ink, #1b1712);
-  }
-
-  .quote-source {
-    font-size: 0.74rem;
-    color: var(--nt-ink-soft, #5b544a);
   }
 
   .source-row-link {
-    width: 100%;
+    flex: 1;
+    min-width: 0;
     text-align: left;
     padding: 0.45rem 0.6rem;
     border-radius: 8px;
@@ -1516,11 +1621,6 @@
     align-items: baseline;
     justify-content: space-between;
     gap: 0.75rem;
-
-    &:hover {
-      background: light-dark(rgba(239, 228, 207, 0.45), rgba(255, 255, 255, 0.05));
-      border-color: light-dark(rgba(27, 23, 18, 0.12), rgba(239, 228, 207, 0.14));
-    }
   }
 
   .source-row-title {
@@ -1536,6 +1636,26 @@
     font-size: 0.74rem;
     color: var(--nt-ink-soft, #5b544a);
     flex-shrink: 0;
+  }
+
+  .source-row-remove {
+    width: 24px;
+    height: 24px;
+    margin-right: 4px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--nt-ink-soft, #5b544a);
+    font-size: 0.95rem;
+    cursor: pointer;
+    opacity: 0;
+    flex-shrink: 0;
+    transition: opacity 100ms ease;
+
+    &:hover {
+      background: rgba(180, 42, 42, 0.14);
+      color: light-dark(#9f2323, #f3a1a1);
+    }
   }
 
   .first-use-copy {

@@ -19,7 +19,8 @@ import { getWebRequestManager } from './webRequestManager'
 import { updateTabOrientationMenuItem } from './appMenu'
 import { createSettingsWindow, getSettingsWindow } from './settingsWindow'
 
-import { IPC_EVENTS_MAIN, NewWindowRequest } from '@deta/services/ipc'
+import { IPC_EVENTS_MAIN, NewWindowRequest, type SurfCollectionsSnapshot } from '@deta/services/ipc'
+import { getSurfCollections, mutateSurfCollections } from './surfCollectionsStore'
 import { exportResource, openResourceAsFile } from './downloadManager'
 import { getAppMenu } from './appMenu'
 
@@ -505,6 +506,25 @@ function setupIpcHandlers(backendRootPath: string) {
       title: typeof input.title === 'string' ? input.title : undefined,
       note: typeof input.note === 'string' ? input.note : undefined,
       collectionId: input.collectionId
+    })
+  })
+
+  IPC_EVENTS_MAIN.surfCollectionsGet.handle(async (event) => {
+    if (!validateIPCSender(event)) {
+      return { version: 1 as const, collections: [], items: [], selectedCollectionId: null }
+    }
+    return getSurfCollections()
+  })
+
+  IPC_EVENTS_MAIN.surfCollectionsMutate.handle(async (event, input) => {
+    if (!validateIPCSender(event)) {
+      return { ok: false, error: 'invalid_sender' }
+    }
+    if (!input || typeof input !== 'object' || typeof input.type !== 'string') {
+      return { ok: false, error: 'invalid_input' }
+    }
+    return mutateSurfCollections(input, (snapshot) => {
+      ipcSenders.surfCollectionsChanged(snapshot)
     })
   })
 
@@ -1023,6 +1043,21 @@ export const ipcSenders = {
 
       IPC_EVENTS_MAIN.userConfigSettingsChange.sendToWebContents(window.webContents, settings)
     })
+  },
+
+  surfCollectionsChanged(snapshot: SurfCollectionsSnapshot) {
+    const mainWindow = getMainWindow()
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      IPC_EVENTS_MAIN.surfCollectionsChanged.sendToWebContents(mainWindow.webContents, snapshot)
+    }
+    const webContentViews = getWebContentsViews()
+    for (const view of webContentViews) {
+      if (!view || view.webContents.isDestroyed()) continue
+      const url = view.webContents.getURL()
+      if (isResourceDocument(url)) {
+        IPC_EVENTS_MAIN.surfCollectionsChanged.sendToWebContents(view.webContents, snapshot)
+      }
+    }
   },
 
   resetBackgroundImage() {

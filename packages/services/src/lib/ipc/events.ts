@@ -276,6 +276,83 @@ export interface NitorelMarksSaveToCollection extends IPCEvent {
   output: NitorelSelectionSaveMarksResult
 }
 
+export type SurfCollectionColor = 'amber' | 'teal' | 'violet' | 'rose' | 'ink'
+
+export type SurfCollection = {
+  id: string
+  name: string
+  parentId: string | null
+  color: SurfCollectionColor
+  createdAt: string
+}
+
+export type SurfCollectionItem = {
+  id: string
+  collectionId: string
+  url: string
+  title: string
+  addedAt: string
+}
+
+export type SurfCollectionsSnapshot = {
+  version: 1
+  collections: SurfCollection[]
+  items: SurfCollectionItem[]
+  selectedCollectionId: string | null
+}
+
+export type SurfCollectionsMutation =
+  | {
+      type: 'create-collection'
+      name: string
+      parentId?: string | null
+      color?: SurfCollectionColor
+    }
+  | {
+      type: 'edit-collection'
+      id: string
+      name?: string
+      parentId?: string | null
+      color?: SurfCollectionColor
+    }
+  | {
+      type: 'delete-collection'
+      id: string
+    }
+  | {
+      type: 'add-links'
+      collectionId: string
+      links: Array<{ url: string; title?: string }>
+    }
+  | {
+      type: 'remove-link'
+      itemId: string
+    }
+  | {
+      type: 'select-collection'
+      collectionId: string | null
+    }
+
+export type SurfCollectionsMutationResult =
+  | {
+      ok: true
+      snapshot: SurfCollectionsSnapshot
+      collectionId?: string
+      addedCount?: number
+      duplicateCount?: number
+    }
+  | { ok: false; error: string }
+
+export interface SurfCollectionsGet extends IPCEvent {
+  payload: void
+  output: SurfCollectionsSnapshot
+}
+
+export interface SurfCollectionsMutate extends IPCEvent {
+  payload: SurfCollectionsMutation
+  output: SurfCollectionsMutationResult
+}
+
 export type NitorelSelectionLocation = {
   exact: string
   prefix: string
@@ -454,6 +531,10 @@ const IPC_EVENTS = ipcService.registerEvents({
   nitorelMarksSaveToCollection: ipcService.addEventWithReturn<NitorelMarksSaveToCollection>(
     'nitorel-marks-save-to-collection'
   ),
+  surfCollectionsGet: ipcService.addEventWithReturn<SurfCollectionsGet>('surf-collections-get'),
+  surfCollectionsMutate:
+    ipcService.addEventWithReturn<SurfCollectionsMutate>('surf-collections-mutate'),
+  surfCollectionsChanged: ipcService.addEvent<SurfCollectionsSnapshot>('surf-collections-changed'),
   nitorelSelectionSaveDump: ipcService.addEventWithReturn<NitorelSelectionSaveDump>(
     'nitorel-selection-save-dump'
   ),

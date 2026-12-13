@@ -2,10 +2,10 @@
   import { useTabs } from '@deta/services/tabs'
   import { useBrowser } from '@deta/services/browser'
   import { useNotebookManager } from '@deta/services/notebooks'
+  import type { SurfCollectionItem } from '@deta/services/ipc'
   import VerticalPinnedTab from './VerticalPinnedTab.svelte'
   import VerticalUnpinnedTab from './VerticalUnpinnedTab.svelte'
-  import SidebarMarksTree from './SidebarMarksTree.svelte'
-  import SidebarTabFolderNode from './SidebarTabFolderNode.svelte'
+  import SidebarCollectionsTree from './SidebarCollectionsTree.svelte'
   import { Icon } from '@deta/icons'
   import { isMac } from '@deta/utils'
   import {
@@ -17,33 +17,17 @@
   import { onMount, onDestroy, tick } from 'svelte'
   import { useDebounce } from '@deta/utils'
   import { Button } from '@deta/ui'
-  import { HTMLAxisDragZone } from '@deta/dragcula'
+  import { HTMLAxisDragZone, HTMLDragZone } from '@deta/dragcula'
   import { createTabsDragAndDrop, cleanupDropIndicators } from './TabsList/dnd.svelte'
   import {
-    assignTabToFolder,
-    buildTabFolderTree,
-    createTabFolder,
-    deleteTabFolder,
-    ensureMarksFolderExpanded,
-    loadSidebarFoldersState,
-    pruneClosedTabs,
-    renameTabFolder,
-    saveSidebarFoldersState,
-    toggleMarksFolderExpanded,
-    toggleTabFolderCollapsed,
-    type MarksSidebarBookmark,
-    type SidebarFoldersState,
-    type TabFolderColor
-  } from './sidebarFoldersState'
+    ensureCollectionExpanded,
+    loadSidebarUiState,
+    saveSidebarUiState,
+    toggleCollectionExpanded,
+    type SidebarUiState
+  } from './sidebarCollectionsTree'
 
   const WIDTH_STORAGE_KEY = 'nitorel-vertical-sidebar-width'
-  const TAB_FOLDER_COLORS: { id: TabFolderColor; hex: string; label: string }[] = [
-    { id: 'amber', hex: '#c68a3f', label: 'Kehribar' },
-    { id: 'teal', hex: '#4b8fa6', label: 'Turkuaz' },
-    { id: 'violet', hex: '#846cb4', label: 'Mor' },
-    { id: 'rose', hex: '#d07d88', label: 'Gül' },
-    { id: 'ink', hex: '#4c463e', label: 'Mürekkep' }
-  ]
 
   const tabsService = useTabs()
   const browser = useBrowser()
@@ -66,27 +50,18 @@
   let tabsWidth = $state(initialWidth)
   let raf: number | null = null
 
-  // Arc / Ardia-style unified sidebar state (Marks tree expansion + tab folders)
-  let sidebarState = $state<SidebarFoldersState>(loadSidebarFoldersState(globalThis.localStorage))
+  // UI-only expand/collapse state for local collections & legacy local notebooks
+  let uiState = $state<SidebarUiState>(loadSidebarUiState(globalThis.localStorage))
   let sidebarFilter = $state('')
-
-  let creatingTabFolder = $state(false)
-  let newTabFolderName = $state('')
-  let newTabFolderColor = $state<TabFolderColor>('amber')
-  let tabFolderError = $state('')
-
-  let tfInlineForm = $state<{ mode: 'create-sub' | 'rename'; targetId: string } | null>(null)
-  let tfInlineName = $state('')
-  let tfInlineError = $state('')
 
   const dnd = createTabsDragAndDrop(tabsService)
 
-  const persistSidebarState = (next: SidebarFoldersState) => {
-    sidebarState = next
-    saveSidebarFoldersState(next, globalThis.localStorage)
+  const persistUiState = (next: SidebarUiState) => {
+    uiState = next
+    saveSidebarUiState(next, globalThis.localStorage)
   }
 
-  const expandedMarksSet = $derived(new Set(sidebarState.expandedMarksIds))
+  const expandedCollectionSet = $derived(new Set(uiState.expandedCollectionIds))
   const normalizedSidebarFilter = $derived(sidebarFilter.trim().toLocaleLowerCase('tr'))
   const matchesTabFilter = (tab: (typeof tabsService.tabs)[number]) => {
     if (!normalizedSidebarFilter) return true
@@ -96,21 +71,9 @@
   }
   const pinnedTabs = $derived(tabsService.tabs.filter((t) => t.pinned && matchesTabFilter(t)))
   const unpinnedTabs = $derived(tabsService.tabs.filter((t) => !t.pinned && matchesTabFilter(t)))
-  const tabTree = $derived(
-    buildTabFolderTree(sidebarState.folders, unpinnedTabs, sidebarState.tabAssignments)
-  )
   const activeUrl = $derived(tabsService.activeTab?.view?.urlValue ?? '')
   const activeTitle = $derived(tabsService.activeTab?.view?.titleValue ?? '')
   const localNotebooks = $derived(notebookManager.sortedNotebooks ?? [])
-
-  // Prune assignments for tabs that have been closed.
-  $effect(() => {
-    const openIds = new Set(tabsService.tabs.map((t) => t.id))
-    const pruned = pruneClosedTabs(sidebarState, openIds)
-    if (pruned !== sidebarState) {
-      persistSidebarState(pruned)
-    }
-  })
 
   const handleNewTab = () => {
     tabsService.openNewTabPage()
@@ -122,10 +85,10 @@
     return end === value.length ? value : value.slice(0, end)
   }
 
-  const handleOpenMarksBookmark = (bm: MarksSidebarBookmark, newTab: boolean) => {
-    if (!bm.url) return
+  const handleOpenCollectionLink = (item: SurfCollectionItem, newTab: boolean) => {
+    if (!item.url) return
     if (!newTab) {
-      const normalized = stripTrailingSlashes(bm.url)
+      const normalized = stripTrailingSlashes(item.url)
       const existingTab = tabsService.tabs.find(
         (t) => stripTrailingSlashes(t.view?.urlValue ?? '') === normalized
       )
@@ -134,104 +97,44 @@
         return
       }
     }
-    void browser.navigateToUrl(bm.url, { target: newTab ? 'tab' : 'active_tab' })
+    void browser.navigateToUrl(item.url, { target: newTab ? 'tab' : 'active_tab' })
+  }
+
+  const handleOpenAllCollectionLinks = (items: SurfCollectionItem[]) => {
+    if (!items.length) return
+    const seen = new Set<string>()
+    const activeIsBlank = activeUrl === 'surf://surf/notebook'
+    let usedActiveBlank = false
+    for (const item of items) {
+      if (!item.url) continue
+      const key = stripTrailingSlashes(item.url)
+      if (seen.has(key)) continue
+      seen.add(key)
+
+      const existing = tabsService.tabs.find(
+        (t) => stripTrailingSlashes(t.view?.urlValue ?? '') === key
+      )
+      if (existing) {
+        if (!usedActiveBlank) {
+          tabsService.setActiveTab(existing.id)
+          usedActiveBlank = true
+        }
+        continue
+      }
+
+      if (activeIsBlank && !usedActiveBlank) {
+        usedActiveBlank = true
+        void browser.navigateToUrl(item.url, { target: 'active_tab' })
+      } else {
+        void browser.navigateToUrl(item.url, { target: 'tab' })
+      }
+    }
   }
 
   const handleOpenLocalNotebook = (notebookId: string, newTab: boolean) => {
     const url =
       notebookId === 'drafts' ? 'surf://surf/notebook/drafts' : `surf://surf/notebook/${notebookId}`
     void browser.navigateToUrl(url, { target: newTab ? 'tab' : 'active_tab' })
-  }
-
-  const startCreateRootTabFolder = () => {
-    tfInlineForm = null
-    tfInlineError = ''
-    creatingTabFolder = true
-    newTabFolderName = ''
-    tabFolderError = ''
-  }
-
-  const submitCreateRootTabFolder = (e: Event) => {
-    e.preventDefault()
-    const res = createTabFolder(sidebarState, {
-      name: newTabFolderName,
-      parentId: null,
-      color: newTabFolderColor
-    })
-    if (!res.ok) {
-      tabFolderError =
-        res.reason === 'duplicate_name' ? 'Bu adda bir klasör zaten var.' : 'Geçerli bir ad gir.'
-      return
-    }
-    persistSidebarState(res.state)
-    creatingTabFolder = false
-    newTabFolderName = ''
-    tabFolderError = ''
-  }
-
-  const handleAssignActiveTab = (folderId: string) => {
-    const active = tabsService.activeTab
-    if (!active || active.pinned) return
-    persistSidebarState(assignTabToFolder(sidebarState, active.id, folderId))
-  }
-
-  const handleStartTfSubfolder = (parentId: string) => {
-    creatingTabFolder = false
-    tabFolderError = ''
-    tfInlineForm = { mode: 'create-sub', targetId: parentId }
-    tfInlineName = ''
-    tfInlineError = ''
-  }
-
-  const handleStartTfRename = (folder: { id: string; name: string }) => {
-    creatingTabFolder = false
-    tabFolderError = ''
-    tfInlineForm = { mode: 'rename', targetId: folder.id }
-    tfInlineName = folder.name
-    tfInlineError = ''
-  }
-
-  const handleSubmitTfInline = (e: Event) => {
-    e.preventDefault()
-    if (!tfInlineForm) return
-    if (tfInlineForm.mode === 'create-sub') {
-      const parent = sidebarState.folders.find((f) => f.id === tfInlineForm!.targetId)
-      const res = createTabFolder(sidebarState, {
-        name: tfInlineName,
-        parentId: tfInlineForm.targetId,
-        color: parent?.color ?? 'amber'
-      })
-      if (!res.ok) {
-        tfInlineError =
-          res.reason === 'duplicate_name'
-            ? 'Bu klasörde aynı ad zaten var.'
-            : res.reason === 'max_depth'
-              ? 'En fazla 4 seviye alt klasör açılabilir.'
-              : 'Geçerli bir ad gir.'
-        return
-      }
-      persistSidebarState(res.state)
-      tfInlineForm = null
-      tfInlineName = ''
-      tfInlineError = ''
-    } else {
-      const res = renameTabFolder(sidebarState, tfInlineForm.targetId, tfInlineName)
-      if (!res.ok) {
-        tfInlineError =
-          res.reason === 'duplicate_name' ? 'Aynı seviyede bu ad zaten var.' : 'Geçerli bir ad gir.'
-        return
-      }
-      persistSidebarState(res.state)
-      tfInlineForm = null
-      tfInlineName = ''
-      tfInlineError = ''
-    }
-  }
-
-  const handleCancelTfInline = () => {
-    tfInlineForm = null
-    tfInlineName = ''
-    tfInlineError = ''
   }
 
   // Resize handle functions
@@ -340,13 +243,8 @@
     class="tabs-scroll-container"
     class:needs-scrolling={needsScrolling}
     bind:this={scrollContainerElement}
-    axis="vertical"
-    use:HTMLAxisDragZone.action={{
-      accepts: dnd.acceptTabDrag
-    }}
-    onDrop={dnd.handleTabDrop}
   >
-    <!-- Compact live filter across Marks collections & open tabs -->
+    <!-- Compact live filter across local collections & open tabs -->
     <div class="sidebar-filter">
       <input
         type="search"
@@ -370,33 +268,10 @@
       {/if}
     </div>
 
-    <!-- Pin zone indicator when no pinned tabs exist -->
-    {#if pinnedTabs.length === 0}
-      <div
-        class="pin-zone-hint"
-        use:HTMLAxisDragZone.action={{
-          accepts: dnd.acceptUnpinnedTabDrag
-        }}
-        onDrop={dnd.handlePinZoneDrop}
-      ></div>
-    {:else}
-      <div class="pinned-group">
-        {#each pinnedTabs as tab (tab.id)}
-          <VerticalPinnedTab
-            {tab}
-            active={tabsService.activeTab?.id === tab.id}
-            height={36}
-            {isResizing}
-          />
-        {/each}
-      </div>
-      <div class="sidebar-divider"></div>
-    {/if}
-
-    <!-- 1. Marks Collections Tree (folders & subfolders synced with Marks) -->
-    <SidebarMarksTree
-      collapsed={sidebarState.marksSectionCollapsed}
-      expandedIds={expandedMarksSet}
+    <!-- 1. Local Tab Collections (independent from Marks; drop tabs here to save) -->
+    <SidebarCollectionsTree
+      collapsed={uiState.collectionsSectionCollapsed}
+      expandedIds={expandedCollectionSet}
       {activeUrl}
       {activeTitle}
       searchFilter={sidebarFilter}
@@ -407,120 +282,71 @@
           : null
       }}
       onToggleSection={() =>
-        persistSidebarState({
-          ...sidebarState,
-          marksSectionCollapsed: !sidebarState.marksSectionCollapsed
+        persistUiState({
+          ...uiState,
+          collectionsSectionCollapsed: !uiState.collectionsSectionCollapsed
         })}
-      onToggleExpand={(id) => persistSidebarState(toggleMarksFolderExpanded(sidebarState, id))}
-      onEnsureExpanded={(id) => persistSidebarState(ensureMarksFolderExpanded(sidebarState, id))}
-      onOpenBookmark={handleOpenMarksBookmark}
+      onToggleExpand={(id) => persistUiState(toggleCollectionExpanded(uiState, id))}
+      onEnsureExpanded={(id) => persistUiState(ensureCollectionExpanded(uiState, id))}
+      onOpenLink={handleOpenCollectionLink}
+      onOpenAllLinks={handleOpenAllCollectionLinks}
     />
 
     <div class="sidebar-divider"></div>
 
-    <!-- 2. Tab Management (Arc/Ardia-style folders, subfolders & open tabs) -->
-    <section class="tabs-section" aria-label="Sekme yönetimi">
+    <!-- 2. Open & Pinned Tabs (isolated Dragcula reorder/pin zone so drops on collections never pin) -->
+    <section class="tabs-section" aria-label="Açık sekmeler">
       <header class="tabs-section-head">
         <span class="tabs-section-label">
           SEKMELER{#if tabsService.tabs.length > 0}
             · {tabsService.tabs.length}{/if}
         </span>
-        <button
-          type="button"
-          class="new-folder-btn"
-          data-sidebar-new-tab-folder
-          title="Yeni sekme klasörü oluştur"
-          onclick={startCreateRootTabFolder}
-        >
-          + Klasör
-        </button>
       </header>
 
-      {#if creatingTabFolder}
-        <form class="tf-create-card" onsubmit={submitCreateRootTabFolder}>
-          <div class="tf-create-row">
-            <input
-              type="text"
-              bind:value={newTabFolderName}
-              placeholder="Sekme klasörü adı…"
-              maxlength="60"
-              aria-label="Yeni sekme klasörü adı"
-              onkeydown={(e) => {
-                if (e.key === 'Escape') {
-                  creatingTabFolder = false
-                  tabFolderError = ''
-                }
-              }}
-            />
-            <button type="submit" class="tf-mini-ok" disabled={!newTabFolderName.trim()}>✓</button>
-            <button
-              type="button"
-              class="tf-mini-no"
-              onclick={() => {
-                creatingTabFolder = false
-                tabFolderError = ''
-              }}
-            >
-              ×
-            </button>
-          </div>
-          <div class="tf-color-row" role="radiogroup" aria-label="Klasör rengi">
-            {#each TAB_FOLDER_COLORS as c (c.id)}
-              <button
-                type="button"
-                class="tf-swatch"
-                class:picked={newTabFolderColor === c.id}
-                style:background={c.hex}
-                title={c.label}
-                aria-label={c.label}
-                onclick={() => (newTabFolderColor = c.id)}
-              ></button>
-            {/each}
-          </div>
-          {#if tabFolderError}
-            <p class="tf-create-err" role="alert">{tabFolderError}</p>
-          {/if}
-        </form>
+      {#if pinnedTabs.length === 0}
+        <div
+          class="pin-zone-hint"
+          use:HTMLDragZone.action={{
+            id: 'vertical-tabs-pin-zone',
+            accepts: dnd.acceptUnpinnedTabDrag
+          }}
+          onDrop={dnd.handlePinZoneDrop}
+        ></div>
       {/if}
 
-      {#if tabTree.roots.length > 0}
-        <div class="tab-folders-list">
-          {#each tabTree.roots as node (node.folder.id)}
-            <SidebarTabFolderNode
-              {node}
-              activeTabId={tabsService.activeTab?.id ?? null}
+      <div
+        class="tabs-drag-zone"
+        axis="vertical"
+        use:HTMLAxisDragZone.action={{
+          accepts: dnd.acceptTabDrag
+        }}
+        onDrop={dnd.handleTabDrop}
+      >
+        {#if pinnedTabs.length > 0}
+          <div class="pinned-group">
+            {#each pinnedTabs as tab (tab.id)}
+              <VerticalPinnedTab
+                {tab}
+                active={tabsService.activeTab?.id === tab.id}
+                height={36}
+                {isResizing}
+              />
+            {/each}
+          </div>
+          <div class="sidebar-divider"></div>
+        {/if}
+
+        <div class="ungrouped-tabs">
+          {#each unpinnedTabs as tab (tab.id)}
+            <VerticalUnpinnedTab
+              {tab}
+              active={tabsService.activeTab?.id === tab.id}
+              height={36}
+              showCloseButton={true}
               {isResizing}
-              onToggleCollapse={(id) =>
-                persistSidebarState(toggleTabFolderCollapsed(sidebarState, id))}
-              onAssignActiveTab={handleAssignActiveTab}
-              onDropTabIntoFolder={(tabId, folderId) =>
-                persistSidebarState(assignTabToFolder(sidebarState, tabId, folderId))}
-              onStartCreateSubfolder={handleStartTfSubfolder}
-              onStartRename={handleStartTfRename}
-              onDeleteFolder={(id) => persistSidebarState(deleteTabFolder(sidebarState, id))}
-              onRemoveTabFromFolder={(tabId) =>
-                persistSidebarState(assignTabToFolder(sidebarState, tabId, null))}
-              inlineForm={tfInlineForm}
-              inlineName={tfInlineName}
-              inlineError={tfInlineError}
-              onInlineNameChange={(v) => (tfInlineName = v)}
-              onSubmitInline={handleSubmitTfInline}
-              onCancelInline={handleCancelTfInline}
             />
           {/each}
         </div>
-      {/if}
-
-      <div class="ungrouped-tabs">
-        {#each tabTree.ungroupedTabs as tab (tab.id)}
-          <VerticalUnpinnedTab
-            {tab}
-            active={tabsService.activeTab?.id === tab.id}
-            height={36}
-            showCloseButton={true}
-            {isResizing}
-          />
-        {/each}
       </div>
 
       <div class="add-tab-btn-container">
@@ -537,25 +363,21 @@
         <button
           type="button"
           class="local-toggle"
-          aria-expanded={!sidebarState.localNotebooksCollapsed}
+          aria-expanded={!uiState.localNotebooksCollapsed}
           onclick={() =>
-            persistSidebarState({
-              ...sidebarState,
-              localNotebooksCollapsed: !sidebarState.localNotebooksCollapsed
+            persistUiState({
+              ...uiState,
+              localNotebooksCollapsed: !uiState.localNotebooksCollapsed
             })}
         >
-          <span
-            class="local-chev"
-            class:open={!sidebarState.localNotebooksCollapsed}
-            aria-hidden="true"
-          >
+          <span class="local-chev" class:open={!uiState.localNotebooksCollapsed} aria-hidden="true">
             ▸
           </span>
           <span>Yerel defterler</span>
           <span class="local-count">{localNotebooks.length}</span>
         </button>
 
-        {#if !sidebarState.localNotebooksCollapsed}
+        {#if !uiState.localNotebooksCollapsed}
           <div class="local-list">
             <button
               type="button"
@@ -600,6 +422,12 @@
     &:not(.mac) {
       padding-top: 0rem;
     }
+  }
+
+  .tabs-drag-zone {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
   }
 
   .pinned-group {
@@ -678,108 +506,6 @@
     color: light-dark(#6d6253, #a69c8e);
   }
 
-  .new-folder-btn {
-    border: 1px solid light-dark(rgba(27, 23, 18, 0.16), rgba(239, 228, 207, 0.18));
-    background: light-dark(rgba(255, 253, 248, 0.72), rgba(45, 41, 35, 0.6));
-    color: light-dark(#433d35, #ded6c8);
-    border-radius: 6px;
-    padding: 2px 7px;
-    font: inherit;
-    font-size: 11px;
-    font-weight: 600;
-    cursor: pointer;
-
-    &:hover {
-      border-color: light-dark(#1b1712, #f4efe5);
-      color: light-dark(#1b1712, #ffffff);
-    }
-  }
-
-  .tf-create-card {
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-    padding: 6px;
-    border-radius: 9px;
-    border: 1px solid light-dark(rgba(27, 23, 18, 0.16), rgba(239, 228, 207, 0.18));
-    background: light-dark(rgba(255, 253, 248, 0.85), rgba(38, 34, 28, 0.85));
-  }
-
-  .tf-create-row {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-
-    input {
-      flex: 1;
-      min-width: 0;
-      padding: 4px 7px;
-      border-radius: 6px;
-      border: 1px solid light-dark(rgba(27, 23, 18, 0.25), rgba(239, 228, 207, 0.24));
-      background: light-dark(#ffffff, #1e1a15);
-      color: light-dark(#1b1712, #f4efe5);
-      font: inherit;
-      font-size: 12px;
-      outline: none;
-    }
-  }
-
-  .tf-mini-ok,
-  .tf-mini-no {
-    width: 22px;
-    height: 22px;
-    border-radius: 6px;
-    border: 1px solid light-dark(rgba(27, 23, 18, 0.22), rgba(239, 228, 207, 0.22));
-    font: inherit;
-    font-size: 12px;
-    cursor: pointer;
-    flex-shrink: 0;
-  }
-
-  .tf-mini-ok {
-    background: light-dark(#1b1712, #f4efe5);
-    color: light-dark(#fbf6ec, #1b1712);
-
-    &:disabled {
-      opacity: 0.45;
-      cursor: default;
-    }
-  }
-
-  .tf-mini-no {
-    background: transparent;
-    color: light-dark(#5b544a, #c7bfb2);
-  }
-
-  .tf-color-row {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding-left: 2px;
-  }
-
-  .tf-swatch {
-    width: 14px;
-    height: 14px;
-    border-radius: 50%;
-    border: 1.5px solid transparent;
-    cursor: pointer;
-    padding: 0;
-
-    &.picked {
-      border-color: light-dark(#1b1712, #ffffff);
-      transform: scale(1.1);
-    }
-  }
-
-  .tf-create-err {
-    margin: 0;
-    font-size: 11px;
-    font-weight: 600;
-    color: light-dark(#9a4319, #efb27d);
-  }
-
-  .tab-folders-list,
   .ungrouped-tabs {
     display: flex;
     flex-direction: column;
@@ -869,7 +595,7 @@
   }
 
   :global(body[data-dragging='true']) .pin-zone-hint {
-    height: 36px;
+    height: 32px;
     opacity: 1;
     background: light-dark(rgba(198, 138, 63, 0.12), rgba(242, 196, 141, 0.15));
     border: 1px dashed light-dark(rgba(198, 138, 63, 0.45), rgba(242, 196, 141, 0.45));
@@ -886,7 +612,7 @@
     pointer-events: none;
   }
 
-  .pin-zone-hint[data-drag-target='true'] {
+  .pin-zone-hint:global([data-drag-target='true']) {
     background: light-dark(rgba(198, 138, 63, 0.22), rgba(242, 196, 141, 0.25)) !important;
     border-color: light-dark(#c68a3f, #f2c48d) !important;
     border-style: solid !important;
