@@ -16,6 +16,7 @@ export type UserSettings = {
   automatic_chat_prompt_generation: boolean
   adblockerEnabled: boolean
   memory_saver?: boolean
+  tab_sleep_minutes?: number
   historySwipeGesture: boolean
   has_seen_hero_screen: boolean
   skipped_hero_screen: boolean

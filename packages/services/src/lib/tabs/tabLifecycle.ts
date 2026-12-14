@@ -68,3 +68,69 @@ export function inspectTabLifecycle(activity: TabActivity, protection: TabProtec
     discardAllowed: false as const
   }
 }
+
+export const TAB_SLEEP_MINUTE_OPTIONS = [0, 15, 30, 60] as const
+export type TabSleepMinutes = (typeof TAB_SLEEP_MINUTE_OPTIONS)[number]
+export const DEFAULT_TAB_SLEEP_MINUTES: TabSleepMinutes = 30
+
+export function normalizeTabSleepMinutes(value: unknown): TabSleepMinutes {
+  if (
+    typeof value === 'number' &&
+    (TAB_SLEEP_MINUTE_OPTIONS as readonly number[]).includes(value)
+  ) {
+    return value as TabSleepMinutes
+  }
+  return DEFAULT_TAB_SLEEP_MINUTES
+}
+
+/**
+ * Opt-in memory saver policy for sleeping idle background web tabs.
+ * Never sleeps selected, pinned, internal, loading, media-playing, form-edited,
+ * protected, download-active, or AI-active tabs.
+ */
+export function canSleepTab(
+  activity: TabActivity,
+  protection: TabProtection,
+  options: {
+    enabled: boolean
+    idleThresholdMs: number
+  }
+): { canSleep: boolean; reasons: string[] } {
+  const reasons: string[] = []
+  if (!options.enabled) reasons.push('disabled')
+  if (options.idleThresholdMs <= 0) reasons.push('invalid-threshold')
+
+  const report = inspectTabLifecycle(activity, protection)
+  reasons.push(...report.observedBlockers)
+
+  if (activity.state === 'background' && activity.idleMs < options.idleThresholdMs) {
+    reasons.push('not-idle-long-enough')
+  }
+
+  return {
+    canSleep: reasons.length === 0,
+    reasons
+  }
+}
+
+/**
+ * Guard for an explicit user-triggered "Sleep Tab" action from the tab context menu.
+ */
+export function canManuallySleepTab(
+  protection: Pick<
+    TabProtection,
+    'pinned' | 'mounted' | 'externalPage' | 'protectedView' | 'loading' | 'mediaReported'
+  >
+): { canSleep: boolean; reasons: string[] } {
+  const reasons: string[] = []
+  if (protection.pinned) reasons.push('pinned')
+  if (!protection.mounted) reasons.push('not-mounted')
+  if (!protection.externalPage) reasons.push('not-external-page')
+  if (protection.protectedView) reasons.push('protected-view')
+  if (protection.loading) reasons.push('loading')
+  if (protection.mediaReported) reasons.push('media-reported')
+  return {
+    canSleep: reasons.length === 0,
+    reasons
+  }
+}

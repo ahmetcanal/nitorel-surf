@@ -96,6 +96,7 @@
       "featureList": [
         "Sabit sekmeler ve koleksiyon siteleri için site kilidi",
         "Yerel sekme koleksiyonları ve sürükle-bırak sekme düzenleme",
+        "Bellek tasarrufu ve güvenli sekme uyutma (sabit, sesli veya form aktif sekmeler korunur)",
         "Araştırma Masası ve yerel defterler",
         "Defuddle tabanlı izole Markdown (.md) web kırpıcı",
         "Tek tuşla Nitorel Dump, Marks, Day ve kenar paneli ajanda entegrasyonu",
@@ -145,6 +146,14 @@
           "acceptedAnswer": {
             "@type": "Answer",
             "text": "Sabit sekmeler ve koleksiyon siteleri kendi alan adlarına kilitlenir; bu sekmelerdeyken dış bağlantı açtığında, adres çubuğuna başka site yazdığında veya Yerel Defterler açılır menüsünden bir defter seçtiğinde yeni sekmede açılır ve sabit ya da koleksiyon sekmen bozulmaz."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Bellek tasarrufu ve sekme uyutma nasıl çalışır?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Ayarlar → Genel → Bellek tasarrufu açıldığında sıcak sekme ve menü havuzları ile arka plan önizlemeleri kapatılır; seçilen sürede (15, 30 veya 60 dakika) dokunulmayan arka plan sekmeleri uyutularak bellek boşaltılır ve tıklayınca geçmişiyle uyanır. Sabit sekmeler, ses/medya çalanlar, form yazılanlar, aktif indirme veya AI işlemi olan sekmeler korunur; istersen sağ tık menüsünden tek bir sekmeyi de anında uyutabilirsin."
           }
         },
         {
@@ -673,6 +682,14 @@ h2{font-size:clamp(2.4rem,5vw,3.8rem);line-height:1.04;margin-top:16px}
 .deny span::after{content:"";position:absolute;left:10px;right:10px;top:50%;height:2.5px;border-radius:2px;background:var(--rose);transform:rotate(-45deg) scaleX(0);animation:slash 4.5s var(--ease) infinite;animation-delay:calc(var(--i) * .35s)}
 @keyframes slash{0%,15%{transform:rotate(-45deg) scaleX(0)}28%,85%{transform:rotate(-45deg) scaleX(1)}100%{transform:rotate(-45deg) scaleX(0)}}
 .https{position:absolute;left:50%;top:22px;transform:translateX(-50%);display:flex;gap:7px;align-items:center;padding:7px 11px;border-radius:999px;font:500 .74rem/1 var(--mono);background:oklch(0.8 0.13 175 / 14%);color:var(--teal)}
+.sleep-pill{position:absolute;left:50%;top:22px;transform:translateX(-50%);display:flex;gap:7px;align-items:center;padding:7px 11px;border-radius:999px;font:500 .74rem/1 var(--mono);background:oklch(0.76 0.14 235 / 14%);color:var(--sky);white-space:nowrap}
+.sleep-vis{display:grid;gap:8px;width:min(82%,300px);margin-top:26px}
+.sleep-row{display:flex;align-items:center;gap:9px;padding:9px 12px;border-radius:12px;border:1px solid var(--border);background:oklch(1 0 0 / 5%);font:500 .76rem/1 var(--mono);color:var(--fg)}
+.sleep-row i{width:8px;height:8px;border-radius:50%;background:var(--c,var(--sky));flex:none}
+.sleep-row b{margin-left:auto;font:500 .66rem/1 var(--mono);padding:3px 7px;border-radius:999px;border:1px solid var(--border);color:var(--muted)}
+.sleep-row.awake b{color:var(--teal);border-color:color-mix(in oklab,var(--teal) 40%,transparent)}
+.sleep-row.asleep{animation:doze 5s var(--ease) infinite;animation-delay:calc(var(--i) * .6s)}
+@keyframes doze{0%,20%{opacity:.95;filter:none}40%,85%{opacity:.46;filter:grayscale(.7)}100%{opacity:.95;filter:none}}
 
 /* ---------- install ---------- */
 .install .two{display:grid;gap:50px;align-items:center}
@@ -1195,8 +1212,8 @@ h2{font-size:clamp(2.4rem,5vw,3.8rem);line-height:1.04;margin-top:16px}
       <div class="fcopy reveal">
         <span class="idx"><b>06</b> Düzenle</span>
         <h2 class="big">Sekmeler<br /><em>yerli yerinde.</em></h2>
-        <p class="sub">Sabitle, çoğalt, gerisini tek tıkla kapat. Sekmeyi sürükleyip renkli bir koleksiyona bırak, kenar çubuğunda ara; adres çubuğu sen yazarken tamamlasın.</p>
-        <div class="keys-inline"><span class="kbd">Sağ tık</span><span class="kbd">Sürükle · bırak</span><span class="kbd">Tab ↹</span></div>
+        <p class="sub">Sabitle, çoğalt, boşta kalanı uyut, gerisini tek tıkla kapat. Sekmeyi sürükleyip renkli bir koleksiyona bırak, kenar çubuğunda ara; adres çubuğu sen yazarken tamamlasın.</p>
+        <div class="keys-inline"><span class="kbd">Sağ tık</span><span class="kbd">Sürükle · bırak</span><span class="kbd">Sekme uyutma</span><span class="kbd">Ctrl + F</span></div>
       </div>
       <div class="stagebox reveal" style="--d:1">
         <div class="fit" style="--w:640;--h:460"><div class="cv paper scene" aria-hidden="true">
@@ -1311,7 +1328,7 @@ h2{font-size:clamp(2.4rem,5vw,3.8rem);line-height:1.04;margin-top:16px}
         <div class="vis" aria-hidden="true"><div class="tiling"><i style="--c:var(--sky)"></i><i style="--c:var(--violet)"></i><i style="--c:var(--amber)"></i></div></div>
         <h3>Omarchy için</h3><p>Wayland · Hyprland</p>
       </div>
-      <div class="tile w4 reveal scene" style="--d:1">
+      <div class="tile w2 reveal scene" style="--d:1">
         <span class="https" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg>https önce</span>
         <div class="vis" aria-hidden="true"><div class="deny">
           <span style="--i:0"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-6.2-7-11a7 7 0 0114 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg></span>
@@ -1320,6 +1337,15 @@ h2{font-size:clamp(2.4rem,5vw,3.8rem);line-height:1.04;margin-top:16px}
           <span style="--i:3"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg></span>
         </div></div>
         <h3>Sessiz, güvenli varsayılanlar</h3><p>sensör ve uyandırma istekleri sessizce reddedilir</p>
+      </div>
+      <div class="tile w2 reveal scene" style="--d:2">
+        <span class="sleep-pill" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>bellek tasarrufu · 15/30/60 dk</span>
+        <div class="vis" aria-hidden="true"><div class="sleep-vis">
+          <div class="sleep-row awake" style="--c:var(--teal)"><i></i><span>Sabit · sesli sekme</span><b>korunur</b></div>
+          <div class="sleep-row asleep" style="--i:0;--c:var(--sky)"><i></i><span>Arka plan araştırma</span><b>Zz · uyur</b></div>
+          <div class="sleep-row asleep" style="--i:1;--c:var(--violet)"><i></i><span>Uzun okuma sekmesi</span><b>RAM boşalır</b></div>
+        </div></div>
+        <h3>Bellek tasarrufu ve sekme uyutma</h3><p>boşta kalan sekmeler güvenle uyur · tıklayınca uyanır</p>
       </div>
     </div>
   </section>
@@ -1376,6 +1402,10 @@ h2{font-size:clamp(2.4rem,5vw,3.8rem);line-height:1.04;margin-top:16px}
       <details class="faq-item reveal">
         <summary>Sabit sekmeler, sekme koleksiyonları ve Yerel Defterler nasıl çalışır?</summary>
         <p>Sabit sekmeler ve koleksiyon siteleri kendi alan adlarına kilitlenir; bu sekmelerdeyken dış bağlantı açtığında, adres çubuğuna başka site yazdığında veya Yerel Defterler açılır menüsünden bir defter seçtiğinde yeni sekmede açılır ve sabit ya da koleksiyon sekmen bozulmaz.</p>
+      </details>
+      <details class="faq-item reveal">
+        <summary>Bellek tasarrufu ve sekme uyutma nasıl çalışır?</summary>
+        <p><code>Ayarlar → Genel → Bellek tasarrufu</code> açıldığında sıcak sekme ve menü havuzları ile arka plan önizlemeleri kapatılır; seçilen sürede (15, 30 veya 60 dakika) dokunulmayan arka plan sekmeleri uyutularak bellek boşaltılır ve tıklayınca geçmişiyle uyanır. Sabit sekmeler, ses/medya çalanlar, form yazılanlar, aktif indirme veya AI işlemi olan sekmeler korunur; istersen sağ tık menüsünden tek bir sekmeyi de anında uyutabilirsin.</p>
       </details>
       <details class="faq-item reveal">
         <summary>Nitorel Dump, Marks, Day ve kasa senkronu nasıl çalışır?</summary>

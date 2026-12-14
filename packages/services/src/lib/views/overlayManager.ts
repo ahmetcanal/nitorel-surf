@@ -6,6 +6,7 @@ import {
   type DummyPromise
 } from '@deta/utils'
 import { useViewManager, type ViewManager } from './viewManager.svelte'
+import { useConfig } from '../config'
 import {
   WebContentsViewActionType,
   WebContentsViewEventType,
@@ -22,6 +23,7 @@ export class Overlay {
   private log: ScopedLogger
   private manager: OverlayManager
   private unsubs: Fn[] = []
+  private readonly onWindowClick = (event: MouseEvent) => this.handleClickOutside(event)
 
   domReady: DummyPromise<void> | null = null
 
@@ -77,7 +79,7 @@ export class Overlay {
 
     this.unsubs.push(unsubWebContentsEvents)
 
-    window.addEventListener('click', (event) => this.handleClickOutside(event), { passive: true })
+    window.addEventListener('click', this.onWindowClick, { passive: true })
   }
 
   async saveBounds(bounds: Electron.Rectangle) {
@@ -126,7 +128,7 @@ export class Overlay {
     this.unsubs.forEach((unsub) => unsub())
     this.unsubs = []
 
-    window.removeEventListener('click', (event) => this.handleClickOutside(event))
+    window.removeEventListener('click', this.onWindowClick)
 
     return window.api.webContentsViewAction(
       this.id,
@@ -145,6 +147,8 @@ export class OverlayManager {
   overlays: Map<string, Overlay> = new Map() // Maps overlay IDs to overlay instances
   private overlayPool: Overlay[] = [] // Pool of pre-created overlays
   private readonly poolSize = 1 // Number of overlays to pre-create
+  private poolEnabled = true
+  private configUnsub: Fn | null = null
 
   constructor() {
     this.log = useLogScope('OverlayManager')
@@ -155,18 +159,49 @@ export class OverlayManager {
       window.overlayManager = this
     }
 
-    this.log.debug(`Initializing overlay pool with ${this.poolSize} overlays`)
-    this.refillPool()
+    const config = useConfig()
+    this.poolEnabled = config.settingsValue.memory_saver !== true
+
+    let previousMemorySaver: boolean | undefined
+    this.configUnsub = config.settings.subscribe((settings) => {
+      const memorySaver = settings.memory_saver === true
+      if (previousMemorySaver === memorySaver) return
+      previousMemorySaver = memorySaver
+      this.setPoolEnabled(!memorySaver)
+    })
+
+    if (this.poolEnabled) {
+      this.log.debug(`Initializing overlay pool with ${this.poolSize} overlays`)
+      void this.refillPool()
+    }
+  }
+
+  setPoolEnabled(enabled: boolean) {
+    this.poolEnabled = enabled
+    if (!enabled) {
+      const idle = this.overlayPool.splice(0)
+      for (const overlay of idle) {
+        void overlay.destroy()
+      }
+      return
+    }
+    void this.refillPool()
   }
 
   private async refillPool() {
+    if (!this.poolEnabled) return
     this.log.debug('Refilling overlay pool')
     const needed = this.poolSize - this.overlayPool.length
 
     if (needed <= 0) return
 
     for (let i = 0; i < needed; i++) {
+      if (!this.poolEnabled) return
       const overlay = await this.createOverlay({ hidden: true })
+      if (!this.poolEnabled) {
+        void overlay.destroy()
+        return
+      }
       this.overlayPool.push(overlay)
     }
   }
@@ -215,7 +250,9 @@ export class OverlayManager {
       this.overlays.set(pooledOverlay.id, pooledOverlay)
 
       // Refill the pool asynchronously
-      setTimeout(() => this.refillPool(), 0)
+      if (this.poolEnabled) {
+        setTimeout(() => void this.refillPool(), 0)
+      }
 
       return pooledOverlay
     }
