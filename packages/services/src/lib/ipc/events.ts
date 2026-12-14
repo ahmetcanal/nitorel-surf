@@ -469,6 +469,8 @@ const IPC_EVENTS = ipcService.registerEvents({
   toggleTheme: ipcService.addEvent<void>('toggle-theme'),
   copyActiveTabUrl: ipcService.addEvent<void>('copy-active-tab-url'),
   findInPage: ipcService.addEvent<void>('find-in-page'),
+  printActivePage: ipcService.addEvent<void>('print-active-page'),
+  pageZoom: ipcService.addEvent<'in' | 'out' | 'reset'>('page-zoom'),
   openAgenda: ipcService.addEvent<void>('open-agenda'),
   openInSidebar: ipcService.addEvent<string>('open-in-sidebar'),
   createNewTab: ipcService.addEvent<void>('create-new-tab'),

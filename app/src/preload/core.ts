@@ -250,6 +250,18 @@ const eventHandlers = {
     })
   },
 
+  onPrintActivePage: (callback: () => void) => {
+    return IPC_EVENTS_RENDERER.printActivePage.on((_) => {
+      callback()
+    })
+  },
+
+  onPageZoom: (callback: (direction: 'in' | 'out' | 'reset') => void) => {
+    return IPC_EVENTS_RENDERER.pageZoom.on((_, direction) => {
+      callback(direction)
+    })
+  },
+
   onCopyActiveTabURL: (callback: () => void) => {
     return IPC_EVENTS_RENDERER.copyActiveTabUrl.on((_) => {
       callback()

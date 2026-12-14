@@ -4,11 +4,17 @@ import { app } from 'electron'
 import {
   applySurfCollectionsMutation,
   defaultSurfCollectionsSnapshot,
+  normalizeCollectionUrl,
   sanitizeSurfCollectionsSnapshot,
   type SurfCollectionsMutation,
   type SurfCollectionsMutationResult,
   type SurfCollectionsSnapshot
 } from './surfCollectionsPolicy'
+import {
+  applyBookmarkImport,
+  parseBookmarksHtml,
+  type BookmarkImportSummary
+} from './bookmarkHtmlImport'
 
 const STORAGE_FILENAME = 'surf-collections.json'
 
@@ -62,6 +68,24 @@ export function mutateSurfCollections(
     await writeSnapshotToDisk(result.snapshot)
     onChanged?.(result.snapshot)
     return result
+  })
+  writeQueue = task.catch(() => {})
+  return task
+}
+
+export function importBookmarksHtmlToStore(
+  html: string,
+  onChanged?: (snapshot: SurfCollectionsSnapshot) => void
+): Promise<BookmarkImportSummary> {
+  const task = writeQueue.then(async () => {
+    const current = await readSnapshotFromDisk()
+    const parsed = parseBookmarksHtml(html, normalizeCollectionUrl)
+    const summary = applyBookmarkImport(current, parsed, applySurfCollectionsMutation)
+    if (summary.foldersCreated > 0 || summary.linksAdded > 0) {
+      await writeSnapshotToDisk(summary.snapshot)
+      onChanged?.(summary.snapshot)
+    }
+    return summary
   })
   writeQueue = task.catch(() => {})
   return task

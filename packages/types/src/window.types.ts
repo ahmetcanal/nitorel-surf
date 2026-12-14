@@ -80,7 +80,8 @@ export enum WebContentsViewActionType {
   GET_NAVIGATION_HISTORY = 'get-navigation-history',
   CAPTURE_PAGE = 'capture-page',
   CHANGE_PERMANENTLY_ACTIVE = 'change-permanently-active',
-  SET_LOCKED_TO_SITE = 'set-locked-to-site'
+  SET_LOCKED_TO_SITE = 'set-locked-to-site',
+  PRINT = 'print'
 }
 
 export interface WebContentsViewActionPayloads {
@@ -114,6 +115,7 @@ export interface WebContentsViewActionPayloads {
     | undefined
   [WebContentsViewActionType.CHANGE_PERMANENTLY_ACTIVE]: boolean
   [WebContentsViewActionType.SET_LOCKED_TO_SITE]: boolean
+  [WebContentsViewActionType.PRINT]: undefined
 }
 
 export interface WebContentsViewActionOutputs {
@@ -131,7 +133,7 @@ export interface WebContentsViewActionOutputs {
   [WebContentsViewActionType.FOCUS]: boolean
   [WebContentsViewActionType.SET_AUDIO_MUTED]: boolean
   [WebContentsViewActionType.SET_ZOOM_FACTOR]: boolean
-  [WebContentsViewActionType.GET_ZOOM_FACTOR]: boolean
+  [WebContentsViewActionType.GET_ZOOM_FACTOR]: number
   [WebContentsViewActionType.OPEN_DEV_TOOLS]: boolean
   [WebContentsViewActionType.SEND]: boolean
   [WebContentsViewActionType.FIND_IN_PAGE]: number
@@ -146,6 +148,7 @@ export interface WebContentsViewActionOutputs {
   }
   [WebContentsViewActionType.CHANGE_PERMANENTLY_ACTIVE]: boolean
   [WebContentsViewActionType.SET_LOCKED_TO_SITE]: boolean
+  [WebContentsViewActionType.PRINT]: boolean
 }
 
 export type WebContentsViewAction = {

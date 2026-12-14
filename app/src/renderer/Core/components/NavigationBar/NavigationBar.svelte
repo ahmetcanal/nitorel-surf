@@ -87,6 +87,13 @@
   const navigationHistoryIndex = $derived(view.navigationHistoryIndex)
   const extractedResourceId = $derived(view.extractedResourceId)
   const resourceCreatedByUser = $derived(view.resourceCreatedByUser)
+  const zoomFactor = $derived(view.zoomFactor ?? writable(1))
+  const zoomPercent = $derived(Math.round(($zoomFactor ?? 1) * 100))
+  const showZoomBadge = $derived(zoomPercent !== 100)
+
+  function resetPageZoom() {
+    void view.webContents?.setZoomFactor(1.0)
+  }
 
   const canGoBack = $derived($navigationHistoryIndex > 0)
   const canGoForward = $derived($navigationHistoryIndex < $navigationHistory?.length - 1)
@@ -203,6 +210,18 @@
   <NavigationBarGroup fullWidth={!centeredBreadcrumbs} shrink>
     <BreadcrumbItems {view} />
     <LocationBar {view} readonly={readonlyLocation} bind:isEditingUrl />
+    {#if showZoomBadge}
+      <button
+        type="button"
+        class="zoom-pill"
+        data-zoom-pill
+        title="Yakınlaştırmayı sıfırla (Ctrl+0)"
+        aria-label={`Yakınlaştırma %${zoomPercent}, sıfırlamak için tıkla`}
+        onclick={resetPageZoom}
+      >
+        %{zoomPercent}
+      </button>
+    {/if}
     <DownloadsIndicator />
 
     {#if $activeViewType === ViewType.Resource}
@@ -367,6 +386,29 @@
     }
     .search {
       flex: 1;
+    }
+
+    .zoom-pill {
+      flex-shrink: 0;
+      height: 24px;
+      padding: 0 8px;
+      border-radius: 999px;
+      border: 1px solid light-dark(rgba(27, 23, 18, 0.14), rgba(239, 228, 207, 0.18));
+      background: light-dark(rgba(255, 253, 248, 0.9), rgba(45, 41, 35, 0.9));
+      color: light-dark(#3b352d, #efe4cf);
+      font-size: 11.5px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      cursor: pointer;
+      app-region: no-drag;
+      transition:
+        background-color 110ms ease,
+        border-color 110ms ease;
+
+      &:hover {
+        border-color: light-dark(#e07a3f, #f09559);
+        background: light-dark(#fffdf9, rgba(58, 51, 43, 0.96));
+      }
     }
   }
 </style>

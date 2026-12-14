@@ -1,4 +1,5 @@
-import { app, Menu, shell } from 'electron'
+import { app, dialog, Menu, shell } from 'electron'
+import fs from 'node:fs/promises'
 import { isMac, isWindows, isLinux } from '@deta/utils/system'
 import { ipcSenders } from './ipcHandlers'
 import { toggleAdblocker } from './adblocker'
@@ -19,7 +20,53 @@ import {
 } from './nitorelBridge'
 import { getAccount, signIn, signOut } from './nitorelAccount'
 import { clipToMarks, notifyClip } from './nitorelClipper'
+import { importBookmarksHtmlToStore } from './surfCollectionsStore'
 import { Notification } from 'electron'
+
+const MAX_BOOKMARKS_FILE_BYTES = 10 * 1024 * 1024
+
+async function importBookmarksHtmlDialog() {
+  const win = getMainWindow()
+  const picked = await dialog.showOpenDialog(win ?? undefined, {
+    title: 'Yer İmlerini İçe Aktar (Chrome / Brave / Firefox HTML)',
+    properties: ['openFile'],
+    filters: [{ name: 'HTML Yer İmleri', extensions: ['html', 'htm'] }]
+  })
+  if (picked.canceled || !picked.filePaths[0]) return
+
+  try {
+    const filePath = picked.filePaths[0]
+    const stat = await fs.stat(filePath)
+    if (stat.size > MAX_BOOKMARKS_FILE_BYTES) {
+      await dialog.showMessageBox(win ?? undefined, {
+        type: 'warning',
+        title: 'Yer İmleri İçe Aktarılamadı',
+        message: 'Seçilen dosya 10 MB sınırını aşıyor.'
+      })
+      return
+    }
+    const html = await fs.readFile(filePath, 'utf-8')
+    const summary = await importBookmarksHtmlToStore(html, (snapshot) => {
+      ipcSenders.surfCollectionsChanged(snapshot)
+    })
+    await dialog.showMessageBox(win ?? undefined, {
+      type: 'info',
+      title: 'Yer İmleri İçe Aktarıldı',
+      message: `${summary.foldersCreated} klasör ve ${summary.linksAdded} yer imi koleksiyonlara aktarıldı.`,
+      detail:
+        summary.duplicatesSkipped > 0
+          ? `${summary.duplicatesSkipped} mevcut bağlantı tekrar eklenmedi.`
+          : undefined
+    })
+  } catch (error) {
+    log.error('Failed to import bookmarks HTML:', error)
+    await dialog.showMessageBox(win ?? undefined, {
+      type: 'error',
+      title: 'Yer İmleri İçe Aktarılamadı',
+      message: 'HTML yer imi dosyası okunurken bir hata oluştu.'
+    })
+  }
+}
 
 const log = useLogScope('Main App Menu')
 const execFileAsync = promisify(execFile)
@@ -206,13 +253,18 @@ class AppMenu {
           label: 'Dosya İçe Aktar',
           click: () => importFiles()
         },
-        // {
-        //   id: 'openImporter',
-        //   label: 'Import Bookmarks and History',
-        //   click: () => {
-        //     ipcSenders.openImporter()
-        //   }
-        // },
+        {
+          id: 'importBookmarksHtml',
+          label: 'Yer İmlerini İçe Aktar (HTML)…',
+          click: () => void importBookmarksHtmlDialog()
+        },
+        { type: 'separator' },
+        {
+          id: 'printPage',
+          label: 'Yazdır / PDF Kaydet…',
+          accelerator: 'CmdOrCtrl+P',
+          click: () => ipcSenders.printActivePage()
+        },
         ...(isMac() ? [] : [{ type: 'separator' }, { label: 'Çıkış', role: 'quit' }])
       ] as MenuConfig[]
     }
@@ -281,12 +333,12 @@ class AppMenu {
         //   accelerator: 'CmdOrCtrl+O',
         //   click: () => ipcSenders.openOasis()
         // },
-        // {
-        //   label: 'Browsing History',
-        //   accelerator: 'CmdOrCtrl+Y',
-        //   click: () => ipcSenders.openHistory()
-        // },
-        // { type: 'separator' },
+        {
+          label: 'Tarama Geçmişi',
+          accelerator: 'CmdOrCtrl+Y',
+          click: () => ipcSenders.openHistory()
+        },
+        { type: 'separator' },
         {
           label: 'Sekmeyi Yenile',
           accelerator: 'CmdOrCtrl+R',

@@ -87,12 +87,34 @@ const redirects = {
   '/license': '/lisans'
 }
 
+const HTML_CSP = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data:",
+  "font-src 'self'",
+  "connect-src 'self'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "object-src 'none'",
+  "frame-ancestors 'none'",
+  'upgrade-insecure-requests'
+].join('; ')
+
+const PERMISSIONS_POLICY =
+  'camera=(), microphone=(), geolocation=(), interest-cohort=(), browsing-topics=()'
+
 function baseHeaders(url, type, cache) {
   const headers = {
     'content-type': type,
     'cache-control': cache,
     'x-content-type-options': 'nosniff',
-    'referrer-policy': 'strict-origin-when-cross-origin'
+    'x-frame-options': 'DENY',
+    'referrer-policy': 'strict-origin-when-cross-origin',
+    'permissions-policy': PERMISSIONS_POLICY
+  }
+  if (type === HTML_TYPE) {
+    headers['content-security-policy'] = HTML_CSP
   }
   if (url.protocol === 'https:') {
     headers['strict-transport-security'] = 'max-age=31536000'

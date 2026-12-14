@@ -34,6 +34,8 @@
   const url = tab.view.url
   const faviconURL = tab.view.faviconURL
   const type = tab.view.type
+  const isMediaPlaying = tab.view.isMediaPlaying
+  const isAudioMuted = tab.view.isAudioMuted
   const stateIndicator = $derived(tab?.stateIndicator)
 
   const hostname = $derived(getCleanHostname($url))
@@ -42,6 +44,12 @@
     tab.sleeping ? `${displayTitle} — Uyuyor (tıklayınca uyanır)` : displayTitle
   )
   const canSleepNow = $derived(!active && tabsService.canManuallySleep(tab.id))
+  const showAudioButton = $derived($isMediaPlaying || $isAudioMuted)
+
+  function handleToggleMute(event: MouseEvent) {
+    event.stopPropagation()
+    void tab.view.toggleAudioMuted()
+  }
 
   function closeTab(userAction = false) {
     tabsService.delete(tab.id, userAction)
@@ -146,6 +154,15 @@
       })
     }
 
+    if ($isMediaPlaying || $isAudioMuted || $type === ViewType.Page) {
+      list.push({
+        type: 'action',
+        icon: $isAudioMuted ? 'unmute' : 'mute',
+        text: $isAudioMuted ? 'Sekmenin Sesini Aç' : 'Sekmeyi Sessize Al',
+        action: () => void tab.view.toggleAudioMuted()
+      })
+    }
+
     list.push(
       {
         type: 'action',
@@ -208,6 +225,22 @@
   {#if showTitle}
     <div class="tab-content">
       <span class="tab-title typo-tab-title">{displayTitle}</span>
+
+      {#if showAudioButton}
+        <button
+          type="button"
+          class="audio-button"
+          class:muted={$isAudioMuted}
+          data-tab-audio-toggle={tab.id}
+          title={$isAudioMuted ? 'Sekmenin sesini aç' : 'Sekmeyi sessize al'}
+          aria-label={$isAudioMuted
+            ? `${displayTitle} sekmesinin sesini aç`
+            : `${displayTitle} sekmesini sessize al`}
+          onclick={handleToggleMute}
+        >
+          <Icon name={$isAudioMuted ? 'mute' : 'unmute'} size="13px" />
+        </button>
+      {/if}
 
       {#if showPinIndicator && tab.pinned}
         <div class="pin-indicator">
@@ -349,6 +382,32 @@
     font-size: 13.5px;
     font-weight: 480;
     line-height: 1.3;
+  }
+
+  .audio-button {
+    flex-shrink: 0;
+    width: 22px;
+    height: 22px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    color: light-dark(#e07a3f, #f09559);
+    transition:
+      background-color 110ms ease,
+      color 110ms ease;
+
+    &.muted {
+      color: light-dark(#8e8476, #9d9486);
+    }
+
+    &:hover {
+      background: light-dark(rgba(27, 23, 18, 0.09), rgba(255, 255, 255, 0.12));
+      color: light-dark(#1b1712, #ffffff);
+    }
   }
 
   .close-button {

@@ -26,6 +26,15 @@
   const url = tab.view.url
   const faviconURL = tab.view.faviconURL
   const type = tab.view.type
+  const isMediaPlaying = tab.view.isMediaPlaying
+  const isAudioMuted = tab.view.isAudioMuted
+  const showAudioBadge = $derived($isMediaPlaying || $isAudioMuted)
+
+  function handleToggleMute(event: MouseEvent | KeyboardEvent) {
+    event.stopPropagation()
+    event.preventDefault()
+    void tab.view.toggleAudioMuted()
+  }
 
   const hostname = $derived(getCleanHostname($url))
   const displayTitle = $derived(tab.customTitle || $title || hostname || 'Sekme')
@@ -80,42 +89,55 @@
     onReorderPinned?.(sourceId, tab.id)
   }
 
-  const items = $derived<CtxItem[]>([
-    {
-      type: 'action',
-      icon: 'edit',
-      text: 'Adını Düzenle',
-      action: () => onRequestRename?.(tab)
-    },
-    {
-      type: 'action',
-      icon: 'reload',
-      text: 'Sekmeyi Yenile',
-      action: () => tab.view.webContents?.reload()
-    },
-    {
-      type: 'action',
-      icon: 'copy',
-      text: 'Adresi Kopyala',
-      action: () => tab.copyURL()
-    },
-    {
-      type: 'action',
-      icon: 'pinned-off',
-      text: 'Sabitlemeyi Kaldır',
-      action: async () => {
-        await tab.unpin()
-        const pinnedCount = tabsService.tabs.filter((t) => t.pinned).length
-        await tabsService.reorderTab(tab.id, pinnedCount)
+  const items = $derived.by<CtxItem[]>(() => {
+    const list: CtxItem[] = [
+      {
+        type: 'action',
+        icon: 'edit',
+        text: 'Adını Düzenle',
+        action: () => onRequestRename?.(tab)
+      },
+      {
+        type: 'action',
+        icon: 'reload',
+        text: 'Sekmeyi Yenile',
+        action: () => tab.view.webContents?.reload()
+      },
+      {
+        type: 'action',
+        icon: 'copy',
+        text: 'Adresi Kopyala',
+        action: () => tab.copyURL()
       }
-    },
-    {
-      type: 'action',
-      icon: 'close',
-      text: 'Sekmeyi Kapat',
-      action: () => tabsService.delete(tab.id, true)
+    ]
+    if ($isMediaPlaying || $isAudioMuted || $type === ViewType.Page) {
+      list.push({
+        type: 'action',
+        icon: $isAudioMuted ? 'unmute' : 'mute',
+        text: $isAudioMuted ? 'Sekmenin Sesini Aç' : 'Sekmeyi Sessize Al',
+        action: () => void tab.view.toggleAudioMuted()
+      })
     }
-  ])
+    list.push(
+      {
+        type: 'action',
+        icon: 'pinned-off',
+        text: 'Sabitlemeyi Kaldır',
+        action: async () => {
+          await tab.unpin()
+          const pinnedCount = tabsService.tabs.filter((t) => t.pinned).length
+          await tabsService.reorderTab(tab.id, pinnedCount)
+        }
+      },
+      {
+        type: 'action',
+        icon: 'close',
+        text: 'Sekmeyi Kapat',
+        action: () => tabsService.delete(tab.id, true)
+      }
+    )
+    return list
+  })
 </script>
 
 <button
@@ -158,6 +180,25 @@
       <Icon name={isInternal ? 'face' : 'world'} size="20px" />
     {/if}
   </span>
+  {#if showAudioBadge}
+    <span
+      class="pinned-audio-badge"
+      class:muted={$isAudioMuted}
+      role="button"
+      tabindex="0"
+      data-pinned-audio-toggle={tab.id}
+      title={$isAudioMuted ? 'Sekmenin sesini aç' : 'Sekmeyi sessize al'}
+      aria-label={$isAudioMuted
+        ? `${displayTitle} sekmesinin sesini aç`
+        : `${displayTitle} sekmesini sessize al`}
+      onclick={handleToggleMute}
+      onkeydown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') handleToggleMute(e)
+      }}
+    >
+      <Icon name={$isAudioMuted ? 'mute' : 'unmute'} size="10px" />
+    </span>
+  {/if}
 </button>
 
 <style lang="scss">
@@ -226,6 +267,31 @@
       object-fit: contain;
       border-radius: 4px;
       display: block;
+    }
+  }
+
+  .pinned-audio-badge {
+    position: absolute;
+    right: 3px;
+    bottom: 3px;
+    width: 16px;
+    height: 16px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: light-dark(#fffdf9, #2b261f);
+    border: 1px solid light-dark(rgba(224, 122, 63, 0.45), rgba(240, 149, 89, 0.5));
+    color: light-dark(#e07a3f, #f09559);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
+
+    &.muted {
+      color: light-dark(#8e8476, #9d9486);
+      border-color: light-dark(rgba(27, 23, 18, 0.2), rgba(239, 228, 207, 0.22));
+    }
+
+    &:hover {
+      background: light-dark(#f6ead8, #3d362c);
     }
   }
 </style>

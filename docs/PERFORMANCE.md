@@ -30,7 +30,6 @@ Use a dedicated synthetic test profile, identical machine/build/Wayland settings
 
 No performance improvement is claimed until real browser measurements are collected. Full Electron build, Omarchy/Hyprland smoke testing, tab attribution and backend functional health verification are separate acceptance gates.
 
-
 ## Memory Saver (opt-in)
 
 Settings → General → Memory Saver disables speculative WebContentsView warm-up
@@ -48,7 +47,6 @@ while warm-up is pending and while audio, a form and a download are active.
 This mode does not suspend inactive loaded tabs; no measured savings are
 claimed until runtime results are collected.
 
-
 ### Overlay previews
 
 Memory Saver also skips the second, high-resolution UI preview capture when
@@ -63,7 +61,6 @@ loaded page, with the same display scale and window size. Record capture
 latency, UI responsiveness and PSS/RSS; repeat with Memory Saver off and on.
 Check the preview after rapid toggling and closing or moving a tab. No
 automatic tab suspension or measured memory reduction is implied.
-
 
 ### Lazy embedding initialization
 
@@ -86,7 +83,6 @@ after launch, lazy initialization may only shift startup work rather than
 reduce settled RAM. Do not delete or rebuild the user's existing index for
 this test; use a disposable profile and verify search results and dimensions.
 
-
 ### Optional embedding idle eviction
 
 For a dedicated test profile, launch Nitorel Surf with
@@ -106,7 +102,6 @@ ONNX or the allocator may retain native memory, so releasing the model
 object is not proof that PSS decreases. Leave eviction disabled by default
 until the real-device trade-off has been measured.
 
-
 ### Optional embedding inference concurrency budget
 
 Set `NITOREL_EMBEDDING_MAX_CONCURRENT=1` or `2` in the environment before
@@ -124,7 +119,6 @@ embedding results, no missing requests, and interaction with optional idle
 eviction. Keep the budget opt-in until the throughput/latency trade-off
 has been measured.
 
-
 ### Adaptive vector-search filters
 
 Filtered search uses a borrowed linear key list for up to 32 keys and a
@@ -140,7 +134,6 @@ and query vectors with 4, 32, 33, 100, 1,000 and 10,000 filter keys, comparing
 returned IDs/order, query latency, CPU and peak PSS. Test small filters
 separately to detect allocation regressions. No measured speed or memory
 improvement is claimed before runtime benchmarking.
-
 
 ### Inactive tab preview reclamation
 
@@ -162,7 +155,6 @@ retention with Memory Saver off and on. Verify overlay, sidebar and
 fullscreen transitions, rapid switching, and preview capture after
 reactivation. This is not automatic tab suspension, and released
 JavaScript references do not guarantee immediate OS-level RAM reduction.
-
 
 ### Tab lifecycle observation (pre-discard safety gate)
 
@@ -189,6 +181,20 @@ profile. A lifecycle snapshot is not proof of safe suspension. A dedicated
 renderer lifecycle with restore and explicit protection evidence is
 required before enabling any automatic discard.
 
+### Opt-in Safe Tab Sleep & Overlay Pool Saver (`0.2.0-17+`)
+
+Building on the monotonic idle tracker and protection signals above (form activity, media playback, active downloads, AI work, pinned tabs, and internal `surf://` views), **Memory Saver** (`Ayarlar → Genel → Bellek tasarrufu`) now includes two opt-in memory-reclamation capabilities:
+
+1. **Idle background tab sleep (`tab_sleep_minutes`: `0 | 15 | 30 | 60`, default `30` when Memory Saver is on)**:
+   - Evaluated via `canSleepTab()` (`packages/services/src/lib/tabs/tabLifecycle.ts`) on a 60-second timer that runs **only** while `memory_saver === true && tab_sleep_minutes > 0`.
+   - Unmounts eligible background web views (`tabsService.sleepTab()`) to release their native `WebContentsView` and Chromium renderer process while preserving `url`, `title`, `favicon`, and `navigationHistory`. Clicking a sleeping tab immediately wakes and restores it.
+   - Never sleeps selected, unobserved, pinned, internal (`surf://`), loading, media-playing, form-edited, download-active, AI-active, or overlay/sidebar-protected tabs.
+   - Individual background web tabs can also be slept on demand via the tab context menu (**Sekmeyi Uyut**).
+   - `inspectTabLifecycle()` remains read-only with `discardAllowed: false` for passive diagnostics.
+2. **On-demand overlay creation (`OverlayManager`)**:
+   - When `memory_saver === true`, `OverlayManager` disables its warm pre-created overlay pool (`poolSize = 1`), destroys any idle pooled overlay, and creates overlays on demand when context menus open.
+
+When measuring RAM on Linux, always measure summed **PSS** (`/proc/<pid>/smaps_rollup`), not summed RSS (which double-counts shared Chromium/Electron pages across every child process).
 
 ### Positive-only form activity protection
 
@@ -210,7 +216,6 @@ Test a disposable profile with ordinary fields, checkbox/select, rich
 text, repeated input, synthetic dispatch, reload, back/forward and close/
 reopen. Verify the boolean-only IPC, no new input content collection, and
 no suspension. No RAM improvement is claimed from this safety layer.
-
 
 ### Media and download protection evidence
 
@@ -237,7 +242,6 @@ blockers in the trusted core lifecycle snapshot. No tab is suspended; the
 discardAllowed flag remains false. No performance gain is claimed from
 these protection diagnostics.
 
-
 ### AI work protection evidence
 
 A renderer-local reference counter tracks pending chat and note message
@@ -262,7 +266,6 @@ responding, failure, source preparation, note chat, app streaming, and
 resource search with a disposable profile. Confirm blockers persist until
 all observed work settles. Test separate notebook/overlay renderers before
 any future discard policy. This diagnostic does not establish RAM savings.
-
 
 ### Native renderer replacement lifecycle
 
@@ -289,7 +292,6 @@ renderer count, listener retention and PSS over at least 30 cycles.
 The isolated listener tests use Node EventEmitter; they do not establish
 native Electron teardown, renderer identity rebinding or measured savings.
 
-
 ### Single-flight native renderer creation
 
 Mount and preload now share one in-flight CREATE operation per logical
@@ -307,7 +309,6 @@ preload handoff, close while creation is pending, moving views between
 hosts, duplicate IPC requests and retries on a disposable Omarchy profile.
 Temporary unmount and attachMounted paths still need separate lifecycle
 verification. No suspension or automatic discard is enabled.
-
 
 ### Temporary renderer release and generation ordering
 
@@ -330,7 +331,6 @@ and renderer counts in a disposable Omarchy profile. The isolated
 generation tests do not verify actual Electron destruction, attachMounted
 handoff, complete session restoration, or protection coverage. Record peak
 and settled PSS plus remount latency before enabling discard.
-
 
 ### Navigation session restoration contract
 
