@@ -18,7 +18,7 @@ test('parseBookmarksHtml parses nested Chrome/Firefox bookmark HTML and skips un
   <TITLE>Bookmarks</TITLE>
   <H1>Bookmarks</H1>
   <DL><p>
-    <DT><A HREF="https://surf.nitorel.com">Nitorel Surf &amp; Notes</A>
+    <DT><A HREF="https://surf.nitorel.com">Nitorel Surf &amp; Notes &amp;lt;safe&amp;gt;</A>
     <DT><A HREF="javascript:alert(1)">XSS</A>
     <DT><A HREF="file:///etc/passwd">Local File</A>
     <DT><H3>Araştırma</H3>
@@ -34,7 +34,7 @@ test('parseBookmarksHtml parses nested Chrome/Firefox bookmark HTML and skips un
   const parsed = parseBookmarksHtml(sample, normalizeCollectionUrl)
   assert.equal(parsed.links.length, 1)
   assert.equal(parsed.links[0].url, 'https://surf.nitorel.com/')
-  assert.equal(parsed.links[0].title, 'Nitorel Surf & Notes')
+  assert.equal(parsed.links[0].title, 'Nitorel Surf & Notes &lt;safe&gt;')
   assert.equal(parsed.children.length, 1)
   assert.equal(parsed.children[0].name, 'Araştırma')
   assert.equal(parsed.children[0].links[0].url, 'https://nitorel.com/yazilar')

@@ -27,22 +27,32 @@ const MAX_IMPORT_LINKS = 5000
 const MAX_FOLDER_DEPTH = 5
 const DEFAULT_IMPORT_FOLDER_NAME = 'İçe Aktarılan Yer İmleri'
 
+const NAMED_HTML_ENTITIES: Record<string, string> = {
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+  nbsp: ' '
+}
+
 function decodeHtmlEntities(input: string): string {
-  return input
-    .replaceAll('&amp;', '&')
-    .replaceAll('&lt;', '<')
-    .replaceAll('&gt;', '>')
-    .replaceAll('&quot;', '"')
-    .replaceAll('&#39;', "'")
-    .replaceAll('&#x27;', "'")
-    .replaceAll('&apos;', "'")
-    .replaceAll('&nbsp;', ' ')
-    .replace(/&#(\d+);/g, (_m, dec) => {
-      const code = Number(dec)
+  return input.replace(/&(#\d{1,7}|#x[0-9a-f]{1,6}|[a-z]{2,8});/gi, (match, body: string) => {
+    const lower = body.toLowerCase()
+    if (lower.startsWith('#x')) {
+      const code = Number.parseInt(lower.slice(2), 16)
       return Number.isInteger(code) && code > 0 && code <= 0x10ffff
         ? String.fromCodePoint(code)
-        : ''
-    })
+        : match
+    }
+    if (lower.startsWith('#')) {
+      const code = Number.parseInt(lower.slice(1), 10)
+      return Number.isInteger(code) && code > 0 && code <= 0x10ffff
+        ? String.fromCodePoint(code)
+        : match
+    }
+    return NAMED_HTML_ENTITIES[lower] ?? match
+  })
 }
 
 function stripHtmlTags(input: string): string {
