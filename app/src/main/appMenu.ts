@@ -316,10 +316,21 @@ class AppMenu {
           click: async () => {
             const contents = getActiveViewWebContents()
             if (!contents) return
-            const selection: string = await contents.executeJavaScript(
-              'String(window.getSelection() ?? "")',
-              true
-            )
+            let selection: string
+            try {
+              selection = await contents.executeJavaScript(
+                'String(window.getSelection() ?? "")',
+                true
+              )
+            } catch (error) {
+              log.error('Failed to read active page selection for Dump', error)
+              new Notification({
+                title: 'Nitorel Dump',
+                body: `Seçim okunamadı: ${error instanceof Error ? error.message : String(error)}`,
+                silent: true
+              }).show()
+              return
+            }
             if (!selection.trim()) {
               new Notification({
                 title: 'Nitorel Dump',

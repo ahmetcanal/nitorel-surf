@@ -46,6 +46,9 @@ export class WindowState {
   opts: Options
   state: State
   win?: BrowserWindow
+  private onBoundsChange?: () => void
+  private onClose?: () => void
+  private onClosed?: () => void
 
   constructor(opts: Partial<Options>, defaultState?: Partial<State>) {
     const defaultOptions = {
@@ -69,32 +72,29 @@ export class WindowState {
   }
 
   manage(win: BrowserWindow) {
+    if (this.win) this.unmanage()
     this.win = win
+    this.onBoundsChange = useDebounce(() => this.changeHandler(), this.opts.debounce)
+    this.onClose = () => this.unmanage()
+    this.onClosed = () => this.saveState()
 
-    this.win.on(
-      'resize',
-      useDebounce(() => this.changeHandler(), this.opts.debounce)
-    )
-    this.win.on(
-      'move',
-      useDebounce(() => this.changeHandler(), this.opts.debounce)
-    )
-    this.win.on('close', () => this.unmanage())
-    this.win.on('closed', () => this.saveState())
+    this.win.on('resize', this.onBoundsChange)
+    this.win.on('move', this.onBoundsChange)
+    this.win.on('close', this.onClose)
+    this.win.on('closed', this.onClosed)
   }
 
   unmanage() {
     if (this.win) {
-      this.win.removeListener(
-        'resize',
-        useDebounce(() => this.changeHandler(), this.opts.debounce)
-      )
-      this.win.removeListener(
-        'move',
-        useDebounce(() => this.changeHandler(), this.opts.debounce)
-      )
-      this.win.removeListener('close', () => this.unmanage())
-      this.win.removeListener('closed', () => this.saveState())
+      if (this.onBoundsChange) {
+        this.win.removeListener('resize', this.onBoundsChange)
+        this.win.removeListener('move', this.onBoundsChange)
+      }
+      if (this.onClose) this.win.removeListener('close', this.onClose)
+      if (this.onClosed) this.win.removeListener('closed', this.onClosed)
+      this.onBoundsChange = undefined
+      this.onClose = undefined
+      this.onClosed = undefined
       this.win = undefined
     }
   }
@@ -121,8 +121,9 @@ export class WindowState {
         this.saveState()
       }
     } catch (err) {
+      // Runs inside a debounced timer callback: log visibly without crashing the
+      // main process with an uncaughtException.
       console.error('[winState] failed to record window state', err)
-      throw err
     }
   }
 

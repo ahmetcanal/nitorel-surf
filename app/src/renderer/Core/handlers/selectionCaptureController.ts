@@ -282,11 +282,15 @@ export class SelectionCaptureController {
       visible: false,
       token: prev?.token ?? ''
     })
-    await this.coreApi().webContentsViewAction(
-      SELECTION_OVERLAY_ID,
-      WebContentsViewActionType.HIDE,
-      {}
-    )
+    try {
+      await this.coreApi().webContentsViewAction(
+        SELECTION_OVERLAY_ID,
+        WebContentsViewActionType.HIDE,
+        {}
+      )
+    } catch (error) {
+      console.error('[selection-capture] failed to hide selection overlay', error)
+    }
 
     if (restoreFocus && prev) {
       const activeTab = this.tabsService.activeTabValue

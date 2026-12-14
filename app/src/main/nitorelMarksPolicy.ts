@@ -359,6 +359,46 @@ export function verifyBookmarkHasQuoteInCollection(
   return norm(stored.note).includes(needle)
 }
 
+export type BridgeFetchAnswer = { status: number; body: unknown }
+
+/**
+ * Parses a Nitorel bridge HTTP response body without discarding the HTTP status.
+ * - Empty body -> `{ status, body: null }`.
+ * - Valid JSON -> `{ status, body: parsed }`.
+ * - Non-JSON on non-2xx (e.g. 401/403/502 text or HTML) -> preserves `status` so
+ *   callers still distinguish auth failures (401/403) and server errors (5xx).
+ * - Non-JSON on 2xx -> `{ status: 0, body: 'non_json_response_http_...' }` so a
+ *   malformed or HTML 200 response is never mistaken for a successful API reply.
+ */
+export function parseBridgeFetchAnswer(status: number, text: string): BridgeFetchAnswer {
+  if (!text) return { status, body: null }
+  try {
+    return { status, body: JSON.parse(text) as unknown }
+  } catch (error) {
+    if (status < 200 || status >= 300) {
+      return { status, body: text.slice(0, 200) }
+    }
+    return { status: 0, body: `non_json_response_http_${status}: ${String(error)}` }
+  }
+}
+
+/** Interprets a Nitorel auth session response: null on explicit signed-out, throws on errors. */
+export function parseNitorelAccountAnswer(
+  answer: BridgeFetchAnswer
+): { id: string; email: string } | null {
+  // Only an explicit auth answer means signed out. Network errors (status 0),
+  // 5xx and other statuses are failures and must not masquerade as "signed out".
+  if (answer.status === 401 || answer.status === 403) return null
+  if (answer.status !== 200) {
+    throw new Error(
+      `Nitorel session check failed: http_${answer.status} ${String(answer.body ?? '')}`
+    )
+  }
+  const user = (answer.body as { user?: { id?: unknown; email?: unknown } } | null)?.user
+  if (!user || typeof user.id !== 'string' || !user.id) return null
+  return { id: user.id, email: typeof user.email === 'string' ? user.email : '' }
+}
+
 export class OperationDeduplicator<T extends { ok: boolean }> {
   private readonly inFlight = new Map<string, Promise<T>>()
   private readonly completed = new Map<string, { value: T; at: number }>()

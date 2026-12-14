@@ -137,7 +137,9 @@ function setupIpcHandlers(backendRootPath: string) {
       return null
     } finally {
       if (fileHandle) {
-        await fileHandle.close()
+        await fileHandle.close().catch((closeError) => {
+          log.error('failed to close resource file handle', closeError)
+        })
       }
     }
   })

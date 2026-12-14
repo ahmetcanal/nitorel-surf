@@ -8,8 +8,11 @@ import {
   mergeSelectionIntoExistingNote,
   normalizeMarksCollectionColor,
   OperationDeduplicator,
+  parseBridgeFetchAnswer,
   parseMarksLibraryResponse,
+  parseNitorelAccountAnswer,
   verifyBookmarkHasQuoteInCollection,
+  type BridgeFetchAnswer,
   type MarksCollectionCreateResult,
   type MarksLibraryResult,
   type SelectionDumpSaveInput,
@@ -64,7 +67,7 @@ export type BridgeResult =
   | { ok: true; status: 'saved' | 'duplicate' }
   | { ok: false; reason: 'signed-out' | 'failed'; detail?: string }
 
-type FetchAnswer = { status: number; body: unknown }
+type FetchAnswer = BridgeFetchAnswer
 
 let bridgeWindow: BrowserWindow | null = null
 let bridgeReady: Promise<BrowserWindow> | null = null
@@ -139,12 +142,7 @@ async function bridgeFetch(
         signal: controller.signal
       })
       const text = await response.text()
-      if (!text) return { status: response.status, body: null }
-      try {
-        return { status: response.status, body: JSON.parse(text) as unknown }
-      } catch (error) {
-        throw new Error(`Nitorel returned non-JSON (http_${response.status}): ${String(error)}`)
-      }
+      return parseBridgeFetchAnswer(response.status, text)
     } catch (error) {
       return { status: 0, body: String(error) }
     } finally {
@@ -175,6 +173,9 @@ async function bridgeFetch(
       try {
         return { status: response.status, body: JSON.parse(text) };
       } catch (error) {
+        if (response.status < 200 || response.status >= 300) {
+          return { status: response.status, body: text.slice(0, 200) };
+        }
         return { status: 0, body: 'non_json_response_http_' + response.status + ': ' + String(error) };
       }
     } catch (error) {
@@ -189,17 +190,7 @@ async function bridgeFetch(
 /** The signed-in Nitorel user id, or null when signed out. */
 export async function getNitorelAccount(): Promise<{ id: string; email: string } | null> {
   const answer = await bridgeFetch(AUTH_SESSION, { method: 'GET' })
-  // Only an explicit auth answer means signed out. Network errors (status 0),
-  // 5xx and other statuses are failures and must not masquerade as "signed out".
-  if (answer.status === 401 || answer.status === 403) return null
-  if (answer.status !== 200) {
-    throw new Error(
-      `Nitorel session check failed: http_${answer.status} ${String(answer.body ?? '')}`
-    )
-  }
-  const user = (answer.body as { user?: { id?: unknown; email?: unknown } } | null)?.user
-  if (!user || typeof user.id !== 'string' || !user.id) return null
-  return { id: user.id, email: typeof user.email === 'string' ? user.email : '' }
+  return parseNitorelAccountAnswer(answer)
 }
 
 function isWebUrl(url: string): boolean {
