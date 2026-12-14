@@ -117,6 +117,10 @@ test('robots.txt, sitemap.xml, llms.txt, llms-full.txt, security.txt, manifest a
   assert.equal(manifest.name, 'Nitorel Surf')
   assert.equal(manifest.start_url, '/')
 
+  const indexnowKey = fs.readFileSync(path.join(SITE_PUBLIC, 'indexnow-key.txt'), 'utf8').trim()
+  assert.match(indexnowKey, /^[a-f0-9]{32}$/)
+  assert.match(WORKER_SRC, /'\/indexnow-key\.txt'/)
+
   const notFound = fs.readFileSync(path.join(SITE_PUBLIC, '404.html'), 'utf8')
   assert.ok(notFound.includes('<meta name="robots" content="noindex, follow" />'))
 })
