@@ -18,6 +18,8 @@ Nitorel Surf, sıradan tarayıcılardaki sekme yığını sorununu çözmek ve o
 - **Sabit sekmeler (grid düzeni):** Sık kullanılan siteleri (4, 5 veya 6 sütunlu ızgarada) sabitle. Sabit sekmeler kendi alan adlarına kilitlenir; dış bağlantı açıldığında, adres çubuğuna başka site yazıldığında veya yerel defter açıldığında sabit sekme ezilmez, hedef yeni sekmede açılır.
 - **Yerel sekme koleksiyonları:** Renkli, hiyerarşik alt klasör destekli yerel koleksiyonlar; sekmeleri sürükle-bırak ile kaydetme. Koleksiyon siteleri de kendi alan adlarına kilitlenir ve başka sitelerle üzerine yazılmaz.
 - **Yerel Defterler:** Yan menünün altından yukarı açılan pop-up menü ile Taslaklar ve diğer yerel defterlere hızlı erişim (açık sekme varsa ona geçer, yoksa yeni sekmede açar).
+- **Bellek tasarrufu ve güvenli sekme uyutma:** `Ayarlar → Genel → Bellek tasarrufu` açıldığında ön-hazır sıcak sekme ve menü (overlay) havuzları ile arka plan önizlemeleri kapatılır; seçilen sürede (15, 30 veya 60 dk) dokunulmayan arka plan sekmeleri uyutulup RAM serbest bırakılır ve tıklayınca gezinme geçmişiyle uyanır. Sabit sekmeler, ses/medya çalanlar, form yazılanlar, aktif indirme veya AI işlemi olan sekmeler korunur; istenen sekme sağ tık menüsünden (`Sekmeyi Uyut`) elle de uyutulabilir.
+- **Sayfa içi arama (`Ctrl+F`):** Web sayfaları ve iç Surf görünümlerinde canlı eşleşme sayacı, büyük/küçük harf duyarlılığı (`Aa`) ve klavye kısayollarıyla yerel arama çubuğu.
 - **Adres çubuğu satır içi otomatik tamamlama:** Yerel koleksiyonlar, açık sekmeler ve tarama geçmişinden yerel olarak öneri üretir.
 
 ### Araştırma Masası ve yerel defterler

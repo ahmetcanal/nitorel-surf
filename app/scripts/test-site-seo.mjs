@@ -123,4 +123,7 @@ test('robots.txt, sitemap.xml, llms.txt, llms-full.txt, security.txt, manifest a
 
   const notFound = fs.readFileSync(path.join(SITE_PUBLIC, '404.html'), 'utf8')
   assert.ok(notFound.includes('<meta name="robots" content="noindex, follow" />'))
+
+  assert.ok(llms.includes('Bellek Tasarrufu'))
+  assert.ok(llmsFull.includes('Bellek tasarrufu ve güvenli sekme uyutma'))
 })

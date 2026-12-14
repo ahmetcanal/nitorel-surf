@@ -23,8 +23,16 @@ import {
   type TabsServiceEmitterEvents
 } from './tabs.types'
 import { ResourceManager, useResourceManager } from '../resources'
+import { useConfig } from '../config'
 import { tick } from 'svelte'
-import { TabLifecycle, inspectTabLifecycle } from './tabLifecycle'
+import {
+  TabLifecycle,
+  canManuallySleepTab,
+  canSleepTab,
+  inspectTabLifecycle,
+  normalizeTabSleepMinutes,
+  type TabProtection
+} from './tabLifecycle'
 import { hasPendingDownload } from './downloadProtection'
 import { useDownloadsManager } from '../downloads.svelte'
 import { aiWork } from '../ai/aiWork'
@@ -47,6 +55,7 @@ export class TabItem extends EventEmitterBase<TabItemEmitterEvents> {
   view: WebContentsView
   pinned = $state<boolean>(false)
   customTitle = $state<string>('')
+  sleeping = $state<boolean>(false)
 
   stateIndicator = $state<'none' | 'success'>('none')
 
@@ -193,6 +202,9 @@ export class TabsService extends EventEmitterBase<TabsServiceEmitterEvents> {
   private _lastTabIndex = -1
   private unsubs: Fn[] = []
   private collectionSiteKeys = new Set<string>()
+  private sleepSweepTimer: ReturnType<typeof setInterval> | null = null
+  private memorySaverEnabled = false
+  private tabSleepMinutes = 30
 
   ready: Promise<void>
 
@@ -262,6 +274,7 @@ export class TabsService extends EventEmitterBase<TabsServiceEmitterEvents> {
 
     this.init()
     this.initCollectionSiteLocks()
+    this.initTabSleepScheduler()
 
     $inspect(this.tabs)
     $inspect(this.activeTab)
@@ -669,8 +682,151 @@ export class TabsService extends EventEmitterBase<TabsServiceEmitterEvents> {
     }
   }
 
+  private initTabSleepScheduler() {
+    if (typeof window === 'undefined') return
+    let config
+    try {
+      config = useConfig()
+    } catch {
+      return
+    }
+    if (!config?.settings) return
+
+    const syncTimer = () => {
+      if (this.sleepSweepTimer !== null) {
+        clearInterval(this.sleepSweepTimer)
+        this.sleepSweepTimer = null
+      }
+      if (this.memorySaverEnabled && this.tabSleepMinutes > 0) {
+        this.sleepSweepTimer = setInterval(() => {
+          this.sweepIdleTabs()
+        }, 60_000)
+      }
+    }
+
+    const unsub = config.settings.subscribe((settings) => {
+      const nextEnabled = settings?.memory_saver === true
+      const nextMinutes = normalizeTabSleepMinutes(settings?.tab_sleep_minutes)
+      if (nextEnabled === this.memorySaverEnabled && nextMinutes === this.tabSleepMinutes) return
+      this.memorySaverEnabled = nextEnabled
+      this.tabSleepMinutes = nextMinutes
+      syncTimer()
+      if (this.memorySaverEnabled && this.tabSleepMinutes > 0) {
+        this.sweepIdleTabs()
+      }
+    })
+
+    this.unsubs.push(unsub)
+  }
+
+  private getSharedTabProtectionState() {
+    const downloads = useDownloadsManager()
+    // Download records lack a source tab identity; protect every tab while active.
+    const pendingDownload = downloads
+      ? hasPendingDownload(downloads.downloads.values(), downloads.downloadInterceptors.size)
+      : false
+    const pendingAIWork = aiWork.hasPendingWork || getAIGenerationState().isGenerating
+    const protectedIds = new Set<string>()
+    for (const [parent, overlay] of this.viewManager.viewOverlays) {
+      protectedIds.add(parent)
+      protectedIds.add(overlay)
+    }
+    if (this.viewManager.activeSidebarView) protectedIds.add(this.viewManager.activeSidebarView.id)
+    return { pendingDownload, pendingAIWork, protectedIds }
+  }
+
+  private buildTabProtection(
+    tab: TabItem,
+    shared: { pendingDownload: boolean; pendingAIWork: boolean; protectedIds: Set<string> }
+  ): TabProtection {
+    const view = tab.view
+    return {
+      pinned: tab.pinned,
+      mounted: !!view.webContents && !view.isPermanentlyClosed,
+      externalPage: view.typeValue === ViewType.Page,
+      protectedView:
+        view.uiLocationValue !== ViewLocation.Tab ||
+        view.permanentlyActiveValue ||
+        view.isFocusedValue ||
+        view.isFullScreenValue ||
+        this.viewManager.activeViewIdValue === view.id ||
+        this.viewManager.shouldHideViewsValue ||
+        shared.protectedIds.has(view.id),
+      loading: view.isLoadingValue,
+      mediaReported: view.isMediaPlayingValue,
+      formActivityObserved: view.hasObservedFormActivity,
+      mediaActivityObserved: view.hasObservedMediaActivity,
+      pendingDownload: shared.pendingDownload,
+      pendingAIWork: shared.pendingAIWork
+    }
+  }
+
+  canManuallySleep(id: string): boolean {
+    if (id === this.activeTabId || !this.activatedTabs.includes(id)) return false
+    const tab = this.tabs.find((t) => t.id === id)
+    if (!tab || tab.sleeping) return false
+    const shared = this.getSharedTabProtectionState()
+    return canManuallySleepTab(this.buildTabProtection(tab, shared)).canSleep
+  }
+
+  sleepTab(id: string, opts: { manual?: boolean; now?: number } = {}): boolean {
+    if (id === this.activeTabId || !this.activatedTabs.includes(id)) return false
+    const tab = this.tabs.find((t) => t.id === id)
+    if (!tab || tab.sleeping) return false
+
+    const shared = this.getSharedTabProtectionState()
+    const protection = this.buildTabProtection(tab, shared)
+
+    if (opts.manual) {
+      if (!canManuallySleepTab(protection).canSleep) return false
+    } else {
+      const now = opts.now ?? performance.now()
+      const decision = canSleepTab(this.lifecycle.activity(tab.id, now), protection, {
+        enabled: this.memorySaverEnabled && this.tabSleepMinutes > 0,
+        idleThresholdMs: this.tabSleepMinutes * 60_000
+      })
+      if (!decision.canSleep) return false
+    }
+
+    this.log.debug('Putting idle tab to sleep to reclaim memory:', tab.id, tab.view.urlValue)
+    tab.sleeping = true
+    this.activatedTabs = this.activatedTabs.filter((tabId) => tabId !== id)
+    return true
+  }
+
+  sweepIdleTabs(now = performance.now()): string[] {
+    if (!this.memorySaverEnabled || this.tabSleepMinutes <= 0) return []
+    const idleThresholdMs = this.tabSleepMinutes * 60_000
+    const shared = this.getSharedTabProtectionState()
+    const sleptIds: string[] = []
+
+    for (const tab of this.tabs) {
+      if (tab.id === this.activeTabId || tab.sleeping) continue
+      if (!this.activatedTabs.includes(tab.id)) continue
+      const protection = this.buildTabProtection(tab, shared)
+      const decision = canSleepTab(this.lifecycle.activity(tab.id, now), protection, {
+        enabled: true,
+        idleThresholdMs
+      })
+      if (!decision.canSleep) continue
+
+      this.log.debug('Sleeping idle background tab:', tab.id, tab.view.urlValue)
+      tab.sleeping = true
+      sleptIds.push(tab.id)
+    }
+
+    if (sleptIds.length > 0) {
+      const sleptSet = new Set(sleptIds)
+      this.activatedTabs = this.activatedTabs.filter((tabId) => !sleptSet.has(tabId))
+    }
+
+    return sleptIds
+  }
+
   activateTab(id: string) {
     this.log.debug('Activating tab to id:', id)
+    const tab = this.tabs.find((t) => t.id === id)
+    if (tab?.sleeping) tab.sleeping = false
     this.activatedTabs = [...this.activatedTabs.filter((t) => t !== id), id]
   }
 
@@ -919,44 +1075,16 @@ export class TabsService extends EventEmitterBase<TabsServiceEmitterEvents> {
   /** Read-only local diagnostics; no polling, page inspection or discard actions. */
   getTabLifecycleSnapshot() {
     const now = performance.now()
-    const downloads = useDownloadsManager()
-    // Download records lack a source tab identity; protect every tab for now.
-    const pendingDownload = downloads
-      ? hasPendingDownload(downloads.downloads.values(), downloads.downloadInterceptors.size)
-      : false
-    const pendingAIWork = aiWork.hasPendingWork || getAIGenerationState().isGenerating
-    const protectedIds = new Set<string>()
-    for (const [parent, overlay] of this.viewManager.viewOverlays) {
-      protectedIds.add(parent)
-      protectedIds.add(overlay)
-    }
-    if (this.viewManager.activeSidebarView) protectedIds.add(this.viewManager.activeSidebarView.id)
+    const shared = this.getSharedTabProtectionState()
 
-    return this.tabs.map((tab) => {
-      const view = tab.view
-      return {
-        tabId: tab.id,
-        ...inspectTabLifecycle(this.lifecycle.activity(tab.id, now), {
-          pinned: tab.pinned,
-          mounted: !!view.webContents && !view.isPermanentlyClosed,
-          externalPage: view.typeValue === ViewType.Page,
-          protectedView:
-            view.uiLocationValue !== ViewLocation.Tab ||
-            view.permanentlyActiveValue ||
-            view.isFocusedValue ||
-            view.isFullScreenValue ||
-            this.viewManager.activeViewIdValue === view.id ||
-            this.viewManager.shouldHideViewsValue ||
-            protectedIds.has(view.id),
-          loading: view.isLoadingValue,
-          mediaReported: view.isMediaPlayingValue,
-          formActivityObserved: view.hasObservedFormActivity,
-          mediaActivityObserved: view.hasObservedMediaActivity,
-          pendingDownload,
-          pendingAIWork
-        })
-      }
-    })
+    return this.tabs.map((tab) => ({
+      tabId: tab.id,
+      sleeping: tab.sleeping,
+      ...inspectTabLifecycle(
+        this.lifecycle.activity(tab.id, now),
+        this.buildTabProtection(tab, shared)
+      )
+    }))
   }
 
   getTabByViewId(viewId: string): TabItem | null {
@@ -971,6 +1099,10 @@ export class TabsService extends EventEmitterBase<TabsServiceEmitterEvents> {
 
   onDestroy() {
     this.log.debug('Destroying TabsService')
+    if (this.sleepSweepTimer !== null) {
+      clearInterval(this.sleepSweepTimer)
+      this.sleepSweepTimer = null
+    }
     this.lifecycle.clear()
     this.unsubs.forEach((unsub) => unsub())
   }

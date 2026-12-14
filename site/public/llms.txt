@@ -17,6 +17,7 @@ Nitorel Surf, Arch Linux ve Omarchy (Wayland / Hyprland) için resmi GPG imzalı
 
 - **Kurulum (Arch / Omarchy):** `curl -fsSL https://nitorel.com/linux/install.sh | sh -s nitorel-surf`
 - **Güncelleme:** `sudo pacman -Syu` (veya `omarchy update`)
+- **Performans & Bellek:** İsteğe bağlı Bellek Tasarrufu sıcak sekme/menü havuzlarını kapatır ve boşta kalan arka plan sekmelerini (15/30/60 dk) güvenle uyutur; sabit, sesli veya form aktif sekmeler korunur.
 - **Lisans:** Apache License 2.0 (ücretsiz, açık kaynak, hesap şartı yok)
 - **Kaynak kodu:** https://github.com/chaoticbrainst-stack/nitorel-surf
 - **Nitorel ekosistemi:** [nitorel.com](https://nitorel.com), [nitoreldump](https://dump.nitorel.com), [nitorelmarks](https://marks.nitorel.com), [nitorelhabit](https://habit.nitorel.com)

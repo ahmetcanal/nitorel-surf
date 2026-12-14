@@ -58,9 +58,23 @@
     save()
   }
 
+  const TAB_SLEEP_OPTIONS = [
+    { value: 0, label: 'Kapalı' },
+    { value: 15, label: '15 dakika' },
+    { value: 30, label: '30 dakika' },
+    { value: 60, label: '60 dakika' }
+  ] as const
+
   const setMemorySaver = (on: boolean) => {
     if (!settings) return
     settings.memory_saver = on
+    save()
+  }
+
+  const setTabSleepMinutes = (raw: string) => {
+    if (!settings) return
+    const parsed = Number(raw)
+    settings.tab_sleep_minutes = [0, 15, 30, 60].includes(parsed) ? parsed : 30
     save()
   }
 
@@ -211,9 +225,8 @@
               <span class="row-text">
                 <strong>Bellek tasarrufu</strong>
                 <small>
-                  Yeni sekme ve defterleri yalnız gerektiğinde hazırla, etkin olmayan sekme
-                  önizlemelerini bırak. Açık sekmeler yüklü kalır; yeni sekmeler biraz geç
-                  açılabilir.
+                  Sıcak sekme ve menü havuzlarını yalnız gerektiğinde hazırlar, etkin olmayan sekme
+                  önizlemelerini bırakır ve boşta kalan sekmeleri güvenle uyutur.
                 </small>
               </span>
               <input
@@ -222,6 +235,26 @@
                 checked={!!settings.memory_saver}
                 on:change={(e) => setMemorySaver(e.currentTarget.checked)}
               />
+            </label>
+
+            <label class="row" class:disabled={!settings.memory_saver}>
+              <span class="row-text">
+                <strong>Sekme uyutma süresi</strong>
+                <small>
+                  Bellek tasarrufu açıkken dokunulmayan arka plan sekmelerini uyutup belleği
+                  boşaltır; tıklayınca geçmişiyle uyanır. Sabit, sesli, form yazılan, indirme veya
+                  AI aktif sekmeler korunur.
+                </small>
+              </span>
+              <select
+                value={String(settings.tab_sleep_minutes ?? 30)}
+                disabled={!settings.memory_saver}
+                on:change={(e) => setTabSleepMinutes(e.currentTarget.value)}
+              >
+                {#each TAB_SLEEP_OPTIONS as opt (opt.value)}
+                  <option value={String(opt.value)}>{opt.label}</option>
+                {/each}
+              </select>
             </label>
           </section>
 
@@ -528,6 +561,10 @@
     }
   }
 
+  .row.disabled .row-text {
+    opacity: 0.62;
+  }
+
   .switch {
     appearance: none;
     flex: none;
@@ -578,6 +615,11 @@
     font: inherit;
     font-size: 0.9rem;
     cursor: pointer;
+
+    &:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
 
     &:focus-visible {
       outline: 2px solid var(--accent);

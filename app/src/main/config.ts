@@ -87,6 +87,7 @@ export const getUserConfig = (path?: string) => {
       automatic_chat_prompt_generation: true,
       adblockerEnabled: true,
       memory_saver: false,
+      tab_sleep_minutes: 30,
       historySwipeGesture: false,
       has_seen_hero_screen: false,
       skipped_hero_screen: false,
@@ -165,6 +166,14 @@ export const getUserConfig = (path?: string) => {
 
   if (typeof storedConfig.settings.memory_saver !== 'boolean') {
     storedConfig.settings.memory_saver = false
+    changedConfig = true
+  }
+
+  if (
+    typeof storedConfig.settings.tab_sleep_minutes !== 'number' ||
+    ![0, 15, 30, 60].includes(storedConfig.settings.tab_sleep_minutes)
+  ) {
+    storedConfig.settings.tab_sleep_minutes = 30
     changedConfig = true
   }
 

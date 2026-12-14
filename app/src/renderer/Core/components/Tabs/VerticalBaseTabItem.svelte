@@ -38,6 +38,10 @@
 
   const hostname = $derived(getCleanHostname($url))
   const displayTitle = $derived(tab.customTitle || $title || hostname || 'Yeni Sekme')
+  const tabTooltip = $derived(
+    tab.sleeping ? `${displayTitle} — Uyuyor (tıklayınca uyanır)` : displayTitle
+  )
+  const canSleepNow = $derived(!active && tabsService.canManuallySleep(tab.id))
 
   function closeTab(userAction = false) {
     tabsService.delete(tab.id, userAction)
@@ -83,60 +87,82 @@
     }
   }
 
-  const items = $derived<CtxItem[]>([
-    {
-      type: 'action',
-      icon: 'reload',
-      text: 'Sekmeyi Yenile',
-      action: () => tab.view.webContents?.reload()
-    },
-    {
-      type: 'action',
-      icon: 'add',
-      text: 'Sekmeyi Çoğalt',
-      action: () => duplicateTab()
-    },
-    {
-      type: 'action',
-      icon: 'copy',
-      text: 'Adresi Kopyala',
-      action: () => tab.copyURL()
-    },
-    {
-      type: 'action',
-      icon: 'sidebar.right',
-      text: 'Kenar Çubuğunda Aç',
-      action: () => browser.moveTabToSidebar(tab)
-    },
-    {
-      type: 'action',
-      icon: tab.pinned ? 'pinned-off' : 'pin',
-      text: tab.pinned ? 'Sabitlemeyi Kaldır' : 'Sekmeyi Sabitle',
-      action: async () => {
-        if (tab.pinned) {
-          await tab.unpin()
-          const pinnedCount = tabsService.tabs.filter((t) => t.pinned).length
-          await tabsService.reorderTab(tab.id, pinnedCount)
-        } else {
-          await tab.pin()
-          const pinnedCount = tabsService.tabs.filter((t) => t.pinned).length
-          await tabsService.reorderTab(tab.id, Math.max(0, pinnedCount - 1))
+  const items = $derived.by<CtxItem[]>(() => {
+    const list: CtxItem[] = [
+      {
+        type: 'action',
+        icon: 'reload',
+        text: 'Sekmeyi Yenile',
+        action: () => {
+          if (tab.sleeping) {
+            void tabsService.setActiveTab(tab.id, true)
+          } else {
+            tab.view.webContents?.reload()
+          }
+        }
+      },
+      {
+        type: 'action',
+        icon: 'add',
+        text: 'Sekmeyi Çoğalt',
+        action: () => duplicateTab()
+      },
+      {
+        type: 'action',
+        icon: 'copy',
+        text: 'Adresi Kopyala',
+        action: () => tab.copyURL()
+      },
+      {
+        type: 'action',
+        icon: 'sidebar.right',
+        text: 'Kenar Çubuğunda Aç',
+        action: () => browser.moveTabToSidebar(tab)
+      },
+      {
+        type: 'action',
+        icon: tab.pinned ? 'pinned-off' : 'pin',
+        text: tab.pinned ? 'Sabitlemeyi Kaldır' : 'Sekmeyi Sabitle',
+        action: async () => {
+          if (tab.pinned) {
+            await tab.unpin()
+            const pinnedCount = tabsService.tabs.filter((t) => t.pinned).length
+            await tabsService.reorderTab(tab.id, pinnedCount)
+          } else {
+            await tab.pin()
+            const pinnedCount = tabsService.tabs.filter((t) => t.pinned).length
+            await tabsService.reorderTab(tab.id, Math.max(0, pinnedCount - 1))
+          }
         }
       }
-    },
-    {
-      type: 'action',
-      icon: 'close',
-      text: 'Diğer Sekmeleri Kapat',
-      action: () => closeOtherTabs()
-    },
-    {
-      type: 'action',
-      icon: 'close',
-      text: 'Sekmeyi Kapat',
-      action: () => closeTab(true)
+    ]
+
+    if (canSleepNow) {
+      list.push({
+        type: 'action',
+        icon: 'moon',
+        text: 'Sekmeyi Uyut',
+        action: () => tabsService.sleepTab(tab.id, { manual: true })
+      })
     }
-  ])
+
+    list.push(
+      {
+        type: 'action',
+        icon: 'close',
+        text: 'Diğer Sekmeleri Kapat',
+        action: () => closeOtherTabs()
+      },
+      {
+        type: 'action',
+        icon: 'close',
+        text: 'Sekmeyi Kapat',
+        action: () => closeTab(true)
+      }
+    )
+
+    return list
+  })
 </script>
 
 <div
@@ -145,11 +171,12 @@
   class="vertical-tab-item"
   class:active
   class:pinned={tab.pinned}
+  class:sleeping={tab.sleeping}
   class:state-visible={stateIndicator !== 'none'}
   class:no-transition={isResizing}
   style:--height={`${height ?? '36'}px`}
   style:--tab-id={`tab-${tab.id}`}
-  title={displayTitle}
+  title={tabTooltip}
   onclick={handleClick}
   aria-hidden="true"
   draggable="true"
@@ -248,6 +275,17 @@
       opacity: 0.5;
       --drag-scale: 0.96;
       z-index: 1000;
+    }
+
+    &.sleeping:not(.active) {
+      .tab-icon {
+        opacity: 0.55;
+        filter: grayscale(40%);
+      }
+
+      .tab-title {
+        opacity: 0.65;
+      }
     }
 
     &.active {
