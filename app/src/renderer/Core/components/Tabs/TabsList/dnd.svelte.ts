@@ -182,17 +182,91 @@ export function createTabsDragAndDrop(tabsService: TabsService) {
       return
     }
 
-    // Pin the tab and move it to the first position
+    // Pin the tab and place it at the end of the pinned strip
     await tabsService.pinTab(tab.id)
-    await tabsService.reorderTab(tab.id, 0)
+    const pinnedCount = tabsService.tabs.filter((t) => t.pinned).length
+    await tabsService.reorderTab(tab.id, Math.max(0, pinnedCount - 1))
 
     dragEvent.continue()
+    cleanupDropIndicators()
+  }
+
+  /**
+   * Reorders strictly inside the unpinned open-tabs list.
+   * Never pins or unpins tabs so accidental drags near the top cannot mutate pinned tabs.
+   */
+  const acceptUnpinnedReorderDrag = (dragOperation: any) => {
+    if (!dragOperation.item?.data?.hasData(DragTypeNames.SURF_TAB)) {
+      return false
+    }
+    const draggedTab = dragOperation.item.data.getData(DragTypeNames.SURF_TAB) as TabItem
+    const tab = tabsService.tabs.find((t) => t.id === draggedTab.id)
+    if (!tab || tab.pinned) return false
+
+    const unpinnedTabs = tabsService.tabs.filter((t) => !t.pinned)
+    const currentUnpinnedIdx = unpinnedTabs.findIndex((t) => t.id === tab.id)
+    if (currentUnpinnedIdx === -1) return false
+
+    const targetUnpinnedIdx = dragOperation.index ?? unpinnedTabs.length
+    return targetUnpinnedIdx !== currentUnpinnedIdx
+  }
+
+  const handleUnpinnedTabDrop = async (dragEvent: DragculaDragEvent<DragTypes>) => {
+    if (!dragEvent.item?.data?.hasData(DragTypeNames.SURF_TAB)) {
+      return
+    }
+    if (isDragOperationInProgress) {
+      dragEvent.continue()
+      return
+    }
+
+    const draggedTab = dragEvent.item.data.getData(DragTypeNames.SURF_TAB) as TabItem
+    const tab = tabsService.tabs.find((t) => t.id === draggedTab.id)
+    if (!tab || tab.pinned) {
+      dragEvent.continue()
+      cleanupDropIndicators()
+      return
+    }
+
+    const unpinnedTabs = tabsService.tabs.filter((t) => !t.pinned)
+    const currentUnpinnedIdx = unpinnedTabs.findIndex((t) => t.id === tab.id)
+    if (currentUnpinnedIdx === -1) {
+      dragEvent.continue()
+      cleanupDropIndicators()
+      return
+    }
+
+    const pinnedCount = tabsService.tabs.length - unpinnedTabs.length
+    const rawTarget = dragEvent.index ?? unpinnedTabs.length - 1
+    const clampedUnpinnedTarget = Math.max(0, Math.min(rawTarget, unpinnedTabs.length - 1))
+    const fullTargetIndex = pinnedCount + clampedUnpinnedTarget
+    const currentFullIndex = tabsService.tabs.findIndex((t) => t.id === tab.id)
+
+    if (currentFullIndex === fullTargetIndex) {
+      dragEvent.continue()
+      cleanupDropIndicators()
+      return
+    }
+
+    isDragOperationInProgress = true
+    try {
+      await document.startViewTransition(async () => {
+        await tabsService.reorderTab(tab.id, fullTargetIndex)
+      }).finished
+    } finally {
+      isDragOperationInProgress = false
+    }
+
+    dragEvent.continue()
+    cleanupDropIndicators()
   }
 
   return {
     handleTabDrop,
     acceptTabDrag,
     acceptUnpinnedTabDrag,
-    handlePinZoneDrop
+    handlePinZoneDrop,
+    acceptUnpinnedReorderDrag,
+    handleUnpinnedTabDrop
   }
 }

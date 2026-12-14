@@ -5,6 +5,7 @@ import type { BaseKVItem } from '../kv'
 
 export interface KVTabItem extends BaseKVItem {
   title: string
+  customTitle?: string
   index: number
   view: WebContentsViewData
   pinned?: boolean

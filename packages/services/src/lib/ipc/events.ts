@@ -325,6 +325,13 @@ export type SurfCollectionsMutation =
       links: Array<{ url: string; title?: string }>
     }
   | {
+      type: 'edit-link'
+      itemId: string
+      title?: string
+      url?: string
+      collectionId?: string
+    }
+  | {
       type: 'remove-link'
       itemId: string
     }

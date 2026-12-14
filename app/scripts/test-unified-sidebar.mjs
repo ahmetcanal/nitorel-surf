@@ -111,7 +111,10 @@ test('Marks collection policy: sibling duplicate guard and color normalization m
 
 test('Local Surf collections URL normalization defaults bare domains to HTTPS and keeps localhost/IP HTTP', () => {
   assert.equal(normalizeCollectionUrl('x.com'), 'https://x.com/')
-  assert.equal(normalizeCollectionUrl('github.com/chaoticbrainst-stack/nitorel-surf'), 'https://github.com/chaoticbrainst-stack/nitorel-surf')
+  assert.equal(
+    normalizeCollectionUrl('github.com/chaoticbrainst-stack/nitorel-surf'),
+    'https://github.com/chaoticbrainst-stack/nitorel-surf'
+  )
   assert.equal(normalizeCollectionUrl('http://example.com/legacy'), 'http://example.com/legacy')
   assert.equal(normalizeCollectionUrl('localhost:3000/dev'), 'http://localhost:3000/dev')
   assert.equal(normalizeCollectionUrl('127.0.0.1:8080/health'), 'http://127.0.0.1:8080/health')
@@ -215,13 +218,97 @@ test('Sidebar UI state persists expanded collection IDs cleanly', () => {
   const storage = createMemoryStorage()
   let state = loadSidebarUiState(storage)
   assert.equal(state.localNotebooksCollapsed, true)
+  assert.equal(state.pinnedGridColumns, 5)
   state = toggleCollectionExpanded(state, 'col_1')
   assert.deepEqual(state.expandedCollectionIds, ['col_1'])
   state = ensureCollectionExpanded(state, 'col_1')
   assert.deepEqual(state.expandedCollectionIds, ['col_1'])
+  state = { ...state, pinnedGridColumns: 6 }
   saveSidebarUiState(state, storage)
   const reloaded = loadSidebarUiState(storage)
   assert.deepEqual(reloaded.expandedCollectionIds, ['col_1'])
+  assert.equal(reloaded.pinnedGridColumns, 6)
+
+  // Invalid column values fall back to 5
+  storage.setItem(
+    'nitorel-surf-sidebar-ui-v2',
+    JSON.stringify({ expandedCollectionIds: [], pinnedGridColumns: 99 })
+  )
+  assert.equal(loadSidebarUiState(storage).pinnedGridColumns, 5)
+})
+
+test('Local collections support renaming and moving links while preventing invalid or duplicate entries', () => {
+  let snap = defaultSurfCollectionsSnapshot()
+  const c1 = applySurfCollectionsMutation(snap, {
+    type: 'create-collection',
+    name: 'Sosyal Medya'
+  })
+  assert.equal(c1.ok, true)
+  snap = c1.snapshot
+  const c2 = applySurfCollectionsMutation(snap, {
+    type: 'create-collection',
+    name: 'Vibe Coding'
+  })
+  assert.equal(c2.ok, true)
+  snap = c2.snapshot
+
+  const added = applySurfCollectionsMutation(snap, {
+    type: 'add-links',
+    collectionId: c1.collectionId,
+    links: [{ url: 'https://github.com', title: 'GitHub: Where the world builds software' }]
+  })
+  assert.equal(added.ok, true)
+  snap = added.snapshot
+  const itemId = snap.items[0].id
+
+  // Rename link title
+  const renamed = applySurfCollectionsMutation(snap, {
+    type: 'edit-link',
+    itemId,
+    title: 'GitHub'
+  })
+  assert.equal(renamed.ok, true)
+  snap = renamed.snapshot
+  assert.equal(snap.items[0].title, 'GitHub')
+  assert.equal(snap.items[0].url, 'https://github.com/')
+
+  // Empty title rejected
+  const emptyTitle = applySurfCollectionsMutation(snap, {
+    type: 'edit-link',
+    itemId,
+    title: '   '
+  })
+  assert.equal(emptyTitle.ok, false)
+
+  // Invalid URL rejected
+  const badUrl = applySurfCollectionsMutation(snap, {
+    type: 'edit-link',
+    itemId,
+    url: 'javascript:alert(1)'
+  })
+  assert.equal(badUrl.ok, false)
+
+  // Move to another collection & block duplicate
+  const dupTarget = applySurfCollectionsMutation(snap, {
+    type: 'add-links',
+    collectionId: c2.collectionId,
+    links: [{ url: 'https://github.com', title: 'GH' }]
+  })
+  assert.equal(dupTarget.ok, true)
+  const blockedMove = applySurfCollectionsMutation(dupTarget.snapshot, {
+    type: 'edit-link',
+    itemId,
+    collectionId: c2.collectionId
+  })
+  assert.equal(blockedMove.ok, false)
+
+  const okMove = applySurfCollectionsMutation(snap, {
+    type: 'edit-link',
+    itemId,
+    collectionId: c2.collectionId
+  })
+  assert.equal(okMove.ok, true)
+  assert.equal(okMove.snapshot.items[0].collectionId, c2.collectionId)
 })
 
 test('Address bar inline autocomplete ranks local collections, open tabs, history, and built-ins', () => {

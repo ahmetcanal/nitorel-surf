@@ -45,6 +45,7 @@ export class TabItem extends EventEmitterBase<TabItemEmitterEvents> {
   updatedAt: Date
   view: WebContentsView
   pinned = $state<boolean>(false)
+  customTitle = $state<string>('')
 
   stateIndicator = $state<'none' | 'success'>('none')
 
@@ -61,6 +62,7 @@ export class TabItem extends EventEmitterBase<TabItemEmitterEvents> {
     this.updatedAt = new Date(data.updatedAt)
     this.view = view
     this.pinned = data.pinned ?? false
+    this.customTitle = typeof data.customTitle === 'string' ? data.customTitle.trim() : ''
     this.view.setLockedToSite(this.pinned)
 
     this.title = derived(this.view.title, (title) => title)
@@ -84,6 +86,7 @@ export class TabItem extends EventEmitterBase<TabItemEmitterEvents> {
       id: this.id,
       index: this.index,
       title: this.view.titleValue,
+      ...(this.customTitle ? { customTitle: this.customTitle } : {}),
       createdAt: this.createdAt.toISOString(),
       updatedAt: this.updatedAt.toISOString(),
       view: this.view.dataValue,
@@ -97,6 +100,9 @@ export class TabItem extends EventEmitterBase<TabItemEmitterEvents> {
     this.createdAt = data.createdAt ? new Date(data.createdAt) : this.createdAt
     this.updatedAt = data.updatedAt ? new Date(data.updatedAt) : this.updatedAt
     this.pinned = data.pinned ?? this.pinned
+    if (data.customTitle !== undefined) {
+      this.customTitle = data.customTitle.trim().slice(0, 80)
+    }
     this.view.setLockedToSite(this.pinned)
 
     this.log.debug(`Updating tab ${this.id} with data:`, data)
@@ -122,11 +128,15 @@ export class TabItem extends EventEmitterBase<TabItemEmitterEvents> {
   }
 
   pin() {
-    this.manager.pinTab(this.id)
+    return this.manager.pinTab(this.id)
   }
 
   unpin() {
-    this.manager.unpinTab(this.id)
+    return this.manager.unpinTab(this.id)
+  }
+
+  rename(customTitle: string) {
+    return this.manager.renameTab(this.id, customTitle)
   }
 
   onDestroy() {
@@ -748,6 +758,22 @@ export class TabsService extends EventEmitterBase<TabsServiceEmitterEvents> {
       this.log.debug(`Successfully unpinned tab ${tabId}`)
     } catch (error) {
       this.log.error('Error unpinning tab:', error)
+    }
+  }
+
+  async renameTab(tabId: string, customTitle: string) {
+    try {
+      const tab = this.tabs.find((t) => t.id === tabId)
+      if (!tab) {
+        this.log.warn(`Tab with id "${tabId}" not found for renaming`)
+        return
+      }
+      const clean = customTitle.trim().slice(0, 80)
+      tab.customTitle = clean
+      await this.update(tabId, { customTitle: clean })
+      this.log.debug(`Renamed tab ${tabId} to "${clean}"`)
+    } catch (error) {
+      this.log.error('Error renaming tab:', error)
     }
   }
 

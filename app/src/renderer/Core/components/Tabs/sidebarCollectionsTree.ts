@@ -10,17 +10,26 @@ export type SidebarCollectionTreeNode = {
 
 export const SIDEBAR_UI_STORAGE_KEY = 'nitorel-surf-sidebar-ui-v2'
 
+export type PinnedGridColumns = 4 | 5 | 6
+
 export type SidebarUiState = {
   expandedCollectionIds: string[]
   collectionsSectionCollapsed: boolean
   localNotebooksCollapsed: boolean
+  pinnedGridColumns: PinnedGridColumns
+}
+
+export function normalizePinnedGridColumns(value: unknown): PinnedGridColumns {
+  if (value === 4 || value === 5 || value === 6) return value
+  return 5
 }
 
 export function defaultSidebarUiState(): SidebarUiState {
   return {
     expandedCollectionIds: [],
     collectionsSectionCollapsed: false,
-    localNotebooksCollapsed: true
+    localNotebooksCollapsed: true,
+    pinnedGridColumns: 5
   }
 }
 
@@ -42,7 +51,8 @@ export function loadSidebarUiState(storage?: Pick<Storage, 'getItem'> | null): S
     return {
       expandedCollectionIds,
       collectionsSectionCollapsed: parsed.collectionsSectionCollapsed === true,
-      localNotebooksCollapsed: parsed.localNotebooksCollapsed !== false
+      localNotebooksCollapsed: parsed.localNotebooksCollapsed !== false,
+      pinnedGridColumns: normalizePinnedGridColumns(parsed.pinnedGridColumns)
     }
   } catch (err) {
     console.error('[sidebar] stored sidebar UI state is corrupt, using defaults', err)
