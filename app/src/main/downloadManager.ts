@@ -21,6 +21,16 @@ import { getUserConfig, updateUserConfigSettings } from './config'
 
 const log = useLogScope('Download Manager')
 
+/** Removes a partial download. A missing file is fine; any other failure is logged. */
+const removeTempDownload = async (filePath: string) => {
+  try {
+    await fsp.unlink(filePath)
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return
+    log.error('Could not remove temporary download:', filePath, error)
+  }
+}
+
 export function initDownloadManager(partition: string) {
   const targetSession = session.fromPartition(partition)
 
@@ -112,10 +122,10 @@ export function initDownloadManager(partition: string) {
           savePath = finalPath
         } else {
           state = 'interrupted'
-          await fsp.unlink(tempDownloadPath).catch(() => {})
+          await removeTempDownload(tempDownloadPath)
         }
       } else {
-        await fsp.unlink(tempDownloadPath).catch(() => {})
+        await removeTempDownload(tempDownloadPath)
       }
       if (webContents.isDestroyed()) return
 
@@ -267,7 +277,7 @@ export const openResourceAsFile = async (resourceId: string, basePath: string) =
       return
     }
 
-    const resource = await sffs.readResource(resourceId).catch(() => null)
+    const resource = await sffs.readResource(resourceId)
     if (!resource) {
       log.error('Resource not found:', resourceId)
       return
@@ -327,7 +337,7 @@ export const exportResource = async (resourceId: string, basePath: string) => {
       return
     }
 
-    const resource = await sffs.readResource(resourceId).catch(() => null)
+    const resource = await sffs.readResource(resourceId)
     if (!resource) {
       log.error('Resource not found:', resourceId)
       return

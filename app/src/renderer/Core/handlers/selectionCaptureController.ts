@@ -288,7 +288,9 @@ export class SelectionCaptureController {
         WebContentsViewActionType.HIDE,
         {}
       )
-    } catch {}
+    } catch (error) {
+      console.error('[selection-capture] failed to hide selection overlay', error)
+    }
 
     if (restoreFocus && prev) {
       const activeTab = this.tabsService.activeTabValue

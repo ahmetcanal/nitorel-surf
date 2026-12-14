@@ -137,7 +137,9 @@ function setupIpcHandlers(backendRootPath: string) {
       return null
     } finally {
       if (fileHandle) {
-        await fileHandle.close().catch(() => {})
+        await fileHandle.close().catch((closeError) => {
+          log.error('failed to close resource file handle', closeError)
+        })
       }
     }
   })
@@ -444,7 +446,9 @@ function setupIpcHandlers(backendRootPath: string) {
 
   IPC_EVENTS_MAIN.nitorelOpenApp.on((event, app) => {
     if (!validateIPCSender(event) || !isNitorelApp(app)) return
-    void openNitorelApp(app, (url) => ipcSenders.openInSidebar(url))
+    openNitorelApp(app, (url) => ipcSenders.openInSidebar(url)).catch((error) => {
+      log.error(`failed to open Nitorel app ${app}`, error)
+    })
   })
 
   // Sidebar agenda: the week's Marks tasks.

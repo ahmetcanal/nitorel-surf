@@ -1,4 +1,4 @@
-import { ResourceTypes, type ResourceDataTable } from '@deta/types'
+import { ResourceTypes, type ResourceDataTable, type ResourceDataTableColumn } from '@deta/types'
 import type { DetectedWebApp, WebService, WebServiceActionInputs } from '../types'
 import { WebAppExtractorActions } from '../extractors'
 import { SERVICES } from '../services'
@@ -114,74 +114,24 @@ export class GoogleSheetsParser extends WebAppExtractorActions {
         type: action.output?.type ?? ResourceTypes.TABLE_COLUMN_GOOGLE_SHEET
       }
     } else if (action.id === 'set_table_in_googlesheet') {
-      // TODO: IMPL
-      return null
+      throw new Error('Google Sheets action set_table_in_googlesheet is not implemented')
     } else {
       console.log('Unknown action')
       return null
     }
   }
 
-  private async getTable(_document: Document) {
-    try {
-      //window.sheetsApiLastReqID = window.sheetsApiLastReqID || 200; // Start big just in case
-      const sheetId = this.getSheetID()
-      if (!sheetId) {
-        console.log('No sheet id found')
-        return null
-      }
-
-      const gId = '0' // TODO: EXtract
-
-      // NOTE: This currently requires the sheet to be public with "visible to anyone with link"!
-      const format = 'csv'
-      const res = await fetch(
-        `https://docs.google.com/spreadsheets/d/${sheetId}/gviz/tq?tqx=out:${format}&sheet=${gId}`,
-        {
-          method: 'get',
-          headers: {
-            'content-type': 'text/csv;charset=UTF-8'
-          }
-        }
-      )
-      const tableCsv = await res.text()
-      console.warn('google seht dump!')
-      console.log(tableCsv)
-
-      return {
-        table_id: sheetId,
-        name: 'Sheet',
-        columns: [],
-        rows: []
-      } as ResourceDataTable
-    } catch (e) {
-      console.error('Error getting table data', e)
-      return null
-    }
+  private async getTable(_document: Document): Promise<ResourceDataTable | null> {
+    // The previous implementation downloaded the CSV, dumped it to the console and
+    // returned a hard-coded empty table. Fail loudly until real parsing exists.
+    throw new Error('Google Sheets table extraction is not implemented')
   }
 
-  private async getTableColumn(_document: Document, _columnName: string) {
-    return null
-    //   try {
-    //     const table = await this.getTable(document)
-    //     if (!table) {
-    //       console.log('No table found')
-    //       return null
-    //     }
-
-    //     const colIdx = table.columns.indexOf(columnName)
-    //     const rows = table.rows.map((row) => row[colIdx])
-
-    //     return {
-    //       table_id: table.table_id,
-    //       table_name: table.name,
-    //       name: columnName,
-    //       rows
-    //     } as ResourceDataTableColumn
-    //   } catch (e) {
-    //     console.error('Error getting table data', e)
-    //     return null
-    //   }
+  private async getTableColumn(
+    _document: Document,
+    _columnName: string
+  ): Promise<ResourceDataTableColumn | null> {
+    throw new Error('Google Sheets column extraction is not implemented')
   }
 }
 

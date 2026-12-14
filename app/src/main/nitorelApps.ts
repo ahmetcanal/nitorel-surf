@@ -1,4 +1,7 @@
+import { useLogScope } from '@deta/utils'
 import { NITOREL_PROFILE, getNitorelAccount } from './nitorelBridge'
+
+const log = useLogScope('Nitorel Apps')
 
 /*
  * Dump, Marks and Day open in Surf's side panel, like the weekly agenda. The panel is
@@ -19,6 +22,15 @@ export const isNitorelApp = (value: unknown): value is NitorelApp =>
   typeof value === 'string' && Object.hasOwn(APPS, value)
 
 export async function openNitorelApp(app: NitorelApp, openInSidebar: (url: string) => void) {
-  const signedIn = await getNitorelAccount().catch(() => null)
+  let signedIn: { id: string; email: string } | null = null
+  try {
+    signedIn = await getNitorelAccount()
+  } catch (error) {
+    // Session check failed (offline / 5xx). Log and still open the target app URL
+    // so the sidebar surfaces the real network/server error instead of doing nothing.
+    log.error(`Nitorel session check failed before opening ${app}`, error)
+    openInSidebar(APPS[app])
+    return
+  }
   openInSidebar(signedIn ? APPS[app] : NITOREL_PROFILE)
 }

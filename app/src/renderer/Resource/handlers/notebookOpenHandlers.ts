@@ -5,13 +5,11 @@ import type { OpenNotebookOptions, OpenResourceOptions, OpenTarget } from '@deta
 export const openResource = (resourceId: string, opts?: Partial<OpenResourceOptions>) => {
   const messagePort = useMessagePortClient()
 
-  try {
-    const result = messagePort.openResource.send({
-      resourceId: resourceId,
-      target: 'tab',
-      ...opts
-    })
-  } catch (error) {}
+  messagePort.openResource.send({
+    resourceId: resourceId,
+    target: 'tab',
+    ...opts
+  })
 }
 
 export const openNotebook = (notebookId: string, opts?: Partial<OpenNotebookOptions>) => {

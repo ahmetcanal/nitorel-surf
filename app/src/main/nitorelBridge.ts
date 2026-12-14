@@ -8,8 +8,11 @@ import {
   mergeSelectionIntoExistingNote,
   normalizeMarksCollectionColor,
   OperationDeduplicator,
+  parseBridgeFetchAnswer,
   parseMarksLibraryResponse,
+  parseNitorelAccountAnswer,
   verifyBookmarkHasQuoteInCollection,
+  type BridgeFetchAnswer,
   type MarksCollectionCreateResult,
   type MarksLibraryResult,
   type SelectionDumpSaveInput,
@@ -48,23 +51,23 @@ const dumpSelectionDedup = new OperationDeduplicator<BridgeResult>()
 function getLoopbackFixtureOrigin(): string | null {
   const raw = process.env.NITOREL_SURF_FIXTURE_ORIGIN?.trim()
   if (!raw) return null
-  try {
-    const parsed = new URL(raw)
-    if (
-      parsed.protocol === 'http:' &&
-      (parsed.hostname === '127.0.0.1' || parsed.hostname === 'localhost')
-    ) {
-      return parsed.origin
-    }
-  } catch {}
-  return null
+  // An invalid or non-loopback fixture origin is a misconfiguration: fail loudly
+  // instead of silently falling back to the real Nitorel endpoints.
+  const parsed = new URL(raw)
+  if (
+    parsed.protocol !== 'http:' ||
+    (parsed.hostname !== '127.0.0.1' && parsed.hostname !== 'localhost')
+  ) {
+    throw new Error(`NITOREL_SURF_FIXTURE_ORIGIN must be an http loopback origin, got: ${raw}`)
+  }
+  return parsed.origin
 }
 
 export type BridgeResult =
   | { ok: true; status: 'saved' | 'duplicate' }
   | { ok: false; reason: 'signed-out' | 'failed'; detail?: string }
 
-type FetchAnswer = { status: number; body: unknown }
+type FetchAnswer = BridgeFetchAnswer
 
 let bridgeWindow: BrowserWindow | null = null
 let bridgeReady: Promise<BrowserWindow> | null = null
@@ -138,11 +141,8 @@ async function bridgeFetch(
         body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
         signal: controller.signal
       })
-      let body: unknown = null
-      try {
-        body = await response.json()
-      } catch {}
-      return { status: response.status, body }
+      const text = await response.text()
+      return parseBridgeFetchAnswer(response.status, text)
     } catch (error) {
       return { status: 0, body: String(error) }
     } finally {
@@ -168,9 +168,16 @@ async function bridgeFetch(
         ${init.body !== undefined ? `body: ${JSON.stringify(JSON.stringify(init.body))},` : ''}
         signal: controller.signal
       });
-      let body = null;
-      try { body = await response.json(); } catch {}
-      return { status: response.status, body };
+      const text = await response.text();
+      if (!text) return { status: response.status, body: null };
+      try {
+        return { status: response.status, body: JSON.parse(text) };
+      } catch (error) {
+        if (response.status < 200 || response.status >= 300) {
+          return { status: response.status, body: text.slice(0, 200) };
+        }
+        return { status: 0, body: 'non_json_response_http_' + response.status + ': ' + String(error) };
+      }
     } catch (error) {
       return { status: 0, body: String(error) };
     } finally {
@@ -183,10 +190,7 @@ async function bridgeFetch(
 /** The signed-in Nitorel user id, or null when signed out. */
 export async function getNitorelAccount(): Promise<{ id: string; email: string } | null> {
   const answer = await bridgeFetch(AUTH_SESSION, { method: 'GET' })
-  if (answer.status !== 200) return null
-  const user = (answer.body as { user?: { id?: unknown; email?: unknown } } | null)?.user
-  if (!user || typeof user.id !== 'string' || !user.id) return null
-  return { id: user.id, email: typeof user.email === 'string' ? user.email : '' }
+  return parseNitorelAccountAnswer(answer)
 }
 
 function isWebUrl(url: string): boolean {

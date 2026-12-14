@@ -69,9 +69,11 @@ export class SurfBackendServerManager extends EventEmitter {
         this.settleStart(new Error('server startup timed out'))
       }, this.startTimeout)
     })
-    // Automatic restart has no external waiter; avoid an unhandled rejection.
+    // Automatic restart has no external waiter, so report the failure here.
     // waitForStart still returns the original promise, including its rejection.
-    void this.startPromise.catch(() => {})
+    this.startPromise.catch((error) => {
+      console.error('[surf-backend] server failed to start', error)
+    })
   }
 
   private cancelRestart(): void {
@@ -179,7 +181,14 @@ export class SurfBackendServerManager extends EventEmitter {
       }
       this.emit('info', 'killed existing surf backend server process')
     } catch (error) {
-      this.emit('info', 'no existing surf backend server process found')
+      // pkill exits 1 and taskkill 128 when nothing matched; any other failure
+      // (tool missing, permission denied) is real and must be visible.
+      const status = (error as { status?: number }).status
+      if (status === (isWindows() ? 128 : 1)) {
+        this.emit('info', 'no existing surf backend server process found')
+      } else {
+        this.emit('warn', `failed to kill existing surf backend server process: ${String(error)}`)
+      }
     }
   }
 }

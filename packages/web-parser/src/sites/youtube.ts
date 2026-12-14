@@ -47,12 +47,10 @@ export class YouTubeDocumentParser extends DOMExtractor {
     const onlyViewCount = viewCountTextRaw?.split(' ')[0]
     if (!onlyViewCount) return null
 
+    // parseInt never throws; the old try/catch hid that it returned NaN on bad input.
     const parseToInt = (text: string) => {
-      try {
-        return parseInt(text)
-      } catch (e) {
-        return null
-      }
+      const value = parseInt(text, 10)
+      return Number.isNaN(value) ? null : value
     }
 
     if (onlyViewCount.includes('.')) {

@@ -44,7 +44,8 @@ export function loadSidebarUiState(storage?: Pick<Storage, 'getItem'> | null): S
       collectionsSectionCollapsed: parsed.collectionsSectionCollapsed === true,
       localNotebooksCollapsed: parsed.localNotebooksCollapsed !== false
     }
-  } catch {
+  } catch (err) {
+    console.error('[sidebar] stored sidebar UI state is corrupt, using defaults', err)
     return defaultSidebarUiState()
   }
 }
@@ -54,11 +55,7 @@ export function saveSidebarUiState(
   storage?: Pick<Storage, 'setItem'> | null
 ): void {
   if (!storage) return
-  try {
-    storage.setItem(SIDEBAR_UI_STORAGE_KEY, JSON.stringify(state))
-  } catch {
-    // ignore storage quota errors
-  }
+  storage.setItem(SIDEBAR_UI_STORAGE_KEY, JSON.stringify(state))
 }
 
 export function toggleCollectionExpanded(state: SidebarUiState, id: string): SidebarUiState {

@@ -42,22 +42,29 @@ let appOpenedWithURL: string | null = null
 let surfBackendManager: SurfBackendServerManager | null = null
 
 async function cleanupTempFiles() {
+  const dir = join(app.getPath('temp'), CONFIG.appName)
+  let files: string[]
   try {
-    const files = await readdir(join(app.getPath('temp'), CONFIG.appName))
-    const now = Date.now()
-    await Promise.all(
-      files.map((file) =>
-        stat(join(app.getPath('temp'), CONFIG.appName, file))
-          .then((stats) => {
-            if (now - stats.mtimeMs > 24 * 60 * 60 * 1000) {
-              return unlink(join(app.getPath('temp'), CONFIG.appName, file))
-            }
-            return Promise.resolve()
-          })
-          .catch(() => {})
-      )
-    )
-  } catch {}
+    files = await readdir(dir)
+  } catch (error) {
+    // No temp directory yet is the normal state, not a failure.
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return
+    log.error('temp cleanup: cannot read', dir, error)
+    return
+  }
+  const now = Date.now()
+  const results = await Promise.allSettled(
+    files.map(async (file) => {
+      const filePath = join(dir, file)
+      const stats = await stat(filePath)
+      if (now - stats.mtimeMs > 24 * 60 * 60 * 1000) await unlink(filePath)
+    })
+  )
+  results.forEach((result, i) => {
+    if (result.status === 'rejected' && result.reason?.code !== 'ENOENT') {
+      log.error('temp cleanup: cannot remove', join(dir, files[i]), result.reason)
+    }
+  })
 }
 
 const initializePaths = () => {

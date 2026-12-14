@@ -34,17 +34,21 @@
   const CACHE_KEY = 'nitorel-agenda-cache-v1'
   type AgendaCache = { savedAt: number; version: number; tasks: Task[]; projects: Project[] }
   const readCache = (): AgendaCache | null => {
+    const raw = localStorage.getItem(CACHE_KEY)
+    if (raw === null) return null
     try {
-      const c = JSON.parse(localStorage.getItem(CACHE_KEY) ?? 'null')
-      return c && Array.isArray(c.tasks) && Array.isArray(c.projects) ? c : null
-    } catch {
+      const c = JSON.parse(raw)
+      if (c && Array.isArray(c.tasks) && Array.isArray(c.projects)) return c
+      throw new Error('unexpected cache shape')
+    } catch (err) {
+      // Corrupt cache: report it and drop it so it cannot mask fresh data.
+      console.error('[MarksAgenda] dropping corrupt agenda cache', err)
+      localStorage.removeItem(CACHE_KEY)
       return null
     }
   }
   const writeCache = (c: AgendaCache) => {
-    try {
-      localStorage.setItem(CACHE_KEY, JSON.stringify(c))
-    } catch {}
+    localStorage.setItem(CACHE_KEY, JSON.stringify(c))
   }
   const clearCache = () => localStorage.removeItem(CACHE_KEY)
   // Önbellekten gösterilirken son başarılı güncellemenin zamanı; çevrimiçiyken null.

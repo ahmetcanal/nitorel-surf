@@ -64,161 +64,97 @@ const messagePort = setupMessagePortPrimary()
 const eventHandlers = {
   onOpenURL: (callback: (details: OpenURL) => void) => {
     return IPC_EVENTS_RENDERER.openURL.on((_, data) => {
-      try {
-        callback(data)
-      } catch (error) {
-        // noop
-      }
+      callback(data)
     })
   },
 
   onOpenOasis: (callback: () => void) => {
     return IPC_EVENTS_RENDERER.openOasis.on((_) => {
-      try {
-        callback()
-      } catch (error) {
-        // noop
-      }
+      callback()
     })
   },
 
   onStartScreenshotPicker: (callback: () => void) => {
     return IPC_EVENTS_RENDERER.startScreenshotPicker.on((_) => {
-      try {
-        callback()
-      } catch (error) {
-        // noop
-      }
+      callback()
     })
   },
 
   onOpenHistory: (callback: () => void) => {
     return IPC_EVENTS_RENDERER.openHistory.on((_) => {
-      try {
-        callback()
-      } catch (error) {
-        // noop
-      }
+      callback()
     })
   },
 
   onToggleRightSidebar: (callback: () => void) => {
     return IPC_EVENTS_RENDERER.toggleRightSidebar.on((_) => {
-      try {
-        callback()
-      } catch (error) {
-        // noop
-      }
+      callback()
     })
   },
 
   onToggleRightSidebarTab: (callback: (tab: RightSidebarTab) => void) => {
     return IPC_EVENTS_RENDERER.toggleRightSidebarTab.on((_, tab) => {
-      try {
-        callback(tab)
-      } catch (error) {
-        // noop
-      }
+      callback(tab)
     })
   },
 
   onOpenCheatSheet: (callback: () => void) => {
     return IPC_EVENTS_RENDERER.openCheatSheet.on((_) => {
-      try {
-        callback()
-      } catch (error) {
-        // noop
-      }
+      callback()
     })
   },
 
   onOpenChangelog: (callback: () => void) => {
     return IPC_EVENTS_RENDERER.openChangelog.on((_) => {
-      try {
-        callback()
-      } catch (error) {
-        // noop
-      }
+      callback()
     })
   },
 
   onOpenInvitePage: (callback: () => void) => {
     return IPC_EVENTS_RENDERER.openInvitePage.on((_) => {
-      try {
-        callback()
-      } catch (error) {
-        // noop
-      }
+      callback()
     })
   },
 
   onOpenDevtools: (callback: () => void) => {
     return IPC_EVENTS_RENDERER.openDevTools.on((_) => {
-      try {
-        callback()
-      } catch (error) {
-        // noop
-      }
+      callback()
     })
   },
 
   onOpenFeedbackPage: (callback: () => void) => {
     return IPC_EVENTS_RENDERER.openFeedbackPage.on((_) => {
-      try {
-        callback()
-      } catch (error) {
-        // noop
-      }
+      callback()
     })
   },
 
   onOpenShortcutsPage: (callback: () => void) => {
     return IPC_EVENTS_RENDERER.openShortcutsPage.on((_) => {
-      try {
-        callback()
-      } catch (error) {
-        // noop
-      }
+      callback()
     })
   },
 
   onOpenWelcomePage: (callback: () => void) => {
     return IPC_EVENTS_RENDERER.openWelcomePage.on((_) => {
-      try {
-        callback()
-      } catch (error) {
-        // noop
-      }
+      callback()
     })
   },
 
   onOpenImporter: (callback: () => void) => {
     return IPC_EVENTS_RENDERER.openImporter.on((_) => {
-      try {
-        callback()
-      } catch (error) {
-        // noop
-      }
+      callback()
     })
   },
 
   onBrowserFocusChange: (callback: (state: 'focused' | 'unfocused') => void) => {
     return IPC_EVENTS_RENDERER.browserFocusChange.on((_, { state }) => {
-      try {
-        callback(state)
-      } catch (error) {
-        // noop
-      }
+      callback(state)
     })
   },
 
   onAdBlockerStateChange: (callback: (partition: string, state: boolean) => void) => {
     return IPC_EVENTS_RENDERER.adBlockerStateChange.on((_, { partition, state }) => {
-      try {
-        callback(partition, state)
-      } catch (error) {
-        // noop
-      }
+      callback(partition, state)
     })
   },
 
@@ -246,198 +182,126 @@ const eventHandlers = {
 
   onUserConfigSettingsChange: (callback: (settings: UserSettings) => void) => {
     return IPC_EVENTS_RENDERER.userConfigSettingsChange.on((_, settings) => {
-      try {
-        userConfig.settings = settings
-        callback(settings)
-      } catch (error) {
-        // noop
-      }
+      userConfig.settings = settings
+      callback(settings)
     })
   },
 
   onGetPrompts: (callback: () => Promise<EditablePrompt[]>) => {
     return IPC_EVENTS_RENDERER.requestPrompts.on(async (_event) => {
-      try {
-        const prompts = await callback()
+      const prompts = await callback()
 
-        IPC_EVENTS_RENDERER.setPrompts.send(prompts)
-      } catch (error) {
-        // noop
-      }
+      IPC_EVENTS_RENDERER.setPrompts.send(prompts)
     })
   },
 
   onUpdatePrompt: (callback: (id: string, content: string) => void) => {
     return IPC_EVENTS_RENDERER.updatePrompt.on((_, { id, content }) => {
-      try {
-        callback(id, content)
-      } catch (error) {
-        // noop
-      }
+      callback(id, content)
     })
   },
 
   onResetPrompt: (callback: (id: string) => void) => {
     return IPC_EVENTS_RENDERER.resetPrompt.on((_, id) => {
-      try {
-        callback(id)
-      } catch (error) {
-        // noop
-      }
+      callback(id)
     })
   },
 
   // Used by the Settings page
   onSetPrompts: (callback: (prompts: EditablePrompt[]) => void) => {
     return IPC_EVENTS_RENDERER.setPrompts.on((_, prompts) => {
-      try {
-        callback(prompts)
-      } catch (error) {
-        // noop
-      }
+      callback(prompts)
     })
   },
 
   onToggleSidebar: (callback: (visible?: boolean) => void) => {
     return IPC_EVENTS_RENDERER.toggleSidebar.on((_, visible) => {
-      try {
-        callback(visible)
-      } catch (error) {
-        // noop
-      }
+      callback(visible)
     })
   },
 
   onToggleTabsPosition: (callback: () => void) => {
     return IPC_EVENTS_RENDERER.toggleTabsPosition.on((_) => {
-      try {
-        callback()
-      } catch (error) {
-        // noop
-      }
+      callback()
     })
   },
 
   onToggleTheme: (callback: () => void) => {
     return IPC_EVENTS_RENDERER.toggleTheme.on((_) => {
-      try {
-        callback()
-      } catch (error) {
-        // noop
-      }
+      callback()
     })
   },
 
   onOpenInSidebar: (callback: (url: string) => void) => {
     return IPC_EVENTS_RENDERER.openInSidebar.on((_, url) => {
-      try {
-        callback(url)
-      } catch (error) {
-        // noop
-      }
+      callback(url)
     })
   },
 
   onOpenAgenda: (callback: () => void) => {
     return IPC_EVENTS_RENDERER.openAgenda.on((_) => {
-      try {
-        callback()
-      } catch (error) {
-        // noop
-      }
+      callback()
     })
   },
 
   onCopyActiveTabURL: (callback: () => void) => {
     return IPC_EVENTS_RENDERER.copyActiveTabUrl.on((_) => {
-      try {
-        callback()
-      } catch (error) {
-        // noop
-      }
+      callback()
     })
   },
 
   onCreateNewTab: (callback: () => void) => {
     return IPC_EVENTS_RENDERER.createNewTab.on((_) => {
-      try {
-        callback()
-      } catch (error) {
-        // noop
-      }
+      callback()
     })
   },
 
   onCloseActiveTab: (callback: () => void) => {
     return IPC_EVENTS_RENDERER.closeActiveTab.on((_) => {
-      try {
-        callback()
-      } catch (error) {
-        // noop
-      }
+      callback()
     })
   },
 
   onReloadActiveTab: (callback: (force: boolean) => void) => {
     return IPC_EVENTS_RENDERER.reloadActiveTab.on((_, force) => {
-      try {
-        callback(force)
-      } catch (error) {
-        // noop
-      }
+      callback(force)
     })
   },
 
   onTrackpadScrollStart: (callback: () => void) => {
     return IPC_EVENTS_RENDERER.trackpadScrollStart.on((_) => {
-      try {
-        callback()
-      } catch (error) {
-        // noop
-      }
+      callback()
     })
   },
 
   onTrackpadScrollStop: (callback: () => void) => {
     return IPC_EVENTS_RENDERER.trackpadScrollStop.on((_) => {
-      try {
-        callback()
-      } catch (error) {
-        // noop
-      }
+      callback()
     })
   },
 
   onNewWindowRequest: (callback: (details: NewWindowRequest) => void) => {
     return IPC_EVENTS_RENDERER.newWindowRequest.on((_, details) => {
-      try {
-        if (!details.webContentsId) {
-          callback(details)
-          return
-        }
+      if (!details.webContentsId) {
+        callback(details)
+        return
+      }
 
-        const handler = webviewNewWindowHandlers[details.webContentsId]
-        if (handler) {
-          handler(details)
-        } else {
-          console.warn(
-            `No new window handler for webContentsId ${details.webContentsId}, using default handler.`
-          )
-          callback(details)
-        }
-      } catch (error) {
-        // noop
+      const handler = webviewNewWindowHandlers[details.webContentsId]
+      if (handler) {
+        handler(details)
+      } else {
+        console.warn(
+          `No new window handler for webContentsId ${details.webContentsId}, using default handler.`
+        )
+        callback(details)
       }
     })
   },
 
   onResetBackgroundImage: (callback: () => void) => {
     return IPC_EVENTS_RENDERER.resetBackgroundImage.on((_) => {
-      try {
-        callback()
-      } catch (error) {
-        // noop
-      }
+      callback()
     })
   },
 
@@ -484,31 +348,19 @@ const eventHandlers = {
 
   onSaveLink: (callback: (url: string, spaceId?: string) => void) => {
     return IPC_EVENTS_RENDERER.saveLink.on((_, { url, spaceId }) => {
-      try {
-        callback(url, spaceId)
-      } catch (error) {
-        // noop
-      }
+      callback(url, spaceId)
     })
   },
 
   onUpdateViewBounds: (callback: (viewId: string, bounds: Electron.Rectangle) => void) => {
     return IPC_EVENTS_RENDERER.updateViewBounds.on((_, { viewId, bounds }) => {
-      try {
-        callback(viewId, bounds)
-      } catch (error) {
-        // noop
-      }
+      callback(viewId, bounds)
     })
   },
 
   onWebContentsViewEvent: (callback: (event: WebContentsViewEvent) => void) => {
     return IPC_EVENTS_RENDERER.webContentsViewEvent.on((_, event) => {
-      try {
-        callback(event)
-      } catch (error) {
-        // noop
-      }
+      callback(event)
     })
   },
 

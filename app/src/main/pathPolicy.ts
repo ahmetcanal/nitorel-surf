@@ -16,7 +16,11 @@ export async function resolveContainedFile(basePath: string, filePath: string): 
     const target = await realpath(path.resolve(basePath, filePath))
     if (!isPathSafe(base, target) || !(await stat(target)).isFile()) return null
     return target
-  } catch {
-    return null
+  } catch (error) {
+    // Missing paths are an expected "not contained" answer. Anything else
+    // (EACCES, ELOOP, EIO...) is a real failure and must not look like "missing".
+    const code = (error as NodeJS.ErrnoException).code
+    if (code === 'ENOENT' || code === 'ENOTDIR') return null
+    throw error
   }
 }

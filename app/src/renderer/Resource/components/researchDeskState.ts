@@ -126,7 +126,8 @@ export function loadWorkspaceState(
           ? parsed.quoteLocations
           : {}
     }
-  } catch {
+  } catch (err) {
+    console.error('[researchDesk] stored workspace state is corrupt, starting empty', err)
     return createEmptyWorkspaceState()
   }
 }
@@ -136,9 +137,7 @@ export function saveWorkspaceState(
   storage?: Pick<Storage, 'setItem'> | null
 ): void {
   if (!storage) return
-  try {
-    storage.setItem(RESEARCH_DESK_STORAGE_KEY, JSON.stringify(state))
-  } catch {}
+  storage.setItem(RESEARCH_DESK_STORAGE_KEY, JSON.stringify(state))
 }
 
 export function quoteLocationKey(url: string, quote: string): string {

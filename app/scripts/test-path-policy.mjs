@@ -31,3 +31,19 @@ test('existing file containment rejects symlink escape, directory and missing pa
     }
   } finally { await rm(root, { recursive: true, force: true }) }
 })
+
+test('resolveContainedFile surfaces non-ENOENT filesystem errors instead of returning null', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'surf-path-loop-'))
+  try {
+    const base = join(root, 'resources')
+    await mkdir(base)
+    await symlink(join(base, 'loop-b'), join(base, 'loop-a'))
+    await symlink(join(base, 'loop-a'), join(base, 'loop-b'))
+    await assert.rejects(
+      () => resolveContainedFile(base, join(base, 'loop-a')),
+      (err) => err?.code === 'ELOOP'
+    )
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})

@@ -25,28 +25,6 @@ import { ResourceTag } from '@deta/utils/formatting'
 
 const log = useLogScope('AI')
 
-export const DUMMY_CHAT_RESPONSE = `
-<id>{message_id}</id>
-
-<sources>
-	<source>
-		<id>source1</id>
-		<resource_id>resource1</resource_id>
-		<content>hey there</content>
-		<!-- Optional Metadata for the source id -->
-		<metadata>
-			<timestamp>
-				12
-			</timestamp>
-		</metadata>
-	</source>
-</sources>
-
-<answer>
-An answer text. The citation will follow one of more sentences if present like this <citation>source1</citation>. You could have multiple citations in a single answer like this <citation>source2</citation> <citation>source3</citation>.
-</answer>
-`
-
 export const escapeXML = (xml: string) => {
   return xml.replace(/&(?!(amp;|lt;|gt;|quot;|apos;))/g, '&amp;')
 }

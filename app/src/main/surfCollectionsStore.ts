@@ -22,15 +22,19 @@ function getStoragePath(): string {
 async function readSnapshotFromDisk(): Promise<SurfCollectionsSnapshot> {
   if (cachedSnapshot) return cachedSnapshot
   const filePath = getStoragePath()
+  let raw: string
   try {
-    const raw = await fs.readFile(filePath, 'utf-8')
-    const parsed = JSON.parse(raw)
-    cachedSnapshot = sanitizeSurfCollectionsSnapshot(parsed)
-    return cachedSnapshot
-  } catch {
+    raw = await fs.readFile(filePath, 'utf-8')
+  } catch (error) {
+    // First run: no file yet is the only case that legitimately starts empty.
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
     cachedSnapshot = defaultSurfCollectionsSnapshot()
     return cachedSnapshot
   }
+  // A corrupt file must not silently become an empty snapshot: the next write
+  // would overwrite the user's collections with nothing.
+  cachedSnapshot = sanitizeSurfCollectionsSnapshot(JSON.parse(raw))
+  return cachedSnapshot
 }
 
 async function writeSnapshotToDisk(snapshot: SurfCollectionsSnapshot): Promise<void> {

@@ -15,7 +15,6 @@ import {
 import { getUserConfig } from '../../main/config'
 import { getResourceFileExtension, getResourceFileName } from '@deta/utils/io'
 import { SFFSRawCompositeResource } from '@deta/types'
-import { optimisticParseJSON } from '@deta/utils/data'
 
 enum ResourceProcessingStateType {
   Pending = 'pending',
@@ -363,7 +362,9 @@ export class ResourceHandle {
     try {
       return await fsp.open(path, flags)
     } catch (err) {
-      return null
+      // Only "file does not exist" means "try another path"; anything else is a real error.
+      if ((err as NodeJS.ErrnoException).code === 'ENOENT') return null
+      throw err
     }
   }
 
@@ -406,7 +407,7 @@ export class ResourceHandle {
 
     const dataString = await sffs.js__store_get_resource(resourceId, false)
 
-    const resource = optimisticParseJSON<SFFSRawCompositeResource>(dataString)
+    const resource = JSON.parse(dataString) as SFFSRawCompositeResource | null
     if (!resource) {
       throw new Error('Resource not found in SFFS store')
     }

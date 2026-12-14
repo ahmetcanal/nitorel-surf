@@ -67,12 +67,22 @@ const credsPath = () => path.join(app.getPath('userData'), CREDS_FILE)
 
 async function load(): Promise<Credentials | null> {
   if (cached !== undefined) return cached
+  let raw: Buffer
   try {
-    const raw = await fs.readFile(credsPath())
+    raw = await fs.readFile(credsPath())
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+    cached = null // never signed in
+    return cached
+  }
+  try {
     const text =
       raw[0] === 0x7b /* '{' plain */ ? raw.toString('utf8') : safeStorage.decryptString(raw)
     cached = JSON.parse(text) as Credentials
-  } catch {
+  } catch (error) {
+    // Unreadable credentials (keyring changed, corrupt file) sign the user out,
+    // but the reason is logged instead of looking like a normal signed-out state.
+    log.error('stored Nitorel credentials are unreadable; treating as signed out', error)
     cached = null
   }
   return cached
@@ -105,12 +115,9 @@ async function request(url: string, init: RequestInit): Promise<Response> {
 }
 
 function claims(idToken: string | undefined): Record<string, unknown> {
-  try {
-    const payload = idToken?.split('.')[1]
-    return payload ? JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) : {}
-  } catch {
-    return {}
-  }
+  const payload = idToken?.split('.')[1]
+  // A malformed id_token from the auth server is an error, not "no claims".
+  return payload ? JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) : {}
 }
 
 class AuthError extends Error {}
@@ -244,7 +251,9 @@ function authorizeInWindow(url: string, state: string, parent?: BrowserWindow): 
         }
       }
       if (parsed.protocol === 'https:' && !parsed.username && !parsed.password) {
-        void shell.openExternal(parsed.href).catch(() => {})
+        shell.openExternal(parsed.href).catch((error) => {
+          log.error('failed to open external link', parsed.href, error)
+        })
       }
       return { action: 'deny' }
     })

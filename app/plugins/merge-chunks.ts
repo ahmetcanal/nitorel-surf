@@ -106,7 +106,8 @@ export function esbuildConsolidatePreloads(outDir: string): Plugin {
         try {
           await fs.rename(tmpMapOut, mapPath)
         } catch (err) {
-          // Sourcemap might not exist, ignore
+          // Only a missing sourcemap is expected.
+          if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err
         }
       }
 

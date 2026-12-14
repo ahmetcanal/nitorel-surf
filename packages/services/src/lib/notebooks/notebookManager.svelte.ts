@@ -514,8 +514,8 @@ export class NotebookManager extends EventEmitterBase<NotebookManagerEventHandle
         this.log.debug('got space:', space)
 
         res(space)
-      } catch {
-        rej()
+      } catch (error) {
+        rej(error)
       }
     })
     return this.notebooks_lock
