@@ -1,5 +1,6 @@
 {
-  // surf.nitorel.com landing. Files in public/ are bundled into src/worker.js.
+  // nitorel.surf landing (with 301 redirects from www.nitorel.surf and legacy surf.nitorel.com).
+  // Files in public/ are bundled into src/worker.js.
   "name": "nitorel-surf-web",
   "main": "src/worker.js",
   "compatibility_date": "2026-12-01",
@@ -15,6 +16,10 @@
       "fallthrough": false
     }
   ],
-  "routes": [{ "pattern": "surf.nitorel.com", "custom_domain": true }],
+  "routes": [
+    { "pattern": "nitorel.surf", "custom_domain": true },
+    { "pattern": "www.nitorel.surf", "custom_domain": true },
+    { "pattern": "surf.nitorel.com", "custom_domain": true }
+  ],
   "workers_dev": false
 }

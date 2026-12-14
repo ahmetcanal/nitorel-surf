@@ -1,5 +1,5 @@
-// surf.nitorel.com: static landing, legal/trust pages, and SEO/GEO/AEO discovery files
-// bundled into the Cloudflare Worker as modules.
+// nitorel.surf: static landing, legal/trust pages, and SEO/GEO/AEO discovery files
+// bundled into the Cloudflare Worker as modules (redirects legacy surf.nitorel.com -> nitorel.surf).
 // (Workers static assets need an upload JWT that our deploy proxy cannot pass.)
 import html from '../public/index.html'
 import gizlilikHtml from '../public/gizlilik.html'
@@ -138,6 +138,17 @@ export default {
         headers: {
           location: url.toString(),
           'cache-control': 'no-store'
+        }
+      })
+    }
+    if (url.hostname === 'surf.nitorel.com' || url.hostname === 'www.nitorel.surf') {
+      url.hostname = 'nitorel.surf'
+      url.protocol = 'https:'
+      return new Response(null, {
+        status: 301,
+        headers: {
+          location: url.toString(),
+          'cache-control': HOUR
         }
       })
     }

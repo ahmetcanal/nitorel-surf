@@ -9,20 +9,20 @@ const SITE_PUBLIC = path.join(ROOT, 'site/public')
 const WORKER_SRC = fs.readFileSync(path.join(ROOT, 'site/src/worker.js'), 'utf8')
 
 const HTML_PAGES = [
-  { route: '/', file: 'index.html', canonical: 'https://surf.nitorel.com/' },
-  { route: '/gizlilik', file: 'gizlilik.html', canonical: 'https://surf.nitorel.com/gizlilik' },
+  { route: '/', file: 'index.html', canonical: 'https://nitorel.surf/' },
+  { route: '/gizlilik', file: 'gizlilik.html', canonical: 'https://nitorel.surf/gizlilik' },
   {
     route: '/kullanim-sartlari',
     file: 'kullanim-sartlari.html',
-    canonical: 'https://surf.nitorel.com/kullanim-sartlari'
+    canonical: 'https://nitorel.surf/kullanim-sartlari'
   },
   {
     route: '/cerez-politikasi',
     file: 'cerez-politikasi.html',
-    canonical: 'https://surf.nitorel.com/cerez-politikasi'
+    canonical: 'https://nitorel.surf/cerez-politikasi'
   },
-  { route: '/guvenlik', file: 'guvenlik.html', canonical: 'https://surf.nitorel.com/guvenlik' },
-  { route: '/lisans', file: 'lisans.html', canonical: 'https://surf.nitorel.com/lisans' }
+  { route: '/guvenlik', file: 'guvenlik.html', canonical: 'https://nitorel.surf/guvenlik' },
+  { route: '/lisans', file: 'lisans.html', canonical: 'https://nitorel.surf/lisans' }
 ]
 
 test('OG share image is a valid 1200x630 PNG and bundled by the Worker', () => {
@@ -44,7 +44,7 @@ test('Every public HTML page has canonical, Open Graph, Twitter Card, and valid 
     const html = fs.readFileSync(path.join(SITE_PUBLIC, page.file), 'utf8')
     assert.ok(html.includes(`<link rel="canonical" href="${page.canonical}" />`), page.file)
     assert.ok(
-      html.includes('<meta property="og:image" content="https://surf.nitorel.com/og-image.png" />'),
+      html.includes('<meta property="og:image" content="https://nitorel.surf/og-image.png" />'),
       page.file
     )
     assert.ok(
@@ -52,9 +52,7 @@ test('Every public HTML page has canonical, Open Graph, Twitter Card, and valid 
       page.file
     )
     assert.ok(
-      html.includes(
-        '<meta name="twitter:image" content="https://surf.nitorel.com/og-image.png" />'
-      ),
+      html.includes('<meta name="twitter:image" content="https://nitorel.surf/og-image.png" />'),
       page.file
     )
 
@@ -88,7 +86,7 @@ test('Landing page includes SoftwareApplication, visible FAQ and matching FAQPag
 
 test('robots.txt, sitemap.xml, llms.txt, llms-full.txt, security.txt, manifest and 404 are valid', () => {
   const robots = fs.readFileSync(path.join(SITE_PUBLIC, 'robots.txt'), 'utf8')
-  assert.ok(robots.includes('Sitemap: https://surf.nitorel.com/sitemap.xml'))
+  assert.ok(robots.includes('Sitemap: https://nitorel.surf/sitemap.xml'))
   assert.ok(robots.includes('Content-Signal: search=yes, ai-input=yes, ai-train=no'))
   assert.ok(robots.includes('User-agent: GPTBot'))
 
@@ -103,13 +101,13 @@ test('robots.txt, sitemap.xml, llms.txt, llms-full.txt, security.txt, manifest a
     assert.ok(llms.includes(page.canonical), `llms.txt missing ${page.canonical}`)
     assert.ok(llmsFull.includes(page.canonical), `llms-full.txt missing ${page.canonical}`)
   }
-  assert.ok(llms.includes('https://surf.nitorel.com/llms-full.txt'))
+  assert.ok(llms.includes('https://nitorel.surf/llms-full.txt'))
 
   const sec = fs.readFileSync(path.join(SITE_PUBLIC, 'security.txt'), 'utf8')
   assert.ok(sec.includes('Contact:'))
   assert.ok(sec.includes('Expires:'))
-  assert.ok(sec.includes('Canonical: https://surf.nitorel.com/.well-known/security.txt'))
-  assert.ok(sec.includes('Policy: https://surf.nitorel.com/guvenlik'))
+  assert.ok(sec.includes('Canonical: https://nitorel.surf/.well-known/security.txt'))
+  assert.ok(sec.includes('Policy: https://nitorel.surf/guvenlik'))
 
   const manifest = JSON.parse(
     fs.readFileSync(path.join(SITE_PUBLIC, 'manifest.webmanifest'), 'utf8')
@@ -124,6 +122,8 @@ test('robots.txt, sitemap.xml, llms.txt, llms-full.txt, security.txt, manifest a
   assert.match(WORKER_SRC, /'permissions-policy': PERMISSIONS_POLICY/)
   assert.match(WORKER_SRC, /'content-security-policy'/)
   assert.match(WORKER_SRC, /frame-ancestors 'none'/)
+  assert.match(WORKER_SRC, /url\.hostname === 'surf\.nitorel\.com'/)
+  assert.match(WORKER_SRC, /url\.hostname = 'nitorel\.surf'/)
 
   const notFound = fs.readFileSync(path.join(SITE_PUBLIC, '404.html'), 'utf8')
   assert.ok(notFound.includes('<meta name="robots" content="noindex, follow" />'))

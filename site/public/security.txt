@@ -2,5 +2,5 @@ Contact: https://github.com/chaoticbrainst-stack/nitorel-surf/security/advisorie
 Contact: mailto:hello@ahmetcanal.com
 Expires: 2027-12-31T23:59:59.000Z
 Preferred-Languages: tr, en
-Canonical: https://surf.nitorel.com/.well-known/security.txt
-Policy: https://surf.nitorel.com/guvenlik
+Canonical: https://nitorel.surf/.well-known/security.txt
+Policy: https://nitorel.surf/guvenlik

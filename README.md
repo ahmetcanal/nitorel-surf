@@ -8,7 +8,7 @@
 
 An open-source, local-first browser for personal knowledge management (PKM).
 
-[Website](https://surf.nitorel.com/) · [Nitorel](https://nitorel.com/) · [Install](./docs/INSTALL.md) · [Report a bug](https://github.com/chaoticbrainst-stack/nitorel-surf/issues)
+[Website](https://nitorel.surf/) · [Nitorel](https://nitorel.com/) · [Install](./docs/INSTALL.md) · [Report a bug](https://github.com/chaoticbrainst-stack/nitorel-surf/issues)
 
 </div>
 
@@ -20,16 +20,16 @@ Designed for Linux, with Arch Linux / Omarchy / Hyprland as the supported deskto
 
 ## Browse, capture, organize
 
-| Feature | What it does |
-| --- | --- |
-| Research Desk | Use a new tab to search, capture ideas, organize links and return to your research. |
-| Tabs and collections | Organize links into local, colored collections; manage your tabs and use split view. |
-| Local library | Keep saved pages, files and notes in notebooks on your computer. |
-| Nitorel Dump | Capture selected text with its source title and URL. |
-| Nitorel Marks | Save links and source-linked quotations, with an optional comment. Collection access depends on your signed-in account and service availability. |
-| Markdown web clipper | Extract article content into a local Markdown file with source metadata, compatible with Obsidian. |
-| Side panel | Access Dump, Marks, Day and the weekly agenda without losing your browsing context. |
-| Nitorel vault (Pro) | Synchronize Surf notes as Markdown; export supported saved pages and YouTube sources, with transcripts when available. |
+| Feature              | What it does                                                                                                                                     |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Research Desk        | Use a new tab to search, capture ideas, organize links and return to your research.                                                              |
+| Tabs and collections | Organize links into local, colored collections; manage your tabs and use split view.                                                             |
+| Local library        | Keep saved pages, files and notes in notebooks on your computer.                                                                                 |
+| Nitorel Dump         | Capture selected text with its source title and URL.                                                                                             |
+| Nitorel Marks        | Save links and source-linked quotations, with an optional comment. Collection access depends on your signed-in account and service availability. |
+| Markdown web clipper | Extract article content into a local Markdown file with source metadata, compatible with Obsidian.                                               |
+| Side panel           | Access Dump, Marks, Day and the weekly agenda without losing your browsing context.                                                              |
+| Nitorel vault (Pro)  | Synchronize Surf notes as Markdown; export supported saved pages and YouTube sources, with transcripts when available.                           |
 
 These features describe the main-branch implementation. Installed packages may lag behind the source. See [Nitorel integration](./docs/NITOREL.md) for requirements and limits.
 

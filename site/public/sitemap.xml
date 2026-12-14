@@ -1,37 +1,37 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
-    <loc>https://surf.nitorel.com/</loc>
+    <loc>https://nitorel.surf/</loc>
     <lastmod>2026-12-14</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://surf.nitorel.com/gizlilik</loc>
+    <loc>https://nitorel.surf/gizlilik</loc>
     <lastmod>2026-12-14</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://surf.nitorel.com/kullanim-sartlari</loc>
+    <loc>https://nitorel.surf/kullanim-sartlari</loc>
     <lastmod>2026-12-14</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://surf.nitorel.com/cerez-politikasi</loc>
+    <loc>https://nitorel.surf/cerez-politikasi</loc>
     <lastmod>2026-12-14</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
   </url>
   <url>
-    <loc>https://surf.nitorel.com/guvenlik</loc>
+    <loc>https://nitorel.surf/guvenlik</loc>
     <lastmod>2026-12-14</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://surf.nitorel.com/lisans</loc>
+    <loc>https://nitorel.surf/lisans</loc>
     <lastmod>2026-12-14</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
