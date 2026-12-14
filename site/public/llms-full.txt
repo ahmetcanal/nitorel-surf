@@ -1,0 +1,87 @@
+# Nitorel Surf — Tam Ürün ve Teknik Referans
+
+> Nitorel Surf (`https://surf.nitorel.com`), kişisel bilgi yönetimi (PKM) odaklı, yerel öncelikli ve Apache License 2.0 altında dağıtılan açık kaynak bir masaüstü tarayıcıdır.
+
+## 1. Nitorel Surf nedir?
+
+Nitorel Surf, sıradan tarayıcılardaki sekme yığını sorununu çözmek ve okuma-araştırma akışını doğrudan kişisel bilgi yönetimine bağlamak için geliştirilmiş açık kaynaklı bir masaüstü tarayıcıdır.
+
+- **Üretici / Tasarımcı:** Ahmet Canal · Nitorel (`https://nitorel.com`, `https://ahmetcanal.com`)
+- **Kaynak kodu:** `https://github.com/chaoticbrainst-stack/nitorel-surf`
+- **Lisans:** Apache License 2.0 (Deta Surf türev çalışması; ayrıntılar: `https://surf.nitorel.com/lisans`)
+- **Fiyatlandırma:** Ücretsiz ve açık kaynak. Hesap zorunluluğu yok. İsteğe bağlı Nitorel Pro aboneliği yalnızca bulut Markdown kasa senkronunu açar.
+- **Hedef platform:** Arch Linux ve Omarchy (Wayland / Hyprland, x86_64) — resmi GPG imzalı Pacman deposu (`https://packages.nitorel.com/arch/x86_64`).
+
+## 2. Öne çıkan çalışan özellikler
+
+### Sekme yönetimi, sabit sekmeler ve yerel koleksiyonlar
+- **Sabit sekmeler (grid düzeni):** Sık kullanılan siteleri (4, 5 veya 6 sütunlu ızgarada) sabitle. Sabit sekmeler kendi alan adlarına kilitlenir; dış bağlantı açıldığında, adres çubuğuna başka site yazıldığında veya yerel defter açıldığında sabit sekme ezilmez, hedef yeni sekmede açılır.
+- **Yerel sekme koleksiyonları:** Renkli, hiyerarşik alt klasör destekli yerel koleksiyonlar; sekmeleri sürükle-bırak ile kaydetme. Koleksiyon siteleri de kendi alan adlarına kilitlenir ve başka sitelerle üzerine yazılmaz.
+- **Yerel Defterler:** Yan menünün altından yukarı açılan pop-up menü ile Taslaklar ve diğer yerel defterlere hızlı erişim (açık sekme varsa ona geçer, yoksa yeni sekmede açar).
+- **Adres çubuğu satır içi otomatik tamamlama:** Yerel koleksiyonlar, açık sekmeler ve tarama geçmişinden yerel olarak öneri üretir.
+
+### Araştırma Masası ve yerel defterler
+- Yeni sekme sayfası bir **Araştırma Masası** olarak çalışır: kaldığın yer, yerel sekme koleksiyonları, kitaplığın (PDF, not, video, bağlantılar) ve tek tıkla Dump / Marks / Day yakalama kutusu tek ekrandadır.
+
+### Web kırpıcı (.md — Marks'a ekle)
+- **Defuddle** motoru ile sayfanın ana içeriğini reklam, menü ve yorumlardan ayırır; Obsidian Web Clipper uyumlu YAML frontmatter + Markdown (`.md`) üretir.
+- Sayfanın kendi betiklerinin göremediği **izole dünyada** çalışır.
+- Hedefler (Ayarlar → Nitorel'den bağımsız açılıp kapatılabilir):
+  1. Bilgisayarda yerel klasör (`Belgeler/Nitorel Surf/Marks/<başlık>.md` — hesap gerekmez).
+  2. Nitorel Marks gelen kutusu (yer imi + özet).
+  3. Nitorel kasası (`Marks/<başlık>.md` — Nitorel girişi + Pro).
+
+### Nitorel ekosistemi köprüsü ve yan panel
+- **Dump (`Ctrl+Shift+D`):** Seçili metni kaynak başlığı ve URL'siyle Nitorel Dump gelen kutusuna gönderir.
+- **Marks (`Ctrl+Shift+M`):** Sayfayı temiz Markdown'a çevirir, yerel/kasa/Marks hedeflerine kaydeder; sağ tıkla bağlantıyı doğrudan Marks'a ekler.
+- **Yan panel (`Ctrl+Shift+A`):** Haftalık ajanda, Dump, Marks ve Day sekmeleri mevcut sayfanın yanında açılır.
+- **Profil (`Ctrl+Shift+N`):** `https://nitorel.com/profil` sayfasını yeni sekmede açar.
+- **Pro kasa senkronu:** Surf defterleri (`Surf/<defter>/<not>.md`, deftersizler `Surf/Taslaklar/`) ve desteklenen web/YouTube kaynakları (transkript erişilebilir olduğunda transkriptiyle) Nitorel kasasına ETag korumalı olarak eşitlenir; çakışmada veri kaybı olmaz. Sınırlar: not başına 2 MB; sekme, geçmiş, yer imi ve şifre senkronu yoktur.
+
+## 3. Kurulum ve güncelleme (Arch Linux / Omarchy)
+
+```bash
+# İmzalı paket deposunu ekleyip Nitorel Surf'ü kur
+curl -fsSL https://nitorel.com/linux/install.sh | sh -s nitorel-surf
+
+# Güncelle (omarchy update ile de güncellenir)
+sudo pacman -Syu
+
+# Varsayılan tarayıcı yap
+xdg-settings set default-web-browser nitorel-surf.desktop
+```
+
+Resmi paket imzalama anahtarı:
+- `Nitorel Release <hello@nitorel.com>`
+- Fingerprint: `EE580BE2D108B1D70D12A7C57F626B84181AA3E1`
+
+## 4. Gizlilik ve güvenlik varsayılanları
+
+- **Yerel öncelikli:** Defterler, koleksiyonlar, geçmiş ve kırpılmış `.md` dosyaları bilgisayarda tutulur. Hesap olmadan tüm yerel özellikler çalışır.
+- **Arama önerileri varsayılan olarak kapalı:** `Ayarlar → Genel → Arama → Yazarken arama önerileri` kapatılmış olarak gelir; Enter'a basana kadar yazılanlar dışarı gitmez.
+- **Doğrudan siteden favicon:** Üçüncü taraf favicon proxy servisi (ör. `google.com/s2/favicons`) kullanılmaz; simgeler doğrudan ziyaret edilen siteden yüklenir.
+- **HTTPS-önce ve sessiz izin reddi:** Sensör, konum, boşta kalma ve ekran uyandırma istekleri sessizce reddedilir.
+- **Sandbox ayrımı:** Harici web sayfaları sandbox'lı görünümde çalışır; `surf://` iç görünümleriyle geçişte WebContentsView yeniden oluşturulur.
+- **Güvenlik bildirimi:** `https://github.com/chaoticbrainst-stack/nitorel-surf/security/advisories/new` veya `hello@ahmetcanal.com` (ayrıntılar: `https://surf.nitorel.com/guvenlik` ve `https://surf.nitorel.com/.well-known/security.txt`).
+
+## 5. Sık sorulan sorular
+
+**Nitorel Surf ücretsiz mi?**
+Evet, Apache License 2.0 altında ücretsiz ve açık kaynaklıdır. İsteğe bağlı Nitorel Pro aboneliği yalnızca Nitorel bulut kasa Markdown senkronunu açar.
+
+**Nitorel hesabı olmadan kullanılabilir mi?**
+Evet. Yerel defterler, sekme koleksiyonları, sabit sekmeler, Araştırma Masası ve bilgisayara `.md` kırpma için hesap gerekmez.
+
+**surf.nitorel.com takip çerezi kullanıyor mu?**
+Hayır. Tanıtım sitesi reklam veya analitik çerezi kullanmaz, yazı tiplerini kendi alan adından sunar.
+
+## 6. Bağlantılar
+
+- Ana sayfa: https://surf.nitorel.com/
+- Gizlilik Politikası: https://surf.nitorel.com/gizlilik
+- Kullanım Şartları: https://surf.nitorel.com/kullanim-sartlari
+- Çerez Politikası: https://surf.nitorel.com/cerez-politikasi
+- Güvenlik Politikası: https://surf.nitorel.com/guvenlik
+- Lisans ve Bildirimler: https://surf.nitorel.com/lisans
+- GitHub: https://github.com/chaoticbrainst-stack/nitorel-surf
+- İletişim: mailto:hello@ahmetcanal.com

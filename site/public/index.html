@@ -5,12 +5,169 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Nitorel Surf · Günlük taramayı değiştiriyoruz.</title>
 <meta name="description" content="Nitorel Surf, PKM destekli açık kaynak bir tarayıcı. Okuduğun sayfayı, PDF'i ve videoyu not defterine al; tek tuşla Nitorel Dump ve Marks'a gönder. Veriler yerelde, açık formatta." />
-<meta property="og:title" content="Nitorel Surf · Günlük taramayı değiştiriyoruz." />
-<meta property="og:description" content="Sekme yığını yerine tek defter. Okuduğunu tek tuşla Dump, Marks ve Day'e gönderen açık kaynak tarayıcı." />
-<meta property="og:type" content="website" />
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+<meta name="author" content="Ahmet Canal · Nitorel" />
+<meta name="application-name" content="Nitorel Surf" />
+<meta name="apple-mobile-web-app-title" content="Nitorel Surf" />
 <meta name="theme-color" content="#11131c" />
+<link rel="canonical" href="https://surf.nitorel.com/" />
 <link rel="icon" href="/favicon.ico" sizes="any" />
 <link rel="icon" href="/img/nitorel-surf.svg" type="image/svg+xml" sizes="any" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+<link rel="manifest" href="/manifest.webmanifest" />
+<link rel="alternate" type="text/plain" title="LLMs.txt — AI özeti" href="https://surf.nitorel.com/llms.txt" />
+<link rel="license" href="https://surf.nitorel.com/lisans" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="Nitorel Surf" />
+<meta property="og:locale" content="tr_TR" />
+<meta property="og:url" content="https://surf.nitorel.com/" />
+<meta property="og:title" content="Nitorel Surf · Günlük taramayı değiştiriyoruz." />
+<meta property="og:description" content="Sekme yığını yerine tek defter. Okuduğunu tek tuşla Dump, Marks ve Day'e gönderen, yerelde ve açık formatta çalışan açık kaynak PKM tarayıcısı." />
+<meta property="og:image" content="https://surf.nitorel.com/og-image.png" />
+<meta property="og:image:secure_url" content="https://surf.nitorel.com/og-image.png" />
+<meta property="og:image:type" content="image/png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content="Nitorel Surf — Açık kaynak PKM tarayıcısı: Kırk sekme yerine tek defter, Araştırma Masası, Markdown kırpıcı ve Nitorel entegrasyonu." />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:url" content="https://surf.nitorel.com/" />
+<meta name="twitter:title" content="Nitorel Surf · Günlük taramayı değiştiriyoruz." />
+<meta name="twitter:description" content="Sekme yığını yerine tek defter. Okuduğunu tek tuşla Dump, Marks ve Day'e gönderen açık kaynak PKM tarayıcısı." />
+<meta name="twitter:image" content="https://surf.nitorel.com/og-image.png" />
+<meta name="twitter:image:alt" content="Nitorel Surf — Açık kaynak PKM tarayıcısı kapak görseli" />
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "https://surf.nitorel.com/#website",
+      "url": "https://surf.nitorel.com/",
+      "name": "Nitorel Surf",
+      "alternateName": "nitorelsurf",
+      "description": "PKM destekli açık kaynak tarayıcı: sekme yığını yerine yerel defterler, sekme koleksiyonları, Markdown kırpıcı ve Nitorel entegrasyonu.",
+      "inLanguage": "tr-TR",
+      "publisher": { "@id": "https://nitorel.com/#organization" }
+    },
+    {
+      "@type": "Organization",
+      "@id": "https://nitorel.com/#organization",
+      "name": "Nitorel",
+      "url": "https://nitorel.com/",
+      "logo": "https://surf.nitorel.com/img/nitorel-surf.svg",
+      "founder": { "@id": "https://ahmetcanal.com/#person" },
+      "sameAs": [
+        "https://github.com/chaoticbrainst-stack/nitorel-surf",
+        "https://www.instagram.com/nitorel.originals",
+        "https://www.youtube.com/channel/UCh9mZJpwGuGPgHSfqk3-ATQ",
+        "https://rss.com/podcasts/not-dustum/"
+      ]
+    },
+    {
+      "@type": "Person",
+      "@id": "https://ahmetcanal.com/#person",
+      "name": "Ahmet Canal",
+      "url": "https://ahmetcanal.com/"
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://surf.nitorel.com/#software",
+      "name": "Nitorel Surf",
+      "alternateName": "nitorel-surf",
+      "url": "https://surf.nitorel.com/",
+      "downloadUrl": "https://surf.nitorel.com/#kurulum",
+      "applicationCategory": "BrowserApplication",
+      "applicationSubCategory": "Personal Knowledge Management Browser",
+      "operatingSystem": "Arch Linux, Omarchy, Linux (Wayland/Hyprland)",
+      "softwareVersion": "0.2.0",
+      "inLanguage": "tr-TR",
+      "isAccessibleForFree": true,
+      "license": "https://www.apache.org/licenses/LICENSE-2.0",
+      "screenshot": "https://surf.nitorel.com/og-image.png",
+      "image": "https://surf.nitorel.com/og-image.png",
+      "codeRepository": "https://github.com/chaoticbrainst-stack/nitorel-surf",
+      "publisher": { "@id": "https://nitorel.com/#organization" },
+      "author": { "@id": "https://ahmetcanal.com/#person" },
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "TRY"
+      },
+      "featureList": [
+        "Sabit sekmeler ve koleksiyon siteleri için site kilidi",
+        "Yerel sekme koleksiyonları ve sürükle-bırak sekme düzenleme",
+        "Araştırma Masası ve yerel defterler",
+        "Defuddle tabanlı izole Markdown (.md) web kırpıcı",
+        "Tek tuşla Nitorel Dump, Marks, Day ve kenar paneli ajanda entegrasyonu",
+        "Nitorel Pro ile Surf defterleri ve Marks için Markdown kasa senkronu",
+        "Varsayılan kapalı arama önerileri, doğrudan siteden favicon ve HTTPS-önce gizlilik varsayılanları"
+      ]
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "https://surf.nitorel.com/#faq",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Nitorel Surf nedir, sıradan tarayıcılardan farkı ne?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Nitorel Surf, kişisel bilgi yönetimi (PKM) odaklı açık kaynak bir masaüstü tarayıcıdır. Kırk açık sekme biriktirmek yerine okuduğun web sayfalarını, PDF'leri ve videoları yerel defterlerde toplar, reklamdan arındırılmış Markdown (.md) olarak kırpar ve tek tuşla Nitorel Dump, Marks ve Day'e gönderir."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Nitorel Surf ücretsiz ve açık kaynak mı? Nitorel hesabı şart mı?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Evet, Nitorel Surf ücretsizdir ve Apache License 2.0 altında açık kaynak olarak yayınlanır. Yerel defterler, sekme koleksiyonları, sabit sekmeler, Araştırma Masası ve bilgisayara Markdown kırpma özellikleri için Nitorel hesabı gerekmez. İsteğe bağlı Nitorel hesabı Dump/Marks/Day köprüsünü, Nitorel Pro ise kasa Markdown senkronunu açar."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Verilerim nerede saklanır ve gizlilik varsayılanları nelerdir?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Tüm defterlerin, sekme koleksiyonların, geçmişin ve kırptığın Markdown dosyaların kendi bilgisayarında yerelde saklanır. Yazarken arama önerileri varsayılan olarak kapalıdır, site simgeleri üçüncü taraf vekil olmadan doğrudan siteden yüklenir, HTTPS öncelenir ve sensör/uyandırma izinleri sessizce reddedilir."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Hangi sistemlerde çalışır ve nasıl kurulur?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Nitorel Surf, Arch Linux ve Omarchy (Wayland / Hyprland) için resmi GPG imzalı Pacman paketi olarak dağıtılır. Tek satırlık kurulum komutu (curl -fsSL https://nitorel.com/linux/install.sh | sh -s nitorel-surf) ile kurulur ve sudo pacman -Syu veya omarchy update ile güncellenir."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Sabit sekmeler, sekme koleksiyonları ve Yerel Defterler nasıl çalışır?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Sabit sekmeler ve koleksiyon siteleri kendi alan adlarına kilitlenir; bu sekmelerdeyken dış bağlantı açtığında, adres çubuğuna başka site yazdığında veya Yerel Defterler açılır menüsünden bir defter seçtiğinde yeni sekmede açılır ve sabit ya da koleksiyon sekmen bozulmaz."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Nitorel Dump, Marks, Day ve kasa senkronu nasıl çalışır?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Nitorel hesabınla giriş yaptığında Ctrl+Shift+D seçili alıntıyı kaynağıyla Dump'a gönderir, Ctrl+Shift+M sayfayı Defuddle ile temiz Markdown'a çevirip Marks'a ve bilgisayara kaydeder, Ctrl+Shift+A ise haftalık ajanda ile Dump/Marks/Day yan panelini açar. Nitorel Pro ile Surf defterleri ve Marks kırpımları Nitorel kasasına Markdown olarak eşitlenir."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Nitorel Surf'ün Deta Surf ile ilişkisi ve lisansı nedir?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Nitorel Surf, Apache 2.0 lisanslı Deta Surf açık kaynak tarayıcısının üzerine inşa edilmiş bir türev çalışmadır. Nitorel PKM entegrasyonları, Arch/Omarchy paketlemesi, güvenlik sertleştirmeleri ve gizlilik varsayılanları Nitorel tarafından eklenmiştir; tam bildirimler /lisans sayfasında ve NOTICE dosyasında yer alır."
+          }
+        }
+      ]
+    }
+  ]
+}
+</script>
 <link rel="stylesheet" href="nitorel-footer.css" />
 <style>
 @font-face{font-family:"Fraunces";src:url(fonts/fraunces-latin-opsz-normal.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2122}
@@ -550,6 +707,18 @@ h2{font-size:clamp(2.4rem,5vw,3.8rem);line-height:1.04;margin-top:16px}
 .facts{display:flex;flex-wrap:wrap;gap:10px;margin-top:26px}
 .fact{display:flex;align-items:center;gap:9px;padding:10px 14px;border-radius:999px;border:1px solid var(--border);font:500 .8rem/1 var(--mono);color:var(--muted)}
 .fact i{width:8px;height:8px;border-radius:50%;background:var(--tone)}
+
+/* ---------- faq (AEO / GEO visible answers) ---------- */
+.faq{padding:80px 0 40px}
+.faq-list{display:grid;gap:12px;margin-top:34px;max-width:860px}
+.faq-item{border-radius:18px;border:1px solid var(--border);background:color-mix(in oklab,var(--card) 58%,transparent);overflow:hidden;transition:border-color .2s}
+.faq-item[open]{border-color:color-mix(in oklab,var(--sky) 40%,var(--border))}
+.faq-item summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 22px;font:520 1.04rem/1.4 var(--sans);color:var(--fg)}
+.faq-item summary::-webkit-details-marker{display:none}
+.faq-item summary::after{content:"+";font:400 1.35rem/1 var(--mono);color:var(--sky);flex:none;transition:transform .2s var(--ease)}
+.faq-item[open] summary::after{content:"−"}
+.faq-item p{padding:0 22px 20px;color:var(--muted);font-size:.96rem;line-height:1.7}
+.faq-item a{color:var(--sky);text-decoration:underline;text-underline-offset:3px}
 
 /* ---------- final ---------- */
 .final{position:relative;text-align:center;padding:150px 0 170px;overflow:hidden}
@@ -1183,6 +1352,42 @@ h2{font-size:clamp(2.4rem,5vw,3.8rem);line-height:1.04;margin-top:16px}
     </div>
   </section>
 
+  <!-- FAQ -->
+  <section id="sss" class="shell faq" aria-labelledby="sss-heading">
+    <span class="idx reveal"><b>11</b> Sık Sorulanlar</span>
+    <h2 class="big reveal" id="sss-heading">Merak edilenler.<br /><em style="--tone:var(--sky)">Açık cevaplar.</em></h2>
+    <div class="faq-list">
+      <details class="faq-item reveal" open>
+        <summary>Nitorel Surf nedir, sıradan tarayıcılardan farkı ne?</summary>
+        <p>Nitorel Surf, kişisel bilgi yönetimi (PKM) odaklı açık kaynak bir masaüstü tarayıcıdır. Kırk açık sekme biriktirmek yerine okuduğun web sayfalarını, PDF'leri ve videoları yerel defterlerde toplar, reklamdan arındırılmış Markdown (<code>.md</code>) olarak kırpar ve tek tuşla Nitorel Dump, Marks ve Day'e gönderir.</p>
+      </details>
+      <details class="faq-item reveal">
+        <summary>Nitorel Surf ücretsiz ve açık kaynak mı? Nitorel hesabı şart mı?</summary>
+        <p>Evet, Nitorel Surf ücretsizdir ve <a href="/lisans">Apache License 2.0</a> altında açık kaynak olarak yayınlanır. Yerel defterler, sekme koleksiyonları, sabit sekmeler, Araştırma Masası ve bilgisayara Markdown kırpma özellikleri için Nitorel hesabı gerekmez. İsteğe bağlı Nitorel hesabı Dump/Marks/Day köprüsünü, Nitorel Pro ise kasa Markdown senkronunu açar.</p>
+      </details>
+      <details class="faq-item reveal">
+        <summary>Verilerim nerede saklanır ve gizlilik varsayılanları nelerdir?</summary>
+        <p>Tüm defterlerin, sekme koleksiyonların, geçmişin ve kırptığın Markdown dosyaların kendi bilgisayarında yerelde saklanır. Yazarken arama önerileri varsayılan olarak kapalıdır, site simgeleri üçüncü taraf vekil olmadan doğrudan siteden yüklenir, HTTPS öncelenir ve sensör/uyandırma izinleri sessizce reddedilir. Ayrıntılar <a href="/gizlilik">Gizlilik Politikası</a> sayfasındadır.</p>
+      </details>
+      <details class="faq-item reveal">
+        <summary>Hangi sistemlerde çalışır ve nasıl kurulur?</summary>
+        <p>Nitorel Surf, Arch Linux ve Omarchy (Wayland / Hyprland) için resmi GPG imzalı Pacman paketi olarak dağıtılır. Yukarıdaki tek satırlık kurulum komutuyla kurulur ve <code>sudo pacman -Syu</code> veya <code>omarchy update</code> ile güncellenir.</p>
+      </details>
+      <details class="faq-item reveal">
+        <summary>Sabit sekmeler, sekme koleksiyonları ve Yerel Defterler nasıl çalışır?</summary>
+        <p>Sabit sekmeler ve koleksiyon siteleri kendi alan adlarına kilitlenir; bu sekmelerdeyken dış bağlantı açtığında, adres çubuğuna başka site yazdığında veya Yerel Defterler açılır menüsünden bir defter seçtiğinde yeni sekmede açılır ve sabit ya da koleksiyon sekmen bozulmaz.</p>
+      </details>
+      <details class="faq-item reveal">
+        <summary>Nitorel Dump, Marks, Day ve kasa senkronu nasıl çalışır?</summary>
+        <p>Nitorel hesabınla giriş yaptığında <code>Ctrl+Shift+D</code> seçili alıntıyı kaynağıyla Dump'a gönderir, <code>Ctrl+Shift+M</code> sayfayı Defuddle ile temiz Markdown'a çevirip Marks'a ve bilgisayara kaydeder, <code>Ctrl+Shift+A</code> ise haftalık ajanda ile Dump/Marks/Day yan panelini açar. Nitorel Pro ile Surf defterleri ve Marks kırpımları Nitorel kasasına Markdown olarak eşitlenir.</p>
+      </details>
+      <details class="faq-item reveal">
+        <summary>Nitorel Surf'ün Deta Surf ile ilişkisi ve lisansı nedir?</summary>
+        <p>Nitorel Surf, Apache 2.0 lisanslı Deta Surf açık kaynak tarayıcısının üzerine inşa edilmiş bir türev çalışmadır. Nitorel PKM entegrasyonları, Arch/Omarchy paketlemesi, güvenlik sertleştirmeleri ve gizlilik varsayılanları Nitorel tarafından eklenmiştir; tam bildirimler <a href="/lisans">Lisans ve Bildirimler</a> sayfasında yer alır.</p>
+      </details>
+    </div>
+  </section>
+
   <!-- FINAL -->
   <section class="shell final">
     <div class="closing scene" id="closing" aria-hidden="true"></div>
@@ -1213,13 +1418,13 @@ h2{font-size:clamp(2.4rem,5vw,3.8rem);line-height:1.04;margin-top:16px}
           <li><a href="https://rss.com/podcasts/not-dustum/" target="_blank" rel="noopener noreferrer" aria-label="Podcast: Not Düştüm" title="Podcast: Not Düştüm"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg></a></li>
         </ul>
       </div>
-      <nav class="nf-col" aria-label="Bu uygulamada"><span class="nf-index">Bu uygulamada</span><a href="/#kurulum"><span>Kurulum</span></a><a href="/#akis"><span>Akış</span></a><a href="/#ozellikler"><span>Özellikler</span></a><a href="/#nitorel"><span>Nitorel entegrasyonu</span></a><a href="https://github.com/chaoticbrainst-stack/nitorel-surf" target="_blank" rel="noopener"><span>Kaynak kodu</span></a></nav>
+      <nav class="nf-col" aria-label="Bu uygulamada"><span class="nf-index">Bu uygulamada</span><a href="/#kurulum"><span>Kurulum</span></a><a href="/#akis"><span>Akış</span></a><a href="/#ozellikler"><span>Özellikler</span></a><a href="/#nitorel"><span>Nitorel entegrasyonu</span></a><a href="/#sss"><span>Sık sorulanlar</span></a><a href="https://github.com/chaoticbrainst-stack/nitorel-surf" target="_blank" rel="noopener"><span>Kaynak kodu</span></a></nav>
       <nav class="nf-col" aria-label="Nitorel uygulamaları"><span class="nf-index">Uygulamalar</span><a href="https://dump.nitorel.com" class="nf-app" style="--nf-app:#f2c48d" title="Yakala, boşalt"><span>nitorel<b>dump</b></span></a><a href="https://habit.nitorel.com" class="nf-app" style="--nf-app:#86e8b8" title="Alışkanlık"><span>nitorel<b>habit</b></span></a><a href="https://marks.nitorel.com" class="nf-app" style="--nf-app:#f4a6c0" title="Yer imleri ve araştırma"><span>nitorel<b>marks</b></span></a></nav>
       <nav class="nf-col" aria-label="Nitorel"><span class="nf-index" lang="en">Nitorel</span><a href="https://nitorel.com" target="_blank" rel="noopener"><span>nitorel.com</span></a><a href="https://nitorel.com/yazilar" target="_blank" rel="noopener"><span>Yazılar</span></a><a href="https://nitorel.com/araclar/nitorel" target="_blank" rel="noopener"><span>nitoreltool</span></a><a href="https://nitorel.com/originals" target="_blank" rel="noopener"><span>Originals</span></a><a href="https://nitorel.com/profil" target="_blank" rel="noopener"><span>Profilim</span></a><a href="mailto:hello@ahmetcanal.com"><span>İletişim</span></a></nav>
     </div>
     <div class="nf-bottom">
       <small>© <span id="nf-year">2026</span> Nitorel · nitorelsurf, Nitorel ekosisteminin bir parçasıdır. <span class="nf-credit"><a href="https://ahmetcanal.com" target="_blank" rel="noopener">Ahmet Canal</a> tarafından tasarlanmıştır.</span></small>
-      <nav class="nf-legal" aria-label="Yasal"><a href="https://nitorel.com/gizlilik">Gizlilik</a><a href="https://nitorel.com/cerez-politikasi">Çerezler</a><a href="https://nitorel.com/kullanim-kosullari">Koşullar</a></nav>
+      <nav class="nf-legal" aria-label="Yasal"><a href="/gizlilik">Gizlilik</a><a href="/cerez-politikasi">Çerezler</a><a href="/kullanim-sartlari">Koşullar</a><a href="/guvenlik">Güvenlik</a><a href="/lisans">Lisans</a></nav>
       <span class="nf-clock"><span class="nf-live" aria-hidden="true"></span> İstanbul <span id="nf-time">--:--</span></span>
       <a href="#top" class="nf-totop" id="nf-totop">Başa dön <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg></a>
     </div>

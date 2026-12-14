@@ -1,6 +1,6 @@
 # surf.nitorel.com landing
 
-Statik, bağımlılıksız tek sayfa (`public/index.html` + `fonts/` + `img/`). Derleme yok.
+Statik, bağımlılıksız tanıtım sitesi ve yasal/güvenlik/keşif sayfaları (`public/index.html`, `/gizlilik`, `/kullanim-sartlari`, `/cerez-politikasi`, `/guvenlik`, `/lisans`, `404.html`, `robots.txt`, `sitemap.xml`, `llms.txt`, `llms-full.txt`, `security.txt`, `manifest.webmanifest`, `og-image.png` + `fonts/` + `img/`). Derleme yok.
 
 - Tasarım dili dump.nitorel.com ile aynı (koyu tuval, Fraunces/Inter/JetBrains Mono, glass kartlar); Surf rengi gökyüzü mavisi.
 - Fontlar nitorel `public/fonts` kopyası, Google Fonts yok.

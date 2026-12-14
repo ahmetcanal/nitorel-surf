@@ -1,0 +1,306 @@
+@font-face{font-family:"Fraunces";src:url(/fonts/fraunces-latin-opsz-normal.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2122}
+@font-face{font-family:"Fraunces";src:url(/fonts/fraunces-latin-ext-opsz-normal.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0100-024F,U+1E00-1EFF}
+@font-face{font-family:"Inter";src:url(/fonts/inter-latin-wght-normal.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2122}
+@font-face{font-family:"Inter";src:url(/fonts/inter-latin-ext-wght-normal.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0100-024F,U+1E00-1EFF}
+@font-face{font-family:"Outfit";src:url(/fonts/outfit-latin-wght-normal.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2122}
+@font-face{font-family:"Outfit";src:url(/fonts/outfit-latin-ext-wght-normal.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0100-024F,U+1E00-1EFF}
+@font-face{font-family:"JetBrains Mono";src:url(/fonts/jetbrains-mono-latin-wght-normal.woff2) format("woff2");font-weight:100 900;font-display:swap}
+
+:root{
+  --bg:oklch(0.15 0.015 265);
+  --card:oklch(0.19 0.02 265);
+  --fg:oklch(0.95 0.012 85);
+  --muted:oklch(0.78 0.015 260);
+  --faint:oklch(0.64 0.025 262);
+  --border:oklch(0.95 0.012 85 / 12%);
+  --sky:oklch(0.8 0.11 230);
+  --amber:oklch(0.84 0.15 72);
+  --teal:oklch(0.8 0.13 175);
+  --violet:oklch(0.72 0.19 295);
+  --display:"Fraunces","Instrument Serif",Georgia,serif;
+  --sans:"Inter",system-ui,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,monospace;
+  --brand:"Outfit","Inter",system-ui,sans-serif;
+  --ease:cubic-bezier(0.22,1,0.36,1);
+}
+
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth;overflow-x:clip}
+body{
+  background:var(--bg);
+  background-image:radial-gradient(circle at 1.5px 1.5px,oklch(0.95 0.012 85 / 9%) 1.1px,transparent 1.6px);
+  background-size:24px 24px;
+  color:var(--fg);
+  font:400 1rem/1.7 var(--sans);
+  min-height:100dvh;
+  display:flex;
+  flex-direction:column;
+  -webkit-font-smoothing:antialiased;
+}
+a{color:inherit;text-decoration:none}
+
+.sp-hd-wrap{
+  position:sticky;
+  top:14px;
+  z-index:50;
+  display:flex;
+  justify-content:center;
+  padding:14px 16px 0;
+  pointer-events:none;
+}
+.sp-hd{
+  pointer-events:auto;
+  width:min(100%,860px);
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:16px;
+  padding:10px 14px 10px 16px;
+  border-radius:20px;
+  background:color-mix(in oklab,var(--card) 78%,transparent);
+  border:1px solid color-mix(in oklab,var(--fg) 18%,transparent);
+  backdrop-filter:blur(18px) saturate(150%);
+  -webkit-backdrop-filter:blur(18px) saturate(150%);
+  box-shadow:inset 0 1px oklch(1 0 0 / 7%),0 18px 40px -24px oklch(0 0 0 / 85%);
+}
+.sp-brand{
+  display:inline-flex;
+  align-items:center;
+  gap:10px;
+  white-space:nowrap;
+}
+.sp-brand img{width:34px;height:34px;display:block}
+.sp-wordmark{font:500 1.32rem/1 var(--brand);letter-spacing:-.03em}
+.sp-wordmark b{font-weight:inherit;color:var(--sky)}
+.sp-nav{display:flex;align-items:center;gap:4px;flex-wrap:wrap;justify-content:flex-end}
+.sp-nav a{
+  font-size:.86rem;
+  color:var(--muted);
+  padding:7px 11px;
+  border-radius:11px;
+  transition:background .18s,color .18s;
+}
+.sp-nav a:hover,.sp-nav a[aria-current="page"]{
+  color:var(--fg);
+  background:oklch(1 0 0 / 8%);
+}
+.sp-nav a[aria-current="page"]{color:var(--sky)}
+
+.sp-main{
+  flex:1;
+  width:min(100% - 40px,860px);
+  margin:40px auto 88px;
+}
+.sp-crumb{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  font:500 .78rem/1.4 var(--mono);
+  color:var(--faint);
+  margin-bottom:18px;
+}
+.sp-crumb a{color:var(--sky)}
+.sp-crumb a:hover{text-decoration:underline}
+
+.sp-hero{margin-bottom:32px}
+.sp-eyebrow{
+  display:inline-block;
+  font:500 .74rem/1.4 var(--mono);
+  letter-spacing:.1em;
+  text-transform:uppercase;
+  color:var(--sky);
+  margin-bottom:10px;
+}
+.sp-hero h1{
+  font-family:var(--display);
+  font-weight:420;
+  font-size:clamp(2.2rem,5vw,3.4rem);
+  line-height:1.06;
+  letter-spacing:-.025em;
+}
+.sp-lead{
+  color:var(--muted);
+  font-size:1.08rem;
+  max-width:62ch;
+  margin-top:14px;
+}
+.sp-meta{
+  display:flex;
+  flex-wrap:wrap;
+  gap:10px 18px;
+  margin-top:18px;
+  font:400 .8rem/1.4 var(--mono);
+  color:var(--faint);
+}
+
+.sp-summary{
+  background:color-mix(in oklab,var(--card) 68%,transparent);
+  border:1px solid color-mix(in oklab,var(--sky) 28%,var(--border));
+  border-radius:20px;
+  padding:22px 24px;
+  margin-bottom:36px;
+}
+.sp-summary h2{
+  font:500 .76rem/1.4 var(--mono);
+  letter-spacing:.12em;
+  text-transform:uppercase;
+  color:var(--sky);
+  margin-bottom:12px;
+}
+.sp-summary ul{list-style:none;display:grid;gap:10px}
+.sp-summary li{
+  position:relative;
+  padding-left:18px;
+  color:var(--fg);
+  font-size:.96rem;
+}
+.sp-summary li::before{
+  content:"";
+  position:absolute;
+  left:0;
+  top:.62em;
+  width:7px;
+  height:7px;
+  border-radius:50%;
+  background:var(--sky);
+}
+
+.sp-doc{
+  display:grid;
+  gap:32px;
+}
+.sp-sec{
+  background:color-mix(in oklab,var(--card) 48%,transparent);
+  border:1px solid var(--border);
+  border-radius:22px;
+  padding:26px 28px;
+}
+.sp-sec h2{
+  font-family:var(--display);
+  font-weight:440;
+  font-size:clamp(1.4rem,2.6vw,1.8rem);
+  line-height:1.2;
+  letter-spacing:-.015em;
+  margin-bottom:12px;
+}
+.sp-sec h3{
+  font-family:var(--sans);
+  font-weight:600;
+  font-size:1.02rem;
+  color:var(--fg);
+  margin:18px 0 8px;
+}
+.sp-sec p{color:var(--muted);margin-bottom:12px}
+.sp-sec p:last-child{margin-bottom:0}
+.sp-sec a{color:var(--sky);text-decoration:underline;text-underline-offset:3px}
+.sp-sec a:hover{color:var(--fg)}
+.sp-sec ul,.sp-sec ol{
+  margin:10px 0 12px 20px;
+  color:var(--muted);
+  display:grid;
+  gap:8px;
+}
+.sp-sec code{
+  font:400 .86em/1.4 var(--mono);
+  background:oklch(1 0 0 / 7%);
+  border:1px solid var(--border);
+  padding:2px 6px;
+  border-radius:6px;
+  color:var(--fg);
+}
+.sp-sec pre{
+  margin:12px 0;
+  padding:14px 16px;
+  border-radius:14px;
+  background:#0b0d12;
+  border:1px solid var(--border);
+  overflow-x:auto;
+  font:400 .84rem/1.65 var(--mono);
+  color:var(--fg);
+}
+.sp-sec pre code{background:none;border:0;padding:0}
+
+.sp-table-wrap{overflow-x:auto;margin:14px 0}
+.sp-table{
+  width:100%;
+  border-collapse:collapse;
+  font-size:.9rem;
+}
+.sp-table th,.sp-table td{
+  text-align:left;
+  padding:11px 12px;
+  border-bottom:1px solid var(--border);
+  vertical-align:top;
+}
+.sp-table th{
+  font:500 .74rem/1.4 var(--mono);
+  letter-spacing:.08em;
+  text-transform:uppercase;
+  color:var(--faint);
+}
+.sp-table td{color:var(--muted)}
+.sp-table td strong{color:var(--fg);font-weight:550}
+
+.sp-links{
+  display:flex;
+  flex-wrap:wrap;
+  gap:10px;
+  margin-top:34px;
+}
+.sp-pill{
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+  padding:10px 15px;
+  border-radius:12px;
+  border:1px solid var(--border);
+  background:oklch(1 0 0 / 4%);
+  font-size:.88rem;
+  color:var(--muted);
+  transition:border-color .18s,color .18s,background .18s;
+}
+.sp-pill:hover{
+  color:var(--fg);
+  border-color:color-mix(in oklab,var(--sky) 55%,transparent);
+  background:oklch(1 0 0 / 7%);
+}
+.sp-pill.primary{
+  background:var(--sky);
+  color:#0f1a26;
+  border-color:transparent;
+  font-weight:600;
+}
+.sp-pill.primary:hover{filter:brightness(1.06)}
+
+.sp-404{
+  text-align:center;
+  padding:56px 24px;
+  border-radius:26px;
+  background:color-mix(in oklab,var(--card) 56%,transparent);
+  border:1px solid var(--border);
+}
+.sp-404-code{
+  font:500 .84rem/1 var(--mono);
+  letter-spacing:.18em;
+  color:var(--sky);
+  text-transform:uppercase;
+}
+.sp-404 h1{
+  font-family:var(--display);
+  font-weight:420;
+  font-size:clamp(2.2rem,5vw,3.4rem);
+  margin-top:12px;
+}
+.sp-404 p{
+  color:var(--muted);
+  max-width:48ch;
+  margin:14px auto 0;
+}
+.sp-404 .sp-links{justify-content:center}
+
+@media (max-width:680px){
+  .sp-main{width:calc(100% - 28px);margin:26px auto 64px}
+  .sp-sec{padding:20px 18px}
+  .sp-hd{padding:8px 12px}
+  .sp-nav a{padding:6px 8px;font-size:.8rem}
+}

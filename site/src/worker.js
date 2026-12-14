@@ -1,8 +1,17 @@
-// surf.nitorel.com: the static landing, bundled into the Worker as modules.
+// surf.nitorel.com: static landing, legal/trust pages, and SEO/GEO/AEO discovery files
+// bundled into the Cloudflare Worker as modules.
 // (Workers static assets need an upload JWT that our deploy proxy cannot pass.)
 import html from '../public/index.html'
+import gizlilikHtml from '../public/gizlilik.html'
+import kullanimHtml from '../public/kullanim-sartlari.html'
+import cerezHtml from '../public/cerez-politikasi.html'
+import guvenlikHtml from '../public/guvenlik.html'
+import lisansHtml from '../public/lisans.html'
+import notFoundHtml from '../public/404.html'
 import svg from '../public/img/nitorel-surf.svg'
 import favicon from '../public/favicon.ico'
+import appleTouchIcon from '../public/apple-touch-icon.png'
+import ogImage from '../public/og-image.png'
 import split from '../public/img/split-note.webp'
 import frauncesLatin from '../public/fonts/fraunces-latin-opsz-normal.woff2'
 import frauncesExt from '../public/fonts/fraunces-latin-ext-opsz-normal.woff2'
@@ -12,13 +21,33 @@ import mono from '../public/fonts/jetbrains-mono-latin-wght-normal.woff2'
 import outfitLatin from '../public/fonts/outfit-latin-wght-normal.woff2'
 import outfitExt from '../public/fonts/outfit-latin-ext-wght-normal.woff2'
 import footerCss from '../public/nitorel-footer.css'
+import subpageCss from '../public/subpage.css'
+import robotsTxt from '../public/robots.txt'
+import sitemapXml from '../public/sitemap.xml'
+import llmsTxt from '../public/llms.txt'
+import llmsFullTxt from '../public/llms-full.txt'
+import securityTxt from '../public/security.txt'
+import manifestJson from '../public/manifest.webmanifest'
 
 const LONG = 'public, max-age=31536000, immutable'
 const WEEK = 'public, max-age=604800'
+const HOUR = 'public, max-age=3600'
+const PAGE = 'public, max-age=300'
+
+const HTML_TYPE = 'text/html; charset=utf-8'
+const TEXT_TYPE = 'text/plain; charset=utf-8'
 
 const files = {
-  '/': [html, 'text/html; charset=utf-8', 'public, max-age=300'],
-  '/favicon.ico': [favicon, 'image/x-icon', 'public, max-age=3600'],
+  '/': [html, HTML_TYPE, PAGE],
+  '/gizlilik': [gizlilikHtml, HTML_TYPE, PAGE],
+  '/kullanim-sartlari': [kullanimHtml, HTML_TYPE, PAGE],
+  '/cerez-politikasi': [cerezHtml, HTML_TYPE, PAGE],
+  '/guvenlik': [guvenlikHtml, HTML_TYPE, PAGE],
+  '/lisans': [lisansHtml, HTML_TYPE, PAGE],
+  '/favicon.ico': [favicon, 'image/x-icon', HOUR],
+  '/apple-touch-icon.png': [appleTouchIcon, 'image/png', WEEK],
+  '/og-image.png': [ogImage, 'image/png', WEEK],
+  '/manifest.webmanifest': [manifestJson, 'application/manifest+json; charset=utf-8', HOUR],
   '/img/nitorel-surf.svg': [svg, 'image/svg+xml', WEEK],
   '/img/split-note.webp': [split, 'image/webp', WEEK],
   '/fonts/fraunces-latin-opsz-normal.woff2': [frauncesLatin, 'font/woff2', LONG],
@@ -28,8 +57,49 @@ const files = {
   '/fonts/jetbrains-mono-latin-wght-normal.woff2': [mono, 'font/woff2', LONG],
   '/fonts/outfit-latin-wght-normal.woff2': [outfitLatin, 'font/woff2', LONG],
   '/fonts/outfit-latin-ext-wght-normal.woff2': [outfitExt, 'font/woff2', LONG],
-  '/nitorel-footer.css': [footerCss, 'text/css; charset=utf-8', 'public, max-age=3600'],
-  '/robots.txt': ['User-agent: *\nAllow: /\n', 'text/plain; charset=utf-8', WEEK]
+  '/nitorel-footer.css': [footerCss, 'text/css; charset=utf-8', HOUR],
+  '/subpage.css': [subpageCss, 'text/css; charset=utf-8', HOUR],
+  '/robots.txt': [robotsTxt, TEXT_TYPE, HOUR],
+  '/sitemap.xml': [sitemapXml, 'application/xml; charset=utf-8', HOUR],
+  '/llms.txt': [llmsTxt, TEXT_TYPE, HOUR],
+  '/llms-full.txt': [llmsFullTxt, TEXT_TYPE, HOUR],
+  '/.well-known/security.txt': [securityTxt, TEXT_TYPE, HOUR],
+  '/security.txt': [securityTxt, TEXT_TYPE, HOUR]
+}
+
+const redirects = {
+  '/index.html': '/',
+  '/gizlilik.html': '/gizlilik',
+  '/kullanim-sartlari.html': '/kullanim-sartlari',
+  '/kullanim-kosullari': '/kullanim-sartlari',
+  '/kullanim-kosullari.html': '/kullanim-sartlari',
+  '/cerez-politikasi.html': '/cerez-politikasi',
+  '/guvenlik.html': '/guvenlik',
+  '/lisans.html': '/lisans',
+  '/privacy': '/gizlilik',
+  '/terms': '/kullanim-sartlari',
+  '/cookies': '/cerez-politikasi',
+  '/security': '/guvenlik',
+  '/license': '/lisans'
+}
+
+function baseHeaders(url, type, cache) {
+  const headers = {
+    'content-type': type,
+    'cache-control': cache,
+    'x-content-type-options': 'nosniff',
+    'referrer-policy': 'strict-origin-when-cross-origin'
+  }
+  if (url.protocol === 'https:') {
+    headers['strict-transport-security'] = 'max-age=31536000'
+  }
+  return headers
+}
+
+function stripTrailingSlashes(pathname) {
+  let end = pathname.length
+  while (end > 1 && pathname.charCodeAt(end - 1) === 47) end -= 1
+  return end === pathname.length ? pathname : pathname.slice(0, end)
 }
 
 export default {
@@ -45,26 +115,55 @@ export default {
         }
       })
     }
-    const { pathname } = url
-    const hit = files[pathname === '/index.html' ? '/' : pathname]
-    if (!hit) {
-      return new Response('Bulunamadı', {
-        status: 404,
-        headers: { 'content-type': 'text/plain; charset=utf-8' }
-      })
-    }
     if (request.method !== 'GET' && request.method !== 'HEAD') {
       return new Response(null, { status: 405, headers: { allow: 'GET, HEAD' } })
     }
-    const [body, type, cache] = hit
-    const headers = {
-      'content-type': type,
-      'cache-control': cache,
-      'x-content-type-options': 'nosniff',
-      'referrer-policy': 'strict-origin-when-cross-origin'
+
+    const { pathname } = url
+
+    // Canonicalize trailing slashes on non-root paths (e.g. /gizlilik/ -> /gizlilik)
+    if (pathname.length > 1 && pathname.endsWith('/')) {
+      const clean = stripTrailingSlashes(pathname)
+      const target = redirects[clean] ?? (files[clean] ? clean : null)
+      if (target) {
+        url.pathname = target
+        return new Response(null, {
+          status: 301,
+          headers: {
+            location: url.toString(),
+            'cache-control': HOUR
+          }
+        })
+      }
     }
-    if (url.protocol === 'https:') {
-      headers['strict-transport-security'] = 'max-age=31536000'
+
+    if (redirects[pathname]) {
+      url.pathname = redirects[pathname]
+      return new Response(null, {
+        status: 301,
+        headers: {
+          location: url.toString(),
+          'cache-control': HOUR
+        }
+      })
+    }
+
+    const hit = files[pathname]
+    if (!hit) {
+      const headers = {
+        ...baseHeaders(url, HTML_TYPE, 'no-store'),
+        'x-robots-tag': 'noindex, follow'
+      }
+      return new Response(request.method === 'HEAD' ? null : notFoundHtml, {
+        status: 404,
+        headers
+      })
+    }
+
+    const [body, type, cache] = hit
+    const headers = baseHeaders(url, type, cache)
+    if (pathname === '/' || pathname === '/llms.txt' || pathname === '/llms-full.txt') {
+      headers['x-robots-tag'] = 'index, follow'
     }
     return new Response(request.method === 'HEAD' ? null : body, { headers })
   }

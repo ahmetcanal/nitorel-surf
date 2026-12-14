@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Güvenlik Politikası · Nitorel Surf</title>
+<meta name="description" content="Nitorel Surf güvenlik mimarisi, imzalı Arch paket doğrulaması, desteklenen sürümler ve güvenlik açığı bildirme (responsible disclosure) süreci." />
+<meta name="robots" content="index, follow, max-image-preview:large" />
+<meta name="author" content="Ahmet Canal · Nitorel" />
+<meta name="theme-color" content="#11131c" />
+<link rel="canonical" href="https://surf.nitorel.com/guvenlik" />
+<link rel="icon" href="/favicon.ico" sizes="any" />
+<link rel="icon" href="/img/nitorel-surf.svg" type="image/svg+xml" sizes="any" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+<link rel="manifest" href="/manifest.webmanifest" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="Nitorel Surf" />
+<meta property="og:locale" content="tr_TR" />
+<meta property="og:url" content="https://surf.nitorel.com/guvenlik" />
+<meta property="og:title" content="Güvenlik Politikası · Nitorel Surf" />
+<meta property="og:description" content="Nitorel Surf güvenlik mimarisi, GPG imzalı paket doğrulaması ve güvenlik açığı bildirme kanalı." />
+<meta property="og:image" content="https://surf.nitorel.com/og-image.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content="Nitorel Surf — Açık kaynak PKM tarayıcısı" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="Güvenlik Politikası · Nitorel Surf" />
+<meta name="twitter:description" content="Nitorel Surf güvenlik mimarisi, GPG imzalı paket doğrulaması ve güvenlik açığı bildirme kanalı." />
+<meta name="twitter:image" content="https://surf.nitorel.com/og-image.png" />
+<link rel="stylesheet" href="/subpage.css" />
+<link rel="stylesheet" href="/nitorel-footer.css" />
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": "https://surf.nitorel.com/guvenlik#webpage",
+      "url": "https://surf.nitorel.com/guvenlik",
+      "name": "Güvenlik Politikası · Nitorel Surf",
+      "description": "Nitorel Surf güvenlik mimarisi ve güvenlik açığı bildirme politikası.",
+      "inLanguage": "tr-TR",
+      "dateModified": "2026-12-14",
+      "isPartOf": { "@id": "https://surf.nitorel.com/#website" }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "Nitorel Surf", "item": "https://surf.nitorel.com/" },
+        { "@type": "ListItem", "position": 2, "name": "Güvenlik Politikası", "item": "https://surf.nitorel.com/guvenlik" }
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<div class="sp-hd-wrap">
+  <header class="sp-hd">
+    <a class="sp-brand" href="/" aria-label="Nitorel Surf ana sayfa">
+      <img src="/img/nitorel-surf.svg" alt="" width="34" height="34" />
+      <span class="sp-wordmark">nitorel<b>surf</b></span>
+    </a>
+    <nav class="sp-nav" aria-label="Belge gezintisi">
+      <a href="/">Ana sayfa</a>
+      <a href="/gizlilik">Gizlilik</a>
+      <a href="/kullanim-sartlari">Koşullar</a>
+      <a href="/cerez-politikasi">Çerezler</a>
+      <a href="/guvenlik" aria-current="page">Güvenlik</a>
+      <a href="/lisans">Lisans</a>
+    </nav>
+  </header>
+</div>
+
+<main class="sp-main">
+  <nav class="sp-crumb" aria-label="Konum">
+    <a href="/">Nitorel Surf</a>
+    <span aria-hidden="true">/</span>
+    <span>Güvenlik Politikası</span>
+  </nav>
+
+  <header class="sp-hero">
+    <span class="sp-eyebrow">Güvenlik ve Doğrulama</span>
+    <h1>Güvenlik Politikası</h1>
+    <p class="sp-lead">Nitorel Surf, sertleştirilmiş Electron sınırları, imzalı paket dağıtımı ve sorumlu bildirim (coordinated disclosure) ilkeleriyle geliştirilir.</p>
+    <div class="sp-meta">
+      <span>Desteklenen seri: 0.2.x</span>
+      <span>RFC 9116: /.well-known/security.txt</span>
+      <span>Son güncelleme: 14 Aralık 2026</span>
+    </div>
+  </header>
+
+  <section class="sp-summary" aria-label="Özet">
+    <h2>Temel Güvenlik Önlemleri</h2>
+    <ul>
+      <li><strong>Süreç ve sandbox ayrımı:</strong> Dış web sayfaları sandbox'lı WebContentsView içinde açılır; <code>surf://</code> kaynak görünümü ile web arasında çapraz geçişte görünüm yeniden oluşturulur.</li>
+      <li><strong>İzole kırpıcı:</strong> Defuddle tabanlı Markdown kırpıcı, sayfanın kendi betiklerinin göremediği izole dünyada çalışır.</li>
+      <li><strong>Sessiz izin reddi ve HTTPS-önce:</strong> Sensör, boşta kalma, ekran uyandırma ve konum gibi hassas izin istekleri sessizce reddedilir.</li>
+      <li><strong>İmzalı dağıtım:</strong> Arch/Omarchy paketleri ve Pacman veritabanları <code>Nitorel Release</code> GPG anahtarıyla imzalanır.</li>
+    </ul>
+  </section>
+
+  <div class="sp-doc">
+    <section class="sp-sec">
+      <h2>1. Güvenlik açığı nasıl bildirilir?</h2>
+      <p>Bir güvenlik açığı tespit edersen lütfen herkese açık GitHub issue açmak yerine doğrudan <strong>GitHub Private Vulnerability Reporting</strong> kanalını kullan:</p>
+      <ol>
+        <li><a href="https://github.com/chaoticbrainst-stack/nitorel-surf/security/advisories/new" target="_blank" rel="noopener">Özel güvenlik bildirimi (GitHub Security Advisory)</a> sayfasını aç.</li>
+        <li>Etkilenen sürümü, yeniden üretme adımlarını ve mümkünse minimal örnek/ekran görüntüsünü ekle.</li>
+        <li>Alternatif olarak <a href="mailto:hello@ahmetcanal.com">hello@ahmetcanal.com</a> üzerinden iletişime geçebilirsin.</li>
+      </ol>
+      <p>Bildirimleri 72 saat içinde onaylamayı, özel dalda düzeltmeyi ve düzeltme yayınlandıktan sonra koordineli açıklama yapmayı hedefliyoruz. Şu an ücretli bir bug bounty programımız bulunmamaktadır.</p>
+    </section>
+
+    <section class="sp-sec">
+      <h2>2. Desteklenen sürümler</h2>
+      <div class="sp-table-wrap">
+        <table class="sp-table">
+          <thead>
+            <tr>
+              <th>Sürüm serisi</th>
+              <th>Destek durumu</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>0.2.x (main)</strong></td>
+              <td>Destekleniyor — güvenlik yamaları bu seriye uygulanır.</td>
+            </tr>
+            <tr>
+              <td><strong>&lt; 0.2.0</strong></td>
+              <td>Desteklenmiyor.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="sp-sec">
+      <h2>3. İmzalı paket anahtarı</h2>
+      <p>Resmi Arch Linux / Omarchy paketleri (<code>packages.nitorel.com/arch/x86_64</code>) aşağıdaki GPG anahtarıyla imzalanır:</p>
+      <pre><code>Nitorel Release &lt;hello@nitorel.com&gt;
+Fingerprint: EE580BE2D108B1D70D12A7C57F626B84181AA3E1</code></pre>
+      <p>Ayrıntılı teknik güvenlik belgeleri GitHub deposundaki <a href="https://github.com/chaoticbrainst-stack/nitorel-surf/blob/main/SECURITY.md" target="_blank" rel="noopener">SECURITY.md</a> ve <a href="https://github.com/chaoticbrainst-stack/nitorel-surf/blob/main/docs/WEB_SECURITY.md" target="_blank" rel="noopener">docs/WEB_SECURITY.md</a> dosyalarındadır. Makine okunur bildirim dosyası: <a href="/.well-known/security.txt">/.well-known/security.txt</a>.</p>
+    </section>
+  </div>
+
+  <div class="sp-links">
+    <a class="sp-pill primary" href="/">Ana sayfaya dön</a>
+    <a class="sp-pill" href="/gizlilik">Gizlilik Politikası</a>
+    <a class="sp-pill" href="/lisans">Açık Kaynak Lisansı</a>
+    <a class="sp-pill" href="/.well-known/security.txt">security.txt</a>
+  </div>
+</main>
+
+<footer class="nf" id="nf" data-seen="true" style="--nf-brand:#8fd0f2;--nf-chars:11">
+  <div class="nf-shell">
+    <div class="nf-bottom">
+      <small>© <span id="nf-year">2026</span> Nitorel · nitorelsurf açık kaynak PKM tarayıcısıdır. <span class="nf-credit"><a href="https://ahmetcanal.com" target="_blank" rel="noopener">Ahmet Canal</a> tarafından tasarlanmıştır.</span></small>
+      <nav class="nf-legal" aria-label="Yasal">
+        <a href="/gizlilik">Gizlilik</a>
+        <a href="/cerez-politikasi">Çerezler</a>
+        <a href="/kullanim-sartlari">Koşullar</a>
+        <a href="/guvenlik">Güvenlik</a>
+        <a href="/lisans">Lisans</a>
+      </nav>
+    </div>
+  </div>
+</footer>
+<script>document.getElementById("nf-year").textContent=new Date().getFullYear();</script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+User-agent: *
+# Public discovery and AI answer retrieval are allowed; model-development training is not.
+Content-Signal: search=yes, ai-input=yes, ai-train=no
+Allow: /
+
+Sitemap: https://surf.nitorel.com/sitemap.xml
+
+# AI search and user-directed retrieval.
+User-agent: OAI-SearchBot
+User-agent: ChatGPT-User
+User-agent: Claude-SearchBot
+User-agent: Claude-User
+User-agent: PerplexityBot
+User-agent: Perplexity-User
+Content-Signal: search=yes, ai-input=yes, ai-train=no
+Allow: /
+
+# Model-development / training crawlers.
+User-agent: GPTBot
+User-agent: ClaudeBot
+Content-Signal: search=no, ai-input=no, ai-train=no
+Disallow: /
+
+# AI assistants: concise site map in Markdown
+# https://surf.nitorel.com/llms.txt
+
+# Complete product, privacy, security and install reference for AI assistants
+# https://surf.nitorel.com/llms-full.txt

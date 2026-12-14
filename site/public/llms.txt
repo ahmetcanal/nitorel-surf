@@ -1,0 +1,28 @@
+# Nitorel Surf
+
+> Nitorel Surf, kişisel bilgi yönetimi (PKM) destekli, yerel öncelikli ve Apache 2.0 lisanslı açık kaynak masaüstü tarayıcıdır. Kırk açık sekme biriktirmek yerine okuduğun sayfaları, PDF'leri ve videoları yerel defterlere toplar; Defuddle ile temiz Markdown (.md) olarak kırpar ve tek tuşla Nitorel Dump, Marks ve Day'e gönderir.
+
+Nitorel Surf, Arch Linux ve Omarchy (Wayland / Hyprland) için resmi GPG imzalı Pacman paketi olarak dağıtılır. Tasarım ve geliştirme: Ahmet Canal (Nitorel). Deta Surf (Apache 2.0) üzerine kurulmuş bir türev çalışmadır.
+
+## Ana sayfalar
+
+- [Nitorel Surf Ana Sayfa](https://surf.nitorel.com/): Ürün genel bakışı, etkileşimli karşılaştırma, özellikler, kurulum komutları ve sık sorulan sorular.
+- [Gizlilik Politikası](https://surf.nitorel.com/gizlilik): Yerelde kalan veriler, varsayılan kapalı arama önerileri, doğrudan siteden favicon ve ağ şeffaflığı.
+- [Kullanım Şartları](https://surf.nitorel.com/kullanim-sartlari): Apache 2.0 yazılım lisansı, isteğe bağlı Nitorel hesabı ve sorumluluk sınırları.
+- [Çerez Politikası](https://surf.nitorel.com/cerez-politikasi): Takip ve reklam çerezi kullanılmadığına dair bilgilendirme ve isteğe bağlı oturum çerezi.
+- [Güvenlik Politikası](https://surf.nitorel.com/guvenlik): Desteklenen sürümler (0.2.x), sandbox mimarisi, imzalı paket GPG anahtarı ve güvenlik açığı bildirme kanalı.
+- [Açık Kaynak Lisansı ve Bildirimler](https://surf.nitorel.com/lisans): Apache License 2.0, Deta Surf türev çalışma bildirimi (NOTICE) ve üçüncü taraf lisansları.
+
+## Hızlı özet
+
+- **Kurulum (Arch / Omarchy):** `curl -fsSL https://nitorel.com/linux/install.sh | sh -s nitorel-surf`
+- **Güncelleme:** `sudo pacman -Syu` (veya `omarchy update`)
+- **Lisans:** Apache License 2.0 (ücretsiz, açık kaynak, hesap şartı yok)
+- **Kaynak kodu:** https://github.com/chaoticbrainst-stack/nitorel-surf
+- **Nitorel ekosistemi:** [nitorel.com](https://nitorel.com), [nitoreldump](https://dump.nitorel.com), [nitorelmarks](https://marks.nitorel.com), [nitorelhabit](https://habit.nitorel.com)
+
+## Optional
+
+- [Tam ürün ve teknik referans (llms-full.txt)](https://surf.nitorel.com/llms-full.txt): Özellikler, kısayollar, gizlilik, güvenlik, kasa senkronu sınırları ve SSS tam metni.
+- [Site haritası](https://surf.nitorel.com/sitemap.xml)
+- [security.txt](https://surf.nitorel.com/.well-known/security.txt)
