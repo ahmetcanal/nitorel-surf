@@ -38,8 +38,11 @@ const readAllDependencies = (packageJsonPath: string) => {
       try {
         const depPath = createDependencyPath(depName)
         traverse(depPath)
-      } catch {
-        // Ignore missing dependencies
+      } catch (error) {
+        // Dev/peer/optional and non-hoisted packages are not in the root
+        // node_modules; only "file not found" may be skipped. A corrupt
+        // package.json must fail the build instead of dropping license text.
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
       }
     }
   }

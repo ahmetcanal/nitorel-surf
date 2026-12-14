@@ -24,20 +24,16 @@ export function setupMessagePortClient() {
   let storedCallback: MessagePortCallbackClient | undefined = undefined
 
   ipcRenderer.on('port', (event, payload) => {
-    try {
-      log.debug('received messagePort', payload)
-      port = event.ports[0]
+    log.debug('received messagePort', payload)
+    port = event.ports[0]
 
-      port.onmessage = (event) => {
-        log.debug('received messagePort message', event)
-        if (storedCallback) {
-          storedCallback(event.data)
-        } else {
-          queue.push(event.data)
-        }
+    port.onmessage = (event) => {
+      log.debug('received messagePort message', event)
+      if (storedCallback) {
+        storedCallback(event.data)
+      } else {
+        queue.push(event.data)
       }
-    } catch (error) {
-      // noop
     }
   })
 
@@ -85,19 +81,15 @@ export function setupMessagePortPrimary() {
 
   const onMessage = (callback: MessagePortCallbackPrimary) => {
     ipcRenderer.on('port', (event, payload) => {
-      try {
-        log.debug('received messagePort', payload)
-        const port = event.ports[0]
-        const portId = payload.portId
+      log.debug('received messagePort', payload)
+      const port = event.ports[0]
+      const portId = payload.portId
 
-        messagePorts.set(portId, port)
+      messagePorts.set(portId, port)
 
-        port.onmessage = (event) => {
-          log.debug('received messagePort message', event)
-          callback({ portId: portId, payload: event.data })
-        }
-      } catch (error) {
-        // noop
+      port.onmessage = (event) => {
+        log.debug('received messagePort message', event)
+        callback({ portId: portId, payload: event.data })
       }
     })
   }

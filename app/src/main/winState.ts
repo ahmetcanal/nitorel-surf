@@ -101,7 +101,9 @@ export class WindowState {
 
   changeHandler() {
     try {
-      if (!this.win) return
+      // A debounced handler can fire after the window closed; that is the only
+      // expected failure, so check for it explicitly instead of swallowing all errors.
+      if (!this.win || this.win.isDestroyed()) return
 
       const winBounds = this.win.getBounds()
 
@@ -119,7 +121,8 @@ export class WindowState {
         this.saveState()
       }
     } catch (err) {
-      // Don't throw an error when window was closed
+      console.error('[winState] failed to record window state', err)
+      throw err
     }
   }
 

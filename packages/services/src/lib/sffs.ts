@@ -275,11 +275,13 @@ export class SFFS {
   }
 
   parseData<T>(raw: string): T | null {
+    // The backend always answers with serde_json output, so unparseable data is a
+    // real fault. Returning null here used to make it look like "not found".
     try {
       return JSON.parse(raw)
     } catch (e) {
-      // this.log.error('failed to parse data', e)
-      return null
+      this.log.error('failed to parse backend data', e)
+      throw new Error(`Backend returned invalid JSON: ${String(e)}`)
     }
   }
 

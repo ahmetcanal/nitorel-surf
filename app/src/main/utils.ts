@@ -178,10 +178,9 @@ let packageRelease: string | null | undefined
 export const getPackageRelease = (): string | null => {
   if (packageRelease !== undefined) return packageRelease
   packageRelease = null
-  try {
-    const pkg = JSON.parse(readFileSync(path.join(app.getAppPath(), 'package.json'), 'utf8'))
-    const rel = typeof pkg.nitorelPkgrel === 'string' ? pkg.nitorelPkgrel.trim() : ''
-    if (/^[0-9]+(\.[0-9]+)?$/.test(rel)) packageRelease = rel
-  } catch {}
+  // package.json always ships with the app; failing to read it is a real error.
+  const pkg = JSON.parse(readFileSync(path.join(app.getAppPath(), 'package.json'), 'utf8'))
+  const rel = typeof pkg.nitorelPkgrel === 'string' ? pkg.nitorelPkgrel.trim() : ''
+  if (/^[0-9]+(\.[0-9]+)?$/.test(rel)) packageRelease = rel
   return packageRelease
 }

@@ -148,11 +148,7 @@
   }
 
   onMount(() => {
-    try {
-      handleScrollCheck()
-    } catch (error) {
-      // no-op
-    }
+    handleScrollCheck()
   })
 </script>
 

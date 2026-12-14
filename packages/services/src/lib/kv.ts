@@ -1,4 +1,4 @@
-import { isDev, useLogScope, generateID, optimisticParseJSON, type ScopedLogger } from '@deta/utils'
+import { isDev, useLogScope, generateID, type ScopedLogger } from '@deta/utils'
 import type { Optional } from '@deta/types'
 
 export type BaseKVItem = {
@@ -71,7 +71,7 @@ export class KVStore<T extends BaseKVItem> {
 
   async all(): Promise<T[]> {
     try {
-      const items = optimisticParseJSON<T[]>(await this.backend.js__kv_list(this.tableName))
+      const items = JSON.parse(await this.backend.js__kv_list(this.tableName)) as T[] | null
       if (!items) {
         return []
       }
@@ -88,7 +88,7 @@ export class KVStore<T extends BaseKVItem> {
       if (!result) {
         return undefined
       }
-      const parsed = optimisticParseJSON<T>(result)
+      const parsed = JSON.parse(result) as T | null
       return parsed ?? undefined
     } catch (error) {
       this.log.error(`Failed to read item with ID ${id} from "${this.tableName}":`, error)

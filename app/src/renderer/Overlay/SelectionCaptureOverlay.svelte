@@ -108,7 +108,8 @@
         collectionsStatus = 'unavailable'
         selectedCollectionId = ''
       }
-    } catch {
+    } catch (err) {
+      console.error('[selection-capture] failed to load collections', err)
       collections = []
       collectionsStatus = 'unavailable'
       selectedCollectionId = ''

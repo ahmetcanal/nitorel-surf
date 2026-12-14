@@ -93,8 +93,8 @@ const deinitializeImageProcessor = () => {
   imageProcessor.removeListener('error', imageProcessorOnError)
   imageProcessor
     .terminate()
-    .then(() => (imageProcessor = null))
-    .catch(() => (imageProcessor = null))
+    .catch((error) => log.error('Image processor worker failed to terminate:', error))
+    .finally(() => (imageProcessor = null))
   imageProcessorDeinitTimeout = null
 }
 
@@ -179,11 +179,8 @@ const processImageWithWorker = async (
 }
 
 const createCacheDirIfNotExists = async (cacheDir: string) => {
-  try {
-    await stat(cacheDir)
-  } catch {
-    await mkdir(cacheDir, { recursive: true })
-  }
+  // recursive mkdir is a no-op for an existing directory; any other failure propagates.
+  await mkdir(cacheDir, { recursive: true })
 }
 
 const surfProtocolHandleImages = async ({
@@ -224,7 +221,11 @@ const surfProtocolHandleImages = async ({
     }
 
     // return cached file if exists
-    const stats = await stat(cachedPath).catch(() => null)
+    const stats = await stat(cachedPath).catch((error: NodeJS.ErrnoException) => {
+      // Cache miss is expected; every other stat failure is a real error.
+      if (error.code === 'ENOENT') return null
+      throw error
+    })
     if (stats) {
       const response = await net.fetch(pathToFileURL(cachedPath).href)
       return new Response(response.body, {
@@ -392,14 +393,10 @@ export const handleSurfFileRequest = async (req: GlobalRequest) => {
 }
 
 const fetchFilePath = async (base: string, filePath: string) => {
-  try {
-    const safePath = await resolveContainedFile(base, filePath)
-    if (!safePath) return null
-    const response = await net.fetch(pathToFileURL(safePath).href)
-    return { response, filePath: safePath, base }
-  } catch (error) {
-    return null
-  }
+  const safePath = await resolveContainedFile(base, filePath)
+  if (!safePath) return null
+  const response = await net.fetch(pathToFileURL(safePath).href)
+  return { response, filePath: safePath, base }
 }
 
 const migrateResourceFile = async (
@@ -471,14 +468,15 @@ const fetchResourceFile = async (resourceId: string, resource?: SFFSResource) =>
 
     return { response: new Response('Not Found', { status: 404 }), filePath, base }
   } catch (error) {
+    // A failure here is not "not found": report it as a server error.
     log.error('Error fetching resource file:', error)
-    return { response: new Response('Not Found', { status: 404 }), filePath, base }
+    return { response: new Response('Internal Server Error', { status: 500 }), filePath, base }
   }
 }
 
 const handleSurfResourceDataRequest = async (req: GlobalRequest, resourceId: string) => {
   const sffs = useSFFSMain()
-  const resource = await sffs?.readResource(resourceId).catch(() => null)
+  const resource = await sffs?.readResource(resourceId)
 
   const { response, filePath, base } = await fetchResourceFile(resourceId, resource ?? undefined)
   if (
@@ -509,11 +507,11 @@ export const surfProtocolHandler = async (req: GlobalRequest) => {
         if (!isSafeResourceId(id)) {
           return new Response('Invalid resource ID', { status: 400 })
         }
-        return handleSurfResourceDataRequest(req, id)
+        return await handleSurfResourceDataRequest(req, id)
       }
     }
 
-    return handleSurfFileRequest(req)
+    return await handleSurfFileRequest(req)
   } catch (err) {
     log.error('surf protocol error:', err, req.url)
     return new Response('Internal Server Error', { status: 500 })
@@ -537,11 +535,11 @@ export const surfletProtocolHandler = async (req: GlobalRequest) => {
     }
 
     const sffs = useSFFSMain()
-    const resource = await sffs?.readResource(id).catch(() => null)
+    const resource = await sffs?.readResource(id)
 
     const { response } = await fetchResourceFile(id, resource ?? undefined)
     if (!response.ok) {
-      return new Response('Not Found', { status: 404 })
+      return response
     }
 
     const code = await response.text()

@@ -169,8 +169,8 @@
             applyInlineCompletion(rawTyped, merged[0])
           }
         })
-        .catch(() => {
-          // ignore history lookup errors
+        .catch((err) => {
+          console.error('[LocationBar] history lookup for autocomplete failed', err)
         })
     }
   }
@@ -493,7 +493,9 @@
       void api
         .surfCollectionsGet()
         .then(syncCollectionUrls)
-        .catch(() => {})
+        .catch((err) => {
+          console.error('[LocationBar] loading collections for autocomplete failed', err)
+        })
     }
     const unsubCollections = api?.onSurfCollectionsChanged?.(syncCollectionUrls)
 

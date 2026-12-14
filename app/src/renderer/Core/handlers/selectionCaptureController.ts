@@ -282,13 +282,11 @@ export class SelectionCaptureController {
       visible: false,
       token: prev?.token ?? ''
     })
-    try {
-      await this.coreApi().webContentsViewAction(
-        SELECTION_OVERLAY_ID,
-        WebContentsViewActionType.HIDE,
-        {}
-      )
-    } catch {}
+    await this.coreApi().webContentsViewAction(
+      SELECTION_OVERLAY_ID,
+      WebContentsViewActionType.HIDE,
+      {}
+    )
 
     if (restoreFocus && prev) {
       const activeTab = this.tabsService.activeTabValue

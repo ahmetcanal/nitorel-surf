@@ -10,9 +10,11 @@ export function createBareProfile(tempDir: string) {
     cleanup: () => {
       try {
         rmSync(path, { recursive: true, force: true })
-      } catch {
+      } catch (error) {
         // A platform may still have Chromium files open during process exit.
-        // Leave the isolated directory rather than touching the normal profile.
+        // Leave the isolated directory rather than touching the normal profile,
+        // but say so: the leftover directory is otherwise invisible.
+        console.error(`[bare-profile] could not remove ${path}`, error)
       }
     }
   }

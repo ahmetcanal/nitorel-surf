@@ -46,42 +46,26 @@ const messagePort = setupMessagePortClient()
 const eventHandlers = {
   onOpenDevtools: (callback: () => void) => {
     return IPC_EVENTS_RENDERER.openDevTools.on((_) => {
-      try {
-        callback()
-      } catch (error) {
-        // noop
-      }
+      callback()
     })
   },
 
   onUserConfigSettingsChange: (callback: (settings: UserSettings) => void) => {
     return IPC_EVENTS_RENDERER.userConfigSettingsChange.on((_, settings) => {
-      try {
-        userConfig.settings = settings
-        callback(settings)
-      } catch (error) {
-        // noop
-      }
+      userConfig.settings = settings
+      callback(settings)
     })
   },
 
   onWebContentsViewEvent: (callback: (event: WebContentsViewEvent) => void) => {
     return IPC_EVENTS_RENDERER.webContentsViewEvent.on((_, event) => {
-      try {
-        callback(event)
-      } catch (error) {
-        // noop
-      }
+      callback(event)
     })
   },
 
   onToggleNotebookSidebar: (callback: (data: { open: boolean }) => void) => {
     return IPC_EVENTS_RENDERER.toggleNotebookSidebar.on((_, data) => {
-      try {
-        callback(data)
-      } catch (error) {
-        // noop
-      }
+      callback(data)
     })
   },
 

@@ -118,7 +118,8 @@ export function createTreeStore<T extends BaseTreeNode>(
           state = treeUtils.toggleExpanded(nodeId, state)
           events.expand?.(node)
         })
-        .catch(() => {
+        .catch((error) => {
+          console.error('[tree] failed to load children for node', nodeId, error)
           state = treeUtils.setLoading(nodeId, false, state)
         })
       return

@@ -151,11 +151,10 @@ impl Database {
         msg: &AIChatSessionMessage,
     ) -> BackendResult<()> {
         // TODO: impl FromSql and ToSql for sources
+        // An empty string means "no sources"; a serialization failure is an error,
+        // not a silent loss of the message's citations.
         let sources_string = match &msg.sources {
-            Some(sources) => match serde_json::to_string(sources) {
-                Ok(s) => s,
-                Err(_) => "".to_string(),
-            },
+            Some(sources) => serde_json::to_string(sources)?,
             None => "".to_string(),
         };
         tx.execute(
@@ -223,8 +222,13 @@ impl Database {
         )?;
         let messages = stmt.query_map(rusqlite::params![session_id], |row| {
             let sources_raw: String = row.get(6)?;
-            let parsed_sources: Option<Vec<AIChatSessionMessageSource>> =
-                serde_json::from_str(&sources_raw).ok();
+            let parsed_sources: Option<Vec<AIChatSessionMessageSource>> = if sources_raw.is_empty() {
+                None
+            } else {
+                Some(serde_json::from_str(&sources_raw).map_err(|e| {
+                    rusqlite::Error::FromSqlConversionFailure(6, rusqlite::types::Type::Text, Box::new(e))
+                })?)
+            };
 
             Ok(AIChatSessionMessage {
                 ai_session_id: row.get(0)?,

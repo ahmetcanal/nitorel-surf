@@ -19,6 +19,6 @@ export const isNitorelApp = (value: unknown): value is NitorelApp =>
   typeof value === 'string' && Object.hasOwn(APPS, value)
 
 export async function openNitorelApp(app: NitorelApp, openInSidebar: (url: string) => void) {
-  const signedIn = await getNitorelAccount().catch(() => null)
+  const signedIn = await getNitorelAccount()
   openInSidebar(signedIn ? APPS[app] : NITOREL_PROFILE)
 }

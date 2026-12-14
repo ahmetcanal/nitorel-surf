@@ -34,10 +34,13 @@ export function descendants(rows, root) {
   return queue
 }
 
+// A process can exit between listing /proc and reading it; only that race is ignored.
+const isGone = (error) => error?.code === 'ENOENT' || error?.code === 'ESRCH'
+
 function snapshot(root) {
   const rows = []
   for (const pid of readdirSync('/proc').filter(x => /^\d+$/.test(x))) {
-    try { rows.push(parseStat(readFileSync(`/proc/${pid}/stat`, 'utf8'))) } catch {}
+    try { rows.push(parseStat(readFileSync(`/proc/${pid}/stat`, 'utf8'))) } catch (error) { if (!isGone(error)) throw error }
   }
   return descendants(rows, root)
 }
@@ -49,9 +52,12 @@ function memory(row) {
     const status = readFileSync(`/proc/${row.pid}/status`, 'utf8')
     const rss = status.match(/^VmRSS:\s+(\d+)\s+kB/m)
     let pss = null
-    try { pss = readFileSync(`/proc/${row.pid}/smaps_rollup`, 'utf8').match(/^Pss:\s+(\d+)\s+kB/m) } catch {}
+    try { pss = readFileSync(`/proc/${row.pid}/smaps_rollup`, 'utf8').match(/^Pss:\s+(\d+)\s+kB/m) } catch (error) { if (!isGone(error) && error?.code !== 'EACCES') throw error }
     return { rssKiB: rss ? Number(rss[1]) : null, pssKiB: pss ? Number(pss[1]) : null }
-  } catch { return { rssKiB: null, pssKiB: null } }
+  } catch (error) {
+    if (!isGone(error)) throw error
+    return { rssKiB: null, pssKiB: null }
+  }
 }
 
 export function summarize(before, after, elapsed, hz) {

@@ -45,10 +45,8 @@
   )
 
   onMount(async () => {
-    try {
-      const api = window.api as unknown as { nitorelAccount?: () => Promise<Account> }
-      if (api.nitorelAccount) account = await api.nitorelAccount()
-    } catch {}
+    const api = window.api as unknown as { nitorelAccount?: () => Promise<Account> }
+    if (api.nitorelAccount) account = await api.nitorelAccount()
   })
 
   const open = (id: string, url: string) => {

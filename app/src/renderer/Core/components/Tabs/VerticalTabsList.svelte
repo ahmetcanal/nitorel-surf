@@ -166,9 +166,7 @@
     isResizingWidth = false
     document.body.style.userSelect = ''
     document.body.style.cursor = ''
-    try {
-      localStorage.setItem(WIDTH_STORAGE_KEY, String(Math.round(targetTabsWidth)))
-    } catch {}
+    localStorage.setItem(WIDTH_STORAGE_KEY, String(Math.round(targetTabsWidth)))
   }
 
   $effect(() => {

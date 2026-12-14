@@ -70,12 +70,8 @@ const api = {
 
   onUserConfigSettingsChange: (callback: (settings: UserSettings) => void) => {
     return IPC_EVENTS_RENDERER.userConfigSettingsChange.on((_, settings) => {
-      try {
-        userConfig.settings = settings
-        callback(settings)
-      } catch (error) {
-        // noop
-      }
+      userConfig.settings = settings
+      callback(settings)
     })
   },
 

@@ -316,9 +316,10 @@ class AppMenu {
           click: async () => {
             const contents = getActiveViewWebContents()
             if (!contents) return
-            const selection: string = await contents
-              .executeJavaScript('String(window.getSelection() ?? "")', true)
-              .catch(() => '')
+            const selection: string = await contents.executeJavaScript(
+              'String(window.getSelection() ?? "")',
+              true
+            )
             if (!selection.trim()) {
               new Notification({
                 title: 'Nitorel Dump',
@@ -380,15 +381,24 @@ class AppMenu {
         {
           label: 'Oturumu kontrol et',
           click: async () => {
-            const account = await getNitorelAccount().catch(() => null)
+            let body: string
+            let signedOut = false
+            try {
+              const account = await getNitorelAccount()
+              signedOut = !account
+              body = account
+                ? `Bağlı: ${account.email || account.id}`
+                : "Oturum yok: Profil'den giriş yap."
+            } catch (error) {
+              log.error('Nitorel session check failed', error)
+              body = `Oturum kontrol edilemedi: ${error instanceof Error ? error.message : String(error)}`
+            }
             new Notification({
               title: 'Nitorel',
-              body: account
-                ? `Bağlı: ${account.email || account.id}`
-                : "Oturum yok: Profil'den giriş yap.",
+              body,
               silent: true
             }).show()
-            if (!account) openProfile()
+            if (signedOut) openProfile()
           }
         }
       ]

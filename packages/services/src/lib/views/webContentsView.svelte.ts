@@ -1842,7 +1842,10 @@ export class WebContentsView extends EventEmitterBase<WebContentsViewEmitterEven
     const webContents = new WebContents(this, webContentsId, options, domElement)
     this.webContents = webContents
     if (this.lockedToSite) {
-      void webContents.action(WebContentsViewActionType.SET_LOCKED_TO_SITE, true).catch(() => {})
+      webContents.action(WebContentsViewActionType.SET_LOCKED_TO_SITE, true).catch((error) => {
+        // A pinned tab that silently fails to lock would navigate off-site unnoticed.
+        this.log.error('failed to lock view to its site', this.id, error)
+      })
     }
 
     if (domElement && !options.bounds) {
@@ -2243,7 +2246,8 @@ export class WebContentsView extends EventEmitterBase<WebContentsViewEmitterEven
                 this.log.debug('refreshed resource', resource)
               })
               .catch((e) => {
-                fetchedResource.updateExtractionState('idle') // TODO: support error state
+                this.log.error('failed to refresh resource with page', fetchedResource.id, e)
+                fetchedResource.updateExtractionState('idle')
               })
           }
 

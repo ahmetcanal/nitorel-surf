@@ -150,7 +150,9 @@ export class NitorelSync {
       if (!this.account.signedIn) this.status = 'signed-out'
       else if (this.status === 'signed-out') this.status = 'idle'
     } catch (err) {
-      log.warn('account check failed', err)
+      log.error('account check failed', err)
+      this.status = 'error'
+      this.lastError = `Hesap kontrolü başarısız: ${String((err as Error)?.message ?? err)}`
     }
     return this.account
   }
@@ -174,17 +176,17 @@ export class NitorelSync {
   }
 
   private loadState(account: string): State {
-    try {
-      const s = JSON.parse(localStorage.getItem(STATE_KEY) ?? 'null') as State | null
-      if (s && s.account === account) {
-        return {
-          ...s,
-          unlinked: s.unlinked ?? [],
-          sources: s.sources ?? {},
-          sourcesUnlinked: s.sourcesUnlinked ?? []
-        }
+    // Corrupt sync state must stop the sync: silently starting fresh would lose
+    // the local-to-remote mapping and duplicate or orphan files in the vault.
+    const s = JSON.parse(localStorage.getItem(STATE_KEY) ?? 'null') as State | null
+    if (s && s.account === account) {
+      return {
+        ...s,
+        unlinked: s.unlinked ?? [],
+        sources: s.sources ?? {},
+        sourcesUnlinked: s.sourcesUnlinked ?? []
       }
-    } catch {}
+    }
     // Another account (or none yet): start fresh, nothing from the old account is reused.
     return { account, entries: {}, unlinked: [], sources: {}, sourcesUnlinked: [] }
   }
@@ -237,7 +239,7 @@ export class NitorelSync {
     }
     const sources: LocalSource[] = []
     for (const [id, at] of sourceAt) {
-      const resource = await this.resources.getResource(id).catch(() => null)
+      const resource = await this.resources.getResource(id)
       if (resource && !resource.deleted) sources.push({ resource, ...at })
     }
     const notes = (await this.resources.listAllResourcesByTags([
@@ -260,8 +262,7 @@ export class NitorelSync {
   private async sourceMarkdown(src: LocalSource): Promise<{ md: string; partial: boolean }> {
     const r = src.resource
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const data = ((await (r as ResourceJSON<any>).getParsedData().catch(() => null)) ??
-      {}) as Record<string, any>
+    const data = ((await (r as ResourceJSON<any>).getParsedData()) ?? {}) as Record<string, any>
     const str = (v: unknown) => (typeof v === 'string' ? v : '')
     const url = r.url || str(data.url)
     let body = ''
@@ -290,7 +291,9 @@ export class NitorelSync {
     if (!site && url) {
       try {
         site = new URL(url).hostname.replace(/^www\./, '')
-      } catch {}
+      } catch (err) {
+        log.warn('source has an unparseable URL, site name left empty', r.id, url, err)
+      }
     }
 
     const md = buildSourceMarkdown({
@@ -499,7 +502,9 @@ export class NitorelSync {
         if (localIds.has(id)) continue
         // Missing from the listing is not proof (a note emptied by the user is filtered out):
         // only a note the store no longer holds, or holds as deleted, counts as deleted.
-        const stored = await this.resources.getResource(id).catch(() => null)
+        // A failed read must abort the sync, never be read as "deleted":
+        // that would delete the remote copy of a note that still exists.
+        const stored = await this.resources.getResource(id)
         if (stored && !stored.deleted) continue
         const etag = remote.get(entry.path)
         if (etag && etag === entry.etag) {

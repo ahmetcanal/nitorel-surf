@@ -112,7 +112,8 @@
     if (getFn) {
       void getFn()
         .then((snap) => applySnapshot(snap))
-        .catch(() => {
+        .catch((err) => {
+          console.error('[collections] failed to load collections', err)
           loaded = true
         })
     } else {

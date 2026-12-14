@@ -48,16 +48,16 @@ const dumpSelectionDedup = new OperationDeduplicator<BridgeResult>()
 function getLoopbackFixtureOrigin(): string | null {
   const raw = process.env.NITOREL_SURF_FIXTURE_ORIGIN?.trim()
   if (!raw) return null
-  try {
-    const parsed = new URL(raw)
-    if (
-      parsed.protocol === 'http:' &&
-      (parsed.hostname === '127.0.0.1' || parsed.hostname === 'localhost')
-    ) {
-      return parsed.origin
-    }
-  } catch {}
-  return null
+  // An invalid or non-loopback fixture origin is a misconfiguration: fail loudly
+  // instead of silently falling back to the real Nitorel endpoints.
+  const parsed = new URL(raw)
+  if (
+    parsed.protocol !== 'http:' ||
+    (parsed.hostname !== '127.0.0.1' && parsed.hostname !== 'localhost')
+  ) {
+    throw new Error(`NITOREL_SURF_FIXTURE_ORIGIN must be an http loopback origin, got: ${raw}`)
+  }
+  return parsed.origin
 }
 
 export type BridgeResult =
@@ -138,11 +138,13 @@ async function bridgeFetch(
         body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
         signal: controller.signal
       })
-      let body: unknown = null
+      const text = await response.text()
+      if (!text) return { status: response.status, body: null }
       try {
-        body = await response.json()
-      } catch {}
-      return { status: response.status, body }
+        return { status: response.status, body: JSON.parse(text) as unknown }
+      } catch (error) {
+        throw new Error(`Nitorel returned non-JSON (http_${response.status}): ${String(error)}`)
+      }
     } catch (error) {
       return { status: 0, body: String(error) }
     } finally {
@@ -168,9 +170,13 @@ async function bridgeFetch(
         ${init.body !== undefined ? `body: ${JSON.stringify(JSON.stringify(init.body))},` : ''}
         signal: controller.signal
       });
-      let body = null;
-      try { body = await response.json(); } catch {}
-      return { status: response.status, body };
+      const text = await response.text();
+      if (!text) return { status: response.status, body: null };
+      try {
+        return { status: response.status, body: JSON.parse(text) };
+      } catch (error) {
+        return { status: 0, body: 'non_json_response_http_' + response.status + ': ' + String(error) };
+      }
     } catch (error) {
       return { status: 0, body: String(error) };
     } finally {
@@ -183,7 +189,14 @@ async function bridgeFetch(
 /** The signed-in Nitorel user id, or null when signed out. */
 export async function getNitorelAccount(): Promise<{ id: string; email: string } | null> {
   const answer = await bridgeFetch(AUTH_SESSION, { method: 'GET' })
-  if (answer.status !== 200) return null
+  // Only an explicit auth answer means signed out. Network errors (status 0),
+  // 5xx and other statuses are failures and must not masquerade as "signed out".
+  if (answer.status === 401 || answer.status === 403) return null
+  if (answer.status !== 200) {
+    throw new Error(
+      `Nitorel session check failed: http_${answer.status} ${String(answer.body ?? '')}`
+    )
+  }
   const user = (answer.body as { user?: { id?: unknown; email?: unknown } } | null)?.user
   if (!user || typeof user.id !== 'string' || !user.id) return null
   return { id: user.id, email: typeof user.email === 'string' ? user.email : '' }

@@ -8,7 +8,6 @@ import type {
   SFFSResource,
   SFFSResourceTag
 } from '@deta/types'
-import { optimisticParseJSON } from '@deta/utils'
 
 export class SFFSMain {
   sffs: any
@@ -94,7 +93,7 @@ export class SFFSMain {
     console.log('reading resource with id', id)
     const dataString = await this.sffs.js__store_get_resource(id, opts?.includeAnnotations ?? false)
 
-    const composite = optimisticParseJSON<SFFSRawCompositeResource>(dataString)
+    const composite = JSON.parse(dataString) as SFFSRawCompositeResource | null
     if (!composite) {
       return null
     }

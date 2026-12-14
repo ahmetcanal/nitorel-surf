@@ -294,7 +294,8 @@
             collapsed = originalCollapsed
           }
         })
-        .catch(() => {
+        .catch((error) => {
+          console.error('[surflet] failed to capture preview screenshot', error)
           resolve(null)
         })
     })

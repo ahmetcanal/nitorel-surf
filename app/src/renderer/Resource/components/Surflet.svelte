@@ -113,12 +113,9 @@
       log.warn('No resource to add to space')
       return
     }
-    // try {
-    //   await oasis.addResourcesToSpace(spaceId, [$resource.id], SpaceEntryOrigin.ManuallyAdded)
-    // } catch (error) {
-    //   log.error('Error adding resource to space', error)
-    //   throw error
-    // }
+    // The space API this relied on was removed; pretending to succeed would
+    // tell the user the app was saved into a space when it was not.
+    throw new Error(`Saving a surflet into a space is not supported (space ${spaceId})`)
   }
 
   const addPreviewImageToResource = async (imageId: string) => {

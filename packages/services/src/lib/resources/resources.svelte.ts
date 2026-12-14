@@ -99,8 +99,6 @@ export const getPrimaryResourceType = (type: string) => {
   }
 }
 
-const DUMMY_PATH = '__dummy'
-
 export const getResourceCtxItems = ({
   resource,
   sortedNotebooks,
@@ -225,11 +223,7 @@ export const getResourceCtxItems = ({
       icon: 'reload',
       text: resource.canBeRefreshed.type === 'refresh' ? 'İçeriği Yenile' : 'İçeriği Yeniden İşle',
       action: () => {
-        try {
-          resource.refreshExtractedData()
-        } catch (error) {
-          // no-op
-        }
+        resource.refreshExtractedData()
       }
     }),
 
@@ -325,7 +319,6 @@ export class Resource extends EventEmitterBase<ResourceEventHandlers> {
   createdAt: string
   updatedAt: string
   deleted: boolean
-  dummy: boolean
 
   metadata = $state<SFFSResourceMetadata>()
   tags?: SFFSResourceTag[]
@@ -352,7 +345,6 @@ export class Resource extends EventEmitterBase<ResourceEventHandlers> {
     this.createdAt = data.createdAt
     this.updatedAt = data.updatedAt
     this.deleted = data.deleted
-    this.dummy = data.path === DUMMY_PATH
     this.metadata = data.metadata
     this.tags = data.tags
     this.annotations = data.annotations?.map(
@@ -445,11 +437,6 @@ export class Resource extends EventEmitterBase<ResourceEventHandlers> {
   }
 
   async writeData() {
-    if (this.dummy) {
-      this.log.debug('skipping writing resource data for dummy resource')
-      return
-    }
-
     this.log.debug('writing resource data to', this.path)
 
     if (!this.rawData) {
@@ -568,7 +555,6 @@ export class Resource extends EventEmitterBase<ResourceEventHandlers> {
       'id',
       'createdAt',
       'updatedAt',
-      'dummy',
       'deleted',
       'path',
       'type',
@@ -848,57 +834,6 @@ export class ResourceManager extends EventEmitterBase<ResourceManagerEventHandle
     } else if (status === ResourceProcessingStateType.Failed) {
       resource.updatePostProcessingState('error')
     }
-  }
-
-  async createDummyResource(
-    type: string,
-    data: Blob,
-    metadata?: Partial<SFFSResourceMetadata>,
-    tags?: SFFSResourceTag[]
-  ) {
-    this.log.debug('creating dummy resource', type, data, metadata, tags)
-    const parsedMetadata = Object.assign(
-      {
-        name: '',
-        alt: '',
-        sourceURI: '',
-        userContext: ''
-      },
-      metadata
-    )
-
-    const resource = this.createResourceObject({
-      id: generateID(),
-      type: type,
-      path: DUMMY_PATH,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-      deleted: false,
-      metadata: parsedMetadata,
-      tags: tags,
-      annotations: []
-    })
-
-    resource.rawData = data
-    resource.getData = () => Promise.resolve(data)
-
-    const text = await data.text()
-
-    if (resource instanceof ResourceNote) {
-      resource.parsedData.set(text)
-      resource.getContent = () => Promise.resolve(resource.parsedData)
-    } else if (resource instanceof ResourceJSON) {
-      const parsed = JSON.parse(text)
-      resource.parsedData = parsed
-      resource.getParsedData = () => Promise.resolve(parsed)
-    }
-
-    this.log.debug('created dummy resource', resource)
-
-    this.resources.set(resource.id, resource)
-
-    this.emit(ResourceManagerEvents.Created, resource)
-    return resource as ResourceObject
   }
 
   async createResource(
@@ -1230,14 +1165,11 @@ export class ResourceManager extends EventEmitterBase<ResourceManagerEventHandle
       throw new Error('resource not found')
     }
 
-    if (!resource.dummy) {
-      await this.cleanupResourceTags([id])
+    await this.cleanupResourceTags([id])
 
-      // delete resource from sffs
-      await this.sffs.deleteResource(id)
-      // better to handle in user land
-    }
-
+    // delete resource from sffs
+    await this.sffs.deleteResource(id)
+    // better to handle in user land
     this.resources.delete(resource.id)
     this.emit(ResourceManagerEvents.Deleted, id)
   }
