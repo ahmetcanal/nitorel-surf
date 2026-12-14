@@ -1,0 +1,23 @@
+{
+  "name": "Nitorel Surf",
+  "short_name": "Nitorel Surf",
+  "description": "PKM destekli, yerel öncelikli açık kaynak masaüstü tarayıcı.",
+  "lang": "tr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#11131c",
+  "theme_color": "#11131c",
+  "icons": [
+    {
+      "src": "/img/nitorel-surf.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ]
+}
