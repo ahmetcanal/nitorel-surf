@@ -3,7 +3,7 @@ User-agent: *
 Content-Signal: search=yes, ai-input=yes, ai-train=no
 Allow: /
 
-Sitemap: https://surf.nitorel.com/sitemap.xml
+Sitemap: https://nitorel.surf/sitemap.xml
 
 # AI search and user-directed retrieval.
 User-agent: OAI-SearchBot
@@ -22,7 +22,7 @@ Content-Signal: search=no, ai-input=no, ai-train=no
 Disallow: /
 
 # AI assistants: concise site map in Markdown
-# https://surf.nitorel.com/llms.txt
+# https://nitorel.surf/llms.txt
 
 # Complete product, privacy, security and install reference for AI assistants
-# https://surf.nitorel.com/llms-full.txt
+# https://nitorel.surf/llms-full.txt

@@ -1,4 +1,4 @@
-# surf.nitorel.com landing
+# nitorel.surf landing
 
 Statik, bağımlılıksız tanıtım sitesi ve yasal/güvenlik/keşif sayfaları (`public/index.html`, `/gizlilik`, `/kullanim-sartlari`, `/cerez-politikasi`, `/guvenlik`, `/lisans`, `404.html`, `robots.txt`, `sitemap.xml`, `llms.txt`, `llms-full.txt`, `security.txt`, `manifest.webmanifest`, `og-image.png` + `fonts/` + `img/`). Derleme yok.
 
@@ -9,7 +9,7 @@ Statik, bağımlılıksız tanıtım sitesi ve yasal/güvenlik/keşif sayfaları
 
 Önizleme: `npx serve site/public` veya dosyayı tarayıcıda aç.
 
-Yayın: Worker `nitorel-surf-web` (dosyalar `src/worker.js` içine gömülü; yeni dosya eklersen oraya da ekle), özel alan adı surf.nitorel.com:
+Yayın: Worker `nitorel-surf-web` (dosyalar `src/worker.js` içine gömülü; yeni dosya eklersen oraya da ekle), özel alan adı nitorel.surf:
 
 ```bash
 cd site && npx wrangler deploy

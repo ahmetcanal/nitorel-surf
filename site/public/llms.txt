@@ -6,12 +6,12 @@ Nitorel Surf, Arch Linux ve Omarchy (Wayland / Hyprland) için resmi GPG imzalı
 
 ## Ana sayfalar
 
-- [Nitorel Surf Ana Sayfa](https://surf.nitorel.com/): Ürün genel bakışı, etkileşimli karşılaştırma, özellikler, kurulum komutları ve sık sorulan sorular.
-- [Gizlilik Politikası](https://surf.nitorel.com/gizlilik): Yerelde kalan veriler, varsayılan kapalı arama önerileri, doğrudan siteden favicon ve ağ şeffaflığı.
-- [Kullanım Şartları](https://surf.nitorel.com/kullanim-sartlari): Apache 2.0 yazılım lisansı, isteğe bağlı Nitorel hesabı ve sorumluluk sınırları.
-- [Çerez Politikası](https://surf.nitorel.com/cerez-politikasi): Takip ve reklam çerezi kullanılmadığına dair bilgilendirme ve isteğe bağlı oturum çerezi.
-- [Güvenlik Politikası](https://surf.nitorel.com/guvenlik): Desteklenen sürümler (0.2.x), sandbox mimarisi, imzalı paket GPG anahtarı ve güvenlik açığı bildirme kanalı.
-- [Açık Kaynak Lisansı ve Bildirimler](https://surf.nitorel.com/lisans): Apache License 2.0, Deta Surf türev çalışma bildirimi (NOTICE) ve üçüncü taraf lisansları.
+- [Nitorel Surf Ana Sayfa](https://nitorel.surf/): Ürün genel bakışı, etkileşimli karşılaştırma, özellikler, kurulum komutları ve sık sorulan sorular.
+- [Gizlilik Politikası](https://nitorel.surf/gizlilik): Yerelde kalan veriler, varsayılan kapalı arama önerileri, doğrudan siteden favicon ve ağ şeffaflığı.
+- [Kullanım Şartları](https://nitorel.surf/kullanim-sartlari): Apache 2.0 yazılım lisansı, isteğe bağlı Nitorel hesabı ve sorumluluk sınırları.
+- [Çerez Politikası](https://nitorel.surf/cerez-politikasi): Takip ve reklam çerezi kullanılmadığına dair bilgilendirme ve isteğe bağlı oturum çerezi.
+- [Güvenlik Politikası](https://nitorel.surf/guvenlik): Desteklenen sürümler (0.2.x), sandbox mimarisi, imzalı paket GPG anahtarı ve güvenlik açığı bildirme kanalı.
+- [Açık Kaynak Lisansı ve Bildirimler](https://nitorel.surf/lisans): Apache License 2.0, Deta Surf türev çalışma bildirimi (NOTICE) ve üçüncü taraf lisansları.
 
 ## Hızlı özet
 
@@ -24,6 +24,6 @@ Nitorel Surf, Arch Linux ve Omarchy (Wayland / Hyprland) için resmi GPG imzalı
 
 ## Optional
 
-- [Tam ürün ve teknik referans (llms-full.txt)](https://surf.nitorel.com/llms-full.txt): Özellikler, kısayollar, gizlilik, güvenlik, kasa senkronu sınırları ve SSS tam metni.
-- [Site haritası](https://surf.nitorel.com/sitemap.xml)
-- [security.txt](https://surf.nitorel.com/.well-known/security.txt)
+- [Tam ürün ve teknik referans (llms-full.txt)](https://nitorel.surf/llms-full.txt): Özellikler, kısayollar, gizlilik, güvenlik, kasa senkronu sınırları ve SSS tam metni.
+- [Site haritası](https://nitorel.surf/sitemap.xml)
+- [security.txt](https://nitorel.surf/.well-known/security.txt)

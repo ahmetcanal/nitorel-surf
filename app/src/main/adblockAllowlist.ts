@@ -5,6 +5,7 @@
  */
 export const ADBLOCK_ALLOWLIST = [
   'nitorel.com',
+  'nitorel.surf',
   'chatgpt.com',
   'openai.com',
   'oaistatic.com',

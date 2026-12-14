@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 
-const ORIGIN = 'https://surf.nitorel.com'
-const HOST = 'surf.nitorel.com'
+const ORIGIN = 'https://nitorel.surf'
+const HOST = 'nitorel.surf'
 const ENDPOINT = process.env.INDEXNOW_ENDPOINT ?? 'https://api.indexnow.org/indexnow'
 
 async function main() {

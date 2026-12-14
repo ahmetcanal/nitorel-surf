@@ -18,4 +18,4 @@ When signed in, Surf can access Marks collections and capture source-linked quot
 
 The Markdown clipper saves supported page content locally, without requiring a Nitorel account. Optional Nitorel Pro vault integration synchronizes notes and exports supported saved pages and videos. See [Nitorel integration](./NITOREL.md) for requirements and limits.
 
-See the [website](https://surf.nitorel.com/) for an overview and [privacy](./PRIVACY.md) for network behavior.
+See the [website](https://nitorel.surf/) for an overview and [privacy](./PRIVACY.md) for network behavior.

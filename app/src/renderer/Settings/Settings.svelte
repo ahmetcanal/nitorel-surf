@@ -13,7 +13,7 @@
   type License = { name: string; version: string; license: string; text: string }
 
   const REPO_URL = 'https://github.com/chaoticbrainst-stack/nitorel-surf'
-  const SITE_URL = 'https://surf.nitorel.com'
+  const SITE_URL = 'https://nitorel.surf'
 
   const SEARCH_ENGINE_KEYS = ['google', 'duckduckgo', 'ecosia', 'brave', 'perplexity', 'kagi']
   const searchEngines = SEARCH_ENGINE_KEYS.map((key) =>

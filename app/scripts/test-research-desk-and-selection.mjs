@@ -83,7 +83,7 @@ test('Section 0: new tab navigation keeps the same tab ID and never opens a dupl
   assert.match(tabs[1].url, /^https:\/\/duckduckgo\.com\/\?q=/)
 
   // 3) Explicit new-tab action still opens a new tab
-  navigateFromDesk('https://surf.nitorel.com', true)
+  navigateFromDesk('https://nitorel.surf', true)
   assert.equal(tabs.length, 3)
   assert.equal(activeId, 'tab-3')
 
@@ -247,10 +247,7 @@ test('Section 2: selection guards block editable/password fields and non-web pro
 
 test('Section 2: web quote locator refuses ambiguous matches so it never scrolls to wrong text', () => {
   const uniqueDoc = 'Giriş paragrafı. İlk proje, nasıl düşündüğünü de göstermeli. Sonuç paragrafı.'
-  const uniqueLoc = computeWebTextLocation(
-    uniqueDoc,
-    'İlk proje, nasıl düşündüğünü de göstermeli.'
-  )
+  const uniqueLoc = computeWebTextLocation(uniqueDoc, 'İlk proje, nasıl düşündüğünü de göstermeli.')
   assert.equal(uniqueLoc.unambiguous, true)
   assert.ok(findUnambiguousMatchOffset(uniqueDoc, uniqueLoc) > 0)
 
@@ -263,10 +260,7 @@ test('Section 2: web quote locator refuses ambiguous matches so it never scrolls
     secondIdx
   )
   assert.equal(disambiguated.unambiguous, true)
-  assert.equal(
-    findUnambiguousMatchOffset(repeatedDifferentContext, disambiguated),
-    secondIdx
-  )
+  assert.equal(findUnambiguousMatchOffset(repeatedDifferentContext, disambiguated), secondIdx)
 
   const trulyAmbiguous = 'Aynı cümle tekrar eder. '.repeat(6)
   const ambLoc = computeWebTextLocation(trulyAmbiguous, 'Aynı cümle tekrar eder.', 48)
