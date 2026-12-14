@@ -2,6 +2,7 @@
   import { useTabs, type TabItem } from '@deta/services/tabs'
   import { useBrowser } from '@deta/services/browser'
   import { useNotebookManager } from '@deta/services/notebooks'
+  import { matchesCollectionLinkTab } from '@deta/services/views'
   import type { SurfCollectionItem } from '@deta/services/ipc'
   import VerticalPinnedTab from './VerticalPinnedTab.svelte'
   import VerticalUnpinnedTab from './VerticalUnpinnedTab.svelte'
@@ -34,7 +35,9 @@
 
   let containerElement: HTMLDivElement
   let scrollContainerElement: HTMLDivElement
+  let localFooterElement: HTMLDivElement | undefined = $state()
   let filterInputElement: HTMLInputElement | undefined = $state()
+  let localNotebooksPopoverOpen = $state(false)
   let containerHeight = $state(0)
   let layoutCalculation = $state<VerticalLayoutCalculation | null>(null)
   let isResizing = $state(false)
@@ -175,27 +178,35 @@
     return end === value.length ? value : value.slice(0, end)
   }
 
+  const canReuseActiveBlankTab = () => {
+    const active = tabsService.activeTab
+    return Boolean(active && !active.pinned && active.view?.urlValue === 'surf://surf/notebook')
+  }
+
+  const findOpenCollectionTab = (url: string) => {
+    const normalized = stripTrailingSlashes(url)
+    return (
+      tabsService.tabs.find((t) => stripTrailingSlashes(t.view?.urlValue ?? '') === normalized) ??
+      tabsService.tabs.find((t) => matchesCollectionLinkTab(t.view?.urlValue ?? '', url))
+    )
+  }
+
   const handleOpenCollectionLink = (item: SurfCollectionItem, newTab: boolean) => {
     if (!item.url) return
     if (!newTab) {
-      const normalized = stripTrailingSlashes(item.url)
-      const existingTab = tabsService.tabs.find(
-        (t) => stripTrailingSlashes(t.view?.urlValue ?? '') === normalized
-      )
+      const existingTab = findOpenCollectionTab(item.url)
       if (existingTab) {
-        tabsService.setActiveTab(existingTab.id)
+        tabsService.setActiveTab(existingTab.id, true)
         return
       }
     }
-    void browser.navigateToUrl(item.url, { target: newTab ? 'tab' : 'active_tab' })
+    const target = !newTab && canReuseActiveBlankTab() ? 'active_tab' : 'tab'
+    void browser.navigateToUrl(item.url, { target })
   }
 
   const handlePinCollectionLink = async (item: SurfCollectionItem) => {
     if (!item.url) return
-    const normalized = stripTrailingSlashes(item.url)
-    let tab = tabsService.tabs.find(
-      (t) => stripTrailingSlashes(t.view?.urlValue ?? '') === normalized
-    )
+    let tab = findOpenCollectionTab(item.url)
     if (!tab) {
       tab = await tabsService.create(item.url, { active: true, activate: true })
     } else {
@@ -214,7 +225,7 @@
   const handleOpenAllCollectionLinks = (items: SurfCollectionItem[]) => {
     if (!items.length) return
     const seen = new Set<string>()
-    const activeIsBlank = activeUrl === 'surf://surf/notebook'
+    const activeIsBlank = canReuseActiveBlankTab()
     let usedActiveBlank = false
     for (const item of items) {
       if (!item.url) continue
@@ -222,12 +233,10 @@
       if (seen.has(key)) continue
       seen.add(key)
 
-      const existing = tabsService.tabs.find(
-        (t) => stripTrailingSlashes(t.view?.urlValue ?? '') === key
-      )
+      const existing = findOpenCollectionTab(item.url)
       if (existing) {
         if (!usedActiveBlank) {
-          tabsService.setActiveTab(existing.id)
+          tabsService.setActiveTab(existing.id, true)
           usedActiveBlank = true
         }
         continue
@@ -242,10 +251,28 @@
     }
   }
 
+  const isLocalNotebookActive = (notebookId: string) => {
+    const url =
+      notebookId === 'drafts' ? 'surf://surf/notebook/drafts' : `surf://surf/notebook/${notebookId}`
+    return stripTrailingSlashes(activeUrl) === stripTrailingSlashes(url)
+  }
+
   const handleOpenLocalNotebook = (notebookId: string, newTab: boolean) => {
     const url =
       notebookId === 'drafts' ? 'surf://surf/notebook/drafts' : `surf://surf/notebook/${notebookId}`
-    void browser.navigateToUrl(url, { target: newTab ? 'tab' : 'active_tab' })
+    localNotebooksPopoverOpen = false
+    if (!newTab) {
+      const normalized = stripTrailingSlashes(url)
+      const existingTab = tabsService.tabs.find(
+        (t) => stripTrailingSlashes(t.view?.urlValue ?? '') === normalized
+      )
+      if (existingTab) {
+        tabsService.setActiveTab(existingTab.id, true)
+        return
+      }
+    }
+    const target = !newTab && canReuseActiveBlankTab() ? 'active_tab' : 'tab'
+    void browser.navigateToUrl(url, { target })
   }
 
   // Resize handle functions
@@ -308,6 +335,10 @@
     }
 
     const handleGlobalKeydown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && localNotebooksPopoverOpen) {
+        localNotebooksPopoverOpen = false
+        return
+      }
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         filterInputElement?.focus()
@@ -315,9 +346,17 @@
       }
     }
 
+    const handleGlobalPointerDown = (e: PointerEvent) => {
+      if (!localNotebooksPopoverOpen) return
+      const target = e.target as Node | null
+      if (localFooterElement && target && localFooterElement.contains(target)) return
+      localNotebooksPopoverOpen = false
+    }
+
     tick().then(() => updateHeight())
     window.addEventListener('resize', handleResize)
     window.addEventListener('keydown', handleGlobalKeydown)
+    window.addEventListener('pointerdown', handleGlobalPointerDown)
 
     const resizeObserver = new ResizeObserver(() => {
       handleResize()
@@ -329,6 +368,7 @@
     return () => {
       window.removeEventListener('resize', handleResize)
       window.removeEventListener('keydown', handleGlobalKeydown)
+      window.removeEventListener('pointerdown', handleGlobalPointerDown)
       resizeObserver.disconnect()
     }
   })
@@ -587,76 +627,101 @@
         </button>
       </div>
     </section>
+  </div>
 
-    <!-- 4. Local Surf Notebooks (preserved without deletion/migration, collapsed by default) -->
-    {#if localNotebooks.length > 0}
-      <div class="local-footer">
-        <button
-          type="button"
-          class="local-toggle"
-          aria-expanded={!uiState.localNotebooksCollapsed}
-          onclick={() =>
-            persistUiState({
-              ...uiState,
-              localNotebooksCollapsed: !uiState.localNotebooksCollapsed
-            })}
+  <!-- 4. Local Surf Notebooks: fixed footer trigger with upward pop-up menu -->
+  {#if localNotebooks.length > 0}
+    <div class="local-footer" bind:this={localFooterElement}>
+      {#if localNotebooksPopoverOpen}
+        <div
+          class="local-popover"
+          role="menu"
+          aria-label="Yerel Defterler"
+          data-local-notebooks-popover
         >
-          <svg
-            class="local-folder-icon"
-            viewBox="0 0 24 24"
-            width="16"
-            height="16"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.8"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z" />
-          </svg>
-          <span class="local-label">Yerel Defterler</span>
-          <span class="local-count">{localNotebooks.length}</span>
-          <svg
-            class="local-chev"
-            class:open={!uiState.localNotebooksCollapsed}
-            viewBox="0 0 16 16"
-            width="13"
-            height="13"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.8"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M6 4l4 4-4 4" />
-          </svg>
-        </button>
-
-        {#if !uiState.localNotebooksCollapsed}
-          <div class="local-list">
+          <div class="local-popover-head">
+            <span>Yerel Defterler</span>
+            <span class="local-count">{localNotebooks.length}</span>
+          </div>
+          <div class="local-popover-list">
             <button
               type="button"
+              role="menuitem"
               class="local-item"
-              onclick={(e) => handleOpenLocalNotebook('drafts', e.ctrlKey || e.metaKey)}
+              class:active={isLocalNotebookActive('drafts')}
+              onclick={(e) =>
+                handleOpenLocalNotebook('drafts', e.ctrlKey || e.metaKey || e.shiftKey)}
+              onauxclick={(e) => {
+                if (e.button === 1) handleOpenLocalNotebook('drafts', true)
+              }}
             >
-              <span>Taslaklar</span>
+              <span class="local-item-dot" aria-hidden="true"></span>
+              <span class="local-item-name">Taslaklar</span>
             </button>
             {#each localNotebooks as nb (nb.id)}
               <button
                 type="button"
+                role="menuitem"
                 class="local-item"
-                onclick={(e) => handleOpenLocalNotebook(nb.id, e.ctrlKey || e.metaKey)}
+                class:active={isLocalNotebookActive(nb.id)}
+                onclick={(e) =>
+                  handleOpenLocalNotebook(nb.id, e.ctrlKey || e.metaKey || e.shiftKey)}
+                onauxclick={(e) => {
+                  if (e.button === 1) handleOpenLocalNotebook(nb.id, true)
+                }}
               >
-                <span>{nb.nameValue}</span>
+                <span class="local-item-dot" aria-hidden="true"></span>
+                <span class="local-item-name">{nb.nameValue}</span>
               </button>
             {/each}
           </div>
-        {/if}
-      </div>
-    {/if}
-  </div>
+        </div>
+      {/if}
+
+      <button
+        type="button"
+        class="local-toggle"
+        class:open={localNotebooksPopoverOpen}
+        aria-haspopup="menu"
+        aria-expanded={localNotebooksPopoverOpen}
+        onclick={() => {
+          localNotebooksPopoverOpen = !localNotebooksPopoverOpen
+        }}
+      >
+        <svg
+          class="local-folder-icon"
+          viewBox="0 0 24 24"
+          width="16"
+          height="16"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z" />
+        </svg>
+        <span class="local-label">Yerel Defterler</span>
+        <span class="local-count">{localNotebooks.length}</span>
+        <svg
+          class="local-chev"
+          class:open={localNotebooksPopoverOpen}
+          viewBox="0 0 16 16"
+          width="13"
+          height="13"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M4 10l4-4 4 4" />
+        </svg>
+      </button>
+    </div>
+  {/if}
 
   <div
     class="resize-handle"
@@ -1018,21 +1083,86 @@
   }
 
   .local-footer {
-    margin-top: auto;
-    padding-top: 8px;
+    position: relative;
+    flex-shrink: 0;
+    padding: 8px 10px 10px;
     border-top: 1px solid light-dark(rgba(27, 23, 18, 0.1), rgba(239, 228, 207, 0.12));
     display: flex;
     flex-direction: column;
-    gap: 2px;
     app-region: no-drag;
   }
 
+  .local-popover {
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    bottom: calc(100% + 6px);
+    z-index: 40;
+    display: flex;
+    flex-direction: column;
+    max-height: min(320px, 55vh);
+    border-radius: 12px;
+    border: 1px solid light-dark(rgba(27, 23, 18, 0.14), rgba(239, 228, 207, 0.18));
+    background: light-dark(#fffdf9, #24201a);
+    box-shadow:
+      0 12px 28px light-dark(rgba(27, 23, 18, 0.16), rgba(0, 0, 0, 0.52)),
+      0 2px 6px light-dark(rgba(27, 23, 18, 0.08), rgba(0, 0, 0, 0.3));
+    overflow: hidden;
+    animation: localPopIn 120ms ease-out;
+  }
+
+  @keyframes localPopIn {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .local-popover-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 9px 11px 7px;
+    border-bottom: 1px solid light-dark(rgba(27, 23, 18, 0.08), rgba(239, 228, 207, 0.1));
+    font-size: 12px;
+    font-weight: 650;
+    color: light-dark(#5b544a, #c7bfb2);
+  }
+
+  .local-popover-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 6px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+
+    &::-webkit-scrollbar {
+      width: 5px;
+    }
+
+    &::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    &::-webkit-scrollbar-thumb {
+      background: light-dark(rgba(27, 23, 18, 0.16), rgba(239, 228, 207, 0.18));
+      border-radius: 3px;
+    }
+  }
+
   .local-toggle {
+    width: 100%;
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 7px 6px;
-    border: none;
+    padding: 7px 8px;
+    border: 1px solid transparent;
     border-radius: 9px;
     background: transparent;
     color: light-dark(#3b352d, #d4ccc0);
@@ -1041,10 +1171,19 @@
     font-weight: 560;
     cursor: pointer;
     text-align: left;
+    transition:
+      background-color 110ms ease,
+      border-color 110ms ease,
+      color 110ms ease;
 
-    &:hover {
-      background: light-dark(rgba(27, 23, 18, 0.055), rgba(255, 255, 255, 0.065));
+    &:hover,
+    &.open {
+      background: light-dark(rgba(27, 23, 18, 0.06), rgba(255, 255, 255, 0.075));
       color: light-dark(#1b1712, #ffffff);
+    }
+
+    &.open {
+      border-color: light-dark(rgba(224, 122, 63, 0.35), rgba(240, 149, 89, 0.35));
     }
   }
 
@@ -1074,40 +1213,62 @@
   .local-chev {
     color: light-dark(#7c7366, #9d9486);
     flex-shrink: 0;
-    transition: transform 110ms ease;
+    transition: transform 120ms ease;
 
     &.open {
-      transform: rotate(90deg);
+      transform: rotate(180deg);
     }
-  }
-
-  .local-list {
-    display: flex;
-    flex-direction: column;
-    gap: 1px;
-    margin-left: 14px;
-    padding-left: 10px;
-    border-left: 1px solid light-dark(rgba(27, 23, 18, 0.12), rgba(239, 228, 207, 0.14));
   }
 
   .local-item {
-    padding: 6px 8px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 7px 9px;
     border: none;
-    border-radius: 7px;
+    border-radius: 8px;
     background: transparent;
-    color: light-dark(#3b352d, #d4ccc0);
+    color: light-dark(#3b352d, #e7dfd3);
     font: inherit;
     font-size: 13px;
+    font-weight: 500;
     text-align: left;
     cursor: pointer;
+    transition:
+      background-color 100ms ease,
+      color 100ms ease;
+
+    &:hover {
+      background: light-dark(rgba(27, 23, 18, 0.065), rgba(255, 255, 255, 0.08));
+      color: light-dark(#1b1712, #ffffff);
+    }
+
+    &.active {
+      background: light-dark(rgba(224, 122, 63, 0.12), rgba(240, 149, 89, 0.16));
+      color: light-dark(#b84e15, #f6ad7b);
+      font-weight: 600;
+
+      .local-item-dot {
+        background: light-dark(#e07a3f, #f09559);
+      }
+    }
+  }
+
+  .local-item-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    flex-shrink: 0;
+    background: light-dark(rgba(27, 23, 18, 0.22), rgba(239, 228, 207, 0.25));
+  }
+
+  .local-item-name {
+    flex: 1;
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-
-    &:hover {
-      background: light-dark(rgba(27, 23, 18, 0.06), rgba(255, 255, 255, 0.07));
-      color: light-dark(#1b1712, #ffffff);
-    }
   }
 
   .resize-handle {

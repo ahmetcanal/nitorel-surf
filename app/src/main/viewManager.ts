@@ -691,6 +691,14 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
       return
     }
 
+    if (view.opts.lockedToSite && isCrossSiteNavigation(view.wcv.webContents.getURL(), url)) {
+      IPC_EVENTS_MAIN.newWindowRequest.sendToWebContents(this.window.webContents, {
+        url,
+        disposition: 'foreground-tab',
+        webContentsId: view.wcv.webContents.id
+      })
+      return
+    }
     await view.loadURL(url)
   }
 
@@ -1300,6 +1308,17 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
             view.setBounds(payload)
             return true
           } else if (type === WebContentsViewActionType.LOAD_URL) {
+            if (
+              view.opts.lockedToSite &&
+              isCrossSiteNavigation(view.wcv.webContents.getURL(), payload.url)
+            ) {
+              IPC_EVENTS_MAIN.newWindowRequest.sendToWebContents(this.window.webContents, {
+                url: payload.url,
+                disposition: 'foreground-tab',
+                webContentsId: view.wcv.webContents.id
+              })
+              return true
+            }
             await view.loadURL(payload.url)
             return true
           } else if (type === WebContentsViewActionType.HIDE) {

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { constructBreadcrumbs } from './breadcrumbs'
   import { useNotebookManager } from '@deta/services/notebooks'
+  import { useTabs } from '@deta/services/tabs'
   import Breadcrumb from './Breadcrumb.svelte'
   import { truncate } from '@deta/utils'
   import { writable } from 'svelte/store'
@@ -13,6 +14,7 @@
   } = $props()
 
   const notebookManager = useNotebookManager()
+  const tabsService = useTabs()
 
   const activeLocation = $derived(view.url ?? writable(''))
   const activeHistory = $derived(view.navigationHistory)
@@ -37,8 +39,10 @@
 {#each breadcrumbs as item, i}
   <Breadcrumb
     onclick={() => {
-      //activeTab.view.webContents.loadURL($activeHistory.at(item.navigationIdx)?.url)
-      //activeHistoryIndex.set(item.navigationIdx)
+      if (view.leavesLockedSite(item.url)) {
+        void tabsService.create(item.url, { active: true, activate: true })
+        return
+      }
       view.webContents.loadURL(item.url)
     }}>{truncate(item.title, 28)}</Breadcrumb
   >
