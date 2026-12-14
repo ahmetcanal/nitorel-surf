@@ -6,7 +6,13 @@
   import type { TabItem } from '@deta/services/tabs'
   import { matchesCollectionLinkTab } from '@deta/services/views'
   import type { SurfCollectionItem } from '@deta/services/ipc'
-  import { contextMenu, openContextMenu, type CtxItem } from '@deta/ui'
+  import {
+    closeContextMenu,
+    CONTEXT_MENU_KEY,
+    contextMenu,
+    openContextMenu,
+    type CtxItem
+  } from '@deta/ui'
   import { siteFavicon } from '@deta/utils/browser'
   import { cleanupDropIndicators } from './TabsList/dnd.svelte'
   import Self from './SidebarCollectionsNode.svelte'
@@ -257,12 +263,19 @@
 
   const openMenuAtButton = (e: MouseEvent, items: CtxItem[], key: string) => {
     e.stopPropagation()
-    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
+    if ($CONTEXT_MENU_KEY === key) {
+      closeContextMenu()
+      return
+    }
+    const trigger = e.currentTarget as HTMLElement
+    const rect = trigger.getBoundingClientRect()
     void openContextMenu({
-      x: Math.round(rect.right),
+      x: Math.round(rect.left),
       y: Math.round(rect.bottom + 4),
+      targetEl: trigger,
       items,
-      key
+      key,
+      useOverlay: true
     })
   }
 </script>
@@ -371,7 +384,7 @@
         </button>
         <button
           type="button"
-          class="row-act"
+          class="row-act ignore-click-outside"
           data-col-menu={node.collection.id}
           title="Koleksiyon seçenekleri"
           aria-label={`${node.collection.name} seçenekleri`}
@@ -572,7 +585,7 @@
               {/if}
               <button
                 type="button"
-                class="link-act"
+                class="link-act ignore-click-outside"
                 data-col-link-menu={item.id}
                 title="Bağlantı seçenekleri"
                 aria-label={`${item.title} seçenekleri`}

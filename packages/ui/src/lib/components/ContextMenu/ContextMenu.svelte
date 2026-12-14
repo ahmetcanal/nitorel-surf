@@ -61,6 +61,11 @@
     useViewManager
   } from '@deta/services/views'
   import ContextMenu from './ContextMenu.svelte'
+  import {
+    boundsEqual,
+    computeContextMenuOverlayBounds,
+    computeContextMenuPosition
+  } from './position'
 
   const contextMenuOpen = writable(false)
   const contextMenuKey = writable<string | null>(null)
@@ -68,6 +73,7 @@
   export const CONTEXT_MENU_KEY = derived(contextMenuKey, ($contextMenuKey) => $contextMenuKey)
 
   let overlayManager: OverlayManager
+  let defaultUseOverlay = false
   let setupComplete = false
   let ctxMenuCmp: ReturnType<typeof mount> | null = null
   let overlay: Overlay | null = null
@@ -80,6 +86,7 @@
    */
   export function prepareContextMenu(useOverlay = false) {
     if (setupComplete) return
+    defaultUseOverlay = useOverlay
     if (useOverlay) overlayManager = useOverlayManager()
 
     const prevent = (e: Event) => !isDev && e.preventDefault()
@@ -136,17 +143,21 @@
     if (!props.targetEl && !props.items)
       log.error('No target element or items provided for context menu!')
 
+    const useOverlay = props.useOverlay ?? defaultUseOverlay
+
     contextMenuOpen.set(true)
     contextMenuKey.set(props.key ?? null)
 
-    if (props.useOverlay) {
+    if (useOverlay) {
+      if (!overlayManager) overlayManager = useOverlayManager()
+      const initialBounds = computeContextMenuOverlayBounds({
+        x: props.x,
+        y: props.y,
+        viewportWidth: window.innerWidth,
+        viewportHeight: window.innerHeight
+      })
       overlay = await overlayManager.create({
-        bounds: {
-          x: props.x - 12,
-          y: props.y - 12,
-          width: 300,
-          height: 600
-        }
+        bounds: initialBounds
       })
 
       // Copy styles including color-scheme to overlay window
@@ -158,20 +169,23 @@
     // await wait(50)
 
     ctxMenuCmp = mount(ContextMenu, {
-      target: props.useOverlay ? (overlay.wrapperElement ?? document.body) : document.body,
+      target: useOverlay ? (overlay?.wrapperElement ?? document.body) : document.body,
       props: {
         targetX: props.x,
         targetY: props.y,
         targetEl: props.targetEl ?? null,
         items: props.items,
-        overlay: props.useOverlay ? overlay : null
+        overlay: useOverlay ? overlay : null
       }
     })
 
     document.body.setAttribute('data-context-menu', 'true')
   }
   export function closeContextMenu() {
-    if (ctxMenuCmp) unmount(ctxMenuCmp)
+    if (ctxMenuCmp) {
+      unmount(ctxMenuCmp)
+      ctxMenuCmp = null
+    }
 
     contextMenuOpen.set(false)
     contextMenuKey.set(null)
@@ -283,13 +297,29 @@
     const width = ref.clientWidth
     const height = ref.clientHeight
 
-    if (targetX + width > window.innerWidth) {
-      const edgeOffset = window.innerWidth - targetX
-      targetX = window.innerWidth - width - edgeOffset
-    }
-    if (targetY + height > window.innerHeight) {
-      const edgeOffset = window.innerHeight - targetY
-      targetY = window.innerHeight - height - edgeOffset
+    if (overlay) {
+      const nextBounds = computeContextMenuOverlayBounds({
+        x: targetX,
+        y: targetY,
+        menuWidth: width,
+        menuHeight: height,
+        viewportWidth: window.innerWidth,
+        viewportHeight: window.innerHeight
+      })
+      if (!boundsEqual(overlay.bounds, nextBounds)) {
+        void overlay.saveBounds(nextBounds)
+      }
+    } else {
+      const pos = computeContextMenuPosition({
+        x: targetX,
+        y: targetY,
+        menuWidth: width,
+        menuHeight: height,
+        viewportWidth: window.innerWidth,
+        viewportHeight: window.innerHeight
+      })
+      targetX = pos.x
+      targetY = pos.y
     }
 
     log.debug('Context menu opened at', targetX, targetY, overlay, ref)
