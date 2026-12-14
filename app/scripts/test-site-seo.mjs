@@ -120,6 +120,10 @@ test('robots.txt, sitemap.xml, llms.txt, llms-full.txt, security.txt, manifest a
   const indexnowKey = fs.readFileSync(path.join(SITE_PUBLIC, 'indexnow-key.txt'), 'utf8').trim()
   assert.match(indexnowKey, /^[a-f0-9]{32}$/)
   assert.match(WORKER_SRC, /'\/indexnow-key\.txt'/)
+  assert.match(WORKER_SRC, /'x-frame-options': 'DENY'/)
+  assert.match(WORKER_SRC, /'permissions-policy': PERMISSIONS_POLICY/)
+  assert.match(WORKER_SRC, /'content-security-policy'/)
+  assert.match(WORKER_SRC, /frame-ancestors 'none'/)
 
   const notFound = fs.readFileSync(path.join(SITE_PUBLIC, '404.html'), 'utf8')
   assert.ok(notFound.includes('<meta name="robots" content="noindex, follow" />'))

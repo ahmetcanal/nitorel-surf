@@ -880,15 +880,26 @@ export class WebContents extends EventEmitterBase<WebContentsEmitterEvents> {
   }
 
   async setAudioMuted(muted: boolean) {
+    this.view.isAudioMuted.set(muted)
     await this.action(WebContentsViewActionType.SET_AUDIO_MUTED, muted)
   }
 
   async setZoomFactor(factor: number) {
-    await this.action(WebContentsViewActionType.SET_ZOOM_FACTOR, factor)
+    const clamped = Math.min(3.0, Math.max(0.5, Number.isFinite(factor) ? factor : 1.0))
+    const rounded = Math.round(clamped * 100) / 100
+    this.view.zoomFactor.set(rounded)
+    await this.action(WebContentsViewActionType.SET_ZOOM_FACTOR, rounded)
   }
 
-  async getZoomFactor(): number {
-    return await this.action(WebContentsViewActionType.GET_ZOOM_FACTOR)
+  async getZoomFactor(): Promise<number> {
+    const value = await this.action(WebContentsViewActionType.GET_ZOOM_FACTOR)
+    const factor = typeof value === 'number' && Number.isFinite(value) ? value : 1.0
+    this.view.zoomFactor.set(Math.round(factor * 100) / 100)
+    return factor
+  }
+
+  async print() {
+    await this.action(WebContentsViewActionType.PRINT)
   }
 
   async openDevTools(mode: 'right' | 'bottom' | 'detach' = 'detach') {
@@ -1481,6 +1492,7 @@ export class WebContentsView extends EventEmitterBase<WebContentsViewEmitterEven
   isLoading: Writable<boolean> = writable(false)
   isAudioMuted: Writable<boolean> = writable(false)
   isMediaPlaying: Writable<boolean> = writable(false)
+  zoomFactor: Writable<number> = writable(1)
   isFullScreen: Writable<boolean> = writable(false)
   isFocused: Writable<boolean> = writable(false)
   error: Writable<WebContentsErrorParsed | null> = writable(null)
@@ -1616,6 +1628,15 @@ export class WebContentsView extends EventEmitterBase<WebContentsViewEmitterEven
   }
   get isAudioMutedValue() {
     return get(this.isAudioMuted)
+  }
+  get zoomFactorValue() {
+    return get(this.zoomFactor)
+  }
+  async toggleAudioMuted() {
+    const next = !this.isAudioMutedValue
+    this.isAudioMuted.set(next)
+    await this.webContents?.setAudioMuted(next)
+    return next
   }
   get isLoadingValue() {
     return get(this.isLoading)
@@ -2373,6 +2394,8 @@ export class WebContentsView extends EventEmitterBase<WebContentsViewEmitterEven
     this.isFocused.set(false)
     this.isFullScreen.set(false)
     this.isMediaPlaying.set(false)
+    this.isAudioMuted.set(false)
+    this.zoomFactor.set(1)
   }
 
   onDestroy() {

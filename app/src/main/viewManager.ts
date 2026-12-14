@@ -310,6 +310,11 @@ export class WCView {
     this.wcv.webContents.stopFindInPage(action)
   }
 
+  print() {
+    if (this.wcv.webContents.isDestroyed()) return
+    this.wcv.webContents.print({})
+  }
+
   executeJavascript(code: string, userGesture = false) {
     return this.wcv.webContents.executeJavaScript(code, userGesture)
   }
@@ -1171,16 +1176,44 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
     })
 
     view.attachEventListener('before-input-event', (event, input) => {
-      if (
-        input.type === 'keyDown' &&
-        (input.control || input.meta) &&
-        !input.alt &&
-        !input.shift &&
-        input.key.toLowerCase() === 'f'
-      ) {
+      if (input.type !== 'keyDown' || !(input.control || input.meta) || input.alt) return
+      const key = input.key.toLowerCase()
+
+      if (!input.shift && key === 'f') {
         event.preventDefault()
         this.window.webContents.focus()
         IPC_EVENTS_MAIN.findInPage.sendToWebContents(this.window.webContents)
+        return
+      }
+
+      if (!input.shift && key === 'p') {
+        event.preventDefault()
+        view.print()
+        return
+      }
+
+      if (!input.shift && key === 'y') {
+        event.preventDefault()
+        this.window.webContents.focus()
+        IPC_EVENTS_MAIN.openHistory.sendToWebContents(this.window.webContents)
+        return
+      }
+
+      if (key === '+' || key === '=') {
+        event.preventDefault()
+        IPC_EVENTS_MAIN.pageZoom.sendToWebContents(this.window.webContents, 'in')
+        return
+      }
+
+      if (!input.shift && (key === '-' || key === '_')) {
+        event.preventDefault()
+        IPC_EVENTS_MAIN.pageZoom.sendToWebContents(this.window.webContents, 'out')
+        return
+      }
+
+      if (!input.shift && key === '0') {
+        event.preventDefault()
+        IPC_EVENTS_MAIN.pageZoom.sendToWebContents(this.window.webContents, 'reset')
       }
     })
 
@@ -1378,6 +1411,9 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
             return view.findInPage(payload.text, payload.options || {})
           } else if (type === WebContentsViewActionType.STOP_FIND_IN_PAGE) {
             view.stopFindInPage(payload.action)
+            return true
+          } else if (type === WebContentsViewActionType.PRINT) {
+            view.print()
             return true
           } else if (type === WebContentsViewActionType.EXECUTE_JAVASCRIPT) {
             return await view.executeJavascript(payload.code, payload.userGesture)

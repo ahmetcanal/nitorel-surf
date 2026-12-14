@@ -27,14 +27,16 @@ export enum ShortcutActions {
   FIND_NEXT = 'FIND_NEXT',
   FIND_PREVIOUS = 'FIND_PREVIOUS',
   FIND_NEXT_F3 = 'FIND_NEXT_F3',
-  FIND_PREVIOUS_F3 = 'FIND_PREVIOUS_F3'
+  FIND_PREVIOUS_F3 = 'FIND_PREVIOUS_F3',
+  PRINT_PAGE = 'PRINT_PAGE',
+  OPEN_HISTORY = 'OPEN_HISTORY'
 }
 
 // Default shortcut definitions
 export const defaultShortcuts: Record<ShortcutActions, ShortcutDefinition<ShortcutActions>> = {
   [ShortcutActions.TOGGLE_DEBUG_MODE]: {
     action: ShortcutActions.TOGGLE_DEBUG_MODE,
-    defaultCombo: 'CmdOrCtrl+Shift+D',
+    defaultCombo: 'CmdOrCtrl+Alt+Shift+D',
     description: 'Hata Ayıklama Modunu Aç/Kapat',
     priority: ShortcutPriority.Normal
   },
@@ -186,6 +188,18 @@ export const defaultShortcuts: Record<ShortcutActions, ShortcutDefinition<Shortc
     action: ShortcutActions.FIND_PREVIOUS_F3,
     defaultCombo: 'Shift+F3',
     description: 'Önceki Eşleşme (Shift+F3)',
+    priority: ShortcutPriority.Normal
+  },
+  [ShortcutActions.PRINT_PAGE]: {
+    action: ShortcutActions.PRINT_PAGE,
+    defaultCombo: 'CmdOrCtrl+P',
+    description: 'Sayfayı Yazdır / PDF Kaydet',
+    priority: ShortcutPriority.High
+  },
+  [ShortcutActions.OPEN_HISTORY]: {
+    action: ShortcutActions.OPEN_HISTORY,
+    defaultCombo: 'CmdOrCtrl+Y',
+    description: 'Tarama Geçmişi',
     priority: ShortcutPriority.Normal
   }
 } as const

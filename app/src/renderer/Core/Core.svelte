@@ -18,6 +18,7 @@
   } from '@deta/services/tabs'
   import NavigationBar from './components/NavigationBar/NavigationBar.svelte'
   import FindInPageBar from './components/NavigationBar/FindInPageBar.svelte'
+  import HistoryModal from './components/NavigationBar/HistoryModal.svelte'
   import NavigationBarGroup from './components/NavigationBar/NavigationBarGroup.svelte'
   import AppSidebar from './components/Layout/AppSidebar.svelte'
   import { isLinux, isMac, isWindows, ResourceTag, useDebounce, wait } from '@deta/utils'
@@ -65,14 +66,43 @@
   let activeTabNavigationBar: NavigationBar | undefined
   let findInPageBar: FindInPageBar | undefined
   let findInPageOpen = $state(false)
+  let historyModalOpen = $state(false)
 
   const openFindInPage = () => {
     if (!tabsService.activeTab?.view) return
+    historyModalOpen = false
     window.api.focusMainRenderer()
     findInPageOpen = true
     void tick().then(() => {
       void findInPageBar?.focusInput()
     })
+  }
+
+  const toggleHistoryModal = () => {
+    window.api.focusMainRenderer()
+    historyModalOpen = !historyModalOpen
+  }
+
+  const applyPageZoom = async (direction: 'in' | 'out' | 'reset') => {
+    const view = tabsService.activeTab?.view
+    const webContents = view?.webContents
+    if (!view || !webContents) return
+    if (direction === 'reset') {
+      await webContents.setZoomFactor(1.0)
+      return
+    }
+    const currZoom = view.zoomFactorValue || (await webContents.getZoomFactor()) || 1.0
+    const nextZoom = direction === 'in' ? currZoom + 0.1 : currZoom - 0.1
+    await webContents.setZoomFactor(nextZoom)
+  }
+
+  const printActivePage = () => {
+    const webContents = tabsService.activeTab?.view?.webContents
+    if (webContents) {
+      void webContents.print()
+    } else {
+      window.print()
+    }
   }
 
   // TODO: move into searchinput directly?
@@ -206,8 +236,22 @@
       return true
     })
 
+    shortcutsManager.registerHandler(ShortcutActions.PRINT_PAGE, () => {
+      printActivePage()
+      return true
+    })
+
+    shortcutsManager.registerHandler(ShortcutActions.OPEN_HISTORY, () => {
+      toggleHistoryModal()
+      return true
+    })
+
     unsubs.push(
       keyboardManager.register('Escape', () => {
+        if (historyModalOpen) {
+          historyModalOpen = false
+          return true
+        }
         if (!findInPageOpen) return false
         findInPageBar?.clearAndClose()
         return true
@@ -216,6 +260,15 @@
 
     if (window.preloadEvents?.onFindInPage) {
       unsubs.push(window.preloadEvents.onFindInPage(() => openFindInPage()))
+    }
+    if (window.preloadEvents?.onPrintActivePage) {
+      unsubs.push(window.preloadEvents.onPrintActivePage(() => printActivePage()))
+    }
+    if (window.preloadEvents?.onPageZoom) {
+      unsubs.push(window.preloadEvents.onPageZoom((dir) => void applyPageZoom(dir)))
+    }
+    if (window.preloadEvents?.onOpenHistory) {
+      unsubs.push(window.preloadEvents.onOpenHistory(() => toggleHistoryModal()))
     }
 
     const tabSwitchActions = [
@@ -274,30 +327,19 @@
 
     shortcutsManager.registerHandler(ShortcutActions.INCREASE_PAGE_ZOOM, async () => {
       log.debug('Increasing page zoom')
-
-      const webContents = tabsService.activeTab.view?.webContents
-      if (!webContents) return true
-      const currZoom = (await webContents.getZoomFactor()) || 1.0
-      webContents.setZoomFactor(currZoom + 0.1)
+      await applyPageZoom('in')
       return true
     })
 
     shortcutsManager.registerHandler(ShortcutActions.DECREASE_PAGE_ZOOM, async () => {
       log.debug('Decreasing page zoom')
-
-      const webContents = tabsService.activeTab.view?.webContents
-      if (!webContents) return true
-      const currZoom = (await webContents.getZoomFactor()) || 1.0
-      webContents.setZoomFactor(currZoom - 0.1)
+      await applyPageZoom('out')
       return true
     })
 
     shortcutsManager.registerHandler(ShortcutActions.RESET_PAGE_ZOOM, async () => {
       log.debug('Reset page zoom')
-
-      const webContents = tabsService.activeTab.view?.webContents
-      if (!webContents) return true
-      webContents.setZoomFactor(1.0)
+      await applyPageZoom('reset')
       return true
     })
 
@@ -406,6 +448,12 @@
 
     <AppSidebar />
   </main>
+  <HistoryModal
+    open={historyModalOpen}
+    onClose={() => {
+      historyModalOpen = false
+    }}
+  />
 </div>
 
 <style lang="scss">

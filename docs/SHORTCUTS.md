@@ -31,7 +31,9 @@ For Windows & Linux, substitute ⌘ with Ctrl and ⌥ with alt
 | `Enter` / `Shift` + `Enter`       | Next / previous match (Find bar) |
 | ⌘ + G / ⌘ + `Shift` + G           | Next / previous match            |
 | `F3` / `Shift` + `F3`             | Next / previous match            |
-| `Esc`                             | Close Find in Page bar           |
+| `Esc`                             | Close Find bar / History modal   |
+| ⌘ + P                             | Print / Save page as PDF         |
+| ⌘ + Y                             | Open Browsing History            |
 
 **Nitorel Integration**
 
@@ -44,11 +46,11 @@ For Windows & Linux, substitute ⌘ with Ctrl and ⌥ with alt
 
 **View**
 
-|             |            |
-| ----------- | ---------- |
-| ⌘ + `Plus`  | Zoom In    |
-| ⌘ + `Minus` | Zoom Out   |
-| ⌘ + `Equal` | Reset Zoom |
+|                  |            |
+| ---------------- | ---------- |
+| ⌘ + `Plus` / `=` | Zoom In    |
+| ⌘ + `Minus`      | Zoom Out   |
+| ⌘ + `0`          | Reset Zoom |
 
 **🔥 🍳 The — if something breaks shortcut**
 
