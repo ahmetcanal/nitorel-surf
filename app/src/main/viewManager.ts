@@ -21,6 +21,7 @@ import { planNavigationRestore } from '@deta/services/dist/views/navigationResto
 import { isCrossSiteNavigation } from '@deta/services/dist/views/siteLock.js'
 import { toggleReaderModeOnWebContents } from './readerMode'
 import { createIncognitoWindow } from './incognitoWindow'
+import { restoreHighlightsOnWebContents } from './webHighlightsStore'
 
 /*
  * Diagnostics (Linux perf hunt):
@@ -967,6 +968,9 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
           `[perf] did-finish-load after ${Date.now() - loadStartedAt} ms: ${view.wcv.webContents.getURL()}`
         )
       }
+      if (!view.isOverlay) {
+        void restoreHighlightsOnWebContents(view.wcv.webContents)
+      }
       IPC_EVENTS_MAIN.webContentsViewEvent.sendToWebContents(this.window.webContents, {
         type: WebContentsViewEventType.DID_FINISH_LOAD,
         viewId: view.id,
@@ -1182,6 +1186,13 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
       if (input.type !== 'keyDown') return
       const key = input.key.toLowerCase()
 
+      if (!input.control && !input.meta && !input.alt && !input.shift && key === 'f1') {
+        event.preventDefault()
+        this.window.webContents.focus()
+        IPC_EVENTS_MAIN.openCheatSheet.sendToWebContents(this.window.webContents)
+        return
+      }
+
       if (input.alt && !input.control && !input.meta && !input.shift && key === 'r') {
         event.preventDefault()
         void toggleReaderModeOnWebContents(view.wcv.webContents)
@@ -1189,6 +1200,20 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
       }
 
       if (!(input.control || input.meta) || input.alt) return
+
+      if (input.shift && (key === '1' || key === '!')) {
+        event.preventDefault()
+        this.window.webContents.focus()
+        IPC_EVENTS_MAIN.startScreenshotPicker.sendToWebContents(this.window.webContents)
+        return
+      }
+
+      if (input.shift && key === 'b') {
+        event.preventDefault()
+        this.window.webContents.focus()
+        IPC_EVENTS_MAIN.openReadingList.sendToWebContents(this.window.webContents)
+        return
+      }
 
       if (!input.shift && key === 'f') {
         event.preventDefault()

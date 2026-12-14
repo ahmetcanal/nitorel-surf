@@ -12,6 +12,9 @@ import {
   sendToDump
 } from './nitorelBridge'
 import { clipToMarks, notifyClip } from './nitorelClipper'
+import { captureAndSaveSelectionHighlight } from './webHighlightsStore'
+import { translateSelectionOnWebContents } from './translateSelection'
+import { saveActivePageToReadingList } from './readingListStore'
 
 const openNitorelProfile = () => ipcSenders.openURL(NITOREL_PROFILE, true)
 
@@ -115,6 +118,27 @@ export function setupContextMenu(window: Electron.WebContents, options: contextM
           visible: isWebPage && parameters.linkURL.length === 0,
           click: async () => {
             notifyClip(await clipToMarks(window))
+          }
+        },
+        {
+          label: 'Sayfada Kalıcı Vurgula',
+          visible: isWebPage && selection.length > 0,
+          click: async () => {
+            await captureAndSaveSelectionHighlight(window, selection)
+          }
+        },
+        {
+          label: "Seçili Metni Türkçe'ye Çevir",
+          visible: selection.length > 0,
+          click: async () => {
+            await translateSelectionOnWebContents(window, selection, 'tr')
+          }
+        },
+        {
+          label: 'Çevrimdışı Okuma Listesine Ekle',
+          visible: isWebPage && parameters.linkURL.length === 0,
+          click: async () => {
+            await saveActivePageToReadingList(window)
           }
         }
       ]

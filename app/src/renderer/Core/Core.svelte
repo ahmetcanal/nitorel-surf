@@ -21,6 +21,9 @@
   import HistoryModal from './components/NavigationBar/HistoryModal.svelte'
   import DownloadsModal from './components/NavigationBar/DownloadsModal.svelte'
   import TabSearchModal from './components/NavigationBar/TabSearchModal.svelte'
+  import ScreenshotModal from './components/NavigationBar/ScreenshotModal.svelte'
+  import ShortcutsModal from './components/NavigationBar/ShortcutsModal.svelte'
+  import ReadingListModal from './components/NavigationBar/ReadingListModal.svelte'
   import NavigationBarGroup from './components/NavigationBar/NavigationBarGroup.svelte'
   import AppSidebar from './components/Layout/AppSidebar.svelte'
   import { isLinux, isMac, isWindows, ResourceTag, useDebounce, wait } from '@deta/utils'
@@ -64,6 +67,22 @@
 
   const activeTabView = $derived(tabsService.activeTab?.view)
 
+  let prevActiveTabId: string | null = null
+  $effect(() => {
+    const currentTab = tabsService.activeTab
+    const nextId = currentTab?.id ?? null
+    if (prevActiveTabId && prevActiveTabId !== nextId && config.settingsValue?.auto_toggle_pip) {
+      const prevTab = tabsService.tabs.find((t) => t.id === prevActiveTabId)
+      if (prevTab?.view?.isMediaPlayingValue) {
+        void prevTab.view.webContents?.executeJavaScript(
+          `(() => { const v = Array.from(document.querySelectorAll('video')).find((x) => !x.paused && !x.ended && x.readyState >= 2 && !x.disablePictureInPicture); if (v && !document.pictureInPictureElement) v.requestPictureInPicture().catch(() => {}); })()`,
+          true
+        )
+      }
+    }
+    prevActiveTabId = nextId
+  })
+
   let unsubs: Fn[] = []
   let activeTabNavigationBar: NavigationBar | undefined
   let findInPageBar: FindInPageBar | undefined
@@ -71,11 +90,17 @@
   let historyModalOpen = $state(false)
   let downloadsModalOpen = $state(false)
   let tabSearchModalOpen = $state(false)
+  let screenshotModalOpen = $state(false)
+  let shortcutsModalOpen = $state(false)
+  let readingListModalOpen = $state(false)
 
   const closeOverlayModals = () => {
     historyModalOpen = false
     downloadsModalOpen = false
     tabSearchModalOpen = false
+    screenshotModalOpen = false
+    shortcutsModalOpen = false
+    readingListModalOpen = false
   }
 
   const openFindInPage = () => {
@@ -107,6 +132,27 @@
     const next = !tabSearchModalOpen
     closeOverlayModals()
     tabSearchModalOpen = next
+  }
+
+  const toggleScreenshotModal = () => {
+    window.api.focusMainRenderer()
+    const next = !screenshotModalOpen
+    closeOverlayModals()
+    screenshotModalOpen = next
+  }
+
+  const toggleShortcutsModal = () => {
+    window.api.focusMainRenderer()
+    const next = !shortcutsModalOpen
+    closeOverlayModals()
+    shortcutsModalOpen = next
+  }
+
+  const toggleReadingListModal = () => {
+    window.api.focusMainRenderer()
+    const next = !readingListModalOpen
+    closeOverlayModals()
+    readingListModalOpen = next
   }
 
   const applyPageZoom = async (direction: 'in' | 'out' | 'reset') => {
@@ -292,13 +338,39 @@
       return true
     })
 
+    shortcutsManager.registerHandler(ShortcutActions.OPEN_SCREENSHOT, () => {
+      toggleScreenshotModal()
+      return true
+    })
+
+    shortcutsManager.registerHandler(ShortcutActions.OPEN_SHORTCUTS, () => {
+      toggleShortcutsModal()
+      return true
+    })
+
+    shortcutsManager.registerHandler(ShortcutActions.OPEN_READING_LIST, () => {
+      toggleReadingListModal()
+      return true
+    })
+
     const onOpenDownloadsEvent = () => toggleDownloadsModal()
     window.addEventListener('surf:open-downloads', onOpenDownloadsEvent)
     unsubs.push(() => window.removeEventListener('surf:open-downloads', onOpenDownloadsEvent))
 
+    const onOpenScreenshotEvent = () => toggleScreenshotModal()
+    window.addEventListener('surf:open-screenshot', onOpenScreenshotEvent)
+    unsubs.push(() => window.removeEventListener('surf:open-screenshot', onOpenScreenshotEvent))
+
     unsubs.push(
       keyboardManager.register('Escape', () => {
-        if (historyModalOpen || downloadsModalOpen || tabSearchModalOpen) {
+        if (
+          historyModalOpen ||
+          downloadsModalOpen ||
+          tabSearchModalOpen ||
+          screenshotModalOpen ||
+          shortcutsModalOpen ||
+          readingListModalOpen
+        ) {
           closeOverlayModals()
           return true
         }
@@ -325,6 +397,15 @@
     }
     if (window.preloadEvents?.onOpenTabSearch) {
       unsubs.push(window.preloadEvents.onOpenTabSearch(() => toggleTabSearchModal()))
+    }
+    if (window.preloadEvents?.onStartScreenshotPicker) {
+      unsubs.push(window.preloadEvents.onStartScreenshotPicker(() => toggleScreenshotModal()))
+    }
+    if (window.preloadEvents?.onOpenCheatSheet) {
+      unsubs.push(window.preloadEvents.onOpenCheatSheet(() => toggleShortcutsModal()))
+    }
+    if (window.preloadEvents?.onOpenReadingList) {
+      unsubs.push(window.preloadEvents.onOpenReadingList(() => toggleReadingListModal()))
     }
 
     const tabSwitchActions = [
@@ -520,6 +601,24 @@
     open={tabSearchModalOpen}
     onClose={() => {
       tabSearchModalOpen = false
+    }}
+  />
+  <ScreenshotModal
+    open={screenshotModalOpen}
+    onClose={() => {
+      screenshotModalOpen = false
+    }}
+  />
+  <ShortcutsModal
+    open={shortcutsModalOpen}
+    onClose={() => {
+      shortcutsModalOpen = false
+    }}
+  />
+  <ReadingListModal
+    open={readingListModalOpen}
+    onClose={() => {
+      readingListModalOpen = false
     }}
   />
 </div>

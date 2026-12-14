@@ -279,11 +279,11 @@ class AppMenu {
           click: () => ipcSenders.closeActiveTab()
         },
         { type: 'separator' },
-        // {
-        //   label: 'Take Screenshot',
-        //   accelerator: 'CmdOrCtrl+Shift+1',
-        //   click: () => ipcSenders.startScreenshotPicker()
-        // },
+        {
+          label: 'Ekran Görüntüsü Al…',
+          accelerator: 'CmdOrCtrl+Shift+1',
+          click: () => ipcSenders.startScreenshotPicker()
+        },
         {
           id: 'importFiles',
           label: 'Dosya İçe Aktar',
@@ -362,6 +362,11 @@ class AppMenu {
             if (active) void toggleReaderModeOnWebContents(active)
           }
         },
+        {
+          label: 'Klavye Kısayolları',
+          accelerator: 'F1',
+          click: () => ipcSenders.openCheatSheet()
+        },
         { type: 'separator' },
         { label: 'Tam Ekran', role: 'togglefullscreen' },
         {
@@ -396,6 +401,11 @@ class AppMenu {
           label: 'İndirilenler',
           accelerator: 'CmdOrCtrl+J',
           click: () => ipcSenders.openDownloads()
+        },
+        {
+          label: 'Okuma Listesi ve Vurgular',
+          accelerator: 'CmdOrCtrl+Shift+B',
+          click: () => ipcSenders.openReadingList()
         },
         { type: 'separator' },
         {

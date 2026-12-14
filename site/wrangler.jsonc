@@ -7,7 +7,7 @@
   "rules": [
     {
       "type": "Text",
-      "globs": ["**/*.html", "**/*.svg", "**/*.css", "**/*.txt", "**/*.xml", "**/*.webmanifest"],
+      "globs": ["**/*.html", "**/*.svg", "**/*.css", "**/*.txt", "**/*.xml", "**/*.webmanifest", "**/*.json"],
       "fallthrough": false
     },
     {

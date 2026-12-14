@@ -514,6 +514,106 @@ export interface OpenIncognitoWindow extends IPCEvent {
   output: boolean
 }
 
+export type CapturePageScreenshotPayload = {
+  mode: 'visible' | 'full'
+  action: 'save' | 'clipboard'
+}
+
+export type CapturePageScreenshotOutput = {
+  ok: boolean
+  mode: 'visible' | 'full'
+  action: 'save' | 'clipboard'
+  filePath?: string
+  error?: string
+}
+
+export interface CapturePageScreenshot extends IPCEvent {
+  payload: CapturePageScreenshotPayload
+  output: CapturePageScreenshotOutput
+}
+
+export type WebHighlightEntry = {
+  id: string
+  url: string
+  normalizedUrl: string
+  title: string
+  text: string
+  prefix: string
+  suffix: string
+  color: 'amber' | 'mint' | 'rose'
+  createdAt: string
+}
+
+export type ReadingListEntryMeta = {
+  id: string
+  url: string
+  title: string
+  site: string
+  author: string
+  excerpt: string
+  readMinutes: number
+  savedAt: string
+  read: boolean
+}
+
+export type SurfUpdateStatusOutput = {
+  available: boolean
+  current: string
+  latest: string
+  url: string
+  notes: string
+}
+
+export interface WebHighlightsList extends IPCEvent {
+  payload: void
+  output: WebHighlightEntry[]
+}
+
+export interface WebHighlightDelete extends IPCEvent {
+  payload: string
+  output: WebHighlightEntry[]
+}
+
+export interface WebHighlightsExportMd extends IPCEvent {
+  payload: string
+  output: string | null
+}
+
+export interface ReadingListList extends IPCEvent {
+  payload: void
+  output: ReadingListEntryMeta[]
+}
+
+export interface ReadingListSaveActive extends IPCEvent {
+  payload: void
+  output: ReadingListEntryMeta | null
+}
+
+export interface ReadingListOpenOffline extends IPCEvent {
+  payload: string
+  output: boolean
+}
+
+export interface ReadingListMutateById extends IPCEvent {
+  payload: string
+  output: ReadingListEntryMeta[]
+}
+
+export interface SaveTabsCollection extends IPCEvent {
+  payload: { folderName: string; tabs: { url: string; title: string }[] }
+  output: { folderId: string | null; linksAdded: number }
+}
+
+export interface TogglePipActive extends IPCEvent {
+  payload: void
+  output: boolean
+}
+
+export interface CheckSurfUpdate extends IPCEvent {
+  payload: boolean | undefined
+  output: SurfUpdateStatusOutput
+}
+
 const IPC_EVENTS = ipcService.registerEvents({
   // events that don't return a value
   updateTrafficLights: ipcService.addEvent<boolean>('update-traffic-lights'),
@@ -569,6 +669,7 @@ const IPC_EVENTS = ipcService.registerEvents({
   openHistory: ipcService.addEvent<void>('open-history'),
   openDownloads: ipcService.addEvent<void>('open-downloads'),
   openTabSearch: ipcService.addEvent<void>('open-tab-search'),
+  openReadingList: ipcService.addEvent<void>('open-reading-list'),
   controlWindow: ipcService.addEvent<ControlWindow>('control-window'),
   openSettings: ipcService.addEvent<SettingsWindowTab | undefined>('open-settings'),
   openResourceLocally: ipcService.addEvent<string>('open-resource-locally'),
@@ -681,6 +782,28 @@ const IPC_EVENTS = ipcService.registerEvents({
     'toggle-reader-mode-active'
   ),
   openIncognitoWindow: ipcService.addEventWithReturn<OpenIncognitoWindow>('open-incognito-window'),
+  capturePageScreenshot: ipcService.addEventWithReturn<CapturePageScreenshot>(
+    'capture-page-screenshot'
+  ),
+  webHighlightsList: ipcService.addEventWithReturn<WebHighlightsList>('web-highlights-list'),
+  webHighlightDelete: ipcService.addEventWithReturn<WebHighlightDelete>('web-highlight-delete'),
+  webHighlightsExportMd: ipcService.addEventWithReturn<WebHighlightsExportMd>(
+    'web-highlights-export-md'
+  ),
+  readingListList: ipcService.addEventWithReturn<ReadingListList>('reading-list-list'),
+  readingListSaveActive: ipcService.addEventWithReturn<ReadingListSaveActive>(
+    'reading-list-save-active'
+  ),
+  readingListOpenOffline: ipcService.addEventWithReturn<ReadingListOpenOffline>(
+    'reading-list-open-offline'
+  ),
+  readingListToggleRead: ipcService.addEventWithReturn<ReadingListMutateById>(
+    'reading-list-toggle-read'
+  ),
+  readingListDelete: ipcService.addEventWithReturn<ReadingListMutateById>('reading-list-delete'),
+  saveTabsCollection: ipcService.addEventWithReturn<SaveTabsCollection>('save-tabs-collection'),
+  togglePipActive: ipcService.addEventWithReturn<TogglePipActive>('toggle-pip-active'),
+  checkSurfUpdate: ipcService.addEventWithReturn<CheckSurfUpdate>('check-surf-update'),
 
   // WebContentsView events
   webContentsViewManagerAction: ipcService.addEventWithReturn<WebContentsViewManagerActionEvent>(

@@ -104,3 +104,54 @@ export async function exportBookmarksHtmlFromStore(): Promise<{
     linkCount: current.links.length
   }
 }
+
+export function saveTabsToNewCollection(
+  folderName: string,
+  tabs: { url: string; title: string }[],
+  onChanged?: (snapshot: SurfCollectionsSnapshot) => void
+): Promise<{ folderId: string | null; linksAdded: number; snapshot: SurfCollectionsSnapshot }> {
+  const task = writeQueue.then(async () => {
+    let current = await readSnapshotFromDisk()
+    const validTabs = tabs
+      .map((t) => ({ url: normalizeCollectionUrl(t.url), title: (t.title || '').trim() }))
+      .filter((t): t is { url: string; title: string } => Boolean(t.url))
+
+    if (validTabs.length === 0) {
+      return { folderId: null, linksAdded: 0, snapshot: current }
+    }
+
+    const name = folderName.trim() || `Açık Sekmeler (${new Date().toLocaleDateString('tr-TR')})`
+    const created = applySurfCollectionsMutation(current, {
+      type: 'create_folder',
+      name
+    })
+    if (!created.ok) {
+      return { folderId: null, linksAdded: 0, snapshot: current }
+    }
+    current = created.snapshot
+    const folderId = created.folder?.id ?? current.folders[current.folders.length - 1]?.id ?? null
+    if (!folderId) {
+      return { folderId: null, linksAdded: 0, snapshot: current }
+    }
+
+    let linksAdded = 0
+    for (const tab of validTabs) {
+      const added = applySurfCollectionsMutation(current, {
+        type: 'add_link',
+        folderId,
+        url: tab.url,
+        title: tab.title || tab.url
+      })
+      if (added.ok) {
+        current = added.snapshot
+        linksAdded++
+      }
+    }
+
+    await writeSnapshotToDisk(current)
+    onChanged?.(current)
+    return { folderId, linksAdded, snapshot: current }
+  })
+  writeQueue = task.catch(() => {})
+  return task
+}

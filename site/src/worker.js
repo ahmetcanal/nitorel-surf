@@ -29,6 +29,7 @@ import llmsFullTxt from '../public/llms-full.txt'
 import securityTxt from '../public/security.txt'
 import indexnowKeyTxt from '../public/indexnow-key.txt'
 import manifestJson from '../public/manifest.webmanifest'
+import versionJson from '../public/version.json'
 
 const LONG = 'public, max-age=31536000, immutable'
 const WEEK = 'public, max-age=604800'
@@ -68,7 +69,8 @@ const files = {
   '/.well-known/security.txt': [securityTxt, TEXT_TYPE, HOUR],
   '/security.txt': [securityTxt, TEXT_TYPE, HOUR],
   '/indexnow-key.txt': [INDEXNOW_KEY, TEXT_TYPE, HOUR],
-  [`/${INDEXNOW_KEY}.txt`]: [INDEXNOW_KEY, TEXT_TYPE, HOUR]
+  [`/${INDEXNOW_KEY}.txt`]: [INDEXNOW_KEY, TEXT_TYPE, HOUR],
+  '/version.json': [versionJson, 'application/json; charset=utf-8', PAGE]
 }
 
 const redirects = {

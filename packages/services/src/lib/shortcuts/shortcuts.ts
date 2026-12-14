@@ -33,7 +33,10 @@ export enum ShortcutActions {
   OPEN_DOWNLOADS = 'OPEN_DOWNLOADS',
   OPEN_TAB_SEARCH = 'OPEN_TAB_SEARCH',
   NEW_INCOGNITO_WINDOW = 'NEW_INCOGNITO_WINDOW',
-  TOGGLE_READER_MODE = 'TOGGLE_READER_MODE'
+  TOGGLE_READER_MODE = 'TOGGLE_READER_MODE',
+  OPEN_SCREENSHOT = 'OPEN_SCREENSHOT',
+  OPEN_SHORTCUTS = 'OPEN_SHORTCUTS',
+  OPEN_READING_LIST = 'OPEN_READING_LIST'
 }
 
 // Default shortcut definitions
@@ -228,6 +231,24 @@ export const defaultShortcuts: Record<ShortcutActions, ShortcutDefinition<Shortc
     action: ShortcutActions.TOGGLE_READER_MODE,
     defaultCombo: 'Alt+R',
     description: 'Okuyucu Modu',
+    priority: ShortcutPriority.Normal
+  },
+  [ShortcutActions.OPEN_SCREENSHOT]: {
+    action: ShortcutActions.OPEN_SCREENSHOT,
+    defaultCombo: 'CmdOrCtrl+Shift+1',
+    description: 'Ekran Görüntüsü Al',
+    priority: ShortcutPriority.Normal
+  },
+  [ShortcutActions.OPEN_SHORTCUTS]: {
+    action: ShortcutActions.OPEN_SHORTCUTS,
+    defaultCombo: 'F1',
+    description: 'Klavye Kısayolları',
+    priority: ShortcutPriority.Normal
+  },
+  [ShortcutActions.OPEN_READING_LIST]: {
+    action: ShortcutActions.OPEN_READING_LIST,
+    defaultCombo: 'CmdOrCtrl+Shift+B',
+    description: 'Okuma Listesi ve Kalıcı Vurgular',
     priority: ShortcutPriority.Normal
   }
 } as const

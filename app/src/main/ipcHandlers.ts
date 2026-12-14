@@ -20,7 +20,11 @@ import { updateTabOrientationMenuItem } from './appMenu'
 import { createSettingsWindow, getSettingsWindow } from './settingsWindow'
 
 import { IPC_EVENTS_MAIN, NewWindowRequest, type SurfCollectionsSnapshot } from '@deta/services/ipc'
-import { getSurfCollections, mutateSurfCollections } from './surfCollectionsStore'
+import {
+  getSurfCollections,
+  mutateSurfCollections,
+  saveTabsToNewCollection
+} from './surfCollectionsStore'
 import {
   cancelTrackedDownload,
   clearFinishedDownloads,
@@ -39,6 +43,21 @@ import {
 } from './privacyTools'
 import { toggleReaderModeOnWebContents } from './readerMode'
 import { createIncognitoWindow } from './incognitoWindow'
+import { captureScreenshotFromWebContents } from './screenshotTool'
+import {
+  deleteWebHighlight,
+  exportUrlHighlightsMarkdown,
+  listWebHighlights
+} from './webHighlightsStore'
+import {
+  deleteReadingListItem,
+  listReadingList,
+  openOfflineReadingWindow,
+  saveActivePageToReadingList,
+  toggleReadingListRead
+} from './readingListStore'
+import { togglePictureInPictureOnWebContents } from './pipTool'
+import { checkForSurfUpdate } from './updateChecker'
 import { getAppMenu } from './appMenu'
 
 import fs from 'fs/promises'
@@ -814,6 +833,80 @@ function setupIpcHandlers(backendRootPath: string) {
     createIncognitoWindow(typeof initialUrl === 'string' ? initialUrl : undefined)
     return true
   })
+
+  IPC_EVENTS_MAIN.capturePageScreenshot.handle(async (event, opts) => {
+    const mode = opts?.mode === 'full' ? 'full' : 'visible'
+    const action = opts?.action === 'clipboard' ? 'clipboard' : 'save'
+    if (!validateIPCSender(event)) return { ok: false, mode, action, error: 'unauthorized' }
+    const active = getActiveViewWebContents()
+    if (!active) return { ok: false, mode, action, error: 'no-active-view' }
+    return captureScreenshotFromWebContents(active, { mode, action })
+  })
+
+  IPC_EVENTS_MAIN.webHighlightsList.handle(async (event) => {
+    if (!validateIPCSender(event)) return []
+    return listWebHighlights()
+  })
+
+  IPC_EVENTS_MAIN.webHighlightDelete.handle(async (event, id) => {
+    if (!validateIPCSender(event) || typeof id !== 'string') return []
+    return deleteWebHighlight(id)
+  })
+
+  IPC_EVENTS_MAIN.webHighlightsExportMd.handle(async (event, url) => {
+    if (!validateIPCSender(event) || typeof url !== 'string') return null
+    return exportUrlHighlightsMarkdown(url)
+  })
+
+  IPC_EVENTS_MAIN.readingListList.handle(async (event) => {
+    if (!validateIPCSender(event)) return []
+    return listReadingList()
+  })
+
+  IPC_EVENTS_MAIN.readingListSaveActive.handle(async (event) => {
+    if (!validateIPCSender(event)) return null
+    const active = getActiveViewWebContents()
+    if (!active) return null
+    return saveActivePageToReadingList(active)
+  })
+
+  IPC_EVENTS_MAIN.readingListOpenOffline.handle(async (event, id) => {
+    if (!validateIPCSender(event) || typeof id !== 'string') return false
+    return openOfflineReadingWindow(id)
+  })
+
+  IPC_EVENTS_MAIN.readingListToggleRead.handle(async (event, id) => {
+    if (!validateIPCSender(event) || typeof id !== 'string') return []
+    return toggleReadingListRead(id)
+  })
+
+  IPC_EVENTS_MAIN.readingListDelete.handle(async (event, id) => {
+    if (!validateIPCSender(event) || typeof id !== 'string') return []
+    return deleteReadingListItem(id)
+  })
+
+  IPC_EVENTS_MAIN.saveTabsCollection.handle(async (event, payload) => {
+    if (!validateIPCSender(event)) return { folderId: null, linksAdded: 0 }
+    const tabs = Array.isArray(payload?.tabs) ? payload.tabs : []
+    const res = await saveTabsToNewCollection(payload?.folderName ?? '', tabs, (snapshot) => {
+      ipcSenders.surfCollectionsChanged(snapshot)
+    })
+    return { folderId: res.folderId, linksAdded: res.linksAdded }
+  })
+
+  IPC_EVENTS_MAIN.togglePipActive.handle(async (event) => {
+    if (!validateIPCSender(event)) return false
+    const active = getActiveViewWebContents()
+    if (!active) return false
+    return togglePictureInPictureOnWebContents(active)
+  })
+
+  IPC_EVENTS_MAIN.checkSurfUpdate.handle(async (event, force) => {
+    if (!validateIPCSender(event)) {
+      return { available: false, current: '', latest: '', url: 'https://nitorel.surf/#kurulum', notes: '' }
+    }
+    return checkForSurfUpdate(Boolean(force))
+  })
 }
 
 export const ipcSenders = {
@@ -1099,6 +1192,17 @@ export const ipcSenders = {
 
     window.webContents.focus()
     IPC_EVENTS_MAIN.openTabSearch.sendToWebContents(window.webContents)
+  },
+
+  openReadingList: () => {
+    const window = getMainWindow()
+    if (!window) {
+      log.error('Main window not found')
+      return
+    }
+
+    window.webContents.focus()
+    IPC_EVENTS_MAIN.openReadingList.sendToWebContents(window.webContents)
   },
 
   toggleRightSidebar: () => {

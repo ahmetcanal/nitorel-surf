@@ -208,7 +208,10 @@ export function createWindow() {
   }
 
   webRequestManager.addBeforeRequest(webviewSession, (details, callback) => {
-    if (process.env.NITOREL_SURF_HTTPS_ONLY === '1' && details.resourceType === 'mainFrame') {
+    const httpsOnlyEnabled =
+      process.env.NITOREL_SURF_HTTPS_ONLY === '1' ||
+      Boolean(getUserConfig().settings?.https_only_mode)
+    if (httpsOnlyEnabled && details.resourceType === 'mainFrame') {
       const decision = httpsNavigationDecision(details.url, details.method)
       if (decision.cancel || decision.redirectURL) {
         callback(decision)
