@@ -34,6 +34,10 @@ For Windows & Linux, substitute ⌘ with Ctrl and ⌥ with alt
 | `Esc`                             | Close Find bar / History modal   |
 | ⌘ + P                             | Print / Save page as PDF         |
 | ⌘ + Y                             | Open Browsing History            |
+| ⌘ + J                             | Open Downloads Manager           |
+| ⌘ + K                             | Quick Search (Tabs & Collections)|
+| ⌘ + `Shift` + P                   | New Incognito Window             |
+| ⌥ + R                             | Toggle Reader Mode               |
 
 **Nitorel Integration**
 

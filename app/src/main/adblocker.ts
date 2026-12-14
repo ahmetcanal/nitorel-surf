@@ -9,15 +9,24 @@ import { changeMenuItemLabel } from './appMenu'
 import { getUserConfig, updateUserConfigSettings } from './config'
 import { ipcSenders } from './ipcHandlers'
 import { getWebRequestManager } from './webRequestManager'
-import { isAdblockExempt } from './adblockAllowlist'
+import {
+  addAllowlistHost,
+  isAdblockExempt,
+  isAllowlistedHost,
+  normalizeAllowlistHost,
+  removeAllowlistHost,
+  sanitizeAllowlistHosts
+} from './adblockAllowlist'
 import { useLogScope } from '@deta/utils'
 
 const log = useLogScope('Adblocker')
 
 let blocker: ElectronBlocker | null = null
 
-let removeBeforeRequest: (() => void) | null = null
-let removeHeadersReceived: (() => void) | null = null
+const sessionHooks = new Map<
+  string,
+  { removeBeforeRequest: () => void; removeHeadersReceived: () => void }
+>()
 
 // Partitions that asked for the blocker before it finished loading.
 const pendingPartitions = new Set<string>()
@@ -39,7 +48,8 @@ function configureBlocker(instance: ElectronBlocker) {
   // webRequest, so the allowlist has to be applied here as well.
   const injectCosmetics = instance.onInjectCosmeticFilters
   instance.onInjectCosmeticFilters = async (event, url, msg) => {
-    if (isAdblockExempt(url)) return
+    const userAllowlist = sanitizeAllowlistHosts(getUserConfig().settings?.adblock_allowlist)
+    if (isAdblockExempt(url, undefined, userAllowlist)) return
     return injectCosmetics(event, url, msg)
   }
   return instance
@@ -141,13 +151,24 @@ export function initAdblocker(partition: string) {
   setAdblockerState(partition, isEnabled)
 }
 
-export function setAdblockerState(partition: string, state: boolean): void {
+export function setAdblockerState(
+  partition: string,
+  state: boolean,
+  options: { persist?: boolean } = {}
+): void {
+  const persist = options.persist ?? partition === 'persist:horizon'
+
   if (!blocker) {
     // Still loading: store the choice, initAdblocker applies it once the engine is ready.
     pendingPartitions.add(partition)
-    updateUserConfigSettings({ adblockerEnabled: state })
-    ipcSenders.adBlockChanged(partition, state)
-    changeMenuItemLabel('adblocker', state ? 'Reklam Engelleyiciyi Kapat' : 'Reklam Engelleyiciyi Aç')
+    if (persist) {
+      updateUserConfigSettings({ adblockerEnabled: state })
+      ipcSenders.adBlockChanged(partition, state)
+      changeMenuItemLabel(
+        'adblocker',
+        state ? 'Reklam Engelleyiciyi Kapat' : 'Reklam Engelleyiciyi Aç'
+      )
+    }
     return
   }
 
@@ -167,36 +188,86 @@ export function setAdblockerState(partition: string, state: boolean): void {
         } catch {
           pageUrl = undefined
         }
-        return isAdblockExempt(details.url, pageUrl)
+        const userAllowlist = sanitizeAllowlistHosts(getUserConfig().settings?.adblock_allowlist)
+        return isAdblockExempt(details.url, pageUrl, userAllowlist)
       }
-      removeBeforeRequest = webRequestManager.addBeforeRequest(
+      const removeBeforeRequest = webRequestManager.addBeforeRequest(
         targetSession,
         (details, callback) =>
           exempt(details) ? callback({}) : active.onBeforeRequest(details, callback)
       )
-      removeHeadersReceived = webRequestManager.addHeadersReceived(
+      const removeHeadersReceived = webRequestManager.addHeadersReceived(
         targetSession,
         (details, callback) =>
           exempt(details) ? callback({}) : active.onHeadersReceived(details, callback)
       )
+      sessionHooks.set(partition, { removeBeforeRequest, removeHeadersReceived })
     }
   } else {
     if (blocker.isBlockingEnabled(targetSession)) {
       blocker.disableBlockingInSession(targetSession)
-      if (removeBeforeRequest) removeBeforeRequest()
-      if (removeHeadersReceived) removeHeadersReceived()
-      removeBeforeRequest = null
-      removeHeadersReceived = null
+      const hooks = sessionHooks.get(partition)
+      if (hooks) {
+        hooks.removeBeforeRequest()
+        hooks.removeHeadersReceived()
+        sessionHooks.delete(partition)
+      }
     }
   }
-  // Store state
-  updateUserConfigSettings({ adblockerEnabled: state })
 
-  // Notify renderer
-  ipcSenders.adBlockChanged(partition, state)
+  if (persist) {
+    // Store state
+    updateUserConfigSettings({ adblockerEnabled: state })
 
-  // Modify menu item status
-  changeMenuItemLabel('adblocker', state ? 'Reklam Engelleyiciyi Kapat' : 'Reklam Engelleyiciyi Aç')
+    // Notify renderer
+    ipcSenders.adBlockChanged(partition, state)
+
+    // Modify menu item status
+    changeMenuItemLabel(
+      'adblocker',
+      state ? 'Reklam Engelleyiciyi Kapat' : 'Reklam Engelleyiciyi Aç'
+    )
+  }
+}
+
+export function detachAdblockerFromPartition(partition: string): void {
+  pendingPartitions.delete(partition)
+  const hooks = sessionHooks.get(partition)
+  if (hooks) {
+    hooks.removeBeforeRequest()
+    hooks.removeHeadersReceived()
+    sessionHooks.delete(partition)
+  }
+  if (blocker) {
+    const targetSession = session.fromPartition(partition)
+    if (blocker.isBlockingEnabled(targetSession)) {
+      blocker.disableBlockingInSession(targetSession)
+    }
+  }
+}
+
+export function getAdblockUserAllowlist(): string[] {
+  return sanitizeAllowlistHosts(getUserConfig().settings?.adblock_allowlist)
+}
+
+export function setAdblockSiteExempt(rawHost: string, exempt: boolean): {
+  allowlist: string[]
+  host: string | null
+  exempt: boolean
+} {
+  const host = normalizeAllowlistHost(rawHost)
+  const current = getAdblockUserAllowlist()
+  if (!host) {
+    return { allowlist: current, host: null, exempt: false }
+  }
+  const next = exempt ? addAllowlistHost(current, host) : removeAllowlistHost(current, host)
+  const updated = updateUserConfigSettings({ adblock_allowlist: next })
+  ipcSenders.userConfigSettingsChange(updated)
+  return {
+    allowlist: next,
+    host,
+    exempt: isAllowlistedHost(host, next)
+  }
 }
 
 export function getAdblockerState(partition: string): boolean {

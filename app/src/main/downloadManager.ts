@@ -21,6 +21,73 @@ import { getUserConfig, updateUserConfigSettings } from './config'
 
 const log = useLogScope('Download Manager')
 
+export interface TrackedDownloadItem {
+  id: string
+  filename: string
+  url: string
+  mimeType: string
+  savePath: string
+  receivedBytes: number
+  totalBytes: number
+  state: 'progressing' | 'completed' | 'cancelled' | 'interrupted'
+  startTime: number
+  endTime?: number
+}
+
+const MAX_TRACKED_DOWNLOADS = 100
+const trackedDownloads: TrackedDownloadItem[] = []
+const activeDownloadHandles = new Map<string, Electron.DownloadItem>()
+
+function upsertTrackedDownload(item: TrackedDownloadItem) {
+  const idx = trackedDownloads.findIndex((d) => d.id === item.id)
+  if (idx >= 0) {
+    trackedDownloads[idx] = { ...trackedDownloads[idx], ...item }
+  } else {
+    trackedDownloads.unshift(item)
+    if (trackedDownloads.length > MAX_TRACKED_DOWNLOADS) {
+      trackedDownloads.length = MAX_TRACKED_DOWNLOADS
+    }
+  }
+}
+
+export function listTrackedDownloads(): TrackedDownloadItem[] {
+  return trackedDownloads.map((item) => ({ ...item }))
+}
+
+export function cancelTrackedDownload(id: string): boolean {
+  const handle = activeDownloadHandles.get(id)
+  if (!handle) return false
+  try {
+    handle.cancel()
+    return true
+  } catch {
+    return false
+  }
+}
+
+export function showTrackedDownloadInFolder(id: string): boolean {
+  const item = trackedDownloads.find((d) => d.id === id)
+  if (!item?.savePath || !fs.existsSync(item.savePath)) return false
+  shell.showItemInFolder(item.savePath)
+  return true
+}
+
+export async function openTrackedDownload(id: string): Promise<boolean> {
+  const item = trackedDownloads.find((d) => d.id === id)
+  if (!item?.savePath || !fs.existsSync(item.savePath)) return false
+  const err = await shell.openPath(item.savePath)
+  return err === ''
+}
+
+export function clearFinishedDownloads(): TrackedDownloadItem[] {
+  for (let i = trackedDownloads.length - 1; i >= 0; i--) {
+    if (trackedDownloads[i].state !== 'progressing') {
+      trackedDownloads.splice(i, 1)
+    }
+  }
+  return listTrackedDownloads()
+}
+
 /** Removes a partial download. A missing file is fine; any other failure is logged. */
 const removeTempDownload = async (filePath: string) => {
   try {
@@ -50,6 +117,19 @@ export function initDownloadManager(partition: string) {
     const fileExtension = path.extname(filename).toLowerCase()
     const mimeType = mime.lookup(fileExtension) || downloadItem.getMimeType()
     const url = downloadItem.getURL()
+
+    activeDownloadHandles.set(downloadId, downloadItem)
+    upsertTrackedDownload({
+      id: downloadId,
+      filename,
+      url,
+      mimeType,
+      savePath: '',
+      receivedBytes: 0,
+      totalBytes: downloadItem.getTotalBytes(),
+      state: 'progressing',
+      startTime: Date.now()
+    })
 
     log.debug('will-download', mimeType)
 
@@ -127,6 +207,19 @@ export function initDownloadManager(partition: string) {
       } else {
         await removeTempDownload(tempDownloadPath)
       }
+      activeDownloadHandles.delete(downloadId)
+      upsertTrackedDownload({
+        id: downloadId,
+        filename: downloadItem.getFilename(),
+        url,
+        mimeType,
+        savePath: downloadFilePath && fs.existsSync(downloadFilePath) ? downloadFilePath : savePath,
+        receivedBytes: downloadItem.getReceivedBytes(),
+        totalBytes: downloadItem.getTotalBytes(),
+        state,
+        startTime: downloadItem.getStartTime() * 1000 || Date.now(),
+        endTime: Date.now()
+      })
       if (webContents.isDestroyed()) return
 
       IPC_EVENTS_MAIN.downloadDone.sendToWebContents(webContents, {
@@ -240,6 +333,17 @@ export function initDownloadManager(partition: string) {
     })
 
     downloadItem.on('updated', (_event, state) => {
+      upsertTrackedDownload({
+        id: downloadId,
+        filename: downloadItem.getFilename(),
+        url,
+        mimeType,
+        savePath: downloadFilePath || finalPath,
+        receivedBytes: downloadItem.getReceivedBytes(),
+        totalBytes: downloadItem.getTotalBytes(),
+        state: state === 'interrupted' ? 'interrupted' : 'progressing',
+        startTime: downloadItem.getStartTime() * 1000 || Date.now()
+      })
       if (webContents.isDestroyed()) return
       log.debug(
         'download-updated',

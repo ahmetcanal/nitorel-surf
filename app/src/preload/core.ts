@@ -86,6 +86,18 @@ const eventHandlers = {
     })
   },
 
+  onOpenDownloads: (callback: () => void) => {
+    return IPC_EVENTS_RENDERER.openDownloads.on((_) => {
+      callback()
+    })
+  },
+
+  onOpenTabSearch: (callback: () => void) => {
+    return IPC_EVENTS_RENDERER.openTabSearch.on((_) => {
+      callback()
+    })
+  },
+
   onToggleRightSidebar: (callback: () => void) => {
     return IPC_EVENTS_RENDERER.toggleRightSidebar.on((_) => {
       callback()
@@ -722,6 +734,37 @@ const api = {
   focusMainRenderer: () => {
     IPC_EVENTS_RENDERER.focusMainRenderer.send()
   },
+
+  clearBrowsingData: (options: {
+    cache?: boolean
+    cookies?: boolean
+    siteStorage?: boolean
+    permissions?: boolean
+  }) => IPC_EVENTS_RENDERER.privacyClearBrowsingData.invoke(options),
+
+  listStoredPermissions: () => IPC_EVENTS_RENDERER.privacyListPermissions.invoke(),
+
+  revokeStoredPermission: (sessionId: string, origin: string, permission: string) =>
+    IPC_EVENTS_RENDERER.privacyRevokePermission.invoke({ sessionId, origin, permission }),
+
+  clearAllStoredPermissions: () => IPC_EVENTS_RENDERER.privacyClearAllPermissions.invoke(),
+
+  setAdblockSiteExempt: (host: string, exempt: boolean) =>
+    IPC_EVENTS_RENDERER.adblockSiteSetExempt.invoke({ host, exempt }),
+
+  listDownloads: () => IPC_EVENTS_RENDERER.downloadsList.invoke(),
+
+  cancelDownload: (id: string) => IPC_EVENTS_RENDERER.downloadCancel.invoke(id),
+
+  showDownloadInFolder: (id: string) => IPC_EVENTS_RENDERER.downloadShowInFolder.invoke(id),
+
+  openDownloadFile: (id: string) => IPC_EVENTS_RENDERER.downloadOpenFile.invoke(id),
+
+  clearFinishedDownloads: () => IPC_EVENTS_RENDERER.downloadsClearFinished.invoke(),
+
+  toggleReaderMode: () => IPC_EVENTS_RENDERER.toggleReaderModeActive.invoke(),
+
+  openIncognitoWindow: (url?: string) => IPC_EVENTS_RENDERER.openIncognitoWindow.invoke(url),
 
   webContentsViewManagerAction: <T extends WebContentsViewManagerActionType>(
     type: T,

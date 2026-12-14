@@ -8,6 +8,7 @@ import type { ChatPrompt } from './ai.types'
 
 export type SettingsWindowTab =
   | 'general'
+  | 'privacy'
   | 'nitorel'
   | 'ai'
   | 'appearance'

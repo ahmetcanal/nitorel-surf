@@ -34,12 +34,130 @@
   const tabParam = new URLSearchParams(window.location.search).get(
     'tab'
   ) as SettingsWindowTab | null
-  const activeTab = writable<'nitorel' | 'general'>(tabParam === 'general' ? 'general' : 'nitorel')
+  const activeTab = writable<'nitorel' | 'general' | 'privacy'>(
+    tabParam === 'general' ? 'general' : tabParam === 'privacy' ? 'privacy' : 'nitorel'
+  )
 
   const tabs = [
     { id: 'nitorel', label: 'Nitorel', icon: 'bookmark' },
-    { id: 'general', label: 'Genel', icon: 'settings' }
+    { id: 'general', label: 'Genel', icon: 'settings' },
+    { id: 'privacy', label: 'Gizlilik', icon: 'adblockon' }
   ] as const
+
+  type StoredPermission = {
+    sessionId: string
+    origin: string
+    permission: string
+    allowed: boolean
+  }
+
+  let storedPermissions: StoredPermission[] = []
+  let permissionsLoaded = false
+  let clearCacheOpt = true
+  let clearCookiesOpt = false
+  let clearStorageOpt = false
+  let clearPermsOpt = false
+  let clearingData = false
+  let clearStatus = ''
+  let newAllowlistDomain = ''
+  let allowlistError = ''
+
+  const PERMISSION_LABELS: Record<string, string> = {
+    'media:audio': 'Mikrofon',
+    'media:video': 'Kamera',
+    'media:audio:video': 'Kamera ve Mikrofon',
+    geolocation: 'Konum',
+    notifications: 'Bildirimler',
+    'clipboard-read': 'Pano Okuma',
+    'window-management': 'Pencere Yönetimi',
+    'persistent-storage': 'Kalıcı Depolama',
+    pointerLock: 'İmleç Kilidi',
+    keyboardLock: 'Klavye Kilidi'
+  }
+
+  const formatPermissionLabel = (perm: string) => {
+    if (perm.startsWith('openExternal:')) {
+      return `Harici Uygulama (${perm.slice('openExternal:'.length)})`
+    }
+    return PERMISSION_LABELS[perm] ?? perm
+  }
+
+  const refreshPermissions = async () => {
+    try {
+      storedPermissions = (await window.api.listStoredPermissions()) ?? []
+    } catch {
+      storedPermissions = []
+    }
+    permissionsLoaded = true
+  }
+
+  const handleRevokePermission = async (item: StoredPermission) => {
+    storedPermissions =
+      (await window.api.revokeStoredPermission(item.sessionId, item.origin, item.permission)) ?? []
+  }
+
+  const handleClearAllPermissions = async () => {
+    storedPermissions = (await window.api.clearAllStoredPermissions()) ?? []
+  }
+
+  const handleClearBrowsingData = async () => {
+    if (clearingData) return
+    if (!clearCacheOpt && !clearCookiesOpt && !clearStorageOpt && !clearPermsOpt) {
+      clearStatus = 'Temizlemek için en az bir veri türü seç.'
+      return
+    }
+    clearingData = true
+    clearStatus = ''
+    try {
+      const res = await window.api.clearBrowsingData({
+        cache: clearCacheOpt,
+        cookies: clearCookiesOpt,
+        siteStorage: clearStorageOpt,
+        permissions: clearPermsOpt
+      })
+      if (clearPermsOpt) {
+        await refreshPermissions()
+      }
+      clearStatus =
+        res.cleared.length > 0
+          ? 'Seçilen tarama verileri temizlendi.'
+          : 'Temizlenecek veri bulunamadı.'
+    } catch {
+      clearStatus = 'Veriler temizlenirken bir hata oluştu.'
+    } finally {
+      clearingData = false
+    }
+  }
+
+  const handleAddAllowlistDomain = async () => {
+    allowlistError = ''
+    const raw = newAllowlistDomain.trim()
+    if (!raw) return
+    const res = await window.api.setAdblockSiteExempt(raw, true)
+    if (!res.host) {
+      allowlistError = 'Geçerli bir alan adı gir (ör. ornek.com).'
+      return
+    }
+    if (settings) settings.adblock_allowlist = res.allowlist
+    newAllowlistDomain = ''
+  }
+
+  const handleRemoveAllowlistDomain = async (host: string) => {
+    const res = await window.api.setAdblockSiteExempt(host, false)
+    if (settings) settings.adblock_allowlist = res.allowlist
+  }
+
+  const setSpellcheck = (on: boolean) => {
+    if (!settings) return
+    settings.spellcheck_enabled = on
+    save()
+  }
+
+  const setSaveToDownloads = (on: boolean) => {
+    if (!settings) return
+    settings.save_to_user_downloads = on
+    save()
+  }
 
   const save = () => {
     if (settings) window.api.updateUserConfigSettings(settings)
@@ -155,6 +273,7 @@
 
     const info = await window.api.getAppInfo()
     version = info?.version ?? ''
+    void refreshPermissions()
   })
 </script>
 
@@ -196,6 +315,137 @@
           <p>Hesap, Marks'a ekle ve Markdown kaydı.</p>
         </header>
         <NitorelSettings />
+      </article>
+    {:else if $activeTab === 'privacy'}
+      <article class="page">
+        <header class="page-head">
+          <h2>Gizlilik</h2>
+          <p>Tarama verileri, site izinleri ve site bazlı reklam engelleyici istisnaları.</p>
+        </header>
+
+        <section class="card">
+          <h3>Tarama verilerini temizle</h3>
+
+          <label class="row">
+            <span class="row-text">
+              <strong>Önbellek</strong>
+              <small>Önbelleğe alınmış görsel ve sayfa dosyalarını siler. Oturumların korunur.</small>
+            </span>
+            <input type="checkbox" class="switch" bind:checked={clearCacheOpt} />
+          </label>
+
+          <label class="row">
+            <span class="row-text">
+              <strong>Çerezler ve oturumlar</strong>
+              <small>Çoğu web sitesindeki oturumundan çıkış yapılır.</small>
+            </span>
+            <input type="checkbox" class="switch" bind:checked={clearCookiesOpt} />
+          </label>
+
+          <label class="row">
+            <span class="row-text">
+              <strong>Site depolama (LocalStorage, IndexedDB, Service Worker)</strong>
+              <small>Web uygulamalarının tarayıcıda tuttuğu yerel verileri temizler.</small>
+            </span>
+            <input type="checkbox" class="switch" bind:checked={clearStorageOpt} />
+          </label>
+
+          <label class="row">
+            <span class="row-text">
+              <strong>Kayıtlı site izinleri</strong>
+              <small>Hatırlanan kamera, mikrofon, bildirim ve konum kararlarını sıfırlar.</small>
+            </span>
+            <input type="checkbox" class="switch" bind:checked={clearPermsOpt} />
+          </label>
+
+          <div class="privacy-actions">
+            <button
+              class="btn primary"
+              disabled={clearingData}
+              on:click={handleClearBrowsingData}
+            >
+              {clearingData ? 'Temizleniyor…' : 'Seçilenleri Temizle'}
+            </button>
+            {#if clearStatus}
+              <span class="status-note">{clearStatus}</span>
+            {/if}
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-head-row">
+            <h3>Site izinleri</h3>
+            {#if storedPermissions.length > 0}
+              <button class="btn" on:click={handleClearAllPermissions}>Tümünü sıfırla</button>
+            {/if}
+          </div>
+
+          {#if !permissionsLoaded}
+            <p class="muted">İzinler yükleniyor…</p>
+          {:else if storedPermissions.length === 0}
+            <p class="muted">
+              Henüz hatırlanan site izni yok. Kamera, mikrofon, konum veya bildirim sorulduğunda
+              "Bu kararı hatırla" dersen burada listelenir.
+            </p>
+          {:else}
+            <ul class="privacy-list">
+              {#each storedPermissions as item (`${item.sessionId}:${item.origin}:${item.permission}`)}
+                <li>
+                  <div class="perm-info">
+                    <strong>{item.origin}</strong>
+                    <small>{formatPermissionLabel(item.permission)}</small>
+                  </div>
+                  <div class="perm-right">
+                    <span class="perm-pill" class:allowed={item.allowed}>
+                      {item.allowed ? 'İzinli' : 'Engelli'}
+                    </span>
+                    <button class="btn small" on:click={() => handleRevokePermission(item)}>
+                      Kaldır
+                    </button>
+                  </div>
+                </li>
+              {/each}
+            </ul>
+          {/if}
+        </section>
+
+        {#if settings}
+          <section class="card">
+            <h3>Reklam engelleyici site istisnaları</h3>
+            <p class="muted">
+              Reklam engelleyicinin bozduğu siteleri buradan veya adres çubuğundaki kalkan
+              düğmesinden istisna listesine ekleyebilirsin.
+            </p>
+
+            <form class="allowlist-form" on:submit|preventDefault={handleAddAllowlistDomain}>
+              <input
+                type="text"
+                class="search"
+                placeholder="ornek.com"
+                bind:value={newAllowlistDomain}
+              />
+              <button type="submit" class="btn">Ekle</button>
+            </form>
+            {#if allowlistError}
+              <p class="error-note">{allowlistError}</p>
+            {/if}
+
+            {#if (settings.adblock_allowlist ?? []).length === 0}
+              <p class="muted">Henüz özel istisna eklenmedi.</p>
+            {:else}
+              <ul class="privacy-list">
+                {#each settings.adblock_allowlist ?? [] as host (host)}
+                  <li>
+                    <strong>{host}</strong>
+                    <button class="btn small" on:click={() => handleRemoveAllowlistDomain(host)}>
+                      Kaldır
+                    </button>
+                  </li>
+                {/each}
+              </ul>
+            {/if}
+          </section>
+        {/if}
       </article>
     {:else}
       <article class="page">
@@ -255,6 +505,36 @@
                   <option value={String(opt.value)}>{opt.label}</option>
                 {/each}
               </select>
+            </label>
+            <label class="row">
+              <span class="row-text">
+                <strong>Yazım denetimi</strong>
+                <small>
+                  Web formlarında Türkçe ve İngilizce yazım denetimini etkinleştirir (sağ tıkla
+                  düzeltme önerileri).
+                </small>
+              </span>
+              <input
+                type="checkbox"
+                class="switch"
+                checked={settings.spellcheck_enabled !== false}
+                on:change={(e) => setSpellcheck(e.currentTarget.checked)}
+              />
+            </label>
+
+            <label class="row">
+              <span class="row-text">
+                <strong>İndirilenleri İndirilenler klasörüne de kaydet</strong>
+                <small>
+                  Açıkken dosya indirirken kayıt konumu sorulur ve seçtiğin klasöre de kaydedilir.
+                </small>
+              </span>
+              <input
+                type="checkbox"
+                class="switch"
+                checked={!!settings.save_to_user_downloads}
+                on:change={(e) => setSaveToDownloads(e.currentTarget.checked)}
+              />
             </label>
           </section>
 
@@ -815,5 +1095,107 @@
     margin: 0;
     color: var(--sub);
     font-size: 0.85rem;
+  }
+
+  .card-head-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .privacy-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding-top: 6px;
+  }
+
+  .btn.primary {
+    background: var(--nt-peach, #f2c48d);
+    color: #1b1712;
+    border-color: var(--nt-line, #1b1712);
+  }
+
+  .btn.small {
+    min-height: 28px;
+    padding: 0 10px;
+    font-size: 0.78rem;
+  }
+
+  .status-note {
+    font-size: 0.82rem;
+    color: var(--sub);
+  }
+
+  .error-note {
+    margin: 0;
+    font-size: 0.8rem;
+    color: #dc2626;
+  }
+
+  .allowlist-form {
+    display: flex;
+    gap: 8px;
+  }
+
+  .privacy-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    overflow: hidden;
+
+    li {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 9px 12px;
+      font-size: 0.85rem;
+    }
+
+    li + li {
+      border-top: 1px solid var(--line);
+    }
+  }
+
+  .perm-info {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+
+    strong {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    small {
+      color: var(--sub);
+      font-size: 0.78rem;
+    }
+  }
+
+  .perm-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .perm-pill {
+    font-size: 0.73rem;
+    font-weight: 650;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(220, 38, 38, 0.14);
+    color: #b91c1c;
+
+    &.allowed {
+      background: rgba(22, 163, 74, 0.14);
+      color: #15803d;
+    }
   }
 </style>

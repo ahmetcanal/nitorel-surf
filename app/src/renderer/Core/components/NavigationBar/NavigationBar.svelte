@@ -8,6 +8,7 @@
   import NavigationBarGroup from './NavigationBarGroup.svelte'
   import SaveState from './SaveState.svelte'
   import { isInternalRendererURL, isModKeyPressed } from '@deta/utils'
+  import { useConfig } from '@deta/services'
   import { Resource, useResourceManager } from '@deta/services/resources'
   import { useViewManager, ViewType, type WebContentsView } from '@deta/services/views'
   import DownloadsIndicator from './DownloadsIndicator.svelte'
@@ -58,6 +59,8 @@
   const resourceManager = useResourceManager()
   const viewManager = useViewManager()
   const browser = useBrowser()
+  const config = useConfig()
+  const settingsStore = config.settings
 
   const activeViewType = $derived(view.type ?? writable(''))
   const activeViewTypeData = $derived(view.typeData ?? writable({}))
@@ -93,6 +96,42 @@
 
   function resetPageZoom() {
     void view.webContents?.setZoomFactor(1.0)
+  }
+
+  const isWebPageUrl = $derived(/^https?:\/\//i.test($activeLocation ?? ''))
+  const isHttpsPage = $derived(/^https:\/\//i.test($activeLocation ?? ''))
+  const activePageHost = $derived.by(() => {
+    try {
+      return isWebPageUrl ? new URL($activeLocation).hostname.toLowerCase() : ''
+    } catch {
+      return ''
+    }
+  })
+  const adblockGloballyEnabled = $derived($settingsStore?.adblockerEnabled !== false)
+  const isSiteAdblockExempt = $derived.by(() => {
+    const host = activePageHost
+    if (!host) return false
+    const list = $settingsStore?.adblock_allowlist ?? []
+    return list.some((domain) => host === domain || host.endsWith('.' + domain))
+  })
+  const shieldTooltip = $derived.by(() => {
+    const conn = isHttpsPage ? 'HTTPS güvenli bağlantı' : 'Şifrelenmemiş HTTP bağlantısı'
+    if (!adblockGloballyEnabled) return `${conn} · Reklam engelleyici genel olarak kapalı`
+    if (isSiteAdblockExempt) {
+      return `${conn} · Bu sitede reklam engelleyici duraklatıldı (tekrar açmak için tıkla)`
+    }
+    return `${conn} · Reklam engelleyici etkin (bu sitede duraklatmak için tıkla)`
+  })
+
+  async function toggleSiteAdblockShield() {
+    if (!activePageHost || !adblockGloballyEnabled) return
+    await window.api.setAdblockSiteExempt(activePageHost, !isSiteAdblockExempt)
+    view.webContents?.reload()
+  }
+
+  async function toggleReaderMode() {
+    if (!isWebPageUrl) return
+    await window.api.toggleReaderMode()
   }
 
   const canGoBack = $derived($navigationHistoryIndex > 0)
@@ -220,6 +259,33 @@
         onclick={resetPageZoom}
       >
         %{zoomPercent}
+      </button>
+    {/if}
+    {#if isWebPageUrl}
+      <button
+        type="button"
+        class="nav-tool-btn"
+        class:muted={!adblockGloballyEnabled || isSiteAdblockExempt}
+        class:insecure={!isHttpsPage}
+        data-site-shield
+        title={shieldTooltip}
+        aria-label={shieldTooltip}
+        onclick={toggleSiteAdblockShield}
+      >
+        <Icon
+          name={!adblockGloballyEnabled || isSiteAdblockExempt ? 'adblockoff' : 'adblockon'}
+          size="15"
+        />
+      </button>
+      <button
+        type="button"
+        class="nav-tool-btn"
+        data-reader-mode-btn
+        title="Okuyucu Modu (Alt+R)"
+        aria-label="Okuyucu Modunu aç veya kapat"
+        onclick={toggleReaderMode}
+      >
+        <Icon name="book" size="15" />
       </button>
     {/if}
     <DownloadsIndicator />
@@ -408,6 +474,37 @@
       &:hover {
         border-color: light-dark(#e07a3f, #f09559);
         background: light-dark(#fffdf9, rgba(58, 51, 43, 0.96));
+      }
+    }
+
+    .nav-tool-btn {
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 26px;
+      height: 26px;
+      padding: 0;
+      border-radius: 7px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: inherit;
+      opacity: 0.78;
+      cursor: pointer;
+      app-region: no-drag;
+
+      &:hover {
+        opacity: 1;
+        background: light-dark(rgba(27, 23, 18, 0.07), rgba(255, 255, 255, 0.1));
+      }
+
+      &.muted {
+        opacity: 0.45;
+      }
+
+      &.insecure {
+        color: #d97706;
+        opacity: 0.95;
       }
     }
   }

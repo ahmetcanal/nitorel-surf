@@ -8,10 +8,19 @@
 
   let downloadState = $derived<DownloadState>(downloadsManager.downloadState)
   let downloadProgress = $derived(downloadsManager.downloadProgress)
+
+  function openDownloadsModal() {
+    window.dispatchEvent(new CustomEvent('surf:open-downloads'))
+  }
 </script>
 
 {#if downloadState !== 'idle'}
-  <Button size="md" style="padding-block: 6px;padding-inline: 8px;">
+  <Button
+    size="md"
+    style="padding-block: 6px;padding-inline: 8px;"
+    title="İndirilenleri göster (Ctrl+J)"
+    onclick={openDownloadsModal}
+  >
     {#if downloadState === 'completed'}
       <div class="download-indicator-label">
         <Icon name="check" />

@@ -86,6 +86,8 @@ export const getUserConfig = (path?: string) => {
       save_to_user_downloads: true,
       automatic_chat_prompt_generation: true,
       adblockerEnabled: true,
+      adblock_allowlist: [],
+      spellcheck_enabled: true,
       memory_saver: false,
       tab_sleep_minutes: 30,
       historySwipeGesture: false,
@@ -154,6 +156,16 @@ export const getUserConfig = (path?: string) => {
 
   if (storedConfig.settings.adblockerEnabled === undefined) {
     storedConfig.settings.adblockerEnabled = true
+    changedConfig = true
+  }
+
+  if (!Array.isArray(storedConfig.settings.adblock_allowlist)) {
+    storedConfig.settings.adblock_allowlist = []
+    changedConfig = true
+  }
+
+  if (storedConfig.settings.spellcheck_enabled === undefined) {
+    storedConfig.settings.spellcheck_enabled = true
     changedConfig = true
   }
 
