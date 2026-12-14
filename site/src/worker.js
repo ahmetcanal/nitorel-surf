@@ -27,6 +27,7 @@ import sitemapXml from '../public/sitemap.xml'
 import llmsTxt from '../public/llms.txt'
 import llmsFullTxt from '../public/llms-full.txt'
 import securityTxt from '../public/security.txt'
+import indexnowKeyTxt from '../public/indexnow-key.txt'
 import manifestJson from '../public/manifest.webmanifest'
 
 const LONG = 'public, max-age=31536000, immutable'
@@ -36,6 +37,7 @@ const PAGE = 'public, max-age=300'
 
 const HTML_TYPE = 'text/html; charset=utf-8'
 const TEXT_TYPE = 'text/plain; charset=utf-8'
+const INDEXNOW_KEY = indexnowKeyTxt.trim()
 
 const files = {
   '/': [html, HTML_TYPE, PAGE],
@@ -64,7 +66,9 @@ const files = {
   '/llms.txt': [llmsTxt, TEXT_TYPE, HOUR],
   '/llms-full.txt': [llmsFullTxt, TEXT_TYPE, HOUR],
   '/.well-known/security.txt': [securityTxt, TEXT_TYPE, HOUR],
-  '/security.txt': [securityTxt, TEXT_TYPE, HOUR]
+  '/security.txt': [securityTxt, TEXT_TYPE, HOUR],
+  '/indexnow-key.txt': [INDEXNOW_KEY, TEXT_TYPE, HOUR],
+  [`/${INDEXNOW_KEY}.txt`]: [INDEXNOW_KEY, TEXT_TYPE, HOUR]
 }
 
 const redirects = {
