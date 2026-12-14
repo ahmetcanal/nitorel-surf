@@ -43,7 +43,8 @@
     onToggleExpand,
     onEnsureExpanded,
     onOpenLink,
-    onOpenAllLinks
+    onOpenAllLinks,
+    onPinLink
   }: {
     collapsed?: boolean
     expandedIds: Set<string>
@@ -56,6 +57,7 @@
     onEnsureExpanded: (collectionId: string) => void
     onOpenLink: (item: SurfCollectionItem, newTab: boolean) => void
     onOpenAllLinks: (items: SurfCollectionItem[]) => void
+    onPinLink?: (item: SurfCollectionItem) => void
   } = $props()
 
   const api = () => window.api as unknown as CoreCollectionsApi
@@ -70,9 +72,10 @@
   let rootError = $state('')
   let rootBusy = $state(false)
 
-  let inlineForm = $state<{ mode: 'create-sub' | 'rename' | 'add-link'; targetId: string } | null>(
-    null
-  )
+  let inlineForm = $state<{
+    mode: 'create-sub' | 'rename' | 'add-link' | 'rename-link'
+    targetId: string
+  } | null>(null)
   let inlineName = $state('')
   let inlineError = $state('')
   let inlineBusy = $state(false)
@@ -85,6 +88,13 @@
   const effectiveExpandedIds = $derived(
     searchFilter.trim() ? new Set(collections.map((c) => c.id)) : expandedIds
   )
+
+  const focusOnMount = (node: HTMLInputElement) => {
+    requestAnimationFrame(() => {
+      node.focus()
+      node.select()
+    })
+  }
 
   const applySnapshot = (snapshot: SurfCollectionsSnapshot | null | undefined) => {
     if (!snapshot) return
@@ -192,6 +202,14 @@
     inlineError = ''
   }
 
+  const startRenameLink = (item: SurfCollectionItem) => {
+    creatingRoot = false
+    rootError = ''
+    inlineForm = { mode: 'rename-link', targetId: item.id }
+    inlineName = item.title
+    inlineError = ''
+  }
+
   const cancelInline = () => {
     inlineForm = null
     inlineName = ''
@@ -201,7 +219,7 @@
   const saveUrlToCollection = async (url: string, title: string, collectionId: string) => {
     if (inlineBusy) return
     if (!/^https?:\/\//i.test(url)) {
-      flashBanner('! Yalnızca web sekmeleri koleksiyona eklenebilir')
+      flashBanner('Yalnızca web sekmeleri koleksiyona eklenebilir.')
       return
     }
     inlineBusy = true
@@ -215,15 +233,15 @@
       if (res.ok) {
         onEnsureExpanded(collectionId)
         if ((res.addedCount ?? 0) > 0) {
-          flashBanner(`✓ ${targetName} içine eklendi`)
+          flashBanner(`${targetName} içine eklendi`)
         } else {
-          flashBanner(`✓ Zaten ${targetName} içinde`)
+          flashBanner(`Zaten ${targetName} içinde`)
         }
       } else {
-        flashBanner(`! ${res.error}`)
+        flashBanner(res.error)
       }
     } catch {
-      flashBanner('! Bağlantı eklenemedi')
+      flashBanner('Bağlantı eklenemedi.')
     } finally {
       inlineBusy = false
     }
@@ -254,7 +272,7 @@
   const handleDeleteCollection = async (collectionId: string) => {
     const res = await mutate({ type: 'delete-collection', id: collectionId })
     if (!res.ok) {
-      flashBanner(`! ${res.error}`)
+      flashBanner(res.error)
     }
   }
 
@@ -299,10 +317,20 @@
           inlineName = ''
           onEnsureExpanded(collectionId)
           flashBanner(
-            (res.addedCount ?? 0) > 0
-              ? `✓ ${targetName} içine eklendi`
-              : `✓ Zaten ${targetName} içinde`
+            (res.addedCount ?? 0) > 0 ? `${targetName} içine eklendi` : `Zaten ${targetName} içinde`
           )
+        } else {
+          inlineError = res.error
+        }
+      } else if (inlineForm.mode === 'rename-link') {
+        const res = await mutate({
+          type: 'edit-link',
+          itemId: inlineForm.targetId,
+          title: clean
+        })
+        if (res.ok) {
+          inlineForm = null
+          inlineName = ''
         } else {
           inlineError = res.error
         }
@@ -335,8 +363,23 @@
       onclick={onToggleSection}
       aria-expanded={!collapsed}
     >
-      <span class="sec-chev" class:open={!collapsed} aria-hidden="true">▸</span>
-      <span class="sec-label">KOLEKSİYONLAR</span>
+      <svg
+        class="sec-icon"
+        viewBox="0 0 24 24"
+        width="16"
+        height="16"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.8"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M12 3l8 4.5-8 4.5-8-4.5L12 3z" />
+        <path d="M4 12l8 4.5 8-4.5" />
+        <path d="M4 16.5L12 21l8-4.5" />
+      </svg>
+      <span class="sec-label">Koleksiyonlar</span>
     </button>
     <div class="sec-actions">
       <button
@@ -362,6 +405,7 @@
         <div class="create-row">
           <input
             type="text"
+            use:focusOnMount
             bind:value={rootName}
             placeholder="Koleksiyon adı…"
             maxlength="80"
@@ -430,12 +474,14 @@
             {onToggleExpand}
             {onOpenLink}
             {onOpenAllLinks}
+            {onPinLink}
             onRemoveLink={handleRemoveLink}
             onSaveActiveTab={handleSaveActiveTab}
             onDropTabData={handleDropTabData}
             onStartAddLink={startAddLink}
             onStartCreateSubfolder={startCreateSubfolder}
             onStartRename={startRename}
+            onStartRenameLink={startRenameLink}
             onDeleteCollection={handleDeleteCollection}
             {inlineForm}
             {inlineName}
@@ -464,8 +510,8 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 4px;
-    padding: 2px 4px;
+    gap: 6px;
+    padding: 2px 4px 4px;
   }
 
   .section-toggle {
@@ -473,108 +519,111 @@
     min-width: 0;
     display: inline-flex;
     align-items: center;
-    gap: 5px;
+    gap: 7px;
     border: none;
     background: transparent;
     padding: 2px 2px;
-    color: light-dark(#6c6356, #a89f91);
+    color: light-dark(#1b1712, #f4efe5);
     font: inherit;
-    font-size: 10.5px;
-    font-weight: 700;
-    letter-spacing: 0.08em;
+    font-size: 13.5px;
+    font-weight: 650;
+    letter-spacing: -0.01em;
     text-align: left;
     cursor: pointer;
 
     &:hover {
-      color: light-dark(#1b1712, #f4efe5);
+      opacity: 0.85;
     }
   }
 
-  .sec-chev {
-    font-size: 9px;
-    transition: transform 120ms ease;
-
-    &.open {
-      transform: rotate(90deg);
-    }
+  .sec-icon {
+    color: light-dark(#4c453c, #c7bfb2);
+    flex-shrink: 0;
   }
 
   .sec-actions {
     display: inline-flex;
     align-items: center;
-    gap: 2px;
+    gap: 4px;
   }
 
   .sec-btn {
-    width: 22px;
-    height: 22px;
-    border: none;
-    border-radius: 6px;
-    background: transparent;
-    color: light-dark(#6c6356, #a89f91);
-    font-size: 14px;
+    width: 26px;
+    height: 26px;
+    border: 1px solid light-dark(rgba(27, 23, 18, 0.14), rgba(239, 228, 207, 0.16));
+    border-radius: 8px;
+    background: light-dark(rgba(255, 253, 248, 0.72), rgba(45, 41, 35, 0.55));
+    color: light-dark(#3b352d, #e7dfd3);
+    font-size: 16px;
     line-height: 1;
     cursor: pointer;
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    transition:
+      background-color 110ms ease,
+      border-color 110ms ease;
 
     &:hover {
-      background: light-dark(rgba(27, 23, 18, 0.08), rgba(255, 255, 255, 0.1));
-      color: light-dark(#1b1712, #f4efe5);
+      background: light-dark(#fffdf9, rgba(58, 53, 45, 0.85));
+      border-color: light-dark(rgba(27, 23, 18, 0.28), rgba(239, 228, 207, 0.3));
+      color: light-dark(#1b1712, #ffffff);
     }
   }
 
   .tree-list {
     display: flex;
     flex-direction: column;
-    gap: 1px;
+    gap: 2px;
   }
 
   .create-card {
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    padding: 7px 8px;
-    border-radius: 9px;
-    border: 1px solid light-dark(rgba(27, 23, 18, 0.14), rgba(255, 255, 255, 0.14));
-    background: light-dark(rgba(255, 255, 255, 0.78), rgba(255, 255, 255, 0.06));
+    gap: 7px;
+    padding: 8px 9px;
+    border-radius: 10px;
+    border: 1px solid light-dark(rgba(27, 23, 18, 0.15), rgba(255, 255, 255, 0.16));
+    background: light-dark(rgba(255, 253, 248, 0.9), rgba(45, 41, 35, 0.8));
   }
 
   .create-row {
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: 5px;
 
     input {
       flex: 1;
       min-width: 0;
-      padding: 4px 7px;
-      border-radius: 6px;
+      padding: 5px 8px;
+      border-radius: 7px;
       border: 1px solid light-dark(rgba(27, 23, 18, 0.2), rgba(255, 255, 255, 0.2));
       background: light-dark(#fff, #1d1a16);
       color: light-dark(#1b1712, #f4efe5);
       font: inherit;
-      font-size: 12px;
+      font-size: 13px;
       outline: none;
 
       &:focus {
-        border-color: light-dark(#1b1712, #f4efe5);
+        border-color: light-dark(#e07a3f, #f09559);
       }
     }
   }
 
   .mini-ok,
   .mini-no {
-    width: 22px;
-    height: 22px;
-    border-radius: 6px;
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
     border: 1px solid light-dark(rgba(27, 23, 18, 0.16), rgba(255, 255, 255, 0.16));
     background: light-dark(#fff, #26221c);
     color: light-dark(#1b1712, #f4efe5);
-    font-size: 12px;
+    font-size: 13px;
     cursor: pointer;
     flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
   }
 
   .mini-ok {
@@ -591,12 +640,12 @@
   .color-row {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 7px;
   }
 
   .swatch {
-    width: 14px;
-    height: 14px;
+    width: 15px;
+    height: 15px;
     border-radius: 999px;
     border: 2px solid transparent;
     cursor: pointer;
@@ -609,44 +658,44 @@
 
   .create-err {
     margin: 0;
-    font-size: 11px;
+    font-size: 12px;
     color: light-dark(#9f2323, #f3a1a1);
   }
 
   .status-banner {
     margin: 0 4px 2px;
-    padding: 4px 7px;
-    border-radius: 7px;
-    background: light-dark(rgba(198, 138, 63, 0.16), rgba(242, 196, 141, 0.18));
-    color: light-dark(#5b3f16, #f4d6a8);
-    font-size: 11px;
+    padding: 5px 8px;
+    border-radius: 8px;
+    background: light-dark(rgba(224, 122, 63, 0.14), rgba(240, 149, 89, 0.18));
+    color: light-dark(#7a3c16, #f4d6a8);
+    font-size: 12px;
     font-weight: 560;
-    line-height: 1.3;
+    line-height: 1.35;
   }
 
   .empty-block {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 5px;
+    gap: 6px;
     padding: 4px 8px;
   }
 
   .state-note {
     margin: 0;
-    font-size: 11.5px;
+    font-size: 12.5px;
     line-height: 1.4;
-    color: light-dark(#7c7366, #9d9486);
+    color: light-dark(#766d60, #9d9486);
   }
 
   .inline-cta {
-    padding: 4px 9px;
-    border-radius: 7px;
-    border: 1px solid light-dark(rgba(27, 23, 18, 0.18), rgba(255, 255, 255, 0.2));
-    background: light-dark(#fff, rgba(255, 255, 255, 0.08));
+    padding: 5px 10px;
+    border-radius: 8px;
+    border: 1px solid light-dark(rgba(27, 23, 18, 0.16), rgba(255, 255, 255, 0.2));
+    background: light-dark(#fffdf9, rgba(255, 255, 255, 0.08));
     color: light-dark(#1b1712, #f4efe5);
     font: inherit;
-    font-size: 11.5px;
+    font-size: 12.5px;
     font-weight: 560;
     cursor: pointer;
 

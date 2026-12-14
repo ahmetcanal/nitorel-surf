@@ -49,6 +49,13 @@ export type SurfCollectionsMutation =
       links: Array<{ url: string; title?: string }>
     }
   | {
+      type: 'edit-link'
+      itemId: string
+      title?: string
+      url?: string
+      collectionId?: string
+    }
+  | {
       type: 'remove-link'
       itemId: string
     }
@@ -416,6 +423,54 @@ export function applySurfCollectionsMutation(
       collectionId: target.id,
       addedCount: added.length,
       duplicateCount
+    }
+  }
+
+  if (mutation.type === 'edit-link') {
+    const target = base.items.find((item) => item.id === mutation.itemId)
+    if (!target) return { ok: false, error: 'Bağlantı bulunamadı.' }
+
+    const nextTitle =
+      mutation.title !== undefined ? mutation.title.trim().slice(0, 200) : target.title
+    if (!nextTitle) return { ok: false, error: 'Bağlantı adı boş olamaz.' }
+
+    let nextUrl = target.url
+    if (mutation.url !== undefined) {
+      const normalized = normalizeCollectionUrl(mutation.url)
+      if (!normalized) return { ok: false, error: 'Geçerli bir web adresi girin (ör. x.com).' }
+      nextUrl = normalized
+    }
+
+    let nextCollectionId = target.collectionId
+    if (mutation.collectionId !== undefined) {
+      if (!base.collections.some((c) => c.id === mutation.collectionId)) {
+        return { ok: false, error: 'Hedef koleksiyon bulunamadı.' }
+      }
+      nextCollectionId = mutation.collectionId
+    }
+
+    const nextKey = canonicalUrlKey(nextUrl)
+    const duplicate = base.items.some(
+      (item) =>
+        item.id !== target.id &&
+        item.collectionId === nextCollectionId &&
+        canonicalUrlKey(item.url) === nextKey
+    )
+    if (duplicate) {
+      return { ok: false, error: 'Bu bağlantı hedef koleksiyonda zaten var.' }
+    }
+
+    return {
+      ok: true,
+      snapshot: {
+        ...base,
+        items: base.items.map((item) =>
+          item.id === target.id
+            ? { ...item, title: nextTitle, url: nextUrl, collectionId: nextCollectionId }
+            : item
+        )
+      },
+      collectionId: nextCollectionId
     }
   }
 

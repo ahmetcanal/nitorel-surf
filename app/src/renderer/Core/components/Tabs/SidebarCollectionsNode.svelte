@@ -5,6 +5,8 @@
   import { DragTypeNames, type DragTypes } from '@deta/types'
   import type { TabItem } from '@deta/services/tabs'
   import type { SurfCollectionItem } from '@deta/services/ipc'
+  import { contextMenu, openContextMenu, type CtxItem } from '@deta/ui'
+  import { siteFavicon } from '@deta/utils/browser'
   import { cleanupDropIndicators } from './TabsList/dnd.svelte'
   import Self from './SidebarCollectionsNode.svelte'
   import { collectSubtreeLinks, type SidebarCollectionTreeNode } from './sidebarCollectionsTree'
@@ -17,12 +19,14 @@
     onToggleExpand,
     onOpenLink,
     onOpenAllLinks,
+    onPinLink,
     onRemoveLink,
     onSaveActiveTab,
     onDropTabData,
     onStartAddLink,
     onStartCreateSubfolder,
     onStartRename,
+    onStartRenameLink,
     onDeleteCollection,
     inlineForm = null,
     inlineName = '',
@@ -39,6 +43,7 @@
     onToggleExpand: (collectionId: string) => void
     onOpenLink: (item: SurfCollectionItem, newTab: boolean) => void
     onOpenAllLinks: (items: SurfCollectionItem[]) => void
+    onPinLink?: (item: SurfCollectionItem) => void
     onRemoveLink: (itemId: string) => void
     onSaveActiveTab: (collectionId: string) => void
     onDropTabData: (
@@ -48,8 +53,12 @@
     onStartAddLink: (collectionId: string) => void
     onStartCreateSubfolder: (parentId: string) => void
     onStartRename: (collection: SidebarCollectionTreeNode['collection']) => void
+    onStartRenameLink: (item: SurfCollectionItem) => void
     onDeleteCollection: (collectionId: string) => void
-    inlineForm?: { mode: 'create-sub' | 'rename' | 'add-link'; targetId: string } | null
+    inlineForm?: {
+      mode: 'create-sub' | 'rename' | 'add-link' | 'rename-link'
+      targetId: string
+    } | null
     inlineName?: string
     inlineError?: string
     inlineBusy?: boolean
@@ -59,6 +68,14 @@
   } = $props()
 
   let nativeDragOver = $state(false)
+  let failedFavicons = $state<Record<string, boolean>>({})
+
+  const focusOnMount = (el: HTMLInputElement) => {
+    requestAnimationFrame(() => {
+      el.focus()
+      el.select()
+    })
+  }
 
   const acceptSurfTabDrag = (dragOperation: any) => {
     return Boolean(dragOperation?.item?.data?.hasData?.(DragTypeNames.SURF_TAB))
@@ -75,7 +92,7 @@
         {
           tabId: draggedTab.id,
           url: draggedTab.view?.urlValue ?? '',
-          title: draggedTab.view?.titleValue ?? ''
+          title: draggedTab.customTitle || draggedTab.view?.titleValue || ''
         },
         node.collection.id
       )
@@ -137,7 +154,7 @@
       case 'violet':
         return '#846cb4'
       case 'ink':
-        return '#4c463e'
+        return '#5a5248'
       default:
         return '#c68a3f'
     }
@@ -161,6 +178,98 @@
       return ''
     }
   }
+
+  const folderMenuItems = $derived.by<CtxItem[]>(() => {
+    const list: CtxItem[] = []
+    if (canSaveActiveTab) {
+      list.push({
+        type: 'action',
+        icon: 'add',
+        text: 'Etkin Sekmeyi Ekle',
+        action: () => onSaveActiveTab(node.collection.id)
+      })
+    }
+    list.push({
+      type: 'action',
+      icon: 'link',
+      text: 'Bağlantı (URL) Ekle',
+      action: () => onStartAddLink(node.collection.id)
+    })
+    if (node.depth < 5) {
+      list.push({
+        type: 'action',
+        icon: 'folder',
+        text: 'Alt Klasör Oluştur',
+        action: () => onStartCreateSubfolder(node.collection.id)
+      })
+    }
+    if (node.totalCount > 0) {
+      list.push({
+        type: 'action',
+        icon: 'external-link',
+        text: 'Tümünü Sekme Olarak Aç',
+        action: () => onOpenAllLinks(collectSubtreeLinks(node))
+      })
+    }
+    list.push({
+      type: 'action',
+      icon: 'edit',
+      text: 'Klasörü Yeniden Adlandır',
+      action: () => onStartRename(node.collection)
+    })
+    list.push({
+      type: 'action',
+      icon: 'trash',
+      kind: 'danger',
+      text: 'Koleksiyonu Sil',
+      action: () => onDeleteCollection(node.collection.id)
+    })
+    return list
+  })
+
+  const linkMenuItems = (item: SurfCollectionItem): CtxItem[] => {
+    const list: CtxItem[] = [
+      {
+        type: 'action',
+        icon: 'edit',
+        text: 'Adını Düzenle',
+        action: () => onStartRenameLink(item)
+      },
+      {
+        type: 'action',
+        icon: 'external-link',
+        text: 'Yeni Sekmede Aç',
+        action: () => onOpenLink(item, true)
+      }
+    ]
+    if (onPinLink) {
+      list.push({
+        type: 'action',
+        icon: 'pin',
+        text: 'Sabit Sekme Olarak Aç',
+        action: () => onPinLink(item)
+      })
+    }
+    list.push({
+      type: 'action',
+      icon: 'trash',
+      kind: 'danger',
+      text: 'Koleksiyondan Çıkar',
+      action: () => onRemoveLink(item.id)
+    })
+    return list
+  }
+
+  const openMenuAtButton = (e: MouseEvent, items: CtxItem[], key: string) => {
+    e.stopPropagation()
+    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
+    void openContextMenu({
+      x: Math.round(rect.right),
+      y: Math.round(rect.bottom + 4),
+      items,
+      key
+    })
+  }
 </script>
 
 <div class="col-node" data-surf-collection-id={node.collection.id}>
@@ -168,6 +277,7 @@
     <form class="inline-row-form" style:--depth={node.depth} onsubmit={onSubmitInline}>
       <input
         type="text"
+        use:focusOnMount
         value={inlineName}
         oninput={(e) => onInlineNameChange((e.currentTarget as HTMLInputElement).value)}
         onkeydown={(e) => {
@@ -186,6 +296,7 @@
   {:else}
     <div
       class="folder-row"
+      class:expanded={isExpanded}
       class:drag-over={nativeDragOver}
       style:--depth={node.depth}
       role="group"
@@ -198,6 +309,10 @@
       ondragover={handleNativeDragOver}
       ondragleave={handleNativeDragLeave}
       ondrop={handleNativeDrop}
+      {@attach contextMenu({
+        canOpen: true,
+        items: folderMenuItems
+      })}
     >
       <button
         type="button"
@@ -206,98 +321,68 @@
         onclick={() => onToggleExpand(node.collection.id)}
         title={node.collection.name}
       >
-        <span class="chev" class:open={isExpanded} aria-hidden="true">▸</span>
-        <span class="folder-dot" style:background={colorToken} aria-hidden="true"></span>
+        <svg
+          class="chev"
+          class:open={isExpanded}
+          viewBox="0 0 16 16"
+          width="13"
+          height="13"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M6 4l4 4-4 4" />
+        </svg>
+        <svg
+          class="folder-icon"
+          viewBox="0 0 24 24"
+          width="16"
+          height="16"
+          fill="none"
+          stroke={colorToken}
+          stroke-width="1.9"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z" />
+        </svg>
         <span class="folder-name">{node.collection.name}</span>
         {#if node.totalCount > 0}
           <span class="folder-count">{node.totalCount}</span>
         {/if}
       </button>
 
+      <!-- In-flow hover actions (never positioned over the folder name) -->
       <div class="row-actions">
-        {#if node.totalCount > 0}
-          <button
-            type="button"
-            class="row-act"
-            data-col-open-all={node.collection.id}
-            title="Koleksiyondaki tüm bağlantıları sekme olarak aç"
-            aria-label={`${node.collection.name} içindeki tüm bağlantıları aç`}
-            onclick={(e) => {
-              e.stopPropagation()
-              onOpenAllLinks(collectSubtreeLinks(node))
-            }}
-          >
-            ↗
-          </button>
-        {/if}
-        {#if canSaveActiveTab}
-          <button
-            type="button"
-            class="row-act"
-            data-col-save-active={node.collection.id}
-            title="Etkin sekmeyi bu koleksiyona ekle"
-            aria-label={`Etkin sekmeyi ${node.collection.name} koleksiyonuna ekle`}
-            onclick={(e) => {
-              e.stopPropagation()
-              onSaveActiveTab(node.collection.id)
-            }}
-          >
-            ↙
-          </button>
-        {/if}
         <button
           type="button"
           class="row-act"
-          data-col-add-link={node.collection.id}
-          title="Bağlantı ekle"
-          aria-label={`${node.collection.name} koleksiyonuna bağlantı ekle`}
+          data-col-quick-add={node.collection.id}
+          title={canSaveActiveTab ? 'Etkin sekmeyi bu koleksiyona ekle' : 'Bağlantı ekle'}
+          aria-label={canSaveActiveTab
+            ? `Etkin sekmeyi ${node.collection.name} koleksiyonuna ekle`
+            : `${node.collection.name} koleksiyonuna bağlantı ekle`}
           onclick={(e) => {
             e.stopPropagation()
-            onStartAddLink(node.collection.id)
+            if (canSaveActiveTab) onSaveActiveTab(node.collection.id)
+            else onStartAddLink(node.collection.id)
           }}
         >
-          ⛓
+          +
         </button>
-        {#if node.depth < 5}
-          <button
-            type="button"
-            class="row-act"
-            data-col-add-sub={node.collection.id}
-            title="Alt klasör oluştur"
-            aria-label={`${node.collection.name} içine alt klasör oluştur`}
-            onclick={(e) => {
-              e.stopPropagation()
-              onStartCreateSubfolder(node.collection.id)
-            }}
-          >
-            +
-          </button>
-        {/if}
         <button
           type="button"
           class="row-act"
-          data-col-rename={node.collection.id}
-          title="Yeniden adlandır"
-          aria-label={`${node.collection.name} adını değiştir`}
-          onclick={(e) => {
-            e.stopPropagation()
-            onStartRename(node.collection)
-          }}
+          data-col-menu={node.collection.id}
+          title="Koleksiyon seçenekleri"
+          aria-label={`${node.collection.name} seçenekleri`}
+          onclick={(e) => openMenuAtButton(e, folderMenuItems, `col-${node.collection.id}`)}
         >
-          ✎
-        </button>
-        <button
-          type="button"
-          class="row-act danger"
-          data-col-delete={node.collection.id}
-          title="Koleksiyonu sil"
-          aria-label={`${node.collection.name} koleksiyonunu sil`}
-          onclick={(e) => {
-            e.stopPropagation()
-            onDeleteCollection(node.collection.id)
-          }}
-        >
-          ×
+          ⋯
         </button>
       </div>
     </div>
@@ -307,6 +392,7 @@
     <form class="inline-row-form" style:--depth={node.depth + 1} onsubmit={onSubmitInline}>
       <input
         type="text"
+        use:focusOnMount
         value={inlineName}
         oninput={(e) => onInlineNameChange((e.currentTarget as HTMLInputElement).value)}
         onkeydown={(e) => {
@@ -326,6 +412,7 @@
     <form class="inline-row-form" style:--depth={node.depth + 1} onsubmit={onSubmitInline}>
       <input
         type="text"
+        use:focusOnMount
         value={inlineName}
         oninput={(e) => onInlineNameChange((e.currentTarget as HTMLInputElement).value)}
         onkeydown={(e) => {
@@ -344,7 +431,13 @@
   {/if}
 
   {#if isExpanded}
-    <div class="node-children">
+    <div
+      class="node-children"
+      style:--depth={node.depth}
+      ondragover={handleNativeDragOver}
+      ondragleave={handleNativeDragLeave}
+      ondrop={handleNativeDrop}
+    >
       {#each node.children as child (child.collection.id)}
         <Self
           node={child}
@@ -354,12 +447,14 @@
           {onToggleExpand}
           {onOpenLink}
           {onOpenAllLinks}
+          {onPinLink}
           {onRemoveLink}
           {onSaveActiveTab}
           {onDropTabData}
           {onStartAddLink}
           {onStartCreateSubfolder}
           {onStartRename}
+          {onStartRenameLink}
           {onDeleteCollection}
           {inlineForm}
           {inlineName}
@@ -372,47 +467,133 @@
       {/each}
 
       {#each node.items as item (item.id)}
-        <div
-          class="link-row"
-          class:active={isActiveUrl(item.url)}
-          style:--depth={node.depth + 1}
-          data-col-link-id={item.id}
-        >
-          <button
-            type="button"
-            class="link-main"
-            title={`${item.title}\n${item.url}`}
-            onclick={(e) => onOpenLink(item, e.ctrlKey || e.metaKey || e.shiftKey)}
-            onauxclick={(e) => {
-              if (e.button === 1) onOpenLink(item, true)
-            }}
+        {#if inlineForm?.mode === 'rename-link' && inlineForm.targetId === item.id}
+          <form class="inline-row-form" style:--depth={node.depth + 1} onsubmit={onSubmitInline}>
+            <input
+              type="text"
+              use:focusOnMount
+              value={inlineName}
+              oninput={(e) => onInlineNameChange((e.currentTarget as HTMLInputElement).value)}
+              onkeydown={(e) => {
+                if (e.key === 'Escape') onCancelInline()
+              }}
+              placeholder="Site adı…"
+              maxlength="200"
+              aria-label="Site adını düzenle"
+            />
+            <button type="submit" class="mini-save" disabled={inlineBusy || !inlineName.trim()}>
+              ✓
+            </button>
+            <button type="button" class="mini-cancel" onclick={onCancelInline}>×</button>
+          </form>
+          {#if inlineError}
+            <p class="inline-err" style:--depth={node.depth + 1} role="alert">{inlineError}</p>
+          {/if}
+        {:else}
+          {@const faviconSrc = siteFavicon(item.url)}
+          {@const host = hostOf(item.url)}
+          {@const itemMenu = linkMenuItems(item)}
+          <div
+            class="link-row"
+            class:active={isActiveUrl(item.url)}
+            data-col-link-id={item.id}
+            {@attach contextMenu({
+              canOpen: true,
+              items: itemMenu
+            })}
           >
-            <span class="bm-glyph" aria-hidden="true">↗</span>
-            <span class="bm-title">{item.title}</span>
-            {#if hostOf(item.url)}
-              <span class="bm-host">{hostOf(item.url)}</span>
-            {/if}
-          </button>
-          <button
-            type="button"
-            class="link-remove"
-            title="Koleksiyondan çıkar"
-            aria-label={`${item.title} bağlantısını çıkar`}
-            onclick={(e) => {
-              e.stopPropagation()
-              onRemoveLink(item.id)
-            }}
-          >
-            ×
-          </button>
-        </div>
+            <button
+              type="button"
+              class="link-main"
+              title={`${item.title}\n${item.url}`}
+              onclick={(e) => onOpenLink(item, e.ctrlKey || e.metaKey || e.shiftKey)}
+              onauxclick={(e) => {
+                if (e.button === 1) onOpenLink(item, true)
+              }}
+            >
+              <span class="bm-favicon" aria-hidden="true">
+                {#if faviconSrc && !failedFavicons[item.id]}
+                  <img
+                    src={faviconSrc}
+                    alt=""
+                    draggable="false"
+                    onerror={() => {
+                      failedFavicons = { ...failedFavicons, [item.id]: true }
+                    }}
+                  />
+                {:else}
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="15"
+                    height="15"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <circle cx="12" cy="12" r="9" />
+                    <path
+                      d="M3.6 9h16.8M3.6 15h16.8M12 3a13.5 13.5 0 0 0 0 18M12 3a13.5 13.5 0 0 1 0 18"
+                    />
+                  </svg>
+                {/if}
+              </span>
+              <span class="bm-title">{item.title}</span>
+              {#if host}
+                <span class="bm-host">{host}</span>
+              {/if}
+            </button>
+
+            <!-- In-flow hover actions replace hostname cleanly with zero overlap -->
+            <div class="link-actions">
+              {#if onPinLink}
+                <button
+                  type="button"
+                  class="link-act"
+                  data-col-link-pin={item.id}
+                  title="Sabit sekme olarak aç"
+                  aria-label={`${item.title} sabit sekme olarak aç`}
+                  onclick={(e) => {
+                    e.stopPropagation()
+                    onPinLink(item)
+                  }}
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="13"
+                    height="13"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.9"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M15 4.5l-4 4L7 10l-1.5 1.5 7 7L14 17l1.5-4 4-4L15 4.5z" />
+                    <path d="M9 15l-4.5 4.5" />
+                  </svg>
+                </button>
+              {/if}
+              <button
+                type="button"
+                class="link-act"
+                data-col-link-menu={item.id}
+                title="Bağlantı seçenekleri"
+                aria-label={`${item.title} seçenekleri`}
+                onclick={(e) => openMenuAtButton(e, itemMenu, `lnk-${item.id}`)}
+              >
+                ⋯
+              </button>
+            </div>
+          </div>
+        {/if}
       {/each}
 
       {#if node.children.length === 0 && node.items.length === 0 && !isCreatingSubHere && !isAddingLinkHere}
         <button
           type="button"
           class="empty-add-btn"
-          style:--depth={node.depth + 1}
           onclick={() => onStartAddLink(node.collection.id)}
         >
           Sekme sürükle veya + bağlantı ekle
@@ -426,34 +607,37 @@
   .col-node {
     display: flex;
     flex-direction: column;
-    gap: 1px;
+    gap: 2px;
   }
 
   .folder-row {
-    position: relative;
     display: flex;
     align-items: center;
-    gap: 2px;
-    padding-left: calc(var(--depth, 0) * 12px);
-    border-radius: 8px;
+    gap: 4px;
+    padding: 0 4px;
+    min-height: 34px;
+    border-radius: 9px;
     transition:
       background-color 110ms ease,
       outline-color 110ms ease;
 
+    &.expanded {
+      background: light-dark(rgba(27, 23, 18, 0.045), rgba(255, 255, 255, 0.055));
+    }
+
     &:hover,
     &:focus-within {
-      background: light-dark(rgba(27, 23, 18, 0.06), rgba(255, 255, 255, 0.07));
+      background: light-dark(rgba(27, 23, 18, 0.07), rgba(255, 255, 255, 0.085));
 
       .row-actions {
-        opacity: 1;
-        pointer-events: auto;
+        display: inline-flex;
       }
     }
 
     &.drag-over,
     &:global([data-drag-target='true']) {
-      background: light-dark(rgba(198, 138, 63, 0.24), rgba(242, 196, 141, 0.25));
-      outline: 1.5px dashed light-dark(#c68a3f, #f2c48d);
+      background: light-dark(rgba(224, 122, 63, 0.2), rgba(240, 149, 89, 0.22));
+      outline: 1.5px dashed light-dark(#e07a3f, #f09559);
       outline-offset: -1px;
     }
   }
@@ -463,48 +647,45 @@
     min-width: 0;
     display: flex;
     align-items: center;
-    gap: 6px;
-    padding: 5px 6px;
+    gap: 7px;
+    padding: 6px 4px;
     border: none;
     background: transparent;
     color: light-dark(#1b1712, #f4efe5);
     font: inherit;
-    font-size: 12.5px;
+    font-size: 13.5px;
     font-weight: 550;
     text-align: left;
     cursor: pointer;
 
+    .folder-row.expanded & {
+      font-weight: 650;
+    }
+
     &:focus-visible {
-      outline: 1.5px solid light-dark(#1b1712, #f4efe5);
+      outline: 1.5px solid light-dark(#e07a3f, #f09559);
       outline-offset: -1px;
       border-radius: 7px;
     }
   }
 
   .chev {
-    width: 11px;
-    font-size: 10px;
     color: light-dark(#7c7366, #9d9486);
-    display: inline-flex;
-    justify-content: center;
-    transition: transform 120ms ease;
     flex-shrink: 0;
+    transition: transform 120ms ease;
 
     &.open {
       transform: rotate(90deg);
+      color: light-dark(#1b1712, #f4efe5);
     }
   }
 
-  .folder-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 3px;
+  .folder-icon {
     flex-shrink: 0;
-    box-shadow: inset 0 0 0 1px rgba(27, 23, 18, 0.16);
   }
 
   .folder-name {
-    flex: 1;
+    flex: 0 1 auto;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -512,38 +693,31 @@
   }
 
   .folder-count {
-    font-size: 10.5px;
+    font-size: 11.5px;
     font-weight: 600;
-    color: light-dark(#7c7366, #9c9283);
-    padding: 0 4px;
+    color: light-dark(#6d6253, #b5ab9c);
+    background: light-dark(rgba(27, 23, 18, 0.075), rgba(255, 255, 255, 0.1));
+    padding: 1px 7px;
+    border-radius: 999px;
+    line-height: 1.35;
     flex-shrink: 0;
   }
 
   .row-actions {
-    position: absolute;
-    right: 4px;
-    top: 50%;
-    transform: translateY(-50%);
-    display: inline-flex;
+    display: none;
     align-items: center;
-    gap: 1px;
-    padding: 1px 3px;
-    border-radius: 6px;
-    background: light-dark(rgba(244, 237, 223, 0.96), rgba(38, 34, 28, 0.96));
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 110ms ease;
+    gap: 2px;
+    flex-shrink: 0;
   }
 
   .row-act {
-    width: 19px;
-    height: 19px;
+    width: 24px;
+    height: 24px;
     border: none;
-    border-radius: 5px;
+    border-radius: 6px;
     background: transparent;
     color: light-dark(#5b544a, #c7bfb2);
-    font-size: 12px;
+    font-size: 15px;
     line-height: 1;
     cursor: pointer;
     display: inline-flex;
@@ -554,40 +728,43 @@
       background: light-dark(rgba(27, 23, 18, 0.1), rgba(255, 255, 255, 0.14));
       color: light-dark(#1b1712, #ffffff);
     }
-
-    &.danger:hover {
-      background: rgba(180, 42, 42, 0.14);
-      color: light-dark(#9f2323, #f3a1a1);
-    }
   }
 
   .node-children {
+    position: relative;
     display: flex;
     flex-direction: column;
     gap: 1px;
+    margin-left: 14px;
+    padding-left: 10px;
+    border-left: 1px solid light-dark(rgba(27, 23, 18, 0.12), rgba(239, 228, 207, 0.14));
   }
 
   .link-row {
     display: flex;
     align-items: center;
-    gap: 2px;
-    padding-left: calc(var(--depth, 1) * 12px + 4px);
-    padding-right: 4px;
-    border-radius: 7px;
+    gap: 4px;
+    min-height: 32px;
+    padding: 0 4px;
+    border-radius: 8px;
     transition: background-color 100ms ease;
 
     &:hover,
     &:focus-within {
-      background: light-dark(rgba(27, 23, 18, 0.055), rgba(255, 255, 255, 0.07));
+      background: light-dark(rgba(27, 23, 18, 0.06), rgba(255, 255, 255, 0.075));
 
-      .link-remove {
-        opacity: 1;
+      .bm-host {
+        display: none;
+      }
+
+      .link-actions {
+        display: inline-flex;
       }
     }
 
     &.active {
-      background: light-dark(rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.14));
-      box-shadow: inset 0 0 0 1px light-dark(rgba(27, 23, 18, 0.12), rgba(255, 255, 255, 0.14));
+      background: light-dark(rgba(255, 253, 248, 0.95), rgba(58, 53, 45, 0.85));
+      box-shadow: inset 0 0 0 1px light-dark(rgba(224, 122, 63, 0.45), rgba(240, 149, 89, 0.45));
     }
   }
 
@@ -596,46 +773,39 @@
     min-width: 0;
     display: flex;
     align-items: center;
-    gap: 6px;
-    padding: 4px 4px;
+    gap: 8px;
+    padding: 5px 4px;
     border: none;
     background: transparent;
-    color: light-dark(#3b352d, #ddd6ca);
+    color: light-dark(#2b261f, #e7dfd3);
     font: inherit;
-    font-size: 12px;
+    font-size: 13px;
+    font-weight: 500;
     text-align: left;
     cursor: pointer;
 
     .link-row.active & {
       color: light-dark(#1b1712, #fff);
-      font-weight: 560;
+      font-weight: 600;
     }
   }
 
-  .link-remove {
-    width: 18px;
-    height: 18px;
-    border: none;
-    border-radius: 5px;
-    background: transparent;
+  .bm-favicon {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     color: light-dark(#7c7366, #9d9486);
-    font-size: 12px;
-    line-height: 1;
-    cursor: pointer;
-    opacity: 0;
-    flex-shrink: 0;
-    transition: opacity 100ms ease;
 
-    &:hover {
-      background: rgba(180, 42, 42, 0.14);
-      color: light-dark(#9f2323, #f3a1a1);
+    img {
+      width: 16px;
+      height: 16px;
+      object-fit: contain;
+      border-radius: 3px;
+      display: block;
     }
-  }
-
-  .bm-glyph {
-    font-size: 10px;
-    color: light-dark(#8a7f70, #968c7e);
-    flex-shrink: 0;
   }
 
   .bm-title {
@@ -647,24 +817,51 @@
   }
 
   .bm-host {
-    font-size: 10px;
+    font-size: 11.5px;
     color: light-dark(#8a7f70, #8f8678);
     flex-shrink: 0;
-    max-width: 68px;
+    max-width: 82px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  .empty-add-btn {
-    margin: 2px 6px 2px calc(var(--depth, 1) * 12px + 12px);
-    padding: 3px 6px;
+  .link-actions {
+    display: none;
+    align-items: center;
+    gap: 2px;
+    flex-shrink: 0;
+  }
+
+  .link-act {
+    width: 24px;
+    height: 24px;
     border: none;
     border-radius: 6px;
     background: transparent;
+    color: light-dark(#6c6356, #b5ab9c);
+    font-size: 14px;
+    line-height: 1;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    &:hover {
+      background: light-dark(rgba(27, 23, 18, 0.1), rgba(255, 255, 255, 0.14));
+      color: light-dark(#1b1712, #ffffff);
+    }
+  }
+
+  .empty-add-btn {
+    margin: 2px 4px;
+    padding: 5px 8px;
+    border: none;
+    border-radius: 7px;
+    background: transparent;
     color: light-dark(#7c7366, #9d9486);
     font: inherit;
-    font-size: 11px;
+    font-size: 12px;
     text-align: left;
     cursor: pointer;
 
@@ -678,35 +875,35 @@
     display: flex;
     align-items: center;
     gap: 4px;
-    padding: 3px 4px 3px calc(var(--depth, 0) * 12px + 4px);
+    padding: 4px 4px;
 
     input {
       flex: 1;
       min-width: 0;
-      padding: 4px 7px;
-      border-radius: 6px;
+      padding: 5px 8px;
+      border-radius: 7px;
       border: 1px solid light-dark(rgba(27, 23, 18, 0.22), rgba(255, 255, 255, 0.22));
       background: light-dark(#fff, #1d1a16);
       color: light-dark(#1b1712, #f4efe5);
       font: inherit;
-      font-size: 12px;
+      font-size: 13px;
       outline: none;
 
       &:focus {
-        border-color: light-dark(#1b1712, #f4efe5);
+        border-color: light-dark(#e07a3f, #f09559);
       }
     }
   }
 
   .mini-save,
   .mini-cancel {
-    width: 22px;
-    height: 22px;
-    border-radius: 6px;
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
     border: 1px solid light-dark(rgba(27, 23, 18, 0.16), rgba(255, 255, 255, 0.18));
     background: light-dark(#fff, #26221c);
     color: light-dark(#1b1712, #f4efe5);
-    font-size: 12px;
+    font-size: 13px;
     cursor: pointer;
     flex-shrink: 0;
     display: inline-flex;
@@ -726,8 +923,8 @@
   }
 
   .inline-err {
-    margin: 0 6px 2px calc(var(--depth, 0) * 12px + 8px);
-    font-size: 11px;
+    margin: 0 6px 2px;
+    font-size: 12px;
     color: light-dark(#9f2323, #f3a1a1);
   }
 </style>

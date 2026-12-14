@@ -1,6 +1,6 @@
 <script lang="ts">
   import { useTabs, TabItem } from '@deta/services/tabs'
-  import { Favicon, Button, type CtxItem, contextMenu } from '@deta/ui'
+  import { Favicon, type CtxItem, contextMenu } from '@deta/ui'
   import { Icon } from '@deta/icons'
   import { HTMLDragItem, DragData } from '@deta/dragcula'
   import { DragTypeNames } from '@deta/types'
@@ -37,6 +37,7 @@
   const stateIndicator = $derived(tab?.stateIndicator)
 
   const hostname = $derived(getCleanHostname($url))
+  const displayTitle = $derived(tab.customTitle || $title || hostname || 'Yeni Sekme')
 
   function closeTab(userAction = false) {
     tabsService.delete(tab.id, userAction)
@@ -82,7 +83,7 @@
     }
   }
 
-  const items = [
+  const items = $derived<CtxItem[]>([
     {
       type: 'action',
       icon: 'reload',
@@ -113,15 +114,13 @@
       text: tab.pinned ? 'Sabitlemeyi Kaldır' : 'Sekmeyi Sabitle',
       action: async () => {
         if (tab.pinned) {
-          // Unpin and move to end of pinned section
           await tab.unpin()
           const pinnedCount = tabsService.tabs.filter((t) => t.pinned).length
-          tabsService.reorderTab(tab.id, pinnedCount)
+          await tabsService.reorderTab(tab.id, pinnedCount)
         } else {
-          // Pin and move to end of pinned tabs
           await tab.pin()
           const pinnedCount = tabsService.tabs.filter((t) => t.pinned).length
-          tabsService.reorderTab(tab.id, pinnedCount - 1)
+          await tabsService.reorderTab(tab.id, Math.max(0, pinnedCount - 1))
         }
       }
     },
@@ -137,7 +136,7 @@
       text: 'Sekmeyi Kapat',
       action: () => closeTab(true)
     }
-  ] satisfies CtxItem[]
+  ])
 </script>
 
 <div
@@ -148,8 +147,9 @@
   class:pinned={tab.pinned}
   class:state-visible={stateIndicator !== 'none'}
   class:no-transition={isResizing}
-  style:--height={`${height ?? '40'}px`}
+  style:--height={`${height ?? '36'}px`}
   style:--tab-id={`tab-${tab.id}`}
+  title={displayTitle}
   onclick={handleClick}
   aria-hidden="true"
   draggable="true"
@@ -174,13 +174,13 @@
     {:else if $type === ViewType.Notebook}
       <Icon name="notebook" />
     {:else}
-      <Favicon url={$faviconURL || $url} title={$title} />
+      <Favicon url={$faviconURL || $url} title={displayTitle} />
     {/if}
   </div>
 
   {#if showTitle}
     <div class="tab-content">
-      <span class="tab-title typo-tab-title">{$title || hostname || 'Untitled'}</span>
+      <span class="tab-title typo-tab-title">{displayTitle}</span>
 
       {#if showPinIndicator && tab.pinned}
         <div class="pin-indicator">
@@ -188,19 +188,21 @@
         </div>
       {/if}
 
-      {#if showCloseButton}
-        <div class="close-button">
-          <Button size="xs" square onclick={handleClose}>
-            <Icon name="close" />
-          </Button>
+      {#if stateIndicator === 'success'}
+        <div class="state-indicator success">
+          <Icon name="check" />
         </div>
+      {:else if showCloseButton}
+        <button
+          type="button"
+          class="close-button"
+          title="Sekmeyi kapat"
+          aria-label={`${displayTitle} sekmesini kapat`}
+          onclick={handleClose}
+        >
+          ×
+        </button>
       {/if}
-    </div>
-  {/if}
-
-  {#if stateIndicator === 'success'}
-    <div class="state-indicator success">
-      <Icon name="check" />
     </div>
   {/if}
 </div>
@@ -208,28 +210,31 @@
 <style lang="scss">
   .vertical-tab-item {
     position: relative;
-    padding: 0.375rem 0.75rem;
-    border-radius: 12px;
+    padding: 0 8px 0 10px;
+    border-radius: 10px;
     user-select: none;
     overflow: hidden;
     display: flex;
     align-items: center;
-    gap: var(--t-2);
-    height: var(--height, 32px);
-    min-height: 32px;
+    gap: 9px;
+    height: var(--height, 36px);
+    min-height: 34px;
     width: var(--drag-width, 100%);
     opacity: 1;
-    border: 0.5px solid transparent;
+    border: 1px solid transparent;
+    cursor: pointer;
     transition:
-      background-color 90ms ease-out,
-      height 190ms cubic-bezier(0.165, 0.84, 0.44, 1),
+      background-color 100ms ease-out,
+      border-color 120ms ease-out,
+      box-shadow 120ms ease-out,
+      height 180ms cubic-bezier(0.165, 0.84, 0.44, 1),
       opacity 150ms ease-out;
     app-region: no-drag;
     box-sizing: border-box;
     will-change: height;
 
     @starting-style {
-      height: calc(var(--height, 40px) * 0.5);
+      height: calc(var(--height, 36px) * 0.5);
       opacity: 0.66;
     }
 
@@ -241,57 +246,36 @@
 
     &.dragging {
       opacity: 0.5;
-      --drag-scale: 0.95;
+      --drag-scale: 0.96;
       z-index: 1000;
     }
 
     &.active {
-      border: 0.5px solid light-dark(#fff, rgba(94, 90, 83, 0.6));
-      border: 0.5px solid light-dark(color(display-p3 1 1 1), rgba(92, 88, 81, 0.6));
-      background: radial-gradient(
-        290.88% 100% at 50% 0%,
-        light-dark(rgba(253, 250, 244, 0.96), rgba(45, 41, 35, 0.92)) 0%,
-        light-dark(rgba(253, 250, 244, 0.93), rgba(29, 25, 20, 0.88)) 100%
-      );
-      background: radial-gradient(
-        290.88% 100% at 50% 0%,
-        light-dark(rgba(253, 250, 244, 0.96), rgba(45, 41, 35, 0.92)) 0%,
-        light-dark(rgba(253, 250, 244, 0.93), rgba(29, 25, 20, 0.88)) 100%
-      );
+      border-color: light-dark(rgba(224, 122, 63, 0.52), rgba(240, 149, 89, 0.52));
+      background: light-dark(#fffdf9, rgba(52, 47, 40, 0.94));
       box-shadow:
-        0 -0.5px 1px 0 light-dark(rgba(73, 130, 165, 0.15), rgba(156, 213, 241, 0.22)) inset,
-        0 1px 1px 0 light-dark(#fff, rgba(94, 90, 83, 0.3)) inset,
-        0 2px 8px 0 light-dark(rgba(76, 72, 66, 0.1), rgba(27, 23, 18, 0.45)),
-        0 1px 3px 0 light-dark(rgba(76, 72, 66, 0.1), rgba(27, 23, 18, 0.28));
+        0 2px 8px light-dark(rgba(224, 122, 63, 0.12), rgba(0, 0, 0, 0.35)),
+        0 1px 2px light-dark(rgba(27, 23, 18, 0.06), rgba(0, 0, 0, 0.25));
 
       .tab-title {
-        color: light-dark(var(--on-surface-accent), var(--on-surface-accent-dark));
+        color: light-dark(#1b1712, #ffffff);
+        font-weight: 600;
       }
-      color: light-dark(var(--on-surface-accent), var(--on-surface-accent-dark));
-    }
 
-    &:hover:not(.pinned) {
-      .tab-title {
-        -webkit-mask-image: linear-gradient(
-          to right,
-          light-dark(#1b1712, #fff) calc(100% - 2.5rem),
-          transparent calc(100% - 1.25rem)
-        );
+      .close-button {
+        opacity: 0.72;
       }
     }
 
     &:hover:not(.active),
     &:global([data-context-menu-anchor]) {
-      background: light-dark(rgba(255, 255, 255, 0.6), rgba(45, 41, 35, 0.45));
-      box-shadow:
-        inset 0 0 0 0.75px light-dark(rgba(255, 255, 255, 0.1), rgba(94, 90, 83, 0.2)),
-        inset 0 0.5px 0 1px light-dark(rgba(255, 255, 255, 0.2), rgba(94, 90, 83, 0.15)),
-        inset 0 -0.75px 0 1px light-dark(rgba(27, 23, 18, 0.01), rgba(27, 23, 18, 0.12));
+      background: light-dark(rgba(255, 253, 248, 0.62), rgba(45, 41, 35, 0.52));
+      border-color: light-dark(rgba(27, 23, 18, 0.07), rgba(239, 228, 207, 0.08));
       transition: none;
     }
 
-    /* Always reveal close button on hover in vertical mode - we have space */
-    &:hover .close-button {
+    &:hover .close-button,
+    &:focus-within .close-button {
       opacity: 1;
       pointer-events: auto;
     }
@@ -302,8 +286,8 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 16px;
-    height: 16px;
+    width: 18px;
+    height: 18px;
   }
 
   .tab-content {
@@ -312,7 +296,7 @@
     align-items: center;
     justify-content: space-between;
     min-width: 0;
-    gap: var(--t-2);
+    gap: 6px;
   }
 
   .tab-title {
@@ -323,47 +307,51 @@
     min-width: 0;
     -webkit-font-smoothing: subpixel-antialiased;
     text-rendering: optimizeLegibility;
-    color: light-dark(var(--on-app-background), var(--on-app-background-dark));
-    font-size: 0.875rem;
+    color: light-dark(#2b261f, #e7dfd3);
+    font-size: 13.5px;
+    font-weight: 480;
+    line-height: 1.3;
   }
 
   .close-button {
-    position: absolute;
-    right: 0.75rem;
     flex-shrink: 0;
-    background: none;
-    display: flex;
+    width: 22px;
+    height: 22px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
-    border: none;
-    width: 16px;
-    height: 16px;
+    font-size: 15px;
+    line-height: 1;
+    cursor: pointer;
     opacity: 0;
-    pointer-events: none;
-    transition: opacity 120ms ease;
-    color: light-dark(var(--on-surface-muted), var(--on-surface-muted-dark));
+    pointer-events: auto;
+    transition:
+      opacity 110ms ease,
+      background-color 110ms ease,
+      color 110ms ease;
+    color: light-dark(#766d60, #9d9486);
 
     &:hover {
-      color: light-dark(var(--accent), var(--accent-dark));
+      background: light-dark(rgba(27, 23, 18, 0.09), rgba(255, 255, 255, 0.12));
+      color: light-dark(#1b1712, #ffffff);
       opacity: 1;
     }
   }
 
   .state-indicator {
-    position: absolute;
-    right: 0.75rem;
     flex-shrink: 0;
-    background: none;
     display: flex;
     align-items: center;
     justify-content: center;
-    border: none;
-    width: 16px;
-    height: 16px;
+    width: 18px;
+    height: 18px;
     pointer-events: none;
 
     &.success {
-      color: light-dark(var(--accent), var(--accent-dark));
+      color: light-dark(#2a7d4f, #7ad9a4);
     }
   }
 
