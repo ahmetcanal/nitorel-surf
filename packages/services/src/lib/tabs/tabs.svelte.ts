@@ -10,6 +10,7 @@ import {
 import { KVStore, useKVTable } from '../kv'
 import { ViewLocation, type Fn } from '@deta/types'
 import { useViewManager, WebContentsView, ViewManager } from '../views'
+import { buildCollectionSiteKeys, matchesCollectionSite } from '../views/siteLock'
 import { derived, get, writable, type Readable } from 'svelte/store'
 import { ViewManagerEmitterNames, ViewType, WebContentsViewEmitterNames } from '../views/types'
 import { spawnBoxSmoke } from '@deta/ui'
@@ -63,18 +64,24 @@ export class TabItem extends EventEmitterBase<TabItemEmitterEvents> {
     this.view = view
     this.pinned = data.pinned ?? false
     this.customTitle = typeof data.customTitle === 'string' ? data.customTitle.trim() : ''
-    this.view.setLockedToSite(this.pinned)
+    this.syncSiteLock()
 
     this.title = derived(this.view.title, (title) => title)
 
     this.unsubs.push(
       view.on(WebContentsViewEmitterNames.DATA_CHANGED, (data) => {
+        this.syncSiteLock()
         this.debouncedUpdate({
           title: data.title,
           view: data
         })
       })
     )
+  }
+
+  syncSiteLock() {
+    const locked = this.pinned || this.manager.isCollectionSiteUrl(this.view.urlValue)
+    this.view.setLockedToSite(locked)
   }
 
   get titleValue() {
@@ -103,7 +110,7 @@ export class TabItem extends EventEmitterBase<TabItemEmitterEvents> {
     if (data.customTitle !== undefined) {
       this.customTitle = data.customTitle.trim().slice(0, 80)
     }
-    this.view.setLockedToSite(this.pinned)
+    this.syncSiteLock()
 
     this.log.debug(`Updating tab ${this.id} with data:`, data)
 
@@ -185,6 +192,7 @@ export class TabsService extends EventEmitterBase<TabsServiceEmitterEvents> {
 
   private _lastTabIndex = -1
   private unsubs: Fn[] = []
+  private collectionSiteKeys = new Set<string>()
 
   ready: Promise<void>
 
@@ -253,6 +261,7 @@ export class TabsService extends EventEmitterBase<TabsServiceEmitterEvents> {
     })
 
     this.init()
+    this.initCollectionSiteLocks()
 
     $inspect(this.tabs)
     $inspect(this.activeTab)
@@ -260,6 +269,59 @@ export class TabsService extends EventEmitterBase<TabsServiceEmitterEvents> {
     if (isDev) {
       // @ts-ignore
       window.tabs = this
+    }
+  }
+
+  private initCollectionSiteLocks() {
+    if (typeof window === 'undefined') return
+    const api = (
+      window as unknown as {
+        api?: {
+          surfCollectionsGet?: () => Promise<{ items?: Array<{ url?: string }> }>
+          onSurfCollectionsChanged?: (
+            cb: (snapshot: { items?: Array<{ url?: string }> }) => void
+          ) => () => void
+        }
+      }
+    ).api
+    if (!api) return
+
+    const applySnapshot = (snapshot: { items?: Array<{ url?: string }> } | null | undefined) => {
+      if (!snapshot || !Array.isArray(snapshot.items)) return
+      this.setCollectionUrls(
+        snapshot.items
+          .map((item) => item?.url)
+          .filter((url): url is string => typeof url === 'string' && url.length > 0)
+      )
+    }
+
+    if (api.surfCollectionsGet) {
+      void api
+        .surfCollectionsGet()
+        .then(applySnapshot)
+        .catch((error) => this.log.warn('Failed to load collection site locks:', error))
+    }
+
+    if (api.onSurfCollectionsChanged) {
+      const unsub = api.onSurfCollectionsChanged(applySnapshot)
+      if (typeof unsub === 'function') {
+        this.unsubs.push(unsub)
+      }
+    }
+  }
+
+  setCollectionUrls(urls: Iterable<string>) {
+    this.collectionSiteKeys = buildCollectionSiteKeys(urls)
+    this.syncTabSiteLocks()
+  }
+
+  isCollectionSiteUrl(url: string): boolean {
+    return matchesCollectionSite(url, this.collectionSiteKeys)
+  }
+
+  private syncTabSiteLocks() {
+    for (const tab of this.tabs) {
+      tab.syncSiteLock()
     }
   }
 
@@ -722,7 +784,7 @@ export class TabsService extends EventEmitterBase<TabsServiceEmitterEvents> {
 
       // Update the tab's pinned state
       tab.pinned = true
-      tab.view.setLockedToSite(true)
+      tab.syncSiteLock()
       await this.update(tabId, { pinned: true })
 
       this.log.debug(`Successfully pinned tab ${tabId}`)
@@ -752,7 +814,7 @@ export class TabsService extends EventEmitterBase<TabsServiceEmitterEvents> {
 
       // Update the tab's pinned state
       tab.pinned = false
-      tab.view.setLockedToSite(false)
+      tab.syncSiteLock()
       await this.update(tabId, { pinned: false })
 
       this.log.debug(`Successfully unpinned tab ${tabId}`)
@@ -806,14 +868,14 @@ export class TabsService extends EventEmitterBase<TabsServiceEmitterEvents> {
         return
       }
 
+      // Pinned and collection-site tabs never leave their site: open other targets in a new tab.
+      if (activeTab.view.leavesLockedSite(url)) {
+        return this.create(url, { ...opts, active: true, activate: true })
+      }
+
       if (!activeTab.view.webContents) {
         this.log.warn('Active tab has no webContents to load URL')
         return
-      }
-
-      // Pinned tabs never leave their site: open other sites in a new tab.
-      if (activeTab.view.leavesLockedSite(url)) {
-        return this.create(url, { ...opts, active: true, activate: true })
       }
 
       await activeTab.view.webContents.loadURL(url, true)

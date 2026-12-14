@@ -821,7 +821,14 @@ export class WebContents extends EventEmitterBase<WebContentsEmitterEvents> {
 
     this.log.debug('Loading URL', url, { currentIsValid, newIsValid, newIsRawResource, force })
 
-    if (!force && currentIsValid && newIsValid && !newIsRawResource && !oldIsRawResource) {
+    if (
+      !force &&
+      !this.view.leavesLockedSite(url) &&
+      currentIsValid &&
+      newIsValid &&
+      !newIsRawResource &&
+      !oldIsRawResource
+    ) {
       this.manager.messagePort.navigateURL.send(this.view.id, { url })
       return
     }

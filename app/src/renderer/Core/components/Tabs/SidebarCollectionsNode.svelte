@@ -4,6 +4,7 @@
   import { HTMLDragZone, type DragculaDragEvent } from '@deta/dragcula'
   import { DragTypeNames, type DragTypes } from '@deta/types'
   import type { TabItem } from '@deta/services/tabs'
+  import { matchesCollectionLinkTab } from '@deta/services/views'
   import type { SurfCollectionItem } from '@deta/services/ipc'
   import { contextMenu, openContextMenu, type CtxItem } from '@deta/ui'
   import { siteFavicon } from '@deta/utils/browser'
@@ -160,15 +161,9 @@
     }
   })
 
-  const stripTrailingSlashes = (value: string) => {
-    let end = value.length
-    while (end > 0 && value.charCodeAt(end - 1) === 47) end -= 1
-    return end === value.length ? value : value.slice(0, end)
-  }
-
   const isActiveUrl = (url: string) => {
     if (!activeUrl || !url) return false
-    return stripTrailingSlashes(activeUrl) === stripTrailingSlashes(url)
+    return matchesCollectionLinkTab(activeUrl, url)
   }
 
   const hostOf = (url: string) => {

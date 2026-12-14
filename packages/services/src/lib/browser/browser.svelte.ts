@@ -768,14 +768,17 @@ export class BrowserService {
     if (target === 'sidebar') {
       return this.viewManager.openViewInSidebar(view)
     } else if (target === 'active_tab') {
-      const activeTabId = this.tabsManager.activeTabIdValue
+      const activeTab = this.tabsManager.activeTabValue
+      const shouldPreserveActive = Boolean(
+        activeTab && (activeTab.pinned || activeTab.view.leavesLockedSite(view.urlValue))
+      )
       const tab = await this.tabsManager.createWithView(view, {
         active: true,
         activate: true
       })
 
-      if (activeTabId) {
-        await this.tabsManager.delete(activeTabId)
+      if (activeTab && !shouldPreserveActive) {
+        await this.tabsManager.delete(activeTab.id)
       }
 
       return tab?.view
