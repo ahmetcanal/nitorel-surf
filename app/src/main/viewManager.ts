@@ -301,10 +301,12 @@ export class WCView {
   }
 
   findInPage(text: string, options: Electron.FindInPageOptions) {
+    if (!text || this.wcv.webContents.isDestroyed()) return 0
     return this.wcv.webContents.findInPage(text, options)
   }
 
   stopFindInPage(action: 'clearSelection' | 'keepSelection' | 'activateSelection') {
+    if (this.wcv.webContents.isDestroyed()) return
     this.wcv.webContents.stopFindInPage(action)
   }
 
@@ -1166,6 +1168,20 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
         viewId: view.id,
         payload: { result }
       })
+    })
+
+    view.attachEventListener('before-input-event', (event, input) => {
+      if (
+        input.type === 'keyDown' &&
+        (input.control || input.meta) &&
+        !input.alt &&
+        !input.shift &&
+        input.key.toLowerCase() === 'f'
+      ) {
+        event.preventDefault()
+        this.window.webContents.focus()
+        IPC_EVENTS_MAIN.findInPage.sendToWebContents(this.window.webContents)
+      }
     })
 
     view.attachEventListener('ipc-message', (_e, channel, ...args) => {

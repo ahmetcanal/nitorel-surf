@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, onDestroy } from 'svelte'
+  import { onMount, onDestroy, tick } from 'svelte'
 
   import { useLogScope, setLogLevel } from '@deta/utils/io'
   import { ViewLocation, ViewType, type Fn } from '@deta/types'
@@ -17,6 +17,7 @@
     initializeTabOrientation
   } from '@deta/services/tabs'
   import NavigationBar from './components/NavigationBar/NavigationBar.svelte'
+  import FindInPageBar from './components/NavigationBar/FindInPageBar.svelte'
   import NavigationBarGroup from './components/NavigationBar/NavigationBarGroup.svelte'
   import AppSidebar from './components/Layout/AppSidebar.svelte'
   import { isLinux, isMac, isWindows, ResourceTag, useDebounce, wait } from '@deta/utils'
@@ -62,6 +63,17 @@
 
   let unsubs: Fn[] = []
   let activeTabNavigationBar: NavigationBar | undefined
+  let findInPageBar: FindInPageBar | undefined
+  let findInPageOpen = $state(false)
+
+  const openFindInPage = () => {
+    if (!tabsService.activeTab?.view) return
+    window.api.focusMainRenderer()
+    findInPageOpen = true
+    void tick().then(() => {
+      void findInPageBar?.focusInput()
+    })
+  }
 
   // TODO: move into searchinput directly?
   const handleSearchInput = useDebounce((value: string) => {
@@ -164,6 +176,47 @@
       activeTabNavigationBar.setIsEditingLocation(true)
       return true
     })
+
+    shortcutsManager.registerHandler(ShortcutActions.FIND_IN_PAGE, () => {
+      openFindInPage()
+      return true
+    })
+
+    shortcutsManager.registerHandler(ShortcutActions.FIND_NEXT, () => {
+      if (!findInPageOpen) return false
+      findInPageBar?.findNext()
+      return true
+    })
+
+    shortcutsManager.registerHandler(ShortcutActions.FIND_PREVIOUS, () => {
+      if (!findInPageOpen) return false
+      findInPageBar?.findPrevious()
+      return true
+    })
+
+    shortcutsManager.registerHandler(ShortcutActions.FIND_NEXT_F3, () => {
+      if (!findInPageOpen) return false
+      findInPageBar?.findNext()
+      return true
+    })
+
+    shortcutsManager.registerHandler(ShortcutActions.FIND_PREVIOUS_F3, () => {
+      if (!findInPageOpen) return false
+      findInPageBar?.findPrevious()
+      return true
+    })
+
+    unsubs.push(
+      keyboardManager.register('Escape', () => {
+        if (!findInPageOpen) return false
+        findInPageBar?.clearAndClose()
+        return true
+      })
+    )
+
+    if (window.preloadEvents?.onFindInPage) {
+      unsubs.push(window.preloadEvents.onFindInPage(() => openFindInPage()))
+    }
 
     const tabSwitchActions = [
       ShortcutActions.SWITCH_TO_TAB_1,
@@ -329,6 +382,14 @@
             <NitorelAccountButton sync={nitorelSync} />
           {/snippet}
         </NavigationBar>
+        <FindInPageBar
+          bind:this={findInPageBar}
+          view={activeTabView}
+          open={findInPageOpen}
+          onClose={() => {
+            findInPageOpen = false
+          }}
+        />
       {/if}
       <div class="tab-contents">
         {#each tabsService.tabs as tab, idx (tab.id)}
@@ -428,7 +489,8 @@
     flex-shrink: 1;
   }
   .tab-contents {
-    height: 100%;
+    flex: 1;
+    min-height: 0;
     width: 100%;
     position: relative;
   }

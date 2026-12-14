@@ -22,7 +22,12 @@ export enum ShortcutActions {
   TOGGLE_TAB_ORIENTATION = 'TOGGLE_TAB_ORIENTATION',
   INCREASE_PAGE_ZOOM = 'INCREASE_PAGE_ZOOM',
   DECREASE_PAGE_ZOOM = 'DECREASE_PAGE_ZOOM',
-  RESET_PAGE_ZOOM = 'RESET_PAGE_ZOOM'
+  RESET_PAGE_ZOOM = 'RESET_PAGE_ZOOM',
+  FIND_IN_PAGE = 'FIND_IN_PAGE',
+  FIND_NEXT = 'FIND_NEXT',
+  FIND_PREVIOUS = 'FIND_PREVIOUS',
+  FIND_NEXT_F3 = 'FIND_NEXT_F3',
+  FIND_PREVIOUS_F3 = 'FIND_PREVIOUS_F3'
 }
 
 // Default shortcut definitions
@@ -151,6 +156,36 @@ export const defaultShortcuts: Record<ShortcutActions, ShortcutDefinition<Shortc
     action: ShortcutActions.RESET_PAGE_ZOOM,
     defaultCombo: 'CmdOrCtrl+0',
     description: 'Sekme Yakınlaştırmasını Sıfırla',
+    priority: ShortcutPriority.Normal
+  },
+  [ShortcutActions.FIND_IN_PAGE]: {
+    action: ShortcutActions.FIND_IN_PAGE,
+    defaultCombo: 'CmdOrCtrl+F',
+    description: 'Sayfada Bul',
+    priority: ShortcutPriority.High
+  },
+  [ShortcutActions.FIND_NEXT]: {
+    action: ShortcutActions.FIND_NEXT,
+    defaultCombo: 'CmdOrCtrl+G',
+    description: 'Sonraki Eşleşme',
+    priority: ShortcutPriority.Normal
+  },
+  [ShortcutActions.FIND_PREVIOUS]: {
+    action: ShortcutActions.FIND_PREVIOUS,
+    defaultCombo: 'CmdOrCtrl+Shift+G',
+    description: 'Önceki Eşleşme',
+    priority: ShortcutPriority.Normal
+  },
+  [ShortcutActions.FIND_NEXT_F3]: {
+    action: ShortcutActions.FIND_NEXT_F3,
+    defaultCombo: 'F3',
+    description: 'Sonraki Eşleşme (F3)',
+    priority: ShortcutPriority.Normal
+  },
+  [ShortcutActions.FIND_PREVIOUS_F3]: {
+    action: ShortcutActions.FIND_PREVIOUS_F3,
+    defaultCombo: 'Shift+F3',
+    description: 'Önceki Eşleşme (Shift+F3)',
     priority: ShortcutPriority.Normal
   }
 } as const

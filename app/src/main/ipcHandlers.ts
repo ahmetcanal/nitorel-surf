@@ -884,6 +884,17 @@ export const ipcSenders = {
     IPC_EVENTS_MAIN.openAgenda.sendToWebContents(window.webContents)
   },
 
+  findInPage: () => {
+    const window = getMainWindow()
+    if (!window) {
+      log.error('Main window not found')
+      return
+    }
+
+    window.webContents.focus()
+    IPC_EVENTS_MAIN.findInPage.sendToWebContents(window.webContents)
+  },
+
   openInSidebar: (url: string) => {
     const window = getMainWindow()
     if (!window) {

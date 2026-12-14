@@ -244,6 +244,12 @@ const eventHandlers = {
     })
   },
 
+  onFindInPage: (callback: () => void) => {
+    return IPC_EVENTS_RENDERER.findInPage.on((_) => {
+      callback()
+    })
+  },
+
   onCopyActiveTabURL: (callback: () => void) => {
     return IPC_EVENTS_RENDERER.copyActiveTabUrl.on((_) => {
       callback()
