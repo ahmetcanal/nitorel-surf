@@ -232,6 +232,11 @@ class AppMenu {
         { label: 'Tümünü Seç', role: 'selectAll' },
         { type: 'separator' },
         {
+          label: 'Sayfada Bul',
+          accelerator: 'CmdOrCtrl+F',
+          click: () => ipcSenders.findInPage()
+        },
+        {
           label: 'Adresi Kopyala',
           accelerator: 'CmdOrCtrl+Shift+C',
           click: () => ipcSenders.copyActiveTabURL()
