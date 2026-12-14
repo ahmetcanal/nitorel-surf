@@ -98,6 +98,12 @@ const eventHandlers = {
     })
   },
 
+  onOpenReadingList: (callback: () => void) => {
+    return IPC_EVENTS_RENDERER.openReadingList.on((_) => {
+      callback()
+    })
+  },
+
   onToggleRightSidebar: (callback: () => void) => {
     return IPC_EVENTS_RENDERER.toggleRightSidebar.on((_) => {
       callback()
@@ -765,6 +771,32 @@ const api = {
   toggleReaderMode: () => IPC_EVENTS_RENDERER.toggleReaderModeActive.invoke(),
 
   openIncognitoWindow: (url?: string) => IPC_EVENTS_RENDERER.openIncognitoWindow.invoke(url),
+
+  capturePageScreenshot: (opts: { mode: 'visible' | 'full'; action: 'save' | 'clipboard' }) =>
+    IPC_EVENTS_RENDERER.capturePageScreenshot.invoke(opts),
+
+  listWebHighlights: () => IPC_EVENTS_RENDERER.webHighlightsList.invoke(),
+
+  deleteWebHighlight: (id: string) => IPC_EVENTS_RENDERER.webHighlightDelete.invoke(id),
+
+  exportHighlightsMarkdown: (url: string) => IPC_EVENTS_RENDERER.webHighlightsExportMd.invoke(url),
+
+  listReadingList: () => IPC_EVENTS_RENDERER.readingListList.invoke(),
+
+  saveActivePageOffline: () => IPC_EVENTS_RENDERER.readingListSaveActive.invoke(),
+
+  openReadingListOffline: (id: string) => IPC_EVENTS_RENDERER.readingListOpenOffline.invoke(id),
+
+  toggleReadingListRead: (id: string) => IPC_EVENTS_RENDERER.readingListToggleRead.invoke(id),
+
+  deleteReadingListItem: (id: string) => IPC_EVENTS_RENDERER.readingListDelete.invoke(id),
+
+  saveTabsToCollection: (folderName: string, tabs: { url: string; title: string }[]) =>
+    IPC_EVENTS_RENDERER.saveTabsCollection.invoke({ folderName, tabs }),
+
+  togglePictureInPicture: () => IPC_EVENTS_RENDERER.togglePipActive.invoke(),
+
+  checkForSurfUpdate: (force?: boolean) => IPC_EVENTS_RENDERER.checkSurfUpdate.invoke(force),
 
   webContentsViewManagerAction: <T extends WebContentsViewManagerActionType>(
     type: T,

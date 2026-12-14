@@ -88,6 +88,8 @@ export const getUserConfig = (path?: string) => {
       adblockerEnabled: true,
       adblock_allowlist: [],
       spellcheck_enabled: true,
+      https_only_mode: false,
+      custom_search_bangs: [],
       memory_saver: false,
       tab_sleep_minutes: 30,
       historySwipeGesture: false,
@@ -166,6 +168,16 @@ export const getUserConfig = (path?: string) => {
 
   if (storedConfig.settings.spellcheck_enabled === undefined) {
     storedConfig.settings.spellcheck_enabled = true
+    changedConfig = true
+  }
+
+  if (storedConfig.settings.https_only_mode === undefined) {
+    storedConfig.settings.https_only_mode = false
+    changedConfig = true
+  }
+
+  if (!Array.isArray(storedConfig.settings.custom_search_bangs)) {
+    storedConfig.settings.custom_search_bangs = []
     changedConfig = true
   }
 

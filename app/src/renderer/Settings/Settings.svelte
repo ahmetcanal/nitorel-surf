@@ -3,7 +3,7 @@
   import { writable } from 'svelte/store'
   import { Icon } from '@deta/icons'
   import { isMac } from '@deta/utils'
-  import { SEARCH_ENGINES } from '@deta/utils/browser'
+  import { BUILT_IN_SEARCH_BANGS, SEARCH_ENGINES } from '@deta/utils/browser'
   import { type SettingsWindowTab, type UserSettings } from '@deta/types'
   import { prepareContextMenu } from '@deta/ui'
 
@@ -156,6 +156,56 @@
   const setSaveToDownloads = (on: boolean) => {
     if (!settings) return
     settings.save_to_user_downloads = on
+    save()
+  }
+
+  const setHttpsOnly = (on: boolean) => {
+    if (!settings) return
+    settings.https_only_mode = on
+    save()
+  }
+
+  const setAutoTogglePip = (on: boolean) => {
+    if (!settings) return
+    settings.auto_toggle_pip = on
+    save()
+  }
+
+  let newBangShortcut = ''
+  let newBangName = ''
+  let newBangTemplate = ''
+  let bangError = ''
+
+  const handleAddCustomBang = () => {
+    if (!settings) return
+    bangError = ''
+    const shortcut = newBangShortcut.trim().toLowerCase().replace(/^[@!]+/, '')
+    const name = newBangName.trim() || shortcut.toUpperCase()
+    const template = newBangTemplate.trim()
+    if (!shortcut || !/^[a-z0-9_-]{1,20}$/.test(shortcut)) {
+      bangError = 'Geçerli kısa ad gir (ör. doc, tr).'
+      return
+    }
+    if (!/^https?:\/\//i.test(template) || !template.includes('%s')) {
+      bangError = 'URL şablonu https:// ile başlamalı ve %s içermeli.'
+      return
+    }
+    const existing = settings.custom_search_bangs ?? []
+    settings.custom_search_bangs = [
+      ...existing.filter((b) => b.shortcut !== shortcut),
+      { shortcut, name, template }
+    ]
+    newBangShortcut = ''
+    newBangName = ''
+    newBangTemplate = ''
+    save()
+  }
+
+  const handleRemoveCustomBang = (shortcut: string) => {
+    if (!settings) return
+    settings.custom_search_bangs = (settings.custom_search_bangs ?? []).filter(
+      (b) => b.shortcut !== shortcut
+    )
     save()
   }
 
@@ -322,6 +372,27 @@
           <h2>Gizlilik</h2>
           <p>Tarama verileri, site izinleri ve site bazlı reklam engelleyici istisnaları.</p>
         </header>
+
+        {#if settings}
+          <section class="card">
+            <h3>Bağlantı güvenliği</h3>
+            <label class="row">
+              <span class="row-text">
+                <strong>Yalnızca HTTPS modu (HTTPS-Only)</strong>
+                <small>
+                  Şifrelenmemiş HTTP adreslerini otomatik olarak HTTPS’e yükseltir; yerel ağ
+                  (localhost) adresleri etkilenmez.
+                </small>
+              </span>
+              <input
+                type="checkbox"
+                class="switch"
+                checked={!!settings.https_only_mode}
+                on:change={(e) => setHttpsOnly(e.currentTarget.checked)}
+              />
+            </label>
+          </section>
+        {/if}
 
         <section class="card">
           <h3>Tarama verilerini temizle</h3>
@@ -536,6 +607,21 @@
                 on:change={(e) => setSaveToDownloads(e.currentTarget.checked)}
               />
             </label>
+
+            <label class="row">
+              <span class="row-text">
+                <strong>Otomatik Picture-in-Picture (PiP)</strong>
+                <small>
+                  Video oynatan sekmeden ayrıldığında videoyu küçük yüzen pencerede sürdürmeyi dener.
+                </small>
+              </span>
+              <input
+                type="checkbox"
+                class="switch"
+                checked={!!settings.auto_toggle_pip}
+                on:change={(e) => setAutoTogglePip(e.currentTarget.checked)}
+              />
+            </label>
           </section>
 
           <section class="card">
@@ -571,6 +657,65 @@
                 on:change={(e) => setSearchSuggestions(e.currentTarget.checked)}
               />
             </label>
+
+            <div class="bangs-box">
+              <strong>Arama kısayolları (Bang’ler)</strong>
+              <small class="muted">
+                Adres çubuğuna <code>@gh electron</code>, <code>@yt lo-fi</code>,
+                <code>@mdn fetch</code>, <code>@w osmanlı</code>, <code>@arch hyprland</code> gibi
+                yazarak doğrudan o sitede arayabilirsin.
+              </small>
+              <div class="bang-chips">
+                {#each BUILT_IN_SEARCH_BANGS.slice(0, 9) as b (b.shortcut)}
+                  <span class="bang-chip">@{b.shortcut} · {b.name}</span>
+                {/each}
+              </div>
+
+              <form class="bang-form" on:submit|preventDefault={handleAddCustomBang}>
+                <input
+                  type="text"
+                  class="search short"
+                  placeholder="@kisa"
+                  bind:value={newBangShortcut}
+                />
+                <input
+                  type="text"
+                  class="search short"
+                  placeholder="Ad"
+                  bind:value={newBangName}
+                />
+                <input
+                  type="text"
+                  class="search"
+                  placeholder="https://site.com/search?q=%s"
+                  bind:value={newBangTemplate}
+                />
+                <button type="submit" class="btn">Ekle</button>
+              </form>
+              {#if bangError}
+                <p class="error-note">{bangError}</p>
+              {/if}
+
+              {#if (settings.custom_search_bangs ?? []).length > 0}
+                <ul class="privacy-list">
+                  {#each settings.custom_search_bangs ?? [] as b (b.shortcut)}
+                    <li>
+                      <div class="perm-info">
+                        <strong>@{b.shortcut} · {b.name}</strong>
+                        <small>{b.template}</small>
+                      </div>
+                      <button
+                        type="button"
+                        class="btn small"
+                        on:click={() => handleRemoveCustomBang(b.shortcut)}
+                      >
+                        Kaldır
+                      </button>
+                    </li>
+                  {/each}
+                </ul>
+              {/if}
+            </div>
           </section>
         {/if}
 
@@ -1197,5 +1342,49 @@
       background: rgba(22, 163, 74, 0.14);
       color: #15803d;
     }
+  }
+
+  .bangs-box {
+    display: grid;
+    gap: 10px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+
+    strong {
+      font-size: 0.92rem;
+    }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.8rem;
+      padding: 1px 5px;
+      border-radius: 5px;
+      background: color-mix(in srgb, currentColor 8%, transparent);
+    }
+  }
+
+  .bang-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .bang-chip {
+    font-size: 0.74rem;
+    font-weight: 600;
+    padding: 3px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    color: var(--sub);
+  }
+
+  .bang-form {
+    display: grid;
+    grid-template-columns: 90px 110px 1fr auto;
+    gap: 8px;
+  }
+
+  .search.short {
+    min-width: 0;
   }
 </style>

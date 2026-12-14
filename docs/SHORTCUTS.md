@@ -38,6 +38,9 @@ For Windows & Linux, substitute ⌘ with Ctrl and ⌥ with alt
 | ⌘ + K                             | Quick Search (Tabs & Collections)|
 | ⌘ + `Shift` + P                   | New Incognito Window             |
 | ⌥ + R                             | Toggle Reader Mode               |
+| ⌘ + `Shift` + 1                   | Screenshot (Visible / Full Page) |
+| ⌘ + `Shift` + B                   | Offline Reading List & Highlights|
+| `F1`                              | Keyboard Shortcuts Cheat Sheet   |
 
 **Nitorel Integration**
 

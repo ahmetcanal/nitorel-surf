@@ -30,6 +30,7 @@ import {
   ResourceTag,
   SEARCH_ENGINES,
   getSearchSuggestionEngine,
+  resolveSearchBang,
   SearchResourceTags,
   wait
 } from '@deta/utils'
@@ -793,6 +794,11 @@ export class BrowserService {
   }
 
   getSearchUrl(query: string): string {
+    const bangUrl = resolveSearchBang(query, this.config.settingsValue?.custom_search_bangs)
+    if (bangUrl) {
+      return bangUrl
+    }
+
     const defaultSearchEngine =
       SEARCH_ENGINES.find((e) => e.key === this.config.settingsValue.search_engine) ??
       SEARCH_ENGINES.find((e) => e.key === DEFAULT_SEARCH_ENGINE)

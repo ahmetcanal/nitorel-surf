@@ -17,6 +17,8 @@ export type UserSettings = {
   adblockerEnabled: boolean
   adblock_allowlist?: string[]
   spellcheck_enabled?: boolean
+  https_only_mode?: boolean
+  custom_search_bangs?: { shortcut: string; name: string; template: string }[]
   memory_saver?: boolean
   tab_sleep_minutes?: number
   historySwipeGesture: boolean

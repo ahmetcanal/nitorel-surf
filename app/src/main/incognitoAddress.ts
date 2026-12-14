@@ -7,13 +7,39 @@ const SEARCH_TEMPLATES: Record<string, string> = {
   kagi: 'https://kagi.com/search?q=%s'
 }
 
+const BANG_TEMPLATES: Record<string, string> = {
+  gh: 'https://github.com/search?q=%s',
+  yt: 'https://www.youtube.com/results?search_query=%s',
+  mdn: 'https://developer.mozilla.org/en-US/search?q=%s',
+  w: 'https://tr.wikipedia.org/w/index.php?search=%s',
+  wen: 'https://en.wikipedia.org/w/index.php?search=%s',
+  npm: 'https://www.npmjs.com/search?q=%s',
+  so: 'https://stackoverflow.com/search?q=%s',
+  arch: 'https://wiki.archlinux.org/index.php?search=%s',
+  r: 'https://www.reddit.com/search/?q=%s',
+  x: 'https://x.com/search?q=%s',
+  g: 'https://www.google.com/search?q=%s',
+  ddg: 'https://duckduckgo.com/?q=%s'
+}
+
 /**
  * Pure URL / search resolver for the Incognito window address bar.
- * Rejects dangerous schemes (javascript:, file:, data:, etc.).
+ * Supports bang shortcuts (@gh, !yt, @mdn...) and rejects dangerous schemes.
  */
 export function resolveIncognitoAddress(rawInput: string, searchEngine = 'google'): string | null {
   const input = rawInput.trim()
   if (!input) return null
+
+  if (input[0] === '@' || input[0] === '!') {
+    const spaceIdx = input.search(/\s/)
+    if (spaceIdx > 1) {
+      const bangKey = input.slice(1, spaceIdx).toLowerCase()
+      const rest = input.slice(spaceIdx + 1).trim()
+      if (rest && BANG_TEMPLATES[bangKey]) {
+        return BANG_TEMPLATES[bangKey].replace('%s', encodeURIComponent(rest))
+      }
+    }
+  }
 
   if (/^https?:\/\//i.test(input)) {
     try {

@@ -4,7 +4,7 @@
   import BreadcrumbItems from './BreadcrumbItems.svelte'
   import { writable } from 'svelte/store'
   import LocationBar from './LocationBar.svelte'
-  import { type Snippet } from 'svelte'
+  import { onMount, type Snippet } from 'svelte'
   import NavigationBarGroup from './NavigationBarGroup.svelte'
   import SaveState from './SaveState.svelte'
   import { isInternalRendererURL, isModKeyPressed } from '@deta/utils'
@@ -132,6 +132,33 @@
   async function toggleReaderMode() {
     if (!isWebPageUrl) return
     await window.api.toggleReaderMode()
+  }
+
+  function openScreenshotModal() {
+    window.dispatchEvent(new CustomEvent('surf:open-screenshot'))
+  }
+
+  let updateBanner = $state<{ latest: string; url: string } | null>(null)
+  let updateDismissed = $state(false)
+
+  onMount(() => {
+    const timer = setTimeout(async () => {
+      try {
+        const res = await window.api.checkForSurfUpdate?.()
+        if (res?.available && res.latest) {
+          updateBanner = { latest: res.latest, url: res.url || 'https://nitorel.surf/#kurulum' }
+        }
+      } catch {
+        // quiet best-effort check
+      }
+    }, 20000)
+    return () => clearTimeout(timer)
+  })
+
+  function openUpdatePage() {
+    if (!updateBanner) return
+    browser.openURLInNewTab(updateBanner.url, true)
+    updateDismissed = true
   }
 
   const canGoBack = $derived($navigationHistoryIndex > 0)
@@ -287,6 +314,49 @@
       >
         <Icon name="book" size="15" />
       </button>
+      <button
+        type="button"
+        class="nav-tool-btn"
+        data-screenshot-btn
+        title="Ekran Görüntüsü Al — Görünür Alan / Tüm Sayfa (Ctrl+Shift+1)"
+        aria-label="Ekran Görüntüsü Al"
+        onclick={openScreenshotModal}
+      >
+        <svg
+          width="15"
+          height="15"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+          <circle cx="12" cy="13" r="4" />
+        </svg>
+      </button>
+    {/if}
+    {#if updateBanner && !updateDismissed}
+      <div class="update-pill" data-update-pill>
+        <button
+          type="button"
+          class="update-pill-link"
+          title="Yeni Nitorel Surf sürümü hazır — güncelleme yönergelerini aç"
+          onclick={openUpdatePage}
+        >
+          {updateBanner.latest} hazır
+        </button>
+        <button
+          type="button"
+          class="update-pill-close"
+          aria-label="Güncelleme bildirimini gizle"
+          onclick={() => (updateDismissed = true)}
+        >
+          ×
+        </button>
+      </div>
     {/if}
     <DownloadsIndicator />
 
@@ -505,6 +575,42 @@
       &.insecure {
         color: #d97706;
         opacity: 0.95;
+      }
+    }
+
+    .update-pill {
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      height: 24px;
+      padding: 0 4px 0 8px;
+      border-radius: 999px;
+      background: light-dark(#f2c48d, rgba(201, 133, 62, 0.28));
+      border: 1px solid light-dark(rgba(27, 23, 18, 0.22), rgba(242, 196, 141, 0.45));
+      color: light-dark(#1b1712, #f4c892);
+      font-size: 11px;
+      font-weight: 650;
+      app-region: no-drag;
+    }
+
+    .update-pill-link,
+    .update-pill-close {
+      border: none;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      padding: 0 2px;
+      cursor: pointer;
+    }
+
+    .update-pill-close {
+      font-size: 13px;
+      line-height: 1;
+      opacity: 0.72;
+
+      &:hover {
+        opacity: 1;
       }
     }
   }

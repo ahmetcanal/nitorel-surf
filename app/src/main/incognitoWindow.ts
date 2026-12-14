@@ -120,19 +120,19 @@ export function createIncognitoWindow(initialUrl?: string): BrowserWindow {
     setAdblockerState(partition, true, { persist: false })
   }
 
-  const removeHttpsHook =
-    process.env.NITOREL_SURF_HTTPS_ONLY === '1'
-      ? getWebRequestManager().addBeforeRequest(incSession, (details, callback) => {
-          if (details.resourceType === 'mainFrame') {
-            const decision = httpsNavigationDecision(details.url, details.method)
-            if (decision.cancel || decision.redirectURL) {
-              callback(decision)
-              return
-            }
-          }
-          callback({})
-        })
-      : null
+  const removeHttpsHook = getWebRequestManager().addBeforeRequest(incSession, (details, callback) => {
+    const httpsOnlyEnabled =
+      process.env.NITOREL_SURF_HTTPS_ONLY === '1' ||
+      Boolean(getUserConfig().settings?.https_only_mode)
+    if (httpsOnlyEnabled && details.resourceType === 'mainFrame') {
+      const decision = httpsNavigationDecision(details.url, details.method)
+      if (decision.cancel || decision.redirectURL) {
+        callback(decision)
+        return
+      }
+    }
+    callback({})
+  })
 
   const win = new BrowserWindow({
     width: 1180,

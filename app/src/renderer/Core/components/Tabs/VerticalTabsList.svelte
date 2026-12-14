@@ -61,6 +61,38 @@
   // Inline rename state for pinned tabs
   let renamingPinnedTabId = $state<string | null>(null)
   let renamingPinnedTitle = $state('')
+  let savingTabsToCollection = $state(false)
+  let savedTabsBanner = $state('')
+
+  async function handleSaveAllOpenTabsToCollection() {
+    if (savingTabsToCollection) return
+    const webTabs = allUnpinnedTabs
+      .map((t) => ({
+        url: t.view?.urlValue ?? '',
+        title: t.customTitle || t.view?.titleValue || ''
+      }))
+      .filter((t) => /^https?:\/\//i.test(t.url))
+    if (webTabs.length === 0) return
+
+    savingTabsToCollection = true
+    try {
+      const stamp = new Date().toLocaleString('tr-TR', {
+        day: '2-digit',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit'
+      })
+      const res = await window.api.saveTabsToCollection(`Açık Sekmeler (${stamp})`, webTabs)
+      if (res?.linksAdded > 0) {
+        savedTabsBanner = `${res.linksAdded} sekme kaydedildi`
+        setTimeout(() => {
+          savedTabsBanner = ''
+        }, 2800)
+      }
+    } finally {
+      savingTabsToCollection = false
+    }
+  }
 
   const dnd = createTabsDragAndDrop(tabsService)
 
@@ -598,6 +630,18 @@
           <span class="section-dot" aria-hidden="true">·</span>
           <span class="open-count" data-unpinned-count>{allUnpinnedTabs.length}</span>
         </span>
+        {#if allUnpinnedTabs.length > 0}
+          <button
+            type="button"
+            class="save-tabs-btn"
+            data-save-tabs-collection
+            disabled={savingTabsToCollection}
+            title="Tüm açık web sekmelerini yeni bir koleksiyon klasörüne kaydet"
+            onclick={handleSaveAllOpenTabsToCollection}
+          >
+            {savedTabsBanner || (savingTabsToCollection ? 'Kaydediliyor…' : 'Koleksiyon Yap')}
+          </button>
+        {/if}
       </header>
 
       <div
@@ -1303,6 +1347,27 @@
     &[data-resizing='true']::before {
       background: light-dark(rgba(27, 23, 18, 0.5), rgba(255, 255, 255, 0.35));
       width: 4px;
+    }
+  }
+
+  .save-tabs-btn {
+    border: 1px solid light-dark(rgba(27, 23, 18, 0.16), rgba(255, 255, 255, 0.16));
+    background: light-dark(rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.06));
+    color: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 7px;
+    cursor: pointer;
+    white-space: nowrap;
+
+    &:hover:not(:disabled) {
+      border-color: #c9853e;
+    }
+
+    &:disabled {
+      opacity: 0.55;
+      cursor: default;
     }
   }
 

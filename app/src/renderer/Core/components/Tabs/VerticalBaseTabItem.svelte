@@ -172,6 +172,18 @@
       })
     }
 
+    if ($isMediaPlaying || $type === ViewType.Page) {
+      list.push({
+        type: 'action',
+        icon: 'sidebar.right',
+        text: 'Küçük Pencerede Oynat (PiP)',
+        action: async () => {
+          if (!active) await tabsService.setActiveTab(tab.id, true)
+          void window.api.togglePictureInPicture()
+        }
+      })
+    }
+
     list.push(
       {
         type: 'action',
