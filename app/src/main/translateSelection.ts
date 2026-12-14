@@ -19,12 +19,12 @@ async function showTranslationOverlay(
     const data = ${dataJson};
     const host = document.createElement('div');
     host.id = ID;
-    host.style.cssText = 'position:fixed;right:18px;bottom:18px;z-index:2147483647;max-width:420px;width:calc(100vw - 36px);';
+    host.style.cssText = 'display:block;position:fixed;right:18px;bottom:18px;z-index:2147483647;max-width:420px;width:calc(100vw - 36px);pointer-events:auto;';
     const shadow = host.attachShadow({ mode: 'closed' });
 
     const style = document.createElement('style');
     style.textContent = \`
-      :host { all: initial; }
+      :host { all: initial; display: block; position: fixed; right: 18px; bottom: 18px; z-index: 2147483647; max-width: 420px; width: calc(100vw - 36px); pointer-events: auto; }
       .card {
         font-family: Inter, system-ui, -apple-system, sans-serif;
         background: #fbf6ec;
@@ -109,17 +109,21 @@ async function showTranslationOverlay(
 
     if (!data.error && data.translated) {
       const copyBtn = document.createElement('button');
+      copyBtn.type = 'button';
       copyBtn.textContent = 'Kopyala';
-      copyBtn.onclick = async () => {
+      copyBtn.addEventListener('click', async (e) => {
+        e.preventDefault();
+        e.stopPropagation();
         try {
           await navigator.clipboard.writeText(data.translated);
           copyBtn.textContent = 'Kopyalandı';
         } catch {}
-      };
+      });
       actions.appendChild(copyBtn);
     }
 
     const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
     closeBtn.textContent = 'Kapat (Esc)';
     const dismiss = () => {
       host.remove();
@@ -129,7 +133,11 @@ async function showTranslationOverlay(
       if (e.key === 'Escape') dismiss();
     };
     window.addEventListener('keydown', onKey, true);
-    closeBtn.onclick = dismiss;
+    closeBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      dismiss();
+    });
     actions.appendChild(closeBtn);
 
     card.append(head, body, actions);

@@ -124,7 +124,7 @@ export async function toggleReaderModeOnWebContents(
     const host = document.createElement('div');
     host.id = HOST_ID;
     host.dataset.prevOverflow = document.documentElement.style.overflow || '';
-    host.style.cssText = 'position:fixed;inset:0;z-index:2147483647;margin:0;padding:0;';
+    host.style.cssText = 'display:block;position:fixed;inset:0;z-index:2147483647;margin:0;padding:0;pointer-events:auto;';
     const shadow = host.attachShadow({ mode: 'closed' });
 
     let theme = 'paper';
@@ -132,27 +132,28 @@ export async function toggleReaderModeOnWebContents(
 
     const style = document.createElement('style');
     style.textContent = \`
-      :host { all: initial; }
+      :host { all: initial; display: block; position: fixed; inset: 0; z-index: 2147483647; pointer-events: auto; }
       .shell {
         position: fixed;
         inset: 0;
         overflow-y: auto;
+        pointer-events: auto;
         font-family: Georgia, 'Iowan Old Style', 'Times New Roman', serif;
         transition: background 140ms ease, color 140ms ease;
       }
-      .shell[data-theme="paper"] { background: #fbf6ec; color: #1b1712; --muted: #6c6358; --line: rgba(27,23,18,0.14); --card: #f2e8d5; --accent: #b86f28; }
-      .shell[data-theme="light"] { background: #ffffff; color: #18181b; --muted: #6b7280; --line: rgba(0,0,0,0.1); --card: #f4f4f5; --accent: #2563eb; }
-      .shell[data-theme="dark"] { background: #181614; color: #ece6dc; --muted: #a1978b; --line: rgba(255,255,255,0.14); --card: #24211e; --accent: #e5a45c; }
+      .shell[data-theme="paper"] { --bg: #fbf6ec; background: #fbf6ec; color: #1b1712; --muted: #6c6358; --line: rgba(27,23,18,0.16); --card: #f2e8d5; --accent: #b86f28; }
+      .shell[data-theme="light"] { --bg: #ffffff; background: #ffffff; color: #18181b; --muted: #6b7280; --line: rgba(0,0,0,0.12); --card: #f4f4f5; --accent: #2563eb; }
+      .shell[data-theme="dark"] { --bg: #181614; background: #181614; color: #ece6dc; --muted: #a1978b; --line: rgba(255,255,255,0.16); --card: #24211e; --accent: #e5a45c; }
       .toolbar {
         position: sticky;
         top: 0;
-        z-index: 2;
+        z-index: 10;
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 12px;
         padding: 10px 20px;
-        background: inherit;
+        background: var(--bg);
         border-bottom: 1px solid var(--line);
         font-family: Inter, system-ui, sans-serif;
         font-size: 13px;
@@ -167,8 +168,20 @@ export async function toggleReaderModeOnWebContents(
         font: inherit;
         font-weight: 600;
         cursor: pointer;
+        user-select: none;
       }
-      button:hover { filter: brightness(0.95); }
+      button:hover { filter: brightness(0.94); }
+      button.active {
+        border-color: var(--accent);
+        box-shadow: inset 0 0 0 1px var(--accent);
+      }
+      .size-label {
+        font-size: 12px;
+        color: var(--muted);
+        min-width: 34px;
+        text-align: center;
+        font-variant-numeric: tabular-nums;
+      }
       .article {
         max-width: 700px;
         margin: 0 auto;
@@ -213,36 +226,90 @@ export async function toggleReaderModeOnWebContents(
     const controls = document.createElement('div');
     controls.className = 'controls';
 
+    const sizeLabel = document.createElement('span');
+    sizeLabel.className = 'size-label';
+    sizeLabel.textContent = fontSize + 'px';
+
     const smaller = document.createElement('button');
+    smaller.type = 'button';
     smaller.textContent = 'A−';
-    smaller.onclick = () => { fontSize = Math.max(14, fontSize - 2); article.style.fontSize = fontSize + 'px'; };
+    smaller.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      fontSize = Math.max(14, fontSize - 2);
+      article.style.fontSize = fontSize + 'px';
+      sizeLabel.textContent = fontSize + 'px';
+    });
 
     const larger = document.createElement('button');
+    larger.type = 'button';
     larger.textContent = 'A+';
-    larger.onclick = () => { fontSize = Math.min(28, fontSize + 2); article.style.fontSize = fontSize + 'px'; };
+    larger.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      fontSize = Math.min(28, fontSize + 2);
+      article.style.fontSize = fontSize + 'px';
+      sizeLabel.textContent = fontSize + 'px';
+    });
+
+    const themeButtons = [];
+    const syncThemeButtons = () => {
+      for (const item of themeButtons) {
+        const active = item.id === theme;
+        item.btn.classList.toggle('active', active);
+        item.btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+      }
+    };
 
     const mkTheme = (id, label) => {
       const b = document.createElement('button');
+      b.type = 'button';
       b.textContent = label;
-      b.onclick = () => { theme = id; shell.dataset.theme = theme; };
+      b.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        theme = id;
+        shell.dataset.theme = theme;
+        syncThemeButtons();
+      });
+      themeButtons.push({ id, btn: b });
       return b;
     };
 
-    const closeBtn = document.createElement('button');
-    closeBtn.textContent = 'Orijinal Sayfa (Alt+R)';
-    closeBtn.onclick = () => {
+    const closeReader = () => {
       host.remove();
       document.documentElement.style.overflow = host.dataset.prevOverflow || '';
+      window.removeEventListener('keydown', onKeyDown, true);
     };
+
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        closeReader();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.textContent = 'Orijinal Sayfa (Alt+R)';
+    closeBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      closeReader();
+    });
 
     controls.append(
       smaller,
+      sizeLabel,
       larger,
       mkTheme('paper', 'Kağıt'),
       mkTheme('light', 'Açık'),
       mkTheme('dark', 'Koyu'),
       closeBtn
     );
+    syncThemeButtons();
     toolbar.append(left, controls);
 
     const article = document.createElement('article');
