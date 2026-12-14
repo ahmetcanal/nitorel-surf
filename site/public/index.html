@@ -162,6 +162,22 @@
         },
         {
           "@type": "Question",
+          "name": "Okuyucu Modu, Ekran Görüntüsü, Kalıcı Vurgular ve Çevrimdışı Okuma nasıl çalışır?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Üst çubuktaki kitap düğmesi (Alt+R) sayfayı izole dünyada Defuddle ile reklamsız Okuyucu Modu'na alır; Kağıt, Açık ve Koyu tema ile yazı boyutu ayarlanır. Yanındaki kamera düğmesi (Ctrl+Shift+1) Görünür Alan veya Tüm Sayfa ekran görüntüsünü PNG olarak kaydeder ya da panoya kopyalar. Sağ tık menüsüyle metinleri sayfaya kalıcı olarak vurgulayabilir, Türkçe'ye çevirebilir veya makalenin çevrimdışı kopyasını Okuma Listesi'ne (Ctrl+Shift+B) kaydedebilirsin."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Gizlilik Merkezi, Gizli Pencere, arama bang'leri ve günlük tarayıcı araçları neler?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Ayarlar → Gizlilik ekranından önbellek, çerez, site depolama ve hatırlanan site izinlerini yönetebilir, Yalnızca HTTPS (HTTPS-Only) modunu açabilir ve site bazlı reklam engelleyici istisnalarını düzenleyebilirsin. Ctrl+Shift+P bellek içi Gizli Pencere açar; Ctrl+K açık sekmelerde, koleksiyonlarda ve geçmişte hızlı arama yapar; Ctrl+J indirme yöneticisini, Ctrl+Y tarama geçmişini, F1 ise tüm kısayolları gösterir. Adres çubuğunda @gh, @yt, @mdn, @w, @arch gibi arama bang'leri ve özel kısayollar desteklenir."
+          }
+        },
+        {
+          "@type": "Question",
           "name": "Nitorel Dump, Marks, Day ve kasa senkronu nasıl çalışır?",
           "acceptedAnswer": {
             "@type": "Answer",
@@ -694,6 +710,19 @@ h2{font-size:clamp(2.4rem,5vw,3.8rem);line-height:1.04;margin-top:16px}
 .sleep-row.awake b{color:var(--teal);border-color:color-mix(in oklab,var(--teal) 40%,transparent)}
 .sleep-row.asleep{animation:doze 5s var(--ease) infinite;animation-delay:calc(var(--i) * .6s)}
 @keyframes doze{0%,20%{opacity:.95;filter:none}40%,85%{opacity:.46;filter:grayscale(.7)}100%{opacity:.95;filter:none}}
+.mini-stack{display:grid;gap:8px;width:min(86%,340px);margin-top:26px}
+.mini-row{display:flex;align-items:center;gap:8px;padding:8px 11px;border-radius:11px;border:1px solid var(--border);background:oklch(1 0 0 / 5%);font:500 .74rem/1.1 var(--mono);color:var(--fg)}
+.mini-row i{width:7px;height:7px;border-radius:50%;background:var(--c,var(--teal));flex:none}
+.mini-row b{margin-left:auto;font:500 .66rem/1 var(--mono);padding:3px 7px;border-radius:999px;border:1px solid var(--border);color:var(--muted)}
+.mini-bar{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;width:min(90%,350px);margin-top:24px}
+.mini-chip{display:inline-flex;align-items:center;gap:5px;padding:6px 10px;border-radius:10px;border:1px solid var(--border);background:oklch(1 0 0 / 6%);font:500 .72rem/1 var(--mono);color:var(--fg)}
+.mini-chip.accent{border-color:color-mix(in oklab,var(--amber) 55%,transparent);color:var(--amber);background:oklch(0.8 0.14 75 / 12%)}
+.mini-chip.teal{border-color:color-mix(in oklab,var(--teal) 50%,transparent);color:var(--teal);background:oklch(0.8 0.13 175 / 10%)}
+.mini-quote{width:min(86%,330px);margin-top:26px;padding:11px 13px;border-radius:12px;border:1px solid var(--border);background:oklch(1 0 0 / 5%);display:grid;gap:7px;text-align:left}
+.mini-quote mark{background:oklch(0.84 0.14 82 / 28%);color:var(--fg);padding:1px 4px;border-radius:4px}
+.mini-quote p{margin:0;font:400 .78rem/1.45 var(--sans);color:var(--fg)}
+.mini-quote .qmeta{display:flex;align-items:center;gap:6px;font:500 .66rem/1 var(--mono);color:var(--muted)}
+.mini-quote .qmeta span{padding:2px 6px;border-radius:999px;border:1px solid var(--border)}
 
 /* ---------- install ---------- */
 .install .two{display:grid;gap:50px;align-items:center}
@@ -1351,11 +1380,70 @@ h2{font-size:clamp(2.4rem,5vw,3.8rem);line-height:1.04;margin-top:16px}
         </div></div>
         <h3>Bellek tasarrufu ve sekme uyutma</h3><p>boşta kalan sekmeler güvenle uyur · tıklayınca uyanır</p>
       </div>
-      <div class="tile w2 reveal" style="--d:1">
-        <h3>Gizlilik, Okuyucu ve Ekran Görüntüsü</h3><p>Gizli Pencere · HTTPS-Only · site bazlı kalkan · reklamsız Okuyucu Modu · görünür alan veya tüm sayfa ekran görüntüsü</p>
+      <div class="tile w2 reveal scene" style="--d:1">
+        <span class="https" aria-hidden="true">gizlilik merkezi · Ctrl+Shift+P</span>
+        <div class="vis" aria-hidden="true"><div class="mini-stack">
+          <div class="mini-row" style="--c:var(--teal)"><i></i><span>Yalnızca HTTPS (HTTPS-Only)</span><b>açık</b></div>
+          <div class="mini-row" style="--c:var(--sky)"><i></i><span>Site bazlı kalkan ve izinler</span><b>1 tık</b></div>
+          <div class="mini-row" style="--c:var(--violet)"><i></i><span>Gizli Pencere (Incognito)</span><b>bellek içi</b></div>
+        </div></div>
+        <h3>Gizlilik Merkezi ve Gizli Pencere</h3><p>çerez/önbellek temizleme · site izinleri · HTTPS-Only · iz bırakmayan pencere</p>
       </div>
-      <div class="tile w2 reveal" style="--d:2">
-        <h3>Kalıcı Vurgular ve Çevrimdışı Okuma</h3><p>web sayfalarında kalıcı vurgular · çevrimdışı makale kopyaları · sağ tık çeviri · @gh / @yt / @mdn bang kısayolları</p>
+      <div class="tile w2 reveal scene" style="--d:2">
+        <span class="sleep-pill" aria-hidden="true">Alt+R · Ctrl+Shift+1</span>
+        <div class="vis" aria-hidden="true"><div class="mini-bar">
+          <span class="mini-chip">A−</span>
+          <span class="mini-chip accent">19px</span>
+          <span class="mini-chip">A+</span>
+          <span class="mini-chip accent">Kağıt</span>
+          <span class="mini-chip">Açık</span>
+          <span class="mini-chip">Koyu</span>
+          <span class="mini-chip teal">Görünür Alan</span>
+          <span class="mini-chip teal">Tüm Sayfa PNG</span>
+        </div></div>
+        <h3>Okuyucu Modu ve Ekran Görüntüsü</h3><p>Defuddle ile reklamsız okuma · görünür alan veya tüm sayfa yakalama</p>
+      </div>
+      <div class="tile w2 reveal scene" style="--d:1">
+        <span class="https" aria-hidden="true">Ctrl+Shift+B · yerel arşiv</span>
+        <div class="vis" aria-hidden="true"><div class="mini-quote">
+          <p>Okuduğun satırları <mark>kalıcı olarak vurgula</mark>; bir ay sonra sayfaya döndüğünde hâlâ orada.</p>
+          <div class="qmeta"><span>Çevrimdışı Kopya</span><span>.md kopyala</span><span>Sağ tık → TR Çevir</span></div>
+        </div></div>
+        <h3>Kalıcı Vurgular ve Çevrimdışı Okuma</h3><p>URL’ye bağlı vurgular · internetsiz makale kopyaları · sağ tık Türkçe çeviri</p>
+      </div>
+      <div class="tile w2 reveal scene" style="--d:2">
+        <span class="sleep-pill" aria-hidden="true">Ctrl+K · Ctrl+J · Ctrl+Y · F1</span>
+        <div class="vis" aria-hidden="true"><div class="mini-bar">
+          <span class="mini-chip accent">@gh</span>
+          <span class="mini-chip accent">@yt</span>
+          <span class="mini-chip accent">@mdn</span>
+          <span class="mini-chip accent">@w</span>
+          <span class="mini-chip accent">@arch</span>
+          <span class="mini-chip">Ctrl+K Sekmeler</span>
+          <span class="mini-chip">Ctrl+J İndirilenler</span>
+          <span class="mini-chip teal">HTML İçe/Dışa Aktar</span>
+        </div></div>
+        <h3>Hızlı Arama, Bang’ler ve İndirilenler</h3><p>özel arama kısayolları · canlı indirme yöneticisi · yer imi HTML içe ve dışa aktarma</p>
+      </div>
+      <div class="tile w2 reveal scene" style="--d:1">
+        <span class="https" aria-hidden="true">medya · PiP · toplantı</span>
+        <div class="vis" aria-hidden="true"><div class="mini-stack">
+          <div class="mini-row" style="--c:var(--amber)"><i></i><span>Ses göstergesi ve tek tıkla sustur</span><b>sekme içi</b></div>
+          <div class="mini-row" style="--c:var(--sky)"><i></i><span>Picture-in-Picture (PiP)</span><b>yüzen video</b></div>
+          <div class="mini-row" style="--c:var(--teal)"><i></i><span>Ekran paylaşımı + Koleksiyon Yap</span><b>açık onay</b></div>
+        </div></div>
+        <h3>Medya, PiP ve Sekme Ergonomisi</h3><p>otomatik PiP · Meet/Discord ekran paylaşımı · açık sekmeleri tek tıkla koleksiyon yap</p>
+      </div>
+      <div class="tile w2 reveal scene" style="--d:2">
+        <span class="sleep-pill" aria-hidden="true">Ctrl+F · Ctrl+P · F1 · TR/EN</span>
+        <div class="vis" aria-hidden="true"><div class="mini-bar">
+          <span class="mini-chip">Ctrl+F Sayfada Bul</span>
+          <span class="mini-chip">Ctrl+P PDF Kaydet</span>
+          <span class="mini-chip">Ctrl+0 Yakınlaştırma</span>
+          <span class="mini-chip teal">Linux Yazım Denetimi</span>
+          <span class="mini-chip accent">Yeni Sürüm Bildirimi</span>
+        </div></div>
+        <h3>Klavye Odaklı, Eksiksiz Tarayıcı</h3><p>sayfa içi arama · PDF yazdırma · yakınlaştırma rozeti · Türkçe yazım denetimi · F1 kısayollar</p>
       </div>
     </div>
   </section>
@@ -1416,6 +1504,14 @@ h2{font-size:clamp(2.4rem,5vw,3.8rem);line-height:1.04;margin-top:16px}
       <details class="faq-item reveal">
         <summary>Bellek tasarrufu ve sekme uyutma nasıl çalışır?</summary>
         <p><code>Ayarlar → Genel → Bellek tasarrufu</code> açıldığında sıcak sekme ve menü havuzları ile arka plan önizlemeleri kapatılır; seçilen sürede (15, 30 veya 60 dakika) dokunulmayan arka plan sekmeleri uyutularak bellek boşaltılır ve tıklayınca geçmişiyle uyanır. Sabit sekmeler, ses/medya çalanlar, form yazılanlar, aktif indirme veya AI işlemi olan sekmeler korunur; istersen sağ tık menüsünden tek bir sekmeyi de anında uyutabilirsin.</p>
+      </details>
+      <details class="faq-item reveal">
+        <summary>Okuyucu Modu, Ekran Görüntüsü, Kalıcı Vurgular ve Çevrimdışı Okuma nasıl çalışır?</summary>
+        <p>Üst çubuktaki kitap düğmesi (<code>Alt+R</code>) sayfayı izole dünyada Defuddle ile reklamsız Okuyucu Modu'na alır; Kağıt, Açık ve Koyu tema ile yazı boyutu ayarlanır. Yanındaki kamera düğmesi (<code>Ctrl+Shift+1</code>) Görünür Alan veya Tüm Sayfa ekran görüntüsünü PNG olarak kaydeder ya da panoya kopyalar. Sağ tık menüsüyle metinleri sayfaya kalıcı olarak vurgulayabilir, Türkçe'ye çevirebilir veya makalenin çevrimdışı kopyasını Okuma Listesi'ne (<code>Ctrl+Shift+B</code>) kaydedebilirsin.</p>
+      </details>
+      <details class="faq-item reveal">
+        <summary>Gizlilik Merkezi, Gizli Pencere, arama bang'leri ve günlük tarayıcı araçları neler?</summary>
+        <p><code>Ayarlar → Gizlilik</code> ekranından önbellek, çerez, site depolama ve hatırlanan site izinlerini yönetebilir, Yalnızca HTTPS (HTTPS-Only) modunu açabilir ve site bazlı reklam engelleyici istisnalarını düzenleyebilirsin. <code>Ctrl+Shift+P</code> bellek içi Gizli Pencere açar; <code>Ctrl+K</code> açık sekmelerde, koleksiyonlarda ve geçmişte hızlı arama yapar; <code>Ctrl+J</code> indirme yöneticisini, <code>Ctrl+Y</code> tarama geçmişini, <code>F1</code> ise tüm kısayolları gösterir. Adres çubuğunda <code>@gh</code>, <code>@yt</code>, <code>@mdn</code>, <code>@w</code>, <code>@arch</code> gibi arama bang'leri ve özel kısayollar desteklenir.</p>
       </details>
       <details class="faq-item reveal">
         <summary>Nitorel Dump, Marks, Day ve kasa senkronu nasıl çalışır?</summary>

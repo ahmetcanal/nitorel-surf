@@ -137,4 +137,13 @@ test('version.json, IPC sender validation, and UI wiring invariants hold', () =>
   assert.match(settingsSource, /setHttpsOnly/)
   assert.match(settingsSource, /setAutoTogglePip/)
   assert.match(settingsSource, /handleAddCustomBang/)
+
+  // Isolated-world Shadow DOM buttons must use addEventListener, never IDL .onclick
+  const readerSource = read('../src/main/readerMode.ts')
+  assert.doesNotMatch(readerSource, /\.onclick\s*=/)
+  assert.match(readerSource, /addEventListener\('click'/)
+
+  const translateSource = read('../src/main/translateSelection.ts')
+  assert.doesNotMatch(translateSource, /\.onclick\s*=/)
+  assert.match(translateSource, /addEventListener\('click'/)
 })
