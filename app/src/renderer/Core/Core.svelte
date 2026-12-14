@@ -19,6 +19,8 @@
   import NavigationBar from './components/NavigationBar/NavigationBar.svelte'
   import FindInPageBar from './components/NavigationBar/FindInPageBar.svelte'
   import HistoryModal from './components/NavigationBar/HistoryModal.svelte'
+  import DownloadsModal from './components/NavigationBar/DownloadsModal.svelte'
+  import TabSearchModal from './components/NavigationBar/TabSearchModal.svelte'
   import NavigationBarGroup from './components/NavigationBar/NavigationBarGroup.svelte'
   import AppSidebar from './components/Layout/AppSidebar.svelte'
   import { isLinux, isMac, isWindows, ResourceTag, useDebounce, wait } from '@deta/utils'
@@ -67,10 +69,18 @@
   let findInPageBar: FindInPageBar | undefined
   let findInPageOpen = $state(false)
   let historyModalOpen = $state(false)
+  let downloadsModalOpen = $state(false)
+  let tabSearchModalOpen = $state(false)
+
+  const closeOverlayModals = () => {
+    historyModalOpen = false
+    downloadsModalOpen = false
+    tabSearchModalOpen = false
+  }
 
   const openFindInPage = () => {
     if (!tabsService.activeTab?.view) return
-    historyModalOpen = false
+    closeOverlayModals()
     window.api.focusMainRenderer()
     findInPageOpen = true
     void tick().then(() => {
@@ -80,7 +90,23 @@
 
   const toggleHistoryModal = () => {
     window.api.focusMainRenderer()
-    historyModalOpen = !historyModalOpen
+    const next = !historyModalOpen
+    closeOverlayModals()
+    historyModalOpen = next
+  }
+
+  const toggleDownloadsModal = () => {
+    window.api.focusMainRenderer()
+    const next = !downloadsModalOpen
+    closeOverlayModals()
+    downloadsModalOpen = next
+  }
+
+  const toggleTabSearchModal = () => {
+    window.api.focusMainRenderer()
+    const next = !tabSearchModalOpen
+    closeOverlayModals()
+    tabSearchModalOpen = next
   }
 
   const applyPageZoom = async (direction: 'in' | 'out' | 'reset') => {
@@ -246,10 +272,34 @@
       return true
     })
 
+    shortcutsManager.registerHandler(ShortcutActions.OPEN_DOWNLOADS, () => {
+      toggleDownloadsModal()
+      return true
+    })
+
+    shortcutsManager.registerHandler(ShortcutActions.OPEN_TAB_SEARCH, () => {
+      toggleTabSearchModal()
+      return true
+    })
+
+    shortcutsManager.registerHandler(ShortcutActions.NEW_INCOGNITO_WINDOW, () => {
+      void window.api.openIncognitoWindow()
+      return true
+    })
+
+    shortcutsManager.registerHandler(ShortcutActions.TOGGLE_READER_MODE, () => {
+      void window.api.toggleReaderMode()
+      return true
+    })
+
+    const onOpenDownloadsEvent = () => toggleDownloadsModal()
+    window.addEventListener('surf:open-downloads', onOpenDownloadsEvent)
+    unsubs.push(() => window.removeEventListener('surf:open-downloads', onOpenDownloadsEvent))
+
     unsubs.push(
       keyboardManager.register('Escape', () => {
-        if (historyModalOpen) {
-          historyModalOpen = false
+        if (historyModalOpen || downloadsModalOpen || tabSearchModalOpen) {
+          closeOverlayModals()
           return true
         }
         if (!findInPageOpen) return false
@@ -269,6 +319,12 @@
     }
     if (window.preloadEvents?.onOpenHistory) {
       unsubs.push(window.preloadEvents.onOpenHistory(() => toggleHistoryModal()))
+    }
+    if (window.preloadEvents?.onOpenDownloads) {
+      unsubs.push(window.preloadEvents.onOpenDownloads(() => toggleDownloadsModal()))
+    }
+    if (window.preloadEvents?.onOpenTabSearch) {
+      unsubs.push(window.preloadEvents.onOpenTabSearch(() => toggleTabSearchModal()))
     }
 
     const tabSwitchActions = [
@@ -452,6 +508,18 @@
     open={historyModalOpen}
     onClose={() => {
       historyModalOpen = false
+    }}
+  />
+  <DownloadsModal
+    open={downloadsModalOpen}
+    onClose={() => {
+      downloadsModalOpen = false
+    }}
+  />
+  <TabSearchModal
+    open={tabSearchModalOpen}
+    onClose={() => {
+      tabSearchModalOpen = false
     }}
   />
 </div>

@@ -15,6 +15,7 @@ import {
   parseBookmarksHtml,
   type BookmarkImportSummary
 } from './bookmarkHtmlImport'
+import { exportBookmarksHtml } from './bookmarkHtmlExport'
 
 const STORAGE_FILENAME = 'surf-collections.json'
 
@@ -89,4 +90,17 @@ export function importBookmarksHtmlToStore(
   })
   writeQueue = task.catch(() => {})
   return task
+}
+
+export async function exportBookmarksHtmlFromStore(): Promise<{
+  html: string
+  folderCount: number
+  linkCount: number
+}> {
+  const current = await readSnapshotFromDisk()
+  return {
+    html: exportBookmarksHtml(current),
+    folderCount: current.folders.length,
+    linkCount: current.links.length
+  }
 }

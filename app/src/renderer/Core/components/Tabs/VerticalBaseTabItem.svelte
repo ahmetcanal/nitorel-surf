@@ -95,6 +95,15 @@
     }
   }
 
+  function closeTabsBelow() {
+    const idx = tabsService.tabs.findIndex((t) => t.id === tab.id)
+    if (idx === -1) return
+    const below = tabsService.tabs.slice(idx + 1).filter((t) => !t.pinned)
+    for (const other of below) {
+      tabsService.delete(other.id, true)
+    }
+  }
+
   const items = $derived.by<CtxItem[]>(() => {
     const list: CtxItem[] = [
       {
@@ -169,6 +178,12 @@
         icon: 'close',
         text: 'Diğer Sekmeleri Kapat',
         action: () => closeOtherTabs()
+      },
+      {
+        type: 'action',
+        icon: 'close',
+        text: 'Alttaki Sekmeleri Kapat',
+        action: () => closeTabsBelow()
       },
       {
         type: 'action',

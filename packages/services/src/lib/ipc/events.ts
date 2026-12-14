@@ -433,6 +433,87 @@ export type UpdateViewBounds = {
   bounds: Electron.Rectangle
 }
 
+export type ClearBrowsingDataPayload = {
+  cache?: boolean
+  cookies?: boolean
+  siteStorage?: boolean
+  permissions?: boolean
+}
+
+export type StoredPermissionEntry = {
+  sessionId: string
+  origin: string
+  permission: string
+  allowed: boolean
+}
+
+export type TrackedDownloadEntry = {
+  id: string
+  filename: string
+  url: string
+  mimeType: string
+  savePath: string
+  receivedBytes: number
+  totalBytes: number
+  state: 'progressing' | 'completed' | 'cancelled' | 'interrupted'
+  startTime: number
+  endTime?: number
+}
+
+export type ReaderModeToggleOutput =
+  | { ok: true; active: boolean }
+  | { ok: false; reason: 'unsupported' | 'empty' | 'error' }
+
+export interface PrivacyClearBrowsingData extends IPCEvent {
+  payload: ClearBrowsingDataPayload
+  output: { cleared: string[] }
+}
+
+export interface PrivacyListPermissions extends IPCEvent {
+  payload: void
+  output: StoredPermissionEntry[]
+}
+
+export interface PrivacyRevokePermission extends IPCEvent {
+  payload: { sessionId: string; origin: string; permission: string }
+  output: StoredPermissionEntry[]
+}
+
+export interface PrivacyClearAllPermissions extends IPCEvent {
+  payload: void
+  output: StoredPermissionEntry[]
+}
+
+export interface AdblockSiteSetExempt extends IPCEvent {
+  payload: { host: string; exempt: boolean }
+  output: { allowlist: string[]; host: string | null; exempt: boolean }
+}
+
+export interface DownloadsList extends IPCEvent {
+  payload: void
+  output: TrackedDownloadEntry[]
+}
+
+export interface DownloadActionById extends IPCEvent {
+  payload: string
+  output: boolean
+}
+
+export interface DownloadsClearFinished extends IPCEvent {
+  payload: void
+  output: TrackedDownloadEntry[]
+}
+
+export interface ToggleReaderModeActive extends IPCEvent {
+  payload: void
+  output: ReaderModeToggleOutput
+}
+
+export interface OpenIncognitoWindow extends IPCEvent {
+  payload: string | undefined
+  output: boolean
+}
+
 const IPC_EVENTS = ipcService.registerEvents({
   // events that don't return a value
   updateTrafficLights: ipcService.addEvent<boolean>('update-traffic-lights'),
@@ -486,6 +567,8 @@ const IPC_EVENTS = ipcService.registerEvents({
   newWindowRequest: ipcService.addEvent<NewWindowRequest>('new-window-request'),
   openURL: ipcService.addEvent<OpenURL>('open-url'),
   openHistory: ipcService.addEvent<void>('open-history'),
+  openDownloads: ipcService.addEvent<void>('open-downloads'),
+  openTabSearch: ipcService.addEvent<void>('open-tab-search'),
   controlWindow: ipcService.addEvent<ControlWindow>('control-window'),
   openSettings: ipcService.addEvent<SettingsWindowTab | undefined>('open-settings'),
   openResourceLocally: ipcService.addEvent<string>('open-resource-locally'),
@@ -569,6 +652,35 @@ const IPC_EVENTS = ipcService.registerEvents({
     'nitorel-clip-open-folder'
   ),
   showOpenDialog: ipcService.addEventWithReturn<ShowOpenDialog>('show-open-dialog'),
+
+  privacyClearBrowsingData: ipcService.addEventWithReturn<PrivacyClearBrowsingData>(
+    'privacy-clear-browsing-data'
+  ),
+  privacyListPermissions: ipcService.addEventWithReturn<PrivacyListPermissions>(
+    'privacy-list-permissions'
+  ),
+  privacyRevokePermission: ipcService.addEventWithReturn<PrivacyRevokePermission>(
+    'privacy-revoke-permission'
+  ),
+  privacyClearAllPermissions: ipcService.addEventWithReturn<PrivacyClearAllPermissions>(
+    'privacy-clear-all-permissions'
+  ),
+  adblockSiteSetExempt: ipcService.addEventWithReturn<AdblockSiteSetExempt>(
+    'adblock-site-set-exempt'
+  ),
+  downloadsList: ipcService.addEventWithReturn<DownloadsList>('downloads-list'),
+  downloadCancel: ipcService.addEventWithReturn<DownloadActionById>('download-cancel'),
+  downloadShowInFolder: ipcService.addEventWithReturn<DownloadActionById>(
+    'download-show-in-folder'
+  ),
+  downloadOpenFile: ipcService.addEventWithReturn<DownloadActionById>('download-open-file'),
+  downloadsClearFinished: ipcService.addEventWithReturn<DownloadsClearFinished>(
+    'downloads-clear-finished'
+  ),
+  toggleReaderModeActive: ipcService.addEventWithReturn<ToggleReaderModeActive>(
+    'toggle-reader-mode-active'
+  ),
+  openIncognitoWindow: ipcService.addEventWithReturn<OpenIncognitoWindow>('open-incognito-window'),
 
   // WebContentsView events
   webContentsViewManagerAction: ipcService.addEventWithReturn<WebContentsViewManagerActionEvent>(

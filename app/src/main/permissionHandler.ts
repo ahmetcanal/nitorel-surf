@@ -1,6 +1,6 @@
 // XXX: https://source.chromium.org/chromium/chromium/src/+/main:third_party/blink/renderer/modules/permissions/permission_descriptor.idl
 
-import { dialog, OpenExternalPermissionRequest } from 'electron'
+import { desktopCapturer, dialog, OpenExternalPermissionRequest } from 'electron'
 import { checkPermission, getUrlOrigin, normalizePermissionType, shouldShortCircuit } from './permissionPolicy'
 import {
   getPermissionConfig,
@@ -69,12 +69,12 @@ const handlers: Partial<Record<string, PermissionHandler>> = {
     getName: () => 'Kalıcı Depolama',
     getMessage: () => 'Bu web sitesi verilerini yerel olarak kalıcı saklamak istiyor.',
     getDialogBoxType: () => 'info'
+  },
+  'display-capture': {
+    getName: () => 'Ekran Paylaşımı',
+    getMessage: () => 'Bu web sitesi ekranını veya bir pencereyi paylaşmak istiyor.',
+    getDialogBoxType: () => 'warning'
   }
-  // TODO: soooooon
-  // 'display-capture': {
-  //   getName: () => 'Screen Capture',
-  //   getMessage: () => 'This website wants to capture your screen content.'
-  // },
 }
 
 const defaultHandler: PermissionHandler = {
@@ -207,6 +207,56 @@ export function setupPermissionHandlers(session: Electron.Session) {
     const decision = response.response === 0
     if (response.checkboxChecked) updatePermissionConfig(sessionId, origin, permission, decision)
     callback(decision)
+  })
+
+  // Screen sharing (getDisplayMedia) always asks the user per request and is never persisted.
+  session.setDisplayMediaRequestHandler(async (request, callback) => {
+    try {
+      const origin = getUrlOrigin(request.frame?.url || request.securityOrigin || '')
+      if (!origin) {
+        callback({})
+        return
+      }
+
+      const sources = await desktopCapturer.getSources({ types: ['screen', 'window'] })
+      if (!sources.length) {
+        callback({})
+        return
+      }
+
+      const visibleSources = sources.slice(0, 6)
+      const labels = visibleSources.map((src) => {
+        const prefix = src.id.startsWith('screen:') ? 'Ekran' : 'Pencere'
+        const name = src.name.length > 48 ? `${src.name.slice(0, 45)}…` : src.name
+        return `${prefix}: ${name}`
+      })
+      const cancelIndex = labels.length
+      labels.push('İptal')
+
+      const picked = await dialog.showMessageBox({
+        type: 'warning',
+        title: 'Ekran Paylaşımı İzni',
+        message: `${formatWebsiteInfo(origin)} ekranını veya bir pencereyi paylaşmak istiyor.`,
+        detail: 'Paylaşmak istediğin ekranı veya pencereyi seç. İstemiyorsan İptal’e bas.',
+        buttons: labels,
+        defaultId: cancelIndex,
+        cancelId: cancelIndex
+      })
+
+      if (picked.response < 0 || picked.response >= visibleSources.length) {
+        callback({})
+        return
+      }
+
+      const chosen = visibleSources[picked.response]
+      const streams: Electron.Streams = { video: chosen }
+      if (request.audioRequested && process.platform !== 'linux') {
+        streams.audio = 'loopback'
+      }
+      callback(streams)
+    } catch {
+      callback({})
+    }
   })
 
   return {

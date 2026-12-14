@@ -11,6 +11,8 @@ import { PDFViewerParams, parseURL } from '@deta/utils/formatting'
 
 import { IPC_EVENTS_MAIN } from '@deta/services/ipc'
 import { setupPermissionHandlers } from './permissionHandler'
+import { applySpellcheckToSession } from './privacyTools'
+import { getUserConfig } from './config'
 import { isBlockedGuestPopup } from './guestPopupPolicy'
 import { isBlockedWebviewSrc } from './viewNavigationPolicy'
 import { httpsNavigationDecision } from './httpsPolicy'
@@ -128,7 +130,7 @@ export function createWindow() {
       contextIsolation: true,
       session: mainWindowSession,
       defaultFontSize: 14,
-      spellcheck: isMac(),
+      spellcheck: getUserConfig().settings?.spellcheck_enabled !== false,
       enableBlinkFeatures: 'CSSLayoutAPI'
     }
   })
@@ -427,6 +429,8 @@ export function createWindow() {
   //@ts-ignore
   const { clearSessionPermissions, clearAllPermissions, removePermission } =
     setupPermissionHandlers(webviewSession)
+  applySpellcheckToSession(webviewSession)
+  applySpellcheckToSession(mainWindowSession)
 
   // TODO: proper session management?
   initAdblocker('persist:horizon')
@@ -574,7 +578,7 @@ function setupMainWindowWebContentsHandlers(
     webPreferences.nodeIntegration = false
     webPreferences.contextIsolation = true
     webPreferences.preload = path.resolve(__dirname, '../preload/webcontents.js')
-    webPreferences.spellcheck = isMac()
+    webPreferences.spellcheck = getUserConfig().settings?.spellcheck_enabled !== false
     webPreferences.additionalArguments = [`--pdf-viewer-entry-point=${PDFViewerEntryPoint}`]
   })
 
@@ -702,7 +706,7 @@ function setupWebContentsViewWebContentsHandlers(contents: Electron.WebContents)
     webPreferences.nodeIntegration = false
     webPreferences.contextIsolation = true
     webPreferences.preload = path.resolve(__dirname, '../preload/webcontents.js')
-    webPreferences.spellcheck = isMac()
+    webPreferences.spellcheck = getUserConfig().settings?.spellcheck_enabled !== false
     webPreferences.additionalArguments = [`--pdf-viewer-entry-point=${PDFViewerEntryPoint}`]
   })
 }

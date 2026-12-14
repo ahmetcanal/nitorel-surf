@@ -20,7 +20,12 @@ import {
 } from './nitorelBridge'
 import { getAccount, signIn, signOut } from './nitorelAccount'
 import { clipToMarks, notifyClip } from './nitorelClipper'
-import { importBookmarksHtmlToStore } from './surfCollectionsStore'
+import {
+  exportBookmarksHtmlFromStore,
+  importBookmarksHtmlToStore
+} from './surfCollectionsStore'
+import { createIncognitoWindow } from './incognitoWindow'
+import { toggleReaderModeOnWebContents } from './readerMode'
 import { Notification } from 'electron'
 
 const MAX_BOOKMARKS_FILE_BYTES = 10 * 1024 * 1024
@@ -64,6 +69,32 @@ async function importBookmarksHtmlDialog() {
       type: 'error',
       title: 'Yer İmleri İçe Aktarılamadı',
       message: 'HTML yer imi dosyası okunurken bir hata oluştu.'
+    })
+  }
+}
+
+async function exportBookmarksHtmlDialog() {
+  const win = getMainWindow()
+  try {
+    const { html, folderCount, linkCount } = await exportBookmarksHtmlFromStore()
+    const picked = await dialog.showSaveDialog(win ?? undefined, {
+      title: 'Yer İmlerini Dışa Aktar (HTML)',
+      defaultPath: 'nitorel-surf-yer-imleri.html',
+      filters: [{ name: 'HTML Yer İmleri', extensions: ['html'] }]
+    })
+    if (picked.canceled || !picked.filePath) return
+    await fs.writeFile(picked.filePath, html, 'utf-8')
+    await dialog.showMessageBox(win ?? undefined, {
+      type: 'info',
+      title: 'Yer İmleri Dışa Aktarıldı',
+      message: `${folderCount} klasör ve ${linkCount} yer imi HTML olarak kaydedildi.`
+    })
+  } catch (error) {
+    log.error('Failed to export bookmarks HTML:', error)
+    await dialog.showMessageBox(win ?? undefined, {
+      type: 'error',
+      title: 'Yer İmleri Dışa Aktarılamadı',
+      message: 'HTML yer imi dosyası kaydedilirken bir hata oluştu.'
     })
   }
 }
@@ -238,6 +269,11 @@ class AppMenu {
           click: () => ipcSenders.createNewTab()
         },
         {
+          label: 'Yeni Gizli Pencere',
+          accelerator: 'CmdOrCtrl+Shift+P',
+          click: () => createIncognitoWindow()
+        },
+        {
           label: 'Sekmeyi Kapat',
           accelerator: 'CmdOrCtrl+W',
           click: () => ipcSenders.closeActiveTab()
@@ -257,6 +293,11 @@ class AppMenu {
           id: 'importBookmarksHtml',
           label: 'Yer İmlerini İçe Aktar (HTML)…',
           click: () => void importBookmarksHtmlDialog()
+        },
+        {
+          id: 'exportBookmarksHtml',
+          label: 'Yer İmlerini Dışa Aktar (HTML)…',
+          click: () => void exportBookmarksHtmlDialog()
         },
         { type: 'separator' },
         {
@@ -313,6 +354,14 @@ class AppMenu {
           accelerator: 'CmdOrCtrl+O',
           click: () => ipcSenders.toggleTabsPosition()
         },
+        {
+          label: 'Okuyucu Modu',
+          accelerator: 'Alt+R',
+          click: () => {
+            const active = getActiveViewWebContents()
+            if (active) void toggleReaderModeOnWebContents(active)
+          }
+        },
         { type: 'separator' },
         { label: 'Tam Ekran', role: 'togglefullscreen' },
         {
@@ -334,9 +383,19 @@ class AppMenu {
         //   click: () => ipcSenders.openOasis()
         // },
         {
+          label: 'Sekmelerde Ara',
+          accelerator: 'CmdOrCtrl+K',
+          click: () => ipcSenders.openTabSearch()
+        },
+        {
           label: 'Tarama Geçmişi',
           accelerator: 'CmdOrCtrl+Y',
           click: () => ipcSenders.openHistory()
+        },
+        {
+          label: 'İndirilenler',
+          accelerator: 'CmdOrCtrl+J',
+          click: () => ipcSenders.openDownloads()
         },
         { type: 'separator' },
         {

@@ -1,7 +1,7 @@
 import { isMac } from '@deta/utils/system'
 import { app, BrowserWindow, dialog, session } from 'electron'
 import path from 'path'
-import { setAdblockerState, getAdblockerState } from './adblocker'
+import { setAdblockerState, getAdblockerState, setAdblockSiteExempt } from './adblocker'
 import { getActiveViewWebContents, getMainWindow, getWebContentsViews } from './mainWindow'
 import { getUserConfig, updateUserConfig, updateUserConfigSettings } from './config'
 import { handleDragStart } from './drag'
@@ -21,7 +21,24 @@ import { createSettingsWindow, getSettingsWindow } from './settingsWindow'
 
 import { IPC_EVENTS_MAIN, NewWindowRequest, type SurfCollectionsSnapshot } from '@deta/services/ipc'
 import { getSurfCollections, mutateSurfCollections } from './surfCollectionsStore'
-import { exportResource, openResourceAsFile } from './downloadManager'
+import {
+  cancelTrackedDownload,
+  clearFinishedDownloads,
+  exportResource,
+  listTrackedDownloads,
+  openResourceAsFile,
+  openTrackedDownload,
+  showTrackedDownloadInFolder
+} from './downloadManager'
+import {
+  applySpellcheckToSession,
+  clearAllStoredPermissions,
+  clearBrowsingData,
+  listStoredPermissions,
+  revokeStoredPermission
+} from './privacyTools'
+import { toggleReaderModeOnWebContents } from './readerMode'
+import { createIncognitoWindow } from './incognitoWindow'
 import { getAppMenu } from './appMenu'
 
 import fs from 'fs/promises'
@@ -265,6 +282,14 @@ function setupIpcHandlers(backendRootPath: string) {
     // Update menu items if tab orientation changed
     if (settings.tabs_orientation) {
       updateTabOrientationMenuItem()
+    }
+
+    if (typeof settings.spellcheck_enabled === 'boolean') {
+      applySpellcheckToSession(session.fromPartition('persist:horizon'), settings.spellcheck_enabled)
+      applySpellcheckToSession(
+        session.fromPartition('persist:surf-app-session'),
+        settings.spellcheck_enabled
+      )
     }
 
     // notify other windows of the change
@@ -721,6 +746,74 @@ function setupIpcHandlers(backendRootPath: string) {
     window.webContents.focus()
     return true
   })
+
+  IPC_EVENTS_MAIN.privacyClearBrowsingData.handle(async (event, options) => {
+    if (!validateIPCSender(event)) return { cleared: [] }
+    return clearBrowsingData(options ?? {})
+  })
+
+  IPC_EVENTS_MAIN.privacyListPermissions.handle(async (event) => {
+    if (!validateIPCSender(event)) return []
+    return listStoredPermissions()
+  })
+
+  IPC_EVENTS_MAIN.privacyRevokePermission.handle(async (event, payload) => {
+    if (!validateIPCSender(event)) return []
+    if (!payload?.sessionId || !payload?.origin || !payload?.permission) {
+      return listStoredPermissions()
+    }
+    return revokeStoredPermission(payload.sessionId, payload.origin, payload.permission)
+  })
+
+  IPC_EVENTS_MAIN.privacyClearAllPermissions.handle(async (event) => {
+    if (!validateIPCSender(event)) return []
+    return clearAllStoredPermissions()
+  })
+
+  IPC_EVENTS_MAIN.adblockSiteSetExempt.handle(async (event, payload) => {
+    if (!validateIPCSender(event)) {
+      return { allowlist: [], host: null, exempt: false }
+    }
+    return setAdblockSiteExempt(payload?.host ?? '', Boolean(payload?.exempt))
+  })
+
+  IPC_EVENTS_MAIN.downloadsList.handle(async (event) => {
+    if (!validateIPCSender(event)) return []
+    return listTrackedDownloads()
+  })
+
+  IPC_EVENTS_MAIN.downloadCancel.handle(async (event, id) => {
+    if (!validateIPCSender(event) || typeof id !== 'string') return false
+    return cancelTrackedDownload(id)
+  })
+
+  IPC_EVENTS_MAIN.downloadShowInFolder.handle(async (event, id) => {
+    if (!validateIPCSender(event) || typeof id !== 'string') return false
+    return showTrackedDownloadInFolder(id)
+  })
+
+  IPC_EVENTS_MAIN.downloadOpenFile.handle(async (event, id) => {
+    if (!validateIPCSender(event) || typeof id !== 'string') return false
+    return openTrackedDownload(id)
+  })
+
+  IPC_EVENTS_MAIN.downloadsClearFinished.handle(async (event) => {
+    if (!validateIPCSender(event)) return []
+    return clearFinishedDownloads()
+  })
+
+  IPC_EVENTS_MAIN.toggleReaderModeActive.handle(async (event) => {
+    if (!validateIPCSender(event)) return { ok: false, reason: 'unsupported' }
+    const active = getActiveViewWebContents()
+    if (!active) return { ok: false, reason: 'unsupported' }
+    return toggleReaderModeOnWebContents(active)
+  })
+
+  IPC_EVENTS_MAIN.openIncognitoWindow.handle(async (event, initialUrl) => {
+    if (!validateIPCSender(event)) return false
+    createIncognitoWindow(typeof initialUrl === 'string' ? initialUrl : undefined)
+    return true
+  })
 }
 
 export const ipcSenders = {
@@ -982,7 +1075,30 @@ export const ipcSenders = {
       return
     }
 
+    window.webContents.focus()
     IPC_EVENTS_MAIN.openHistory.sendToWebContents(window.webContents)
+  },
+
+  openDownloads: () => {
+    const window = getMainWindow()
+    if (!window) {
+      log.error('Main window not found')
+      return
+    }
+
+    window.webContents.focus()
+    IPC_EVENTS_MAIN.openDownloads.sendToWebContents(window.webContents)
+  },
+
+  openTabSearch: () => {
+    const window = getMainWindow()
+    if (!window) {
+      log.error('Main window not found')
+      return
+    }
+
+    window.webContents.focus()
+    IPC_EVENTS_MAIN.openTabSearch.sendToWebContents(window.webContents)
   },
 
   toggleRightSidebar: () => {

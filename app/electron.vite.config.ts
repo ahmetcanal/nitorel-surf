@@ -79,7 +79,8 @@ export default defineConfig({
           core: resolve(__dirname, 'src/preload/core.ts'),
           webcontents: resolve(__dirname, 'src/preload/webcontents.ts'),
           overlay: resolve(__dirname, 'src/preload/overlay.ts'),
-          resource: resolve(__dirname, 'src/preload/resource.ts')
+          resource: resolve(__dirname, 'src/preload/resource.ts'),
+          incognito: resolve(__dirname, 'src/preload/incognito.ts')
         }
       },
       sourcemap: false,
@@ -115,7 +116,8 @@ export default defineConfig({
           settings: resolve(__dirname, 'src/renderer/Settings/settings.html'),
           pdf: resolve(__dirname, 'src/renderer/PDF/pdf.html'),
           overlay: resolve(__dirname, 'src/renderer/Overlay/overlay.html'),
-          resource: resolve(__dirname, 'src/renderer/Resource/resource.html')
+          resource: resolve(__dirname, 'src/renderer/Resource/resource.html'),
+          incognito: resolve(__dirname, 'src/renderer/Incognito/incognito.html')
         },
         external: [
           'html-minifier-terser/dist/htmlminifier.esm.bundle.js',

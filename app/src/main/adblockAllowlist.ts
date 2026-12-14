@@ -37,12 +37,77 @@ export function hostOf(url: string | undefined | null): string {
   }
 }
 
-export function isAllowlistedHost(host: string, list: string[] = ADBLOCK_ALLOWLIST): boolean {
+/** Normalizes a hostname or URL entered by the user for site-level adblock exceptions. */
+export function normalizeAllowlistHost(raw: string | undefined | null): string | null {
+  if (typeof raw !== 'string') return null
+  const trimmed = raw.trim().toLowerCase()
+  if (!trimmed) return null
+
+  let candidate = trimmed
+  if (candidate.includes('://')) {
+    candidate = hostOf(candidate)
+  } else {
+    // Strip path/query/port if someone pastes "example.com/path"
+    const slashIdx = candidate.indexOf('/')
+    if (slashIdx !== -1) candidate = candidate.slice(0, slashIdx)
+    const colonIdx = candidate.indexOf(':')
+    if (colonIdx !== -1) candidate = candidate.slice(0, colonIdx)
+  }
+
+  let start = 0
+  let end = candidate.length
+  while (start < end && candidate[start] === '.') start++
+  while (end > start && candidate[end - 1] === '.') end--
+  candidate = candidate.slice(start, end)
+  if (!candidate || candidate.length > 253) return null
+  if (!/^[a-z0-9.-]+$/.test(candidate) || !candidate.includes('.')) return null
+  if (candidate.includes('..')) return null
+  return candidate
+}
+
+export function sanitizeAllowlistHosts(list: unknown): string[] {
+  if (!Array.isArray(list)) return []
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const item of list) {
+    const host = normalizeAllowlistHost(typeof item === 'string' ? item : null)
+    if (!host || seen.has(host)) continue
+    seen.add(host)
+    out.push(host)
+  }
+  return out
+}
+
+export function addAllowlistHost(current: readonly string[], raw: string): string[] {
+  const host = normalizeAllowlistHost(raw)
+  const clean = sanitizeAllowlistHosts(current)
+  if (!host || clean.includes(host)) return clean
+  return [...clean, host]
+}
+
+export function removeAllowlistHost(current: readonly string[], raw: string): string[] {
+  const host = normalizeAllowlistHost(raw)
+  const clean = sanitizeAllowlistHosts(current)
+  if (!host) return clean
+  return clean.filter((item) => item !== host)
+}
+
+export function isAllowlistedHost(host: string, list: readonly string[] = ADBLOCK_ALLOWLIST): boolean {
   if (!host) return false
   return list.some((domain) => host === domain || host.endsWith('.' + domain))
 }
 
-/** True when the request itself or the page that made it is on the allowlist. */
-export function isAdblockExempt(requestUrl: string, pageUrl?: string | null): boolean {
-  return isAllowlistedHost(hostOf(requestUrl)) || isAllowlistedHost(hostOf(pageUrl))
+/** True when the request itself or the page that made it is on the built-in or user allowlist. */
+export function isAdblockExempt(
+  requestUrl: string,
+  pageUrl?: string | null,
+  userAllowlist: readonly string[] = []
+): boolean {
+  const reqHost = hostOf(requestUrl)
+  const pageHost = hostOf(pageUrl)
+  if (isAllowlistedHost(reqHost, ADBLOCK_ALLOWLIST) || isAllowlistedHost(pageHost, ADBLOCK_ALLOWLIST)) {
+    return true
+  }
+  if (userAllowlist.length === 0) return false
+  return isAllowlistedHost(reqHost, userAllowlist) || isAllowlistedHost(pageHost, userAllowlist)
 }

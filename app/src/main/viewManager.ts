@@ -19,6 +19,8 @@ import { getUserConfig } from './config'
 import { ListenerScope } from './listenerScope'
 import { planNavigationRestore } from '@deta/services/dist/views/navigationRestore.js'
 import { isCrossSiteNavigation } from '@deta/services/dist/views/siteLock.js'
+import { toggleReaderModeOnWebContents } from './readerMode'
+import { createIncognitoWindow } from './incognitoWindow'
 
 /*
  * Diagnostics (Linux perf hunt):
@@ -75,7 +77,7 @@ export class WCView {
         webSecurity: true,
         scrollBounce: true,
         defaultFontSize: 16,
-        spellcheck: false,
+        spellcheck: userConfig.settings?.spellcheck_enabled !== false,
         autoplayPolicy: 'document-user-activation-required',
         preload: opts.preload || webPagePreload(),
         additionalArguments: opts.additionalArguments || [],
@@ -151,6 +153,7 @@ export class WCView {
         webSecurity: true,
         scrollBounce: true,
         defaultFontSize: 16,
+        spellcheck: userConfig.settings?.spellcheck_enabled !== false,
         autoplayPolicy: 'document-user-activation-required',
         preload: this.opts.preload || webPagePreload(),
         additionalArguments: this.opts.additionalArguments || [],
@@ -1176,8 +1179,16 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
     })
 
     view.attachEventListener('before-input-event', (event, input) => {
-      if (input.type !== 'keyDown' || !(input.control || input.meta) || input.alt) return
+      if (input.type !== 'keyDown') return
       const key = input.key.toLowerCase()
+
+      if (input.alt && !input.control && !input.meta && !input.shift && key === 'r') {
+        event.preventDefault()
+        void toggleReaderModeOnWebContents(view.wcv.webContents)
+        return
+      }
+
+      if (!(input.control || input.meta) || input.alt) return
 
       if (!input.shift && key === 'f') {
         event.preventDefault()
@@ -1192,10 +1203,30 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
         return
       }
 
+      if (input.shift && key === 'p') {
+        event.preventDefault()
+        createIncognitoWindow()
+        return
+      }
+
       if (!input.shift && key === 'y') {
         event.preventDefault()
         this.window.webContents.focus()
         IPC_EVENTS_MAIN.openHistory.sendToWebContents(this.window.webContents)
+        return
+      }
+
+      if (!input.shift && key === 'j') {
+        event.preventDefault()
+        this.window.webContents.focus()
+        IPC_EVENTS_MAIN.openDownloads.sendToWebContents(this.window.webContents)
+        return
+      }
+
+      if (!input.shift && key === 'k') {
+        event.preventDefault()
+        this.window.webContents.focus()
+        IPC_EVENTS_MAIN.openTabSearch.sendToWebContents(this.window.webContents)
         return
       }
 

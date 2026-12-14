@@ -1,0 +1,125 @@
+import { session } from 'electron'
+import {
+  clearAllPermissions,
+  getPermissionConfig,
+  getUserConfig,
+  removePermission
+} from './config'
+
+export type ClearBrowsingDataOptions = {
+  cache?: boolean
+  cookies?: boolean
+  siteStorage?: boolean
+  permissions?: boolean
+}
+
+export type ClearBrowsingDataResult = {
+  cleared: string[]
+}
+
+export type StoredPermissionItem = {
+  sessionId: string
+  origin: string
+  permission: string
+  allowed: boolean
+}
+
+const PREFERRED_SPELLCHECK_LANGS = ['tr', 'tr-TR', 'en-US', 'en-GB']
+
+export function applySpellcheckToSession(
+  targetSession: Electron.Session,
+  enabled?: boolean
+): void {
+  const isEnabled = enabled ?? getUserConfig().settings?.spellcheck_enabled !== false
+  try {
+    targetSession.setSpellCheckerEnabled(isEnabled)
+    if (!isEnabled) return
+    const available = targetSession.availableSpellCheckerLanguages ?? []
+    const chosen: string[] = []
+    for (const lang of PREFERRED_SPELLCHECK_LANGS) {
+      if (available.includes(lang) && !chosen.includes(lang)) {
+        chosen.push(lang)
+      }
+    }
+    // Keep at most one Turkish and one English dictionary so Electron does not reject combos.
+    const deduped: string[] = []
+    const seenBase = new Set<string>()
+    for (const lang of chosen) {
+      const base = lang.split('-')[0]
+      if (seenBase.has(base)) continue
+      seenBase.add(base)
+      deduped.push(lang)
+    }
+    if (deduped.length > 0) {
+      targetSession.setSpellCheckerLanguages(deduped)
+    }
+  } catch {
+    // Some headless or minimal environments do not ship hunspell dictionaries.
+  }
+}
+
+export function listStoredPermissions(): StoredPermissionItem[] {
+  const config = getPermissionConfig()
+  const items: StoredPermissionItem[] = []
+  for (const [sessionId, origins] of Object.entries(config)) {
+    if (!origins || typeof origins !== 'object') continue
+    for (const [origin, perms] of Object.entries(origins)) {
+      if (!perms || typeof perms !== 'object') continue
+      for (const [permission, allowed] of Object.entries(perms)) {
+        if (typeof allowed !== 'boolean') continue
+        items.push({ sessionId, origin, permission, allowed })
+      }
+    }
+  }
+  items.sort((a, b) => a.origin.localeCompare(b.origin) || a.permission.localeCompare(b.permission))
+  return items
+}
+
+export function revokeStoredPermission(
+  sessionId: string,
+  origin: string,
+  permission: string
+): StoredPermissionItem[] {
+  removePermission(sessionId, origin, permission)
+  return listStoredPermissions()
+}
+
+export function clearAllStoredPermissions(): StoredPermissionItem[] {
+  clearAllPermissions()
+  return []
+}
+
+export async function clearBrowsingData(
+  options: ClearBrowsingDataOptions,
+  partition = 'persist:horizon'
+): Promise<ClearBrowsingDataResult> {
+  const targetSession = session.fromPartition(partition)
+  const cleared: string[] = []
+
+  if (options.cache) {
+    await targetSession.clearCache()
+    cleared.push('cache')
+  }
+
+  const storages: ('cookies' | 'localstorage' | 'indexdb' | 'serviceworkers' | 'cachestorage')[] =
+    []
+  if (options.cookies) {
+    storages.push('cookies')
+  }
+  if (options.siteStorage) {
+    storages.push('localstorage', 'indexdb', 'serviceworkers', 'cachestorage')
+  }
+
+  if (storages.length > 0) {
+    await targetSession.clearStorageData({ storages })
+    if (options.cookies) cleared.push('cookies')
+    if (options.siteStorage) cleared.push('siteStorage')
+  }
+
+  if (options.permissions) {
+    clearAllPermissions()
+    cleared.push('permissions')
+  }
+
+  return { cleared }
+}

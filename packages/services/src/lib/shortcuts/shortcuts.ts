@@ -29,7 +29,11 @@ export enum ShortcutActions {
   FIND_NEXT_F3 = 'FIND_NEXT_F3',
   FIND_PREVIOUS_F3 = 'FIND_PREVIOUS_F3',
   PRINT_PAGE = 'PRINT_PAGE',
-  OPEN_HISTORY = 'OPEN_HISTORY'
+  OPEN_HISTORY = 'OPEN_HISTORY',
+  OPEN_DOWNLOADS = 'OPEN_DOWNLOADS',
+  OPEN_TAB_SEARCH = 'OPEN_TAB_SEARCH',
+  NEW_INCOGNITO_WINDOW = 'NEW_INCOGNITO_WINDOW',
+  TOGGLE_READER_MODE = 'TOGGLE_READER_MODE'
 }
 
 // Default shortcut definitions
@@ -200,6 +204,30 @@ export const defaultShortcuts: Record<ShortcutActions, ShortcutDefinition<Shortc
     action: ShortcutActions.OPEN_HISTORY,
     defaultCombo: 'CmdOrCtrl+Y',
     description: 'Tarama Geçmişi',
+    priority: ShortcutPriority.Normal
+  },
+  [ShortcutActions.OPEN_DOWNLOADS]: {
+    action: ShortcutActions.OPEN_DOWNLOADS,
+    defaultCombo: 'CmdOrCtrl+J',
+    description: 'İndirilenler',
+    priority: ShortcutPriority.Normal
+  },
+  [ShortcutActions.OPEN_TAB_SEARCH]: {
+    action: ShortcutActions.OPEN_TAB_SEARCH,
+    defaultCombo: 'CmdOrCtrl+K',
+    description: 'Sekmelerde ve Koleksiyonlarda Ara',
+    priority: ShortcutPriority.High
+  },
+  [ShortcutActions.NEW_INCOGNITO_WINDOW]: {
+    action: ShortcutActions.NEW_INCOGNITO_WINDOW,
+    defaultCombo: 'CmdOrCtrl+Shift+P',
+    description: 'Yeni Gizli Pencere',
+    priority: ShortcutPriority.Normal
+  },
+  [ShortcutActions.TOGGLE_READER_MODE]: {
+    action: ShortcutActions.TOGGLE_READER_MODE,
+    defaultCombo: 'Alt+R',
+    description: 'Okuyucu Modu',
     priority: ShortcutPriority.Normal
   }
 } as const

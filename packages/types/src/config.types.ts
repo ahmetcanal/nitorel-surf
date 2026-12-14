@@ -15,6 +15,8 @@ export type UserSettings = {
   save_to_user_downloads: boolean
   automatic_chat_prompt_generation: boolean
   adblockerEnabled: boolean
+  adblock_allowlist?: string[]
+  spellcheck_enabled?: boolean
   memory_saver?: boolean
   tab_sleep_minutes?: number
   historySwipeGesture: boolean
