@@ -1,0 +1,355 @@
+<svelte:options runes={true} />
+
+<script lang="ts">
+  import { onDestroy } from 'svelte'
+  import { Icon } from '@deta/icons'
+  import { useViewManager, type WebContentsView as ViewModel } from '@deta/services/views'
+  import { ViewLocation } from '@deta/types'
+  import { getCleanHostname } from '@deta/utils'
+  import WebContentsView from '../WebContentsView.svelte'
+
+  let {
+    url = null,
+    onClose,
+    onPromoteToTab,
+    onOpenInSplit
+  }: {
+    url: string | null
+    onClose: () => void
+    onPromoteToTab: (url: string) => void
+    onOpenInSplit: (url: string) => void
+  } = $props()
+
+  const viewManager = useViewManager()
+
+  let glanceView = $state<ViewModel | null>(null)
+  let currentUrl = $state('')
+  let currentTitle = $state('')
+  let viewsHidden = false
+  let savedToMarks = $state(false)
+  let unsubs: (() => void)[] = []
+
+  function cleanupView() {
+    for (const u of unsubs) u()
+    unsubs = []
+    if (glanceView) {
+      const v = glanceView
+      glanceView = null
+      viewManager.releaseClosedTabView(v)
+    }
+  }
+
+  $effect(() => {
+    const targetUrl = url
+    if (targetUrl) {
+      savedToMarks = false
+      if (!viewsHidden) {
+        viewsHidden = true
+        void viewManager.hideAll()
+      }
+      if (glanceView && currentUrl === targetUrl) return
+      cleanupView()
+      currentUrl = targetUrl
+      currentTitle = getCleanHostname(targetUrl) || targetUrl
+      const created = viewManager.create(
+        {
+          url: targetUrl,
+          title: currentTitle,
+          permanentlyActive: true
+        },
+        true
+      )
+      unsubs.push(
+        created.url.subscribe((val) => {
+          if (val) currentUrl = val
+        }),
+        created.title.subscribe((val) => {
+          if (val) currentTitle = val
+        })
+      )
+      glanceView = created
+    } else {
+      cleanupView()
+      if (viewsHidden) {
+        viewsHidden = false
+        void viewManager.showViews()
+      }
+    }
+  })
+
+  onDestroy(() => {
+    cleanupView()
+    if (viewsHidden) {
+      viewsHidden = false
+      void viewManager.showViews()
+    }
+  })
+
+  const effectiveUrl = $derived(currentUrl || url || '')
+  const hostname = $derived(getCleanHostname(effectiveUrl) || effectiveUrl)
+
+  function handlePromote() {
+    const target = effectiveUrl
+    onClose()
+    if (target) onPromoteToTab(target)
+  }
+
+  function handleSplit() {
+    const target = effectiveUrl
+    onClose()
+    if (target) onOpenInSplit(target)
+  }
+
+  async function handleSaveMarks() {
+    if (!effectiveUrl) return
+    try {
+      const result = await window.api.nitorelCapture(
+        'marks',
+        `${currentTitle || hostname} ${effectiveUrl}`
+      )
+      if (!result?.ok) return
+      savedToMarks = true
+      setTimeout(() => {
+        savedToMarks = false
+      }, 2200)
+    } catch {
+      // handled by main process toast
+    }
+  }
+
+  function handleKeyDown(event: KeyboardEvent) {
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      event.stopPropagation()
+      onClose()
+    }
+  }
+</script>
+
+{#if url && glanceView}
+  <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+  <div
+    class="glance-backdrop"
+    role="dialog"
+    aria-modal="true"
+    aria-label="Glance Bağlantı Önizleme"
+    tabindex="-1"
+    onclick={(e) => {
+      if (e.target === e.currentTarget) onClose()
+    }}
+    onkeydown={handleKeyDown}
+  >
+    <div class="glance-card">
+      <header class="glance-bar">
+        <div class="glance-nav">
+          <button
+            type="button"
+            class="icon-btn"
+            title="Geri"
+            aria-label="Geri"
+            onclick={() => glanceView?.webContents?.goBack()}
+          >
+            <Icon name="arrow.left" size="15" />
+          </button>
+          <button
+            type="button"
+            class="icon-btn"
+            title="İleri"
+            aria-label="İleri"
+            onclick={() => glanceView?.webContents?.goForward()}
+          >
+            <Icon name="arrow.right" size="15" />
+          </button>
+          <button
+            type="button"
+            class="icon-btn"
+            title="Yenile"
+            aria-label="Yenile"
+            onclick={() => glanceView?.webContents?.reload()}
+          >
+            <Icon name="reload" size="14" />
+          </button>
+        </div>
+
+        <div class="glance-url" title={effectiveUrl}>
+          <span class="glance-pill">Glance</span>
+          <span class="glance-title">{currentTitle || hostname}</span>
+          <span class="glance-host">{hostname}</span>
+        </div>
+
+        <div class="glance-actions">
+          <button
+            type="button"
+            class="action-btn"
+            title="Nitorel Marks'a kaydet"
+            onclick={handleSaveMarks}
+          >
+            {savedToMarks ? 'Marks ✓' : 'Marks'}
+          </button>
+          <button
+            type="button"
+            class="action-btn"
+            title="Yan yana bölünmüş görünümde aç"
+            onclick={handleSplit}
+          >
+            Yan Yana Böl
+          </button>
+          <button
+            type="button"
+            class="action-btn primary"
+            title="Tam sekme olarak aç"
+            onclick={handlePromote}
+          >
+            Sekmede Aç
+          </button>
+          <button
+            type="button"
+            class="icon-btn"
+            title="Kapat (Esc)"
+            aria-label="Kapat"
+            onclick={onClose}
+          >
+            <Icon name="close" size="16" />
+          </button>
+        </div>
+      </header>
+
+      <div class="glance-body">
+        {#key glanceView.id}
+          <WebContentsView view={glanceView} active={true} location={ViewLocation.Sidebar} />
+        {/key}
+      </div>
+    </div>
+  </div>
+{/if}
+
+<style lang="scss">
+  .glance-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 9800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 32px;
+    background: light-dark(rgba(27, 23, 18, 0.36), rgba(0, 0, 0, 0.62));
+    backdrop-filter: blur(5px);
+  }
+
+  .glance-card {
+    width: min(1080px, 90vw);
+    height: min(84vh, 800px);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: 16px;
+    background: light-dark(var(--nt-paper, #fbf6ec), #1f1c19);
+    color: light-dark(var(--nt-ink, #1b1712), #f4eee3);
+    border: 1px solid light-dark(rgba(27, 23, 18, 0.18), rgba(255, 255, 255, 0.16));
+    box-shadow: 0 28px 72px rgba(0, 0, 0, 0.38);
+  }
+
+  .glance-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 12px;
+    border-bottom: 1px solid light-dark(rgba(27, 23, 18, 0.12), rgba(255, 255, 255, 0.12));
+    flex-shrink: 0;
+  }
+
+  .glance-nav,
+  .glance-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .glance-url {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    flex: 1;
+    padding: 4px 10px;
+    border-radius: 9px;
+    background: light-dark(rgba(27, 23, 18, 0.05), rgba(255, 255, 255, 0.07));
+  }
+
+  .glance-pill {
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: light-dark(rgba(201, 133, 62, 0.2), rgba(201, 133, 62, 0.3));
+    color: light-dark(#8b4f12, #f4c892);
+    flex-shrink: 0;
+  }
+
+  .glance-title {
+    font-size: 0.84rem;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .glance-host {
+    font-size: 0.76rem;
+    opacity: 0.6;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    border: none;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+
+    &:hover {
+      background: light-dark(rgba(27, 23, 18, 0.08), rgba(255, 255, 255, 0.1));
+    }
+  }
+
+  .action-btn {
+    padding: 5px 10px;
+    border-radius: 8px;
+    border: 1px solid light-dark(rgba(27, 23, 18, 0.14), rgba(255, 255, 255, 0.16));
+    background: transparent;
+    color: inherit;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+
+    &:hover {
+      background: light-dark(rgba(27, 23, 18, 0.06), rgba(255, 255, 255, 0.08));
+    }
+
+    &.primary {
+      background: light-dark(#c9853e, #d4924d);
+      border-color: transparent;
+      color: #fffaf2;
+
+      &:hover {
+        filter: brightness(1.06);
+      }
+    }
+  }
+
+  .glance-body {
+    flex: 1;
+    min-height: 0;
+    position: relative;
+  }
+</style>

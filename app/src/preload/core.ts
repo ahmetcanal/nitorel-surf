@@ -98,9 +98,39 @@ const eventHandlers = {
     })
   },
 
+  onOpenCommandPalette: (callback: () => void) => {
+    return IPC_EVENTS_RENDERER.openCommandPalette.on((_) => {
+      callback()
+    })
+  },
+
   onOpenReadingList: (callback: () => void) => {
     return IPC_EVENTS_RENDERER.openReadingList.on((_) => {
       callback()
+    })
+  },
+
+  onOpenGlance: (callback: (url: string) => void) => {
+    return IPC_EVENTS_RENDERER.openGlance.on((_, url) => {
+      callback(url)
+    })
+  },
+
+  onToggleCompactMode: (callback: () => void) => {
+    return IPC_EVENTS_RENDERER.toggleCompactMode.on((_) => {
+      callback()
+    })
+  },
+
+  onToggleSplitView: (callback: () => void) => {
+    return IPC_EVENTS_RENDERER.toggleSplitView.on((_) => {
+      callback()
+    })
+  },
+
+  onSwitchWorkspaceIndex: (callback: (index: number) => void) => {
+    return IPC_EVENTS_RENDERER.switchWorkspaceIndex.on((_, index) => {
+      callback(index)
     })
   },
 

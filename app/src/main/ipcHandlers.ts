@@ -42,6 +42,7 @@ import {
   revokeStoredPermission
 } from './privacyTools'
 import { toggleReaderModeOnWebContents } from './readerMode'
+import { normalizeGlanceUrl } from './glancePolicy'
 import { createIncognitoWindow } from './incognitoWindow'
 import { captureScreenshotFromWebContents } from './screenshotTool'
 import {
@@ -304,7 +305,10 @@ function setupIpcHandlers(backendRootPath: string) {
     }
 
     if (typeof settings.spellcheck_enabled === 'boolean') {
-      applySpellcheckToSession(session.fromPartition('persist:horizon'), settings.spellcheck_enabled)
+      applySpellcheckToSession(
+        session.fromPartition('persist:horizon'),
+        settings.spellcheck_enabled
+      )
       applySpellcheckToSession(
         session.fromPartition('persist:surf-app-session'),
         settings.spellcheck_enabled
@@ -903,7 +907,13 @@ function setupIpcHandlers(backendRootPath: string) {
 
   IPC_EVENTS_MAIN.checkSurfUpdate.handle(async (event, force) => {
     if (!validateIPCSender(event)) {
-      return { available: false, current: '', latest: '', url: 'https://nitorel.surf/#kurulum', notes: '' }
+      return {
+        available: false,
+        current: '',
+        latest: '',
+        url: 'https://nitorel.surf/#kurulum',
+        notes: ''
+      }
     }
     return checkForSurfUpdate(Boolean(force))
   })
@@ -1194,6 +1204,17 @@ export const ipcSenders = {
     IPC_EVENTS_MAIN.openTabSearch.sendToWebContents(window.webContents)
   },
 
+  openCommandPalette: () => {
+    const window = getMainWindow()
+    if (!window) {
+      log.error('Main window not found')
+      return
+    }
+
+    window.webContents.focus()
+    IPC_EVENTS_MAIN.openCommandPalette.sendToWebContents(window.webContents)
+  },
+
   openReadingList: () => {
     const window = getMainWindow()
     if (!window) {
@@ -1203,6 +1224,49 @@ export const ipcSenders = {
 
     window.webContents.focus()
     IPC_EVENTS_MAIN.openReadingList.sendToWebContents(window.webContents)
+  },
+
+  openGlance: (rawUrl: string) => {
+    const safeUrl = normalizeGlanceUrl(rawUrl)
+    if (!safeUrl) return
+    const window = getMainWindow()
+    if (!window) {
+      log.error('Main window not found')
+      return
+    }
+
+    window.webContents.focus()
+    IPC_EVENTS_MAIN.openGlance.sendToWebContents(window.webContents, safeUrl)
+  },
+
+  toggleCompactMode: () => {
+    const window = getMainWindow()
+    if (!window) {
+      log.error('Main window not found')
+      return
+    }
+
+    IPC_EVENTS_MAIN.toggleCompactMode.sendToWebContents(window.webContents)
+  },
+
+  toggleSplitView: () => {
+    const window = getMainWindow()
+    if (!window) {
+      log.error('Main window not found')
+      return
+    }
+
+    IPC_EVENTS_MAIN.toggleSplitView.sendToWebContents(window.webContents)
+  },
+
+  switchWorkspaceIndex: (index: number) => {
+    const window = getMainWindow()
+    if (!window) {
+      log.error('Main window not found')
+      return
+    }
+
+    IPC_EVENTS_MAIN.switchWorkspaceIndex.sendToWebContents(window.webContents, index)
   },
 
   toggleRightSidebar: () => {

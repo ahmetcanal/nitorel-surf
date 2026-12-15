@@ -43,7 +43,7 @@ jobs:
             ${{ runner.os }}-${{ runner.arch }}-node-
 
       - name: Run browser profile and compatibility regressions
-        run: node --test app/scripts/test-bare-profile.mjs app/scripts/test-adblock-allowlist.mjs app/scripts/test-user-agent.mjs app/scripts/test-auth-diagnostics.mjs app/scripts/test-bare-permissions.mjs
+        run: node --test app/scripts/test-bare-profile.mjs app/scripts/test-adblock-allowlist.mjs app/scripts/test-user-agent.mjs app/scripts/test-auth-diagnostics.mjs app/scripts/test-bare-permissions.mjs app/scripts/test-zen-arc-suite.mjs
 
       - name: Install dependencies
         run: |

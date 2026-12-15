@@ -36,7 +36,14 @@ export enum ShortcutActions {
   TOGGLE_READER_MODE = 'TOGGLE_READER_MODE',
   OPEN_SCREENSHOT = 'OPEN_SCREENSHOT',
   OPEN_SHORTCUTS = 'OPEN_SHORTCUTS',
-  OPEN_READING_LIST = 'OPEN_READING_LIST'
+  OPEN_READING_LIST = 'OPEN_READING_LIST',
+  OPEN_COMMAND_PALETTE = 'OPEN_COMMAND_PALETTE',
+  TOGGLE_COMPACT_MODE = 'TOGGLE_COMPACT_MODE',
+  TOGGLE_SPLIT_VIEW = 'TOGGLE_SPLIT_VIEW',
+  SWITCH_WORKSPACE_1 = 'SWITCH_WORKSPACE_1',
+  SWITCH_WORKSPACE_2 = 'SWITCH_WORKSPACE_2',
+  SWITCH_WORKSPACE_3 = 'SWITCH_WORKSPACE_3',
+  SWITCH_WORKSPACE_4 = 'SWITCH_WORKSPACE_4'
 }
 
 // Default shortcut definitions
@@ -249,6 +256,48 @@ export const defaultShortcuts: Record<ShortcutActions, ShortcutDefinition<Shortc
     action: ShortcutActions.OPEN_READING_LIST,
     defaultCombo: 'CmdOrCtrl+Shift+B',
     description: 'Okuma Listesi ve Kalıcı Vurgular',
+    priority: ShortcutPriority.Normal
+  },
+  [ShortcutActions.OPEN_COMMAND_PALETTE]: {
+    action: ShortcutActions.OPEN_COMMAND_PALETTE,
+    defaultCombo: 'CmdOrCtrl+Shift+K',
+    description: 'Komut Paleti',
+    priority: ShortcutPriority.High
+  },
+  [ShortcutActions.TOGGLE_COMPACT_MODE]: {
+    action: ShortcutActions.TOGGLE_COMPACT_MODE,
+    defaultCombo: 'CmdOrCtrl+Alt+C',
+    description: 'Kompakt / Odak Modu Aç/Kapat',
+    priority: ShortcutPriority.High
+  },
+  [ShortcutActions.TOGGLE_SPLIT_VIEW]: {
+    action: ShortcutActions.TOGGLE_SPLIT_VIEW,
+    defaultCombo: 'CmdOrCtrl+Alt+V',
+    description: 'Yan Yana Böl (Split View) Aç/Kapat',
+    priority: ShortcutPriority.High
+  },
+  [ShortcutActions.SWITCH_WORKSPACE_1]: {
+    action: ShortcutActions.SWITCH_WORKSPACE_1,
+    defaultCombo: 'CmdOrCtrl+Alt+1',
+    description: '1. Çalışma Alanına Geç',
+    priority: ShortcutPriority.Normal
+  },
+  [ShortcutActions.SWITCH_WORKSPACE_2]: {
+    action: ShortcutActions.SWITCH_WORKSPACE_2,
+    defaultCombo: 'CmdOrCtrl+Alt+2',
+    description: '2. Çalışma Alanına Geç',
+    priority: ShortcutPriority.Normal
+  },
+  [ShortcutActions.SWITCH_WORKSPACE_3]: {
+    action: ShortcutActions.SWITCH_WORKSPACE_3,
+    defaultCombo: 'CmdOrCtrl+Alt+3',
+    description: '3. Çalışma Alanına Geç',
+    priority: ShortcutPriority.Normal
+  },
+  [ShortcutActions.SWITCH_WORKSPACE_4]: {
+    action: ShortcutActions.SWITCH_WORKSPACE_4,
+    defaultCombo: 'CmdOrCtrl+Alt+4',
+    description: '4. Çalışma Alanına Geç',
     priority: ShortcutPriority.Normal
   }
 } as const

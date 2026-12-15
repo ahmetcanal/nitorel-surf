@@ -669,7 +669,12 @@ const IPC_EVENTS = ipcService.registerEvents({
   openHistory: ipcService.addEvent<void>('open-history'),
   openDownloads: ipcService.addEvent<void>('open-downloads'),
   openTabSearch: ipcService.addEvent<void>('open-tab-search'),
+  openCommandPalette: ipcService.addEvent<void>('open-command-palette'),
   openReadingList: ipcService.addEvent<void>('open-reading-list'),
+  openGlance: ipcService.addEvent<string>('open-glance'),
+  toggleCompactMode: ipcService.addEvent<void>('toggle-compact-mode'),
+  toggleSplitView: ipcService.addEvent<void>('toggle-split-view'),
+  switchWorkspaceIndex: ipcService.addEvent<number>('switch-workspace-index'),
   controlWindow: ipcService.addEvent<ControlWindow>('control-window'),
   openSettings: ipcService.addEvent<SettingsWindowTab | undefined>('open-settings'),
   openResourceLocally: ipcService.addEvent<string>('open-resource-locally'),
@@ -766,14 +771,12 @@ const IPC_EVENTS = ipcService.registerEvents({
   privacyClearAllPermissions: ipcService.addEventWithReturn<PrivacyClearAllPermissions>(
     'privacy-clear-all-permissions'
   ),
-  adblockSiteSetExempt: ipcService.addEventWithReturn<AdblockSiteSetExempt>(
-    'adblock-site-set-exempt'
-  ),
+  adblockSiteSetExempt:
+    ipcService.addEventWithReturn<AdblockSiteSetExempt>('adblock-site-set-exempt'),
   downloadsList: ipcService.addEventWithReturn<DownloadsList>('downloads-list'),
   downloadCancel: ipcService.addEventWithReturn<DownloadActionById>('download-cancel'),
-  downloadShowInFolder: ipcService.addEventWithReturn<DownloadActionById>(
-    'download-show-in-folder'
-  ),
+  downloadShowInFolder:
+    ipcService.addEventWithReturn<DownloadActionById>('download-show-in-folder'),
   downloadOpenFile: ipcService.addEventWithReturn<DownloadActionById>('download-open-file'),
   downloadsClearFinished: ipcService.addEventWithReturn<DownloadsClearFinished>(
     'downloads-clear-finished'
@@ -782,9 +785,8 @@ const IPC_EVENTS = ipcService.registerEvents({
     'toggle-reader-mode-active'
   ),
   openIncognitoWindow: ipcService.addEventWithReturn<OpenIncognitoWindow>('open-incognito-window'),
-  capturePageScreenshot: ipcService.addEventWithReturn<CapturePageScreenshot>(
-    'capture-page-screenshot'
-  ),
+  capturePageScreenshot:
+    ipcService.addEventWithReturn<CapturePageScreenshot>('capture-page-screenshot'),
   webHighlightsList: ipcService.addEventWithReturn<WebHighlightsList>('web-highlights-list'),
   webHighlightDelete: ipcService.addEventWithReturn<WebHighlightDelete>('web-highlight-delete'),
   webHighlightsExportMd: ipcService.addEventWithReturn<WebHighlightsExportMd>(
