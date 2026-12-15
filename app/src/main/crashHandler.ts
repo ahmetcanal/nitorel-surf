@@ -179,13 +179,7 @@ export class CrashHandler {
       })
     })
 
-    webContents.on('plugin-crashed', (_event, name, version) => {
-      this.log.error('Plugin crashed:', {
-        name,
-        version,
-        webContentsId: webContents.id
-      })
-    })
+    // Renderer crashes are already handled by the app render-process-gone listener.
   }
 
   public initialize(mainWindow: BrowserWindow, config?: CrashHandlerConfig) {

@@ -1,22 +1,15 @@
 /* eslint-disable @typescript-eslint/no-misused-promises */
-import { getContext, setContext, tick } from 'svelte'
+import { getContext, setContext } from 'svelte'
 import { type Writable, writable, get } from 'svelte/store'
 
-import type {
-  Action,
-  ActionPanelOption,
-  Confirmation,
-  LazyParentAction,
-  Notification,
-  Options
-} from './types'
+import type { Action, ActionPanelOption, Confirmation, Notification, Options } from './types'
 import { useDebounce } from '../../utils/debounce'
 import { useLogScope } from '@deta/utils'
 import type { Editor } from '@deta/editor'
 
 class TeletypeCore {
   options?: Options
-  defaultActions?: Action[]
+  defaultActions: Action[]
   private readonly log = useLogScope('TeletypeCore')
 
   captureKeys: Writable<boolean>
@@ -26,16 +19,16 @@ class TeletypeCore {
   isLoading: Writable<boolean>
   placeholder: Writable<string>
   prefillInput: Writable<string>
-  breadcrumb: Writable<{ text: string; icon?: Action['icon'] }>
+  breadcrumb: Writable<{ text: string; icon?: Action['icon'] } | null>
   iconComponent: Options['iconComponent']
   animations: Writable<boolean>
 
   notifications: Writable<Notification[]>
-  confirmationPrompt: Writable<Confirmation>
+  confirmationPrompt: Writable<Confirmation | null>
 
   actions: Writable<Action[]>
-  currentAction: Writable<Action>
-  selectedAction: Writable<Action>
+  currentAction: Writable<Action | null>
+  selectedAction: Writable<Action | null>
   inputValue: Writable<string>
   editMode: Writable<boolean> = writable(false)
 
@@ -65,17 +58,17 @@ class TeletypeCore {
     this.isLoading = writable(this.options.loading)
     this.placeholder = writable(this.options.placeholder)
     this.prefillInput = writable('')
-    this.breadcrumb = writable(null)
+    this.breadcrumb = writable<{ text: string; icon?: Action['icon'] } | null>(null)
     this.iconComponent = this.options.iconComponent
     this.animations = writable(this.options.animations)
 
     this.notifications = writable([])
-    this.confirmationPrompt = writable(null)
+    this.confirmationPrompt = writable<Confirmation | null>(null)
 
     this.actions = writable(this.defaultActions)
-    this.currentAction = writable(null)
-    this.selectedAction = writable(null)
-    this.inputValue = writable(null)
+    this.currentAction = writable<Action | null>(null)
+    this.selectedAction = writable<Action | null>(null)
+    this.inputValue = writable('')
     this.editMode = writable(false)
 
     this.log.debug('TeletypeCore initialized with options:', opts)
@@ -94,27 +87,23 @@ class TeletypeCore {
   }
 
   flattenActions(actions: Action[]) {
-    const finalActions = []
-
+    const finalActions: Action[] = []
     const parseActions = (actions: Action[], parent?: string) => {
-      actions.forEach((action) => {
-        // JS Magic: creates new object from action with added parent and removed childActions property
-        const { childActions, ...newAction } = {
-          ...action,
-          ...(parent ? { parent } : { parent: action.parent || null })
-        } as Action
-
-        finalActions.push(newAction)
-
-        if (childActions) {
-          parseActions(childActions, action.id)
+      for (const action of actions) {
+        const parentId = parent ?? action.parent
+        if (action.type === 'parent') {
+          // Flatten children into the index without keeping two copies of each child.
+          finalActions.push({ ...action, parent: parentId, childActions: [] })
+          parseActions(action.childActions ?? [], action.id)
+        } else {
+          finalActions.push({ ...action, parent: parentId })
         }
-      })
+      }
     }
 
     parseActions(actions)
 
-    return finalActions as Action[]
+    return finalActions
   }
 
   setCaptureKeys(flag: boolean) {
@@ -159,10 +148,10 @@ class TeletypeCore {
       danger: confirmation.danger || false,
       inputType: confirmation.inputType || 'text',
       error: confirmation.error || '',
-      confirmHandler: async (value: string) => {
+      confirmHandler: async (value?: string) => {
         const res = await confirmation.confirmHandler(value)
         if (typeof res === 'string' && res) {
-          this.confirmationPrompt.update((prompt) => ({ ...prompt, error: res }))
+          this.confirmationPrompt.update((prompt) => (prompt ? { ...prompt, error: res } : null))
         } else {
           this.hideConfirmation()
         }
@@ -191,11 +180,13 @@ class TeletypeCore {
 
     const newNotification: Notification = {
       id: `${new Date().getTime()}-${Math.floor(Math.random() * 9999)}`,
-      text: '',
       type: 'plain',
       showDismiss: false,
       actionText: '',
-      icon: iconTypes[notification.type],
+      icon:
+        notification.type && notification.type !== 'plain'
+          ? iconTypes[notification.type]
+          : undefined,
       removeAfter: 3000,
       ...notification
     }
@@ -343,8 +334,9 @@ class TeletypeCore {
    */
   showAction(action: Action | string) {
     if (typeof action === 'string') {
-      action = get(this.actions).find((val) => val.id === action)
-      if (!action) return // To Do: throw error
+      const found = get(this.actions).find((val) => val.id === action)
+      if (!found) return
+      action = found
     }
 
     this.currentAction.set(action)
@@ -360,9 +352,9 @@ class TeletypeCore {
    */
   showParentAction() {
     const currentAction = get(this.currentAction)
-    if (currentAction.parent) {
+    if (currentAction?.parent) {
       const parent = get(this.actions).find((val) => val?.id === currentAction.parent)
-      this.currentAction.set(parent)
+      this.currentAction.set(parent ?? null)
     } else {
       this.currentAction.set(null)
     }
@@ -381,13 +373,17 @@ class TeletypeCore {
 
   addToCurrentActionPanel(actionPanel: ActionPanelOption[]) {
     if (!get(this.currentAction)) return
-    this.currentAction.update((action) => ({
-      ...action,
-      actionPanel: [
-        ...(Array.isArray(action.actionPanel) ? action.actionPanel : []),
-        ...actionPanel
-      ]
-    }))
+    this.currentAction.update((action) =>
+      action
+        ? {
+            ...action,
+            actionPanel: [
+              ...(Array.isArray(action.actionPanel) ? action.actionPanel : []),
+              ...actionPanel
+            ]
+          }
+        : null
+    )
   }
 
   /**
@@ -397,16 +393,17 @@ class TeletypeCore {
    */
   async executeAction(action: Action | string) {
     if (typeof action === 'string') {
-      action = get(this.actions).find((val) => val.id === action)
-      if (!action) {
+      const found = get(this.actions).find((val) => val.id === action)
+      if (!found) {
         this.log.error('Action not found. Unable to execute action:', action)
         throw new Error('Action not found. Unable to execute action.')
       }
+      action = found
     }
 
     this.log.debug('Executing action:', action.name, action.id)
 
-    if (action.handler) {
+    if (action.type === 'handler') {
       if (action.requireInput) {
         if (get(this.currentAction)?.id !== action.id || !get(this.inputValue)) {
           this.showAction(action)
@@ -433,18 +430,18 @@ class TeletypeCore {
       }
 
       return true
-    } else if (action.inputHandler) {
+    } else if (action.type === 'reactive') {
       this.showAction(action)
 
-      const debouncedInputHandler = useDebounce(async (value) => {
-        const actions = await (action as Action).inputHandler(value, action as Action, this)
+      const reactiveAction = action
+      const debouncedInputHandler = useDebounce(async (value: string) => {
+        const actions = await reactiveAction.inputHandler(value, reactiveAction, this)
 
         if (actions !== undefined) {
           this.currentAction.update((action) => {
-            if (!action) return
-            action.actionsResult = actions
-
-            return action
+            if (!action || action.type !== 'reactive' || action.id !== reactiveAction.id)
+              return action
+            return { ...action, actionsResult: actions }
           })
         }
       }, 150)
@@ -459,10 +456,10 @@ class TeletypeCore {
 
       // Make sure the handler runs at least once as the inputValue might not change immediately
       debouncedInputHandler(get(this.inputValue))
-    } else if ((action as LazyParentAction).loadChildActions) {
-      const a = action as LazyParentAction
+    } else if (action.type === 'lazyParent') {
+      const a = action
       this.setLoading(true)
-      const actions = await a.loadChildActions(this, action)
+      const actions = await a.loadChildActions(this, a)
 
       a.actionsResult = actions
 
@@ -474,6 +471,7 @@ class TeletypeCore {
       this.showAction(action)
       return false
     }
+    return false
   }
 }
 

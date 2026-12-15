@@ -1,7 +1,7 @@
 <svelte:options runes={true} />
 
 <script lang="ts">
-  import { onDestroy } from 'svelte'
+  import { onDestroy, untrack } from 'svelte'
   import { Icon } from '@deta/icons'
   import { useViewManager, type WebContentsView as ViewModel } from '@deta/services/views'
   import { ViewLocation } from '@deta/types'
@@ -11,11 +11,13 @@
   let {
     url = null,
     onClose,
+    getPrimaryViewId,
     onPromoteToTab,
     onOpenInSplit
   }: {
     url: string | null
     onClose: () => void
+    getPrimaryViewId: () => string | undefined
     onPromoteToTab: (url: string) => void
     onOpenInSplit: (url: string) => void
   } = $props()
@@ -26,6 +28,22 @@
   let currentUrl = $state('')
   let currentTitle = $state('')
   let viewsHidden = false
+  let requestGeneration = 0
+  let requestedUrl: string | null = null
+  let capturedPrimaryId: string | undefined
+
+  function restorePrimary() {
+    if (!viewsHidden) return
+    viewsHidden = false
+    const id = getPrimaryViewId() ?? capturedPrimaryId
+    capturedPrimaryId = undefined
+    // The preview becomes the native active view while visible. Closing it clears
+    // that ID. Restore the logical tab's view, not the just-destroyed preview.
+    if (id && viewManager.getViewById(id)?.webContents) {
+      viewManager.activeViewId.set(id)
+    }
+    void viewManager.showViews()
+  }
   let savedToMarks = $state(false)
   let unsubs: (() => void)[] = []
 
@@ -39,24 +57,14 @@
     }
   }
 
-  $effect(() => {
-    const targetUrl = url
-    if (targetUrl) {
-      savedToMarks = false
-      if (!viewsHidden) {
-        viewsHidden = true
-        void viewManager.hideAll()
-      }
-      if (glanceView && currentUrl === targetUrl) return
-      cleanupView()
+  async function openPreview(targetUrl: string, generation: number) {
+    try {
+      await viewManager.hideAll()
+      if (generation !== requestGeneration || requestedUrl !== targetUrl) return
       currentUrl = targetUrl
       currentTitle = getCleanHostname(targetUrl) || targetUrl
       const created = viewManager.create(
-        {
-          url: targetUrl,
-          title: currentTitle,
-          permanentlyActive: true
-        },
+        { url: targetUrl, title: currentTitle, permanentlyActive: true },
         true
       )
       unsubs.push(
@@ -68,21 +76,37 @@
         })
       )
       glanceView = created
-    } else {
-      cleanupView()
-      if (viewsHidden) {
-        viewsHidden = false
-        void viewManager.showViews()
-      }
+    } catch (error) {
+      if (generation !== requestGeneration) return
+      console.error('Glance preview failed', error)
+      onClose()
     }
+  }
+
+  $effect(() => {
+    const targetUrl = url
+    untrack(() => {
+      const generation = ++requestGeneration
+      requestedUrl = targetUrl
+      cleanupView()
+      if (!targetUrl) {
+        restorePrimary()
+        return
+      }
+      if (!viewsHidden) {
+        capturedPrimaryId = getPrimaryViewId() ?? viewManager.activeViewIdValue ?? undefined
+        viewsHidden = true
+      }
+      savedToMarks = false
+      void openPreview(targetUrl, generation)
+    })
   })
 
   onDestroy(() => {
+    ++requestGeneration
+    requestedUrl = null
     cleanupView()
-    if (viewsHidden) {
-      viewsHidden = false
-      void viewManager.showViews()
-    }
+    restorePrimary()
   })
 
   const effectiveUrl = $derived(currentUrl || url || '')

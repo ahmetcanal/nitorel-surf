@@ -3,7 +3,9 @@ import fs from 'node:fs/promises'
 import { getMainWindow } from './mainWindow'
 import { captureFullPagePng, restorePageAfterCapture } from './fullPageCapture'
 
-export type ScreenshotMode = 'visible' | 'full'
+import { cropRegionToPixels, decodeScreenshotPng } from './regionScreenshotPolicy'
+
+export type ScreenshotMode = 'visible' | 'full' | 'region'
 export type ScreenshotAction = 'save' | 'clipboard'
 
 export interface ScreenshotResult {
@@ -64,38 +66,61 @@ function buildDefaultFilename(mode: ScreenshotMode): string {
   const now = new Date()
   const pad = (n: number) => String(n).padStart(2, '0')
   const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`
-  return `nitorel-surf-${mode === 'full' ? 'tum-sayfa' : 'gorunur-alan'}-${stamp}.png`
+  return `nitorel-surf-${mode === 'region' ? 'bolge' : mode === 'full' ? 'tum-sayfa' : 'gorunur-alan'}-${stamp}.png`
 }
 
 export async function captureScreenshotFromWebContents(
   contents: WebContents,
-  opts: { mode: ScreenshotMode; action: ScreenshotAction }
+  opts: {
+    mode: ScreenshotMode
+    action: ScreenshotAction
+    region?: { x: number; y: number; width: number; height: number }
+    previewPng?: string
+  }
 ): Promise<ScreenshotResult> {
   if (!contents || contents.isDestroyed()) {
     return { ok: false, mode: opts.mode, action: opts.action, error: 'Aktif sayfa bulunamadı.' }
   }
 
   try {
-    const png = await capturePngBuffer(contents, opts.mode)
+    let png: Buffer
+    if (opts.mode === 'region') {
+      // Crop the exact preview that the user selected, not a later page state.
+      const snapshot = decodeScreenshotPng(opts.previewPng)
+      const image = nativeImage.createFromBuffer(snapshot)
+      if (image.isEmpty()) throw new Error('Ekran görüntüsü okunamadı.')
+      const size = image.getSize()
+      const rect = cropRegionToPixels(opts.region, size.width, size.height)
+      const cropped = image.crop(rect)
+      if (cropped.isEmpty()) throw new Error('Seçilen alan boş.')
+      png = cropped.toPNG()
+    } else {
+      png = await capturePngBuffer(contents, opts.mode)
+    }
     if (opts.action === 'clipboard') {
       clipboard.writeImage(nativeImage.createFromBuffer(png))
       new Notification({
         title: 'Nitorel Surf Ekran Görüntüsü',
         body:
-          opts.mode === 'full'
-            ? 'Tüm sayfa ekran görüntüsü panoya kopyalandı.'
-            : 'Görünür alan ekran görüntüsü panoya kopyalandı.',
+          opts.mode === 'region'
+            ? 'Seçilen alan panoya kopyalandı.'
+            : opts.mode === 'full'
+              ? 'Tüm sayfa ekran görüntüsü panoya kopyalandı.'
+              : 'Görünür alan ekran görüntüsü panoya kopyalandı.',
         silent: true
       }).show()
       return { ok: true, mode: opts.mode, action: opts.action }
     }
 
     const win = getMainWindow()
-    const picked = await dialog.showSaveDialog(win ?? undefined, {
+    const options = {
       title: 'Ekran Görüntüsünü Kaydet',
       defaultPath: buildDefaultFilename(opts.mode),
       filters: [{ name: 'PNG Görseli', extensions: ['png'] }]
-    })
+    }
+    const picked = win
+      ? await dialog.showSaveDialog(win, options)
+      : await dialog.showSaveDialog(options)
     if (picked.canceled || !picked.filePath) {
       return { ok: false, mode: opts.mode, action: opts.action, error: 'cancelled' }
     }

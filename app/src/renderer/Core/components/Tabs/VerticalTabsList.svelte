@@ -9,6 +9,17 @@
   import SidebarCollectionsTree from './SidebarCollectionsTree.svelte'
   import WorkspaceSwitcher from './WorkspaceSwitcher.svelte'
   import { workspacesStore, isTabInActiveWorkspace } from '../../stores/workspaces'
+  import {
+    tabGroupsStore,
+    createTabGroup,
+    renameTabGroup,
+    toggleTabGroup,
+    deleteTabGroup,
+    moveTabToGroup,
+    type TabGroup
+  } from '../../stores/tabGroups'
+  import { tabArchiveStore, setArchiveMinutes, restoreArchivedTabs } from '../../stores/tabArchive'
+  import { ARCHIVE_MINUTES, normalizeArchiveMinutes } from '../../stores/tabArchiveModel'
   import { isMac, useDebounce } from '@deta/utils'
   import {
     calculateVerticalTabLayout,
@@ -17,6 +28,7 @@
   } from './TabsList/verticalTabsLayout.svelte'
   import type { VerticalLayoutCalculation } from './types'
   import { onMount, onDestroy, tick } from 'svelte'
+  import { SURF_PREFS_RESTORED, SIDEBAR_WIDTH_KEY } from '../../stores/cloudPreferencesRestore'
   import { HTMLAxisDragZone, HTMLDragZone } from '@deta/dragcula'
   import { createTabsDragAndDrop, cleanupDropIndicators } from './TabsList/dnd.svelte'
   import {
@@ -28,7 +40,9 @@
     type SidebarUiState
   } from './sidebarCollectionsTree'
 
-  const WIDTH_STORAGE_KEY = 'nitorel-vertical-sidebar-width'
+  let { floating = false }: { floating?: boolean } = $props()
+
+  const WIDTH_STORAGE_KEY = SIDEBAR_WIDTH_KEY
   const PINNED_COLUMN_OPTIONS: readonly PinnedGridColumns[] = [4, 5, 6]
 
   const tabsService = useTabs()
@@ -96,8 +110,12 @@
     }
   }
 
-  const dnd = createTabsDragAndDrop(tabsService, (tab) =>
-    isTabInActiveWorkspace($workspacesStore, tab.id, tab.pinned)
+  const dnd = createTabsDragAndDrop(
+    tabsService,
+    (tab) =>
+      isTabInActiveWorkspace($workspacesStore, tab.id, tab.pinned) &&
+      (tab.pinned ||
+        (!$tabArchiveStore.ids.includes(tab.id) && !groupForTab(tab.id) && matchesTabFilter(tab)))
   )
 
   const persistUiState = (next: SidebarUiState) => {
@@ -128,13 +146,81 @@
 
   const allPinnedTabs = $derived(tabsService.tabs.filter((t) => t.pinned))
   // Workspaces: unpinned tabs are listed only in the workspace they belong to.
-  const allUnpinnedTabs = $derived(
+  const workspaceUnpinnedTabs = $derived(
     tabsService.tabs.filter(
       (t) => !t.pinned && isTabInActiveWorkspace($workspacesStore, t.id, false)
     )
   )
+  const archivedTabs = $derived(
+    workspaceUnpinnedTabs.filter(
+      (t) => $tabArchiveStore.ids.includes(t.id) && t.id !== tabsService.activeTab?.id
+    )
+  )
+  const allUnpinnedTabs = $derived(
+    workspaceUnpinnedTabs.filter(
+      (t) => !$tabArchiveStore.ids.includes(t.id) || t.id === tabsService.activeTab?.id
+    )
+  )
+  let archiveExpanded = $state(false)
+  let archiveError = $state('')
+  function restoreTab(tab: TabItem) {
+    if (!restoreArchivedTabs([tab.id])) {
+      archiveError = 'Arşiv kaydı güncellenemedi.'
+      return
+    }
+    archiveError = ''
+    void tabsService.setActiveTab(tab.id, true)
+  }
   const pinnedTabs = $derived(allPinnedTabs.filter(matchesTabFilter))
   const unpinnedTabs = $derived(allUnpinnedTabs.filter(matchesTabFilter))
+  const workspaceGroups = $derived(
+    $tabGroupsStore.groups.filter((g) => g.workspaceId === $workspacesStore.activeWorkspaceId)
+  )
+  const groupForTab = (id: string) => workspaceGroups.find((g) => g.tabIds.includes(id))
+  const looseTabs = $derived(unpinnedTabs.filter((t) => !groupForTab(t.id)))
+  let editingGroup = $state<string | null>(null)
+  let groupName = $state('')
+  let dragGroup = $state<string | null>(null)
+  let groupError = $state('')
+
+  function startGroupEdit(group?: TabGroup) {
+    editingGroup = group?.id ?? 'new'
+    groupName = group?.name ?? ''
+    groupError = ''
+  }
+
+  function submitGroup(e: SubmitEvent) {
+    e.preventDefault()
+    if (!groupName.trim()) return
+    const ok =
+      editingGroup === 'new'
+        ? createTabGroup($workspacesStore.activeWorkspaceId, groupName)
+        : !!editingGroup && renameTabGroup(editingGroup, groupName)
+    if (ok) editingGroup = null
+    else groupError = 'Klasör kaydedilemedi.'
+  }
+
+  function groupDragOver(e: DragEvent, target: string) {
+    if (!e.dataTransfer?.types.includes('application/x-nitorel-tab-id')) return
+    e.preventDefault()
+    e.stopPropagation()
+    e.dataTransfer.dropEffect = 'move'
+    dragGroup = target
+  }
+
+  function groupDrop(e: DragEvent, target: string | null) {
+    dragGroup = null
+    const id = e.dataTransfer?.getData('application/x-nitorel-tab-id')
+    const tab = allUnpinnedTabs.find((t) => t.id === id)
+    if (!tab) return
+    e.preventDefault()
+    e.stopPropagation()
+    moveTabToGroup(tab.id, target, $workspacesStore.activeWorkspaceId)
+  }
+
+  function groupTabs(group: TabGroup) {
+    return unpinnedTabs.filter((t) => group.tabIds.includes(t.id))
+  }
   const activeUrl = $derived(tabsService.activeTab?.view?.urlValue ?? '')
   const activeTitle = $derived(
     tabsService.activeTab?.customTitle || tabsService.activeTab?.view?.titleValue || ''
@@ -359,7 +445,31 @@
     }
   })
 
+  $effect(() => {
+    const applyRestoredPreferences = () => {
+      // Cancel an in-flight drag so its mouseup cannot overwrite the restored width.
+      if (isResizingWidth) {
+        window.removeEventListener('mousemove', handleResizingMouseMove, { capture: true })
+        window.removeEventListener('mouseup', handleResizingMouseUp, { capture: true })
+        isResizingWidth = false
+        document.body.style.userSelect = ''
+        document.body.style.cursor = ''
+      }
+      if (raf !== null) {
+        cancelAnimationFrame(raf)
+        raf = null
+      }
+      const width = Number(localStorage.getItem(WIDTH_STORAGE_KEY) || 276)
+      targetTabsWidth = tabsWidth = Number.isFinite(width)
+        ? Math.max(220, Math.min(420, width))
+        : 276
+      uiState = loadSidebarUiState(localStorage)
+    }
+    window.addEventListener(SURF_PREFS_RESTORED, applyRestoredPreferences)
+    return () => window.removeEventListener(SURF_PREFS_RESTORED, applyRestoredPreferences)
+  })
   onMount(() => {
+    const ownerWindow = containerElement.ownerDocument.defaultView ?? window
     const updateHeight = () => {
       if (!containerElement) return
       containerHeight = measureContainerHeight(containerElement)
@@ -395,9 +505,9 @@
     }
 
     tick().then(() => updateHeight())
-    window.addEventListener('resize', handleResize)
-    window.addEventListener('keydown', handleGlobalKeydown)
-    window.addEventListener('pointerdown', handleGlobalPointerDown)
+    ownerWindow.addEventListener('resize', handleResize)
+    ownerWindow.addEventListener('keydown', handleGlobalKeydown)
+    ownerWindow.addEventListener('pointerdown', handleGlobalPointerDown)
 
     const resizeObserver = new ResizeObserver(() => {
       handleResize()
@@ -407,9 +517,9 @@
     }
 
     return () => {
-      window.removeEventListener('resize', handleResize)
-      window.removeEventListener('keydown', handleGlobalKeydown)
-      window.removeEventListener('pointerdown', handleGlobalPointerDown)
+      ownerWindow.removeEventListener('resize', handleResize)
+      ownerWindow.removeEventListener('keydown', handleGlobalKeydown)
+      ownerWindow.removeEventListener('pointerdown', handleGlobalPointerDown)
       resizeObserver.disconnect()
     }
   })
@@ -435,6 +545,7 @@
 
 <div
   class="vertical-tabs-list"
+  class:floating
   bind:this={containerElement}
   style:--tabsWidth={tabsWidth + 'px'}
   class:mac={isMac()}
@@ -641,6 +752,13 @@
           <span class="section-dot" aria-hidden="true">·</span>
           <span class="open-count" data-unpinned-count>{allUnpinnedTabs.length}</span>
         </span>
+        <button
+          type="button"
+          class="group-mini"
+          title="Yeni sekme klasörü"
+          aria-label="Yeni sekme klasörü"
+          onclick={() => startGroupEdit()}>+ Klasör</button
+        >
         {#if allUnpinnedTabs.length > 0}
           <button
             type="button"
@@ -655,6 +773,132 @@
         {/if}
       </header>
 
+      {#if editingGroup !== null}
+        <form class="group-form" onsubmit={submitGroup}>
+          <input
+            type="text"
+            use:focusOnMount
+            bind:value={groupName}
+            maxlength="48"
+            placeholder="Klasör adı"
+            aria-label="Sekme klasörü adı"
+            onkeydown={(e) => {
+              if (e.key === 'Escape') editingGroup = null
+            }}
+          />
+          <button type="submit" class="group-mini">✓</button>
+          <button
+            type="button"
+            class="group-mini"
+            aria-label="İptal"
+            onclick={() => (editingGroup = null)}>×</button
+          >
+        </form>
+        {#if groupError}<small role="status">{groupError}</small>{/if}
+      {/if}
+      {#each workspaceGroups as group (group.id)}
+        {@const members = groupTabs(group)}
+        <div class="open-tab-group">
+          <!-- svelte-ignore a11y_no_static_element_interactions -->
+          <div
+            class="group-head"
+            class:group-drop={dragGroup === group.id}
+            ondragover={(e) => groupDragOver(e, group.id)}
+            ondragleave={() => (dragGroup = null)}
+            ondrop={(e) => groupDrop(e, group.id)}
+          >
+            <button
+              class="group-title"
+              type="button"
+              aria-expanded={!group.collapsed || !!normalizedSidebarFilter}
+              onclick={() => toggleTabGroup(group.id)}
+            >
+              <span aria-hidden="true"
+                >{group.collapsed && !normalizedSidebarFilter ? '▸' : '▾'}</span
+              >
+              <svg
+                width="15"
+                height="15"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.7"
+                aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10H3z" /></svg
+              >
+              <span class="group-name" title={group.name}>{group.name}</span>
+              <span class="group-count"
+                >{allUnpinnedTabs.filter((t) => group.tabIds.includes(t.id)).length}</span
+              >
+            </button>
+            <button
+              type="button"
+              class="group-mini"
+              title="Etkin sekmeyi bu klasöre taşı"
+              aria-label="Etkin sekmeyi bu klasöre taşı"
+              disabled={!allUnpinnedTabs.some((t) => t.id === tabsService.activeTab?.id)}
+              onclick={() => {
+                const id = tabsService.activeTab?.id
+                if (id) moveTabToGroup(id, group.id, $workspacesStore.activeWorkspaceId)
+              }}>+</button
+            >
+            <button
+              type="button"
+              class="group-mini"
+              title="Klasörü yeniden adlandır"
+              aria-label="Klasörü yeniden adlandır"
+              onclick={() => startGroupEdit(group)}>✎</button
+            >
+            <button
+              type="button"
+              class="group-mini"
+              title="Klasörü kaldır (sekmeler açık kalır)"
+              aria-label="Klasörü kaldır, sekmeleri açık tut"
+              onclick={() => deleteTabGroup(group.id)}>×</button
+            >
+          </div>
+          {#if !group.collapsed || normalizedSidebarFilter}
+            <div class="group-members">
+              {#each members as tab (tab.id)}
+                <div class="group-tab-row">
+                  <div class="group-tab-content">
+                    <VerticalUnpinnedTab
+                      {tab}
+                      active={tabsService.activeTab?.id === tab.id}
+                      height={36}
+                      showCloseButton={true}
+                      {isResizing}
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    class="group-mini group-remove"
+                    title="Klasörden çıkar"
+                    aria-label="Sekmeyi klasörden çıkar"
+                    onclick={() => moveTabToGroup(tab.id, null, $workspacesStore.activeWorkspaceId)}
+                    >↗</button
+                  >
+                </div>
+              {:else}
+                <span class="group-empty"
+                  >{normalizedSidebarFilter ? 'Eşleşme yok' : 'Sekmeleri buraya sürükle'}</span
+                >
+              {/each}
+            </div>
+          {/if}
+        </div>
+      {/each}
+      {#if workspaceGroups.length > 0}
+        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        <div
+          class="group-root-drop"
+          class:group-drop={dragGroup === 'root'}
+          ondragover={(e) => groupDragOver(e, 'root')}
+          ondragleave={() => (dragGroup = null)}
+          ondrop={(e) => groupDrop(e, null)}
+        >
+          Klasör dışına taşı
+        </div>
+      {/if}
       <div
         class="ungrouped-tabs"
         axis="vertical"
@@ -663,7 +907,7 @@
         }}
         onDrop={dnd.handleUnpinnedTabDrop}
       >
-        {#each unpinnedTabs as tab (tab.id)}
+        {#each looseTabs as tab (tab.id)}
           <VerticalUnpinnedTab
             {tab}
             active={tabsService.activeTab?.id === tab.id}
@@ -674,6 +918,70 @@
         {/each}
       </div>
 
+      <div class="tab-archive">
+        <div class="archive-head">
+          <button
+            class="archive-toggle"
+            type="button"
+            aria-expanded={archiveExpanded}
+            onclick={() => (archiveExpanded = !archiveExpanded)}
+          >
+            <span aria-hidden="true">{archiveExpanded ? '▾' : '▸'}</span>
+            <span>Arşiv · {archivedTabs.length}</span>
+          </button>
+          <select
+            aria-label="Otomatik sekme arşivleme süresi (tüm çalışma alanları)"
+            title="Tüm çalışma alanları için otomatik arşivleme"
+            value={$tabArchiveStore.minutes}
+            onchange={(e) => {
+              const ok = setArchiveMinutes(normalizeArchiveMinutes(Number(e.currentTarget.value)))
+              archiveError = ok ? '' : 'Ayar kaydedilemedi.'
+            }}
+          >
+            {#each ARCHIVE_MINUTES as minutes (minutes)}
+              <option value={minutes}
+                >{minutes === 0
+                  ? 'Kapalı'
+                  : minutes === 1440
+                    ? '24 saat'
+                    : minutes === 10080
+                      ? '7 gün'
+                      : `${minutes} dk`}</option
+              >
+            {/each}
+          </select>
+        </div>
+        {#if archiveError}<small role="status">{archiveError}</small>{/if}
+        {#if archiveExpanded || normalizedSidebarFilter}
+          {#each archivedTabs.filter(matchesTabFilter) as tab (tab.id)}
+            <button
+              type="button"
+              class="archive-restore"
+              title="Sekmeyi geri getir ve aç"
+              onclick={() => restoreTab(tab)}
+            >
+              <span>{tab.customTitle || tab.view?.titleValue || tab.view?.urlValue || 'Sekme'}</span
+              ><span aria-hidden="true">↗</span>
+            </button>
+          {:else}
+            <small class="archive-note">Arşivde eşleşen sekme yok.</small>
+          {/each}
+          {#if archivedTabs.length > 0}
+            <button
+              type="button"
+              class="archive-restore-all"
+              onclick={() => {
+                archiveError = restoreArchivedTabs(archivedTabs.map((t) => t.id))
+                  ? ''
+                  : 'Arşiv kaydı güncellenemedi.'
+              }}>Bu alandaki tümünü geri getir</button
+            >
+          {/if}
+          <small class="archive-note"
+            >Arşiv sekmeleri kapatmaz; açık sekme listesinden ayırır.</small
+          >
+        {/if}
+      </div>
       <div class="add-tab-btn-container">
         <button type="button" class="new-tab-btn" onclick={handleNewTab}>
           <span class="new-tab-plus" aria-hidden="true">+</span>
@@ -778,14 +1086,192 @@
     </div>
   {/if}
 
-  <div
-    class="resize-handle"
-    onmousedown={handleResizeMouseDown}
-    data-resizing={isResizingWidth}
-  ></div>
+  {#if !floating}
+    <div
+      class="resize-handle"
+      onmousedown={handleResizeMouseDown}
+      data-resizing={isResizingWidth}
+    ></div>
+  {/if}
 </div>
 
 <style lang="scss">
+  .tab-archive {
+    border-top: 1px solid light-dark(#1b17121a, #ffffff1a);
+    margin-top: 4px;
+    padding: 5px 2px;
+    app-region: no-drag;
+  }
+  .archive-head {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .archive-toggle,
+  .archive-restore,
+  .archive-restore-all {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: transparent;
+    border: 0;
+    color: inherit;
+    font: inherit;
+    font-size: 12px;
+    text-align: left;
+    cursor: pointer;
+    padding: 6px;
+    border-radius: 6px;
+  }
+  .archive-toggle {
+    flex: 1;
+    min-width: 0;
+  }
+  .archive-head select {
+    max-width: 90px;
+    font: inherit;
+    font-size: 11px;
+    color: inherit;
+    background: light-dark(#fffdf9, #29241e);
+    border: 1px solid light-dark(#1b171225, #ffffff25);
+    border-radius: 6px;
+    padding: 4px;
+  }
+  .archive-restore {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .archive-restore span:first-child {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    min-width: 0;
+  }
+  .archive-toggle:hover,
+  .archive-restore:hover,
+  .archive-restore-all:hover {
+    background: light-dark(#1b171210, #ffffff12);
+  }
+  .archive-toggle:focus-visible,
+  .archive-restore:focus-visible,
+  .archive-restore-all:focus-visible {
+    outline: 2px solid #c9853e;
+  }
+  .archive-note {
+    display: block;
+    font-size: 11px;
+    padding: 4px 6px;
+    opacity: 0.75;
+  }
+
+  .open-tab-group {
+    margin: 2px 0;
+    app-region: no-drag;
+  }
+  .group-head,
+  .group-form,
+  .group-tab-row {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    min-width: 0;
+  }
+  .group-head {
+    padding: 3px;
+    border-radius: 8px;
+    background: light-dark(#1b171209, #ffffff0a);
+  }
+  .group-title {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex: 1;
+    min-width: 0;
+    padding: 5px 3px;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 12px;
+    text-align: left;
+    cursor: pointer;
+  }
+  .group-title svg {
+    flex-shrink: 0;
+  }
+  .group-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    flex: 1;
+  }
+  .group-count,
+  .group-empty {
+    font-size: 11px;
+    opacity: 0.7;
+  }
+  .group-mini {
+    flex-shrink: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 11px;
+    padding: 5px;
+    border-radius: 5px;
+    cursor: pointer;
+    app-region: no-drag;
+  }
+  .group-mini:hover:not(:disabled) {
+    background: light-dark(#1b171218, #ffffff20);
+  }
+  .group-mini:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+  .group-mini:focus-visible,
+  .group-title:focus-visible {
+    outline: 2px solid #c9853e;
+    outline-offset: -2px;
+  }
+  .group-members {
+    margin-left: 11px;
+    padding-left: 5px;
+    border-left: 1px solid light-dark(#1b171220, #ffffff20);
+  }
+  .group-tab-content {
+    flex: 1;
+    min-width: 0;
+  }
+  .group-empty {
+    display: block;
+    padding: 6px;
+  }
+  .group-root-drop {
+    border: 1px dashed light-dark(#1b171225, #ffffff25);
+    border-radius: 6px;
+    padding: 5px;
+    text-align: center;
+    font-size: 11px;
+    opacity: 0.8;
+  }
+  .group-drop {
+    outline: 2px dashed #c9853e;
+    outline-offset: -2px;
+    opacity: 1;
+  }
+  .group-form input {
+    flex: 1;
+    min-width: 0;
+    font: inherit;
+    font-size: 12px;
+    color: inherit;
+    background: transparent;
+    border: 1px solid #c9853e;
+    padding: 5px;
+    border-radius: 6px;
+  }
+
   .vertical-tabs-list {
     position: relative;
     height: 100%;
@@ -799,6 +1285,13 @@
     &:not(.mac) {
       padding-top: 0rem;
     }
+  }
+
+  .vertical-tabs-list.floating {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    padding-top: 0;
   }
 
   .tabs-scroll-container {

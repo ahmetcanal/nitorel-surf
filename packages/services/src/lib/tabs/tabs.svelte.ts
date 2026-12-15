@@ -56,6 +56,7 @@ export class TabItem extends EventEmitterBase<TabItemEmitterEvents> {
   pinned = $state<boolean>(false)
   customTitle = $state<string>('')
   sleeping = $state<boolean>(false)
+  restoredFromCloud = false
 
   stateIndicator = $state<'none' | 'success'>('none')
 
@@ -428,7 +429,7 @@ export class TabsService extends EventEmitterBase<TabsServiceEmitterEvents> {
     // Smart positioning: if active tab is pinned, place new tab at the end
     let newIndex: number
     const activeTab = this.activeTab
-    if (activeTab && activeTab.pinned) {
+    if (options.cloudRestore || (activeTab && activeTab.pinned)) {
       // Place at the end of all tabs
       newIndex = this.tabs.length
     } else {
@@ -440,10 +441,14 @@ export class TabsService extends EventEmitterBase<TabsServiceEmitterEvents> {
     const item = await this.kv.create({
       title: hostname,
       view: view.dataValue,
-      index: newIndex
+      index: newIndex,
+      ...(options.cloudRestore
+        ? { pinned: options.cloudRestore.pinned, customTitle: options.cloudRestore.customTitle }
+        : {})
     })
 
     const tab = new TabItem(this, view, item)
+    tab.restoredFromCloud = !!options.cloudRestore
     this.tabs.splice(newIndex, 0, tab)
 
     if (options.active) {
@@ -732,6 +737,7 @@ export class TabsService extends EventEmitterBase<TabsServiceEmitterEvents> {
       protectedIds.add(overlay)
     }
     if (this.viewManager.activeSidebarView) protectedIds.add(this.viewManager.activeSidebarView.id)
+    for (const id of this.viewManager.splitViewIds) protectedIds.add(id)
     return { pendingDownload, pendingAIWork, protectedIds }
   }
 

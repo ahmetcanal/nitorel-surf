@@ -8,6 +8,10 @@
   import NavigationBar from '../NavigationBar/NavigationBar.svelte'
   import NavigationBarGroup from '../NavigationBar/NavigationBarGroup.svelte'
   import MarksAgenda from './MarksAgenda.svelte'
+  import GitHubPanelTools from './GitHubPanelTools.svelte'
+  import { isGitHubUrl } from '../../stores/githubPanel'
+  import { FEEDCRUMB_READER, isFeedcrumbUrl } from '../../stores/feedcrumbIntegration'
+  import { useTabs } from '@deta/services/tabs'
   import { useKVTable, type BaseKVItem } from '@deta/services'
   import { onMount } from 'svelte'
   import { isInternalRendererURL, useDebounce } from '@deta/utils'
@@ -15,9 +19,12 @@
   import { writable } from 'svelte/store'
   import { NotebookDefaults, ViewLocation } from '@deta/types'
 
+  let { hidden = false }: { hidden?: boolean } = $props()
+
   const resourceManager = useResourceManager()
   const notebookManager = useNotebookManager()
   const browser = useBrowser()
+  const tabsService = useTabs()
   const viewManager = useViewManager()
   const sidebarStore = useKVTable<
     {
@@ -61,8 +68,31 @@
   const APP_WIDTH_MAX = 600
   const isNitorelPage = (url: string | null | undefined) =>
     !!url && /^https:\/\/([a-z0-9-]+\.)*nitorel\.com(\/|[?#]|$)/i.test(url)
-  const appMode = $derived(!showAgenda && isNitorelPage($activeSidebarLocation))
+  const feedcrumbMode = $derived(!showAgenda && isFeedcrumbUrl($activeSidebarLocation))
+  const githubMode = $derived(!showAgenda && isGitHubUrl($activeSidebarLocation))
+  const appMode = $derived(!showAgenda && (isNitorelPage($activeSidebarLocation) || feedcrumbMode))
   let appWidth = $state(420)
+  let openingFeedcrumbTab = $state(false)
+  let feedcrumbTabError = $state('')
+
+  async function openFeedcrumbInTab() {
+    if (openingFeedcrumbTab) return
+    openingFeedcrumbTab = true
+    feedcrumbTabError = ''
+    try {
+      // The same first-party entrypoint is used in the sidebar and normal tabs.
+      // Do not duplicate app code, export auth tokens, or inject reader DOM scripts.
+      await tabsService.openOrCreate(FEEDCRUMB_READER, { active: true, activate: true }, true)
+    } catch {
+      feedcrumbTabError = 'Feedcrumb sekmede açılamadı. Tekrar deneyin.'
+    } finally {
+      openingFeedcrumbTab = false
+    }
+  }
+
+  function refreshFeedcrumb() {
+    if (feedcrumbMode) viewManager.activeSidebarView?.webContents?.reload()
+  }
 
   let isResizing = $state(false)
   let targetSidebarWidth = 670
@@ -159,7 +189,7 @@
   })
 </script>
 
-{#if viewManager.sidebarViewOpen && viewManager.activeSidebarView}
+{#if !hidden && viewManager.sidebarViewOpen && viewManager.activeSidebarView}
   <div class="container" style:--sidebarWidth={(appMode ? appWidth : sidebarWidth) + 'px'}>
     <div class="resize-handle" onmousedown={handleResizeMouseDown} data-resizing={isResizing}></div>
     <aside class:open={viewManager.sidebarViewOpen}>
@@ -199,6 +229,49 @@
 
             {#snippet rightChildren()}
               <NavigationBarGroup slim>
+                {#if feedcrumbMode}
+                  <button
+                    type="button"
+                    class="feedcrumb-panel-action"
+                    data-feedcrumb-refresh
+                    title="Feedcrumb'u yenile"
+                    aria-label="Feedcrumb'u yenile"
+                    onclick={refreshFeedcrumb}
+                  >
+                    <svg
+                      viewBox="0 0 24 24"
+                      width="16"
+                      height="16"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.8"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7" /></svg
+                    >
+                  </button>
+                  <button
+                    type="button"
+                    class="feedcrumb-panel-action"
+                    data-feedcrumb-open-tab
+                    title="Feedcrumb'u sekmede aç"
+                    aria-label="Feedcrumb'u sekmede aç"
+                    disabled={openingFeedcrumbTab}
+                    onclick={() => void openFeedcrumbInTab()}
+                  >
+                    <svg
+                      viewBox="0 0 24 24"
+                      width="16"
+                      height="16"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.8"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"><path d="M13 5h6v6M19 5l-9 9M19 13v6H5V5h6" /></svg
+                    >
+                  </button>
+                {/if}
                 <Button
                   size="md"
                   square
@@ -209,7 +282,13 @@
               </NavigationBarGroup>
             {/snippet}
           </NavigationBar>
-          <div style="position:relative;height:100%;">
+          {#if feedcrumbMode && feedcrumbTabError}
+            <p class="feedcrumb-panel-error" role="alert">{feedcrumbTabError}</p>
+          {/if}
+          {#if githubMode}
+            <GitHubPanelTools url={$activeSidebarLocation ?? ''} />
+          {/if}
+          <div style="position:relative;flex:1;min-height:0;">
             {#key viewManager.activeSidebarView.id}
               <WebContentsView
                 view={viewManager.activeSidebarView}
@@ -225,6 +304,37 @@
 {/if}
 
 <style lang="scss">
+  .feedcrumb-panel-action {
+    display: inline-grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    flex-shrink: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    app-region: no-drag;
+    &:hover {
+      background: light-dark(#1b171212, #ffffff17);
+    }
+    &:focus-visible {
+      outline: 2px solid #c9853e;
+      outline-offset: -2px;
+    }
+    &:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+  }
+  .feedcrumb-panel-error {
+    margin: 4px 8px;
+    font-size: 12px;
+    color: light-dark(#9b2929, #ffb4b4);
+  }
+
   .container {
     display: flex;
     position: relative;

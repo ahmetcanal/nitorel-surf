@@ -1,3 +1,4 @@
+import { setupZenMode } from './zenMode'
 import { app, BrowserWindow, session, screen } from 'electron'
 import { appIcon } from './appIcon'
 import path, { join } from 'path'
@@ -15,6 +16,7 @@ import { applySpellcheckToSession } from './privacyTools'
 import { getUserConfig } from './config'
 import { isBlockedGuestPopup } from './guestPopupPolicy'
 import { isBlockedWebviewSrc } from './viewNavigationPolicy'
+import { isDedicatedSessionPartition } from './workspaceSessionBoundary'
 import { httpsNavigationDecision } from './httpsPolicy'
 import { applyCSPToSession } from './csp'
 import { safeRequestHost, isAuthDiagnosticHost, safeNetworkError } from './authDiagnostics'
@@ -134,6 +136,8 @@ export function createWindow() {
       enableBlinkFeatures: 'CSSLayoutAPI'
     }
   })
+
+  setupZenMode(mainWindow)
 
   const webviewSession = session.fromPartition('persist:horizon')
   const webviewSessionUserAgent = normalizeElectronUserAgent(webviewSession.getUserAgent(), false)
@@ -591,6 +595,13 @@ function setupMainWindowWebContentsHandlers(
   })
 
   contents.on('will-attach-webview', (event, webPreferences, params) => {
+    if (
+      isDedicatedSessionPartition(params?.partition) ||
+      isDedicatedSessionPartition(webPreferences.partition)
+    ) {
+      event.preventDefault()
+      return
+    }
     if (isBlockedWebviewSrc(params?.src)) {
       log.warn('Blocked webview attachment with disallowed src:', params?.src)
       event.preventDefault()
@@ -719,6 +730,13 @@ function setupWebContentsViewWebContentsHandlers(contents: Electron.WebContents)
   attachContextMenu(contents)
 
   contents.on('will-attach-webview', (event, webPreferences, params) => {
+    if (
+      isDedicatedSessionPartition(params?.partition) ||
+      isDedicatedSessionPartition(webPreferences.partition)
+    ) {
+      event.preventDefault()
+      return
+    }
     if (isBlockedWebviewSrc(params?.src)) {
       log.warn('Blocked webview attachment with disallowed src:', params?.src)
       event.preventDefault()

@@ -15,12 +15,12 @@ export class DuckDuckGoAPI {
 
     const links = doc.querySelectorAll('a[data-testid="result-title-a"]')
 
-    const results = []
+    const results: SearchResultLink[] = []
 
     links.forEach((link) => {
       results.push({
-        title: link.textContent,
-        url: (link as any).href
+        title: link.textContent ?? '',
+        url: (link as HTMLAnchorElement).href
       })
     })
 

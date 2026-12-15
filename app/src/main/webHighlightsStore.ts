@@ -27,9 +27,13 @@ async function readStore(): Promise<WebHighlightRecord[]> {
     const raw = await fs.readFile(getStoragePath(), 'utf-8')
     const parsed = JSON.parse(raw)
     if (Array.isArray(parsed)) {
-      cachedHighlights = parsed.filter(
-        (item): item is WebHighlightRecord =>
-          Boolean(item && typeof item.id === 'string' && typeof item.normalizedUrl === 'string' && typeof item.text === 'string')
+      cachedHighlights = parsed.filter((item): item is WebHighlightRecord =>
+        Boolean(
+          item &&
+            typeof item.id === 'string' &&
+            typeof item.normalizedUrl === 'string' &&
+            typeof item.text === 'string'
+        )
       )
       return cachedHighlights
     }
@@ -229,7 +233,7 @@ export async function captureAndSaveSelectionHighlight(
     createdAt: new Date().toISOString()
   }
 
-  const saved = await (writeQueue = writeQueue.then(async () => {
+  const task = writeQueue.then(async (): Promise<WebHighlightRecord | null> => {
     const current = await readStore()
     const duplicate = current.find(
       (h) => h.normalizedUrl === record.normalizedUrl && h.text === record.text
@@ -240,7 +244,9 @@ export async function captureAndSaveSelectionHighlight(
     const next = [record, ...current].slice(0, MAX_HIGHLIGHTS_TOTAL)
     await writeStore(next)
     return record
-  }))
+  })
+  writeQueue = task.catch(() => {})
+  const saved = await task
 
   if (!saved) return null
   await applyHighlightsInPage(contents, [saved])

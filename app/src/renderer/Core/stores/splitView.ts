@@ -1,5 +1,7 @@
 import { get, writable } from 'svelte/store'
 import {
+  addSplitState,
+  removeSplitState,
   clampSplitRatio,
   closeSplitState,
   loadSplitRatio,
@@ -26,6 +28,14 @@ function updateSplit(fn: (curr: SplitViewState) => SplitViewState): void {
 
 export function openSplitWithTab(primaryTabId: string | null, secondaryTabId: string): void {
   updateSplit((curr) => openSplitState(curr, primaryTabId, secondaryTabId))
+}
+
+export function addSplitTab(primary: string | null, id: string): void {
+  updateSplit((curr) => addSplitState(curr, primary, id))
+}
+
+export function removeSplitTab(id: string): void {
+  updateSplit((curr) => removeSplitState(curr, id))
 }
 
 export function closeSplitView(): void {

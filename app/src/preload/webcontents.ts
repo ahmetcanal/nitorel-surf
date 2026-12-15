@@ -21,7 +21,6 @@ import {
 import { type ResourceArticle, type Resource } from '@deta/services/resources'
 import { isInternalViewerURL, normalizeURL } from '@deta/utils/formatting'
 import { htmlToMarkdown } from '@deta/utils/formatting'
-import { setupChromeWebStoreApi } from './helpers/chrome-web-store'
 import { indexCitationTexts } from './helpers/citationIndex'
 import { observeFormActivity } from './helpers/formActivity'
 import { highlightVerifiedWebQuote, observeWebSelection } from './helpers/selectionCapture'
@@ -487,7 +486,7 @@ async function handleDrop(e: DragEvent) {
       for (const item of (newDataTransfer ?? e.dataTransfer)?.items ?? []) {
         if (item.kind === 'file') {
           const f = item.getAsFile()!
-          console.log(`[drop] new DT file of type ${item.type}`, f.name, f.type, f.path)
+          console.log(`[drop] new DT file of type ${item.type}`, f.name, f.type)
           //console.log('contents', await item.getAsFile()?.text())
         } else {
           item.getAsString((data) => {
@@ -504,9 +503,7 @@ async function handleDrop(e: DragEvent) {
           clientX: e.clientX,
           clientY: e.clientY,
           screenX: e.screenX,
-          screenY: e.screenY,
-          pageX: e.pageX,
-          pageY: e.pageY
+          screenY: e.screenY
         })
       )
 
@@ -536,9 +533,7 @@ async function handleDrop(e: DragEvent) {
           clientX: e.clientX,
           clientY: e.clientY,
           screenX: e.screenX,
-          screenY: e.screenY,
-          pageX: e.pageX,
-          pageY: e.pageY
+          screenY: e.screenY
         })
       )
     }
@@ -576,7 +571,8 @@ async function createNewDataTransfer(
       resource.type.startsWith(ResourceTypes.POST) ||
       resource.type.startsWith(ResourceTypes.DOCUMENT)
     ) {
-      newDataTransfer.setData('text/uri-list', (resource as ResourceArticle).metadata?.sourceURI)
+      const sourceURI = (resource as ResourceArticle).metadata?.sourceURI
+      if (sourceURI) newDataTransfer.setData('text/uri-list', sourceURI)
 
       if (resource.type === ResourceTypes.DOCUMENT_SPACE_NOTE) {
         let contentHtml = Buffer.from(buffer).toString()
@@ -629,9 +625,7 @@ const handleDragEnterLeave = (eventType: 'dragenter' | 'dragleave') => {
         clientX: e.clientX,
         clientY: e.clientY,
         screenX: e.screenX,
-        screenY: e.screenY,
-        pageX: e.pageX,
-        pageY: e.pageY
+        screenY: e.screenY
       })
     )
     isHandling = false
@@ -708,7 +702,7 @@ ipcRenderer.on('webview-event', (_event, payload) => {
   }
 })
 // Handle special permission events
-window.addEventListener(WebViewGestureRequiredEventNames.RequestEnterPIP, (e) => {
+window.addEventListener(WebViewGestureRequiredEventNames.RequestEnterPIP, () => {
   handleReuqestEnterPictureInPicture()
 })
 
@@ -730,7 +724,7 @@ window.addEventListener('submit', (e: Event) => {
   }
 })
 
-window.addEventListener('fullscreenchange', (e: Event) => {
+window.addEventListener('fullscreenchange', () => {
   sendPageEvent(WebViewEventSendNames.FullscreenChange, {
     fullscreen: document.fullscreenElement != undefined
   })

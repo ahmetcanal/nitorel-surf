@@ -5,7 +5,7 @@ import fs, { promises as fsp } from 'fs'
 import path from 'path'
 import mime from 'mime-types'
 import { IPC_EVENTS_MAIN } from '@deta/services/ipc'
-import type { DownloadPathResponseMessage, SFFSResource } from '@deta/types'
+import type { DownloadPathResponseMessage } from '@deta/types'
 import { isPathSafe, PDFViewerEntryPoint } from './utils'
 import { resolveContainedFile } from './pathPolicy'
 import { isTopFrame, isCoreDocument, isExpectedDocument } from './ipcSenderPolicy'
@@ -136,7 +136,9 @@ export function initDownloadManager(partition: string) {
     const sourcePageUrl = sourceWebContents ? sourceWebContents.getURL() : null
 
     const sourceIsPDFViewer =
-      (sourcePageUrl && isExpectedDocument(sourcePageUrl, PDFViewerEntryPoint) && url.startsWith('blob:')) ||
+      (sourcePageUrl &&
+        isExpectedDocument(sourcePageUrl, PDFViewerEntryPoint) &&
+        url.startsWith('blob:')) ||
       false
 
     log.debug('source is PDF viewer:', sourceIsPDFViewer)
@@ -183,9 +185,13 @@ export function initDownloadManager(partition: string) {
         }
         // The renderer-provided resource path was checked at response time;
         // check it again immediately before promoting the finished download.
-        if (!(await isResourceDownloadDestination(
-          path.join(app.getPath('userData'), 'sffs_backend', 'resources'), destination
-        ))) return false
+        if (
+          !(await isResourceDownloadDestination(
+            path.join(app.getPath('userData'), 'sffs_backend', 'resources'),
+            destination
+          ))
+        )
+          return false
         await moveFileAcrossDevices(tempDownloadPath, destination)
         return true
       } catch (error) {
@@ -198,7 +204,7 @@ export function initDownloadManager(partition: string) {
     const handleDownloadComplete = async (state: 'interrupted' | 'completed' | 'cancelled') => {
       let savePath = ''
       if (state === 'completed') {
-        if (finalPath && await moveTempFile(finalPath)) {
+        if (finalPath && (await moveTempFile(finalPath))) {
           savePath = finalPath
         } else {
           state = 'interrupted'
@@ -257,23 +263,38 @@ export function initDownloadManager(partition: string) {
       void controller.onDestinationRejected()
     }
 
-    const onDownloadPath = async (event: Electron.IpcMainEvent, data: DownloadPathResponseMessage) => {
+    const onDownloadPath = async (
+      event: Electron.IpcMainEvent,
+      data: DownloadPathResponseMessage
+    ) => {
       // Ignore unrelated renderers without consuming the legitimate response.
-      if (webContents.isDestroyed() || event.sender.id !== webContents.id ||
-          !isTopFrame(event.senderFrame, webContents.mainFrame) ||
-          !event.senderFrame || !isCoreDocument(event.senderFrame.url)) return
+      if (
+        webContents.isDestroyed() ||
+        event.sender.id !== webContents.id ||
+        !isTopFrame(event.senderFrame, webContents.mainFrame) ||
+        !event.senderFrame ||
+        !isCoreDocument(event.senderFrame.url)
+      )
+        return
       ipcMain.removeListener(responseChannel, onDownloadPath)
 
       try {
-        if (!data || typeof data.copyToDownloads !== 'boolean' ||
-            (data.path != null && typeof data.path !== 'string')) {
+        if (
+          !data ||
+          typeof data.copyToDownloads !== 'boolean' ||
+          (data.path != null && typeof data.path !== 'string')
+        ) {
           await controller.onDestinationRejected()
           return
         }
         const { path: resourcePath, copyToDownloads } = data
-        if (resourcePath && !(await isResourceDownloadDestination(
-          path.join(app.getPath('userData'), 'sffs_backend', 'resources'), resourcePath
-        ))) {
+        if (
+          resourcePath &&
+          !(await isResourceDownloadDestination(
+            path.join(app.getPath('userData'), 'sffs_backend', 'resources'),
+            resourcePath
+          ))
+        ) {
           await controller.onDestinationRejected()
           return
         }

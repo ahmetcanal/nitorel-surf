@@ -1,5 +1,6 @@
+import { toggleZenMode, setZenMode } from './zenMode'
 import { isMac } from '@deta/utils/system'
-import { app, BrowserWindow, dialog, session } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, session } from 'electron'
 import path from 'path'
 import { setAdblockerState, getAdblockerState, setAdblockSiteExempt } from './adblocker'
 import {
@@ -10,23 +11,23 @@ import {
 } from './mainWindow'
 import { getUserConfig, updateUserConfig, updateUserConfigSettings } from './config'
 import { handleDragStart } from './drag'
-import {
-  BrowserType,
-  ElectronAppInfo,
-  RightSidebarTab,
-  SFFSResource,
-  UserSettings
-} from '@deta/types'
+import { BrowserType, ElectronAppInfo, RightSidebarTab, UserSettings } from '@deta/types'
 import { getPackageRelease, getPlatform, isDefaultBrowser } from './utils'
 import { resolveContainedFile } from './pathPolicy'
+import { sanitizeForcedDarkOverrides } from '@deta/types'
+import { syncForcedDark } from './forcedDarkMode'
+import { sanitizeSiteCustomizations } from '@deta/types'
 import { isSafeResourceId } from './dragPolicy'
 import { getWebRequestManager } from './webRequestManager'
-import { updateTabOrientationMenuItem } from './appMenu'
+import { updateTabOrientationMenuItem, refreshShortcutMenu } from './appMenu'
+import { sanitizeShortcutOverrides } from '../shared/shortcutPolicy'
 import { createSettingsWindow, getSettingsWindow } from './settingsWindow'
 
 import { IPC_EVENTS_MAIN, NewWindowRequest, type SurfCollectionsSnapshot } from '@deta/services/ipc'
 import {
   getSurfCollections,
+  restorePortableBackup,
+  restoreCloudCollections,
   mutateSurfCollections,
   saveTabsToNewCollection
 } from './surfCollectionsStore'
@@ -48,7 +49,23 @@ import {
 } from './privacyTools'
 import { toggleReaderModeOnWebContents } from './readerMode'
 import { normalizeGlanceUrl } from './glancePolicy'
-import { createIncognitoWindow } from './incognitoWindow'
+import {
+  createIncognitoWindow,
+  hasWorkspaceWindow,
+  isWorkspaceSessionResetting,
+  resetWorkspaceSession
+} from './incognitoWindow'
+import {
+  authenticateWorkspace,
+  removeWorkspaceLock,
+  setWorkspaceLock,
+  withWorkspaceLock,
+  workspaceLockBlocks,
+  workspaceLockStatus
+} from './workspaceLock'
+import { validWorkspacePassword } from './workspaceLockPolicy'
+import { isWorkspaceWebUrl, parseWorkspaceSession } from './workspaceSessionPolicy'
+import { isDedicatedSessionPartition } from './workspaceSessionBoundary'
 import { captureScreenshotFromWebContents } from './screenshotTool'
 import { resolveSiteIcon } from './siteIconResolver'
 import {
@@ -68,8 +85,28 @@ import { checkForSurfUpdate } from './updateChecker'
 import { getAppMenu } from './appMenu'
 
 import fs from 'fs/promises'
+import { MAX_BACKUP_BYTES, makePortableBackup, parsePortableBackup } from './portableBackupPolicy'
 import tokenManager from './token'
-import { getAccount, signIn, signOut, syncRequest } from './nitorelAccount'
+import {
+  getAccount,
+  signIn,
+  signOut,
+  syncRequest,
+  surfStateAccountIdentity,
+  surfStateRequest
+} from './nitorelAccount'
+import { normalizeSurfState, MAX_SURF_STATE_BYTES } from './surfStatePolicy'
+import { decideAutoSync, type SyncBaseline } from './surfAutoSyncPolicy'
+import { planSurfReconcile } from './surfReconcilePolicy'
+import { createHash as surfIdentityHash, randomUUID as surfIdentityUUID } from 'node:crypto'
+import {
+  emptyIdentityMap,
+  validateIdentityMap,
+  extendIdentityMap,
+  wireIdentityState,
+  type IdentityMap
+} from './surfStableIdentity'
+import { planGitHubAppendMerge } from './surfAdditiveMerge'
 import {
   createMarksCollection,
   createMarksTask,
@@ -106,15 +143,67 @@ import {
 import { pathToFileURL } from 'node:url'
 
 const log = useLogScope('IpcHandlers')
+let surfAutoBaseline: SyncBaseline | null = null
+let surfAutoBusy = false
+let surfAutoGeneration = 0
+type SurfWireState = ReturnType<typeof normalizeSurfState>
+let surfLayoutLease: {
+  senderId: number
+  accountId: string
+  generation: number
+  expires: number
+  remote: SurfWireState
+  identities: IdentityMap
+} | null = null
+const surfIdentityFile = (accountId: string) =>
+  path.join(
+    app.getPath('userData'),
+    'surf-sync-identities-' + surfIdentityHash('sha256').update(accountId).digest('hex') + '.json'
+  )
+const readSurfIdentities = async (accountId: string): Promise<IdentityMap> => {
+  try {
+    return validateIdentityMap(JSON.parse(await fs.readFile(surfIdentityFile(accountId), 'utf8')))
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return emptyIdentityMap()
+    throw err
+  }
+}
+const canonicalSurfState = async (raw: unknown, accountId: string) =>
+  normalizeSurfState(
+    wireIdentityState(normalizeSurfState(raw), await readSurfIdentities(accountId))
+  )
+let surfRepoPull: {
+  generation: number
+  senderId: number
+  accountId: string
+  before: string[]
+  after: string[]
+  expires: number
+} | null = null
+const activeSurfLayoutLease = () => {
+  if (
+    surfLayoutLease &&
+    (surfLayoutLease.expires < Date.now() || surfLayoutLease.generation !== surfAutoGeneration)
+  )
+    surfLayoutLease = null
+  return surfLayoutLease
+}
+const stopSurfAuto = () => {
+  surfAutoGeneration++
+  surfAutoBaseline = null
+}
+const surfAutoResult = (message: string) => ({ enabled: surfAutoBaseline !== null, message })
 
 // let prompts: EditablePrompt[] = []
 
-export function setupIpc(backendRootPath: string) {
+export function setupIpc(backendRootPath: string): void {
   setupIpcHandlers(backendRootPath)
 }
 
 // Authorize the real top frame, not merely a matching WebContents id or URL prefix.
-export const validateIPCSender = (event: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent) => {
+export const validateIPCSender = (
+  event: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent
+): boolean => {
   try {
     const frame = event.senderFrame
     if (!frame || event.sender.isDestroyed() || !isTopFrame(frame, event.sender.mainFrame))
@@ -193,13 +282,13 @@ function setupIpcHandlers(backendRootPath: string) {
   })
 
   IPC_EVENTS_MAIN.setAdblockerState.on(async (event, { partition, state }) => {
-    if (!validateIPCSender(event)) return
+    if (!validateIPCSender(event) || isDedicatedSessionPartition(partition)) return
 
     setAdblockerState(partition, state)
   })
 
   IPC_EVENTS_MAIN.getAdblockerState.handle(async (event, partition) => {
-    if (!validateIPCSender(event)) return null
+    if (!validateIPCSender(event) || isDedicatedSessionPartition(partition)) return null
 
     return getAdblockerState(partition)
   })
@@ -300,10 +389,54 @@ function setupIpcHandlers(backendRootPath: string) {
     )
   })
 
+  IPC_EVENTS_MAIN.zenModeExit.on((event) => {
+    const win = getMainWindow()
+    if (!win || win.isDestroyed() || event.sender !== win.webContents || !validateIPCSender(event))
+      return
+    setZenMode(win, false)
+  })
+
+  IPC_EVENTS_MAIN.zenModeToggle.on((event) => {
+    const win = getMainWindow()
+    if (!win || win.isDestroyed() || event.sender !== win.webContents || !validateIPCSender(event))
+      return
+    toggleZenMode(win)
+  })
+
   IPC_EVENTS_MAIN.updateUserConfigSettings.on(async (event, settings) => {
     if (!validateIPCSender(event)) return
 
+    if (settings.shortcut_overrides !== undefined) {
+      settings = {
+        ...settings,
+        shortcut_overrides: sanitizeShortcutOverrides(settings.shortcut_overrides)
+      }
+    }
+    if (
+      settings.force_dark_enabled !== undefined &&
+      typeof settings.force_dark_enabled !== 'boolean'
+    ) {
+      delete settings.force_dark_enabled
+    }
+    if (settings.force_dark_sites !== undefined) {
+      settings.force_dark_sites = sanitizeForcedDarkOverrides(settings.force_dark_sites)
+    }
+    if (settings.site_customizations !== undefined) {
+      settings.site_customizations = sanitizeSiteCustomizations(settings.site_customizations)
+    }
+    if (
+      settings.site_customizations_enabled !== undefined &&
+      typeof settings.site_customizations_enabled !== 'boolean'
+    ) {
+      delete settings.site_customizations_enabled
+    }
     const updatedSettings = updateUserConfigSettings(settings)
+    if (settings.force_dark_enabled !== undefined || settings.force_dark_sites !== undefined) {
+      for (const view of getWebContentsViews()) {
+        void syncForcedDark(view.webContents, updatedSettings)
+      }
+    }
+    if (settings.shortcut_overrides !== undefined) refreshShortcutMenu()
 
     // Update menu items if tab orientation changed
     if (settings.tabs_orientation) {
@@ -350,7 +483,13 @@ function setupIpcHandlers(backendRootPath: string) {
 
   IPC_EVENTS_MAIN.interceptRequestHeaders.handle((event, { urls, partition }) => {
     if (!validateIPCSender(event)) return null
-    if (!Array.isArray(urls) || typeof partition !== 'string' || !partition) return null
+    if (
+      !Array.isArray(urls) ||
+      typeof partition !== 'string' ||
+      !partition ||
+      isDedicatedSessionPartition(partition)
+    )
+      return null
 
     const targetSession = session.fromPartition(partition)
     const allowedUrls = urls.filter((u): u is string => typeof u === 'string' && u.length > 0)
@@ -404,6 +543,7 @@ function setupIpcHandlers(backendRootPath: string) {
   IPC_EVENTS_MAIN.nitorelSignIn.handle(async (event) => {
     if (!validateIPCSender(event)) return { error: 'invalid_sender' }
     try {
+      stopSurfAuto()
       return await signIn(getMainWindow() ?? undefined)
     } catch (err) {
       log.warn('Nitorel sign-in failed', err)
@@ -413,6 +553,7 @@ function setupIpcHandlers(backendRootPath: string) {
 
   IPC_EVENTS_MAIN.nitorelSignOut.handle(async (event) => {
     if (!validateIPCSender(event)) return getAccount()
+    stopSurfAuto()
     return signOut()
   })
 
@@ -565,6 +706,577 @@ function setupIpcHandlers(backendRootPath: string) {
       note: typeof input.note === 'string' ? input.note : undefined,
       collectionId: input.collectionId
     })
+  })
+
+  // Automatic upload never pulls, deletes, recreates or silently replaces a remote revision.
+  // Explicit stop and account changes invalidate pending checks before any new write.
+  const canSurfAuto = (event: Electron.IpcMainInvokeEvent) =>
+    validateIPCSender(event) && isCoreDocument(event.senderFrame?.url ?? '')
+  const getAutoBody = async (raw: unknown, accountId: string) => {
+    const body = JSON.stringify(
+      await canonicalSurfState(
+        { ...(raw as Record<string, unknown>), collections: await getSurfCollections() },
+        accountId
+      )
+    )
+    if (Buffer.byteLength(body) > MAX_SURF_STATE_BYTES) throw Error('Yedek 2 MB sınırını aşıyor.')
+    return body
+  }
+  ipcMain.handle('surf-state:auto-stop', (event) => {
+    if (!canSurfAuto(event)) return { enabled: false, message: 'Geçersiz istek.' }
+    stopSurfAuto()
+    return surfAutoResult(
+      surfAutoBusy
+        ? 'Durduruldu; önceden başlatılan ağ isteği tamamlanabilir.'
+        : 'Otomatik bulut kaydı kapalı.'
+    )
+  })
+  ipcMain.handle('surf-state:auto-enable', async (event, raw: unknown) => {
+    if (!canSurfAuto(event)) return { enabled: false, message: 'Geçersiz istek.' }
+    if (surfAutoBusy || activeSurfLayoutLease()) return surfAutoResult('Bir işlem sürüyor.')
+    if (surfAutoBaseline) return surfAutoResult('Otomatik bulut kaydı açık.')
+    const parent = BrowserWindow.fromWebContents(event.sender)
+    if (!parent) return surfAutoResult('Pencere bulunamadı.')
+    surfAutoBusy = true
+    const generation = surfAutoGeneration
+    try {
+      const account = await surfStateAccountIdentity()
+      if (!account) return surfAutoResult('Önce Nitorel hesabına giriş yapın.')
+      const body = await getAutoBody(raw, account.id)
+      const remote = await surfStateRequest(account.id, 'GET')
+      if (remote.status !== 200 || !remote.etag)
+        return surfAutoResult(`Önce manuel bulut kaydını doğrulayın (${remote.status}).`)
+      if (JSON.stringify(normalizeSurfState(JSON.parse(remote.body))) !== body)
+        return surfAutoResult(
+          'Yerel ve bulut düzeni farklı. Önce bulut kopyasını indirin ve farkı çözün; otomatik kayıt açılmadı.'
+        )
+      const consent = await dialog.showMessageBox(parent, {
+        type: 'warning',
+        buttons: ['Vazgeç', 'Bu oturum için aç'],
+        defaultId: 0,
+        cancelId: 0,
+        message: 'Otomatik R2 kaydı açılsın mı?',
+        detail: `Hesap: ${account.email}\nHer 5 dakikada tarayıcı düzeni kontrol edilir. Başlıklar ve URL yolları özel bilgi içerebilir; çerezler ve parolalar gönderilmez. Bulut değişirse kayıt durur. Uygulama yeniden açıldığında varsayılan olarak kapalıdır. Uçtan uca şifreli değildir.`
+      })
+      if (
+        consent.response !== 1 ||
+        generation !== surfAutoGeneration ||
+        (await surfStateAccountIdentity())?.id !== account.id ||
+        generation !== surfAutoGeneration
+      )
+        return surfAutoResult('Otomatik kayıt açılmadı.')
+      surfAutoBaseline = { accountId: account.id, etag: remote.etag, body }
+      return surfAutoResult('Otomatik bulut kaydı açık · 5 dk.')
+    } catch {
+      return surfAutoResult('Bağlantı veya veri doğrulama hatası; otomatik kayıt açılmadı.')
+    } finally {
+      surfAutoBusy = false
+    }
+  })
+  ipcMain.handle('surf-state:auto-repo-pull-check', async (event, proposal: unknown) => {
+    const pull = surfRepoPull
+    surfRepoPull = null
+    if (
+      !canSurfAuto(event) ||
+      !pull ||
+      pull.senderId !== event.sender.id ||
+      pull.generation !== surfAutoGeneration ||
+      pull.expires < Date.now() ||
+      JSON.stringify(proposal) !== JSON.stringify({ before: pull.before, after: pull.after })
+    )
+      return false
+    return (
+      (await surfStateAccountIdentity())?.id === pull.accountId &&
+      pull.generation === surfAutoGeneration &&
+      surfAutoBaseline?.accountId === pull.accountId &&
+      !event.sender.isDestroyed()
+    )
+  })
+  ipcMain.handle('surf-state:auto-tick', async (event, raw: unknown) => {
+    if (!canSurfAuto(event)) return { enabled: false, message: 'Geçersiz istek.' }
+    const base = surfAutoBaseline
+    if (!base) return surfAutoResult('Otomatik bulut kaydı kapalı.')
+    if (surfAutoBusy) return surfAutoResult('Bir işlem sürüyor.')
+    surfAutoBusy = true
+    try {
+      const account = await surfStateAccountIdentity()
+      if (surfAutoBaseline !== base) return surfAutoResult('Otomatik kayıt durduruldu.')
+      if (account?.id !== base.accountId) {
+        stopSurfAuto()
+        return surfAutoResult('Hesap değişti; otomatik kayıt durdu.')
+      }
+      const body = await getAutoBody(raw, base.accountId)
+      if (surfAutoBaseline !== base) return surfAutoResult('Otomatik kayıt durduruldu.')
+      const remote = await surfStateRequest(base.accountId, 'GET')
+      if (surfAutoBaseline !== base) return surfAutoResult('Otomatik kayıt durduruldu.')
+      const decision = decideAutoSync(base, account.id, body, remote)
+      if (decision === 'pause') {
+        // Only a valid, authenticated remote snapshot can rebase the acknowledged revision.
+        if (remote.status === 200 && remote.etag) {
+          try {
+            const plan = planSurfReconcile(
+              normalizeSurfState(JSON.parse(base.body)),
+              normalizeSurfState(JSON.parse(body)),
+              normalizeSurfState(JSON.parse(remote.body))
+            )
+            if (
+              (await surfStateAccountIdentity())?.id !== base.accountId ||
+              surfAutoBaseline !== base
+            ) {
+              if (surfAutoBaseline === base) stopSurfAuto()
+              return surfAutoResult('Hesap veya kayıt durumu değişti.')
+            }
+            const localState = normalizeSurfState(JSON.parse(body)),
+              remoteState = normalizeSurfState(JSON.parse(remote.body))
+            const repoMerge = planGitHubAppendMerge(
+              normalizeSurfState(JSON.parse(base.body)),
+              localState,
+              remoteState
+            )
+            if (plan.kind === 'review' && repoMerge) {
+              if (JSON.stringify(localState.githubRepos) !== JSON.stringify(repoMerge)) {
+                surfRepoPull = {
+                  generation: surfAutoGeneration,
+                  senderId: event.sender.id,
+                  accountId: base.accountId,
+                  before: localState.githubRepos,
+                  after: repoMerge,
+                  expires: Date.now() + 30_000
+                }
+                return {
+                  ...surfAutoResult('R2 GitHub listesi birleştiriliyor.'),
+                  repoPull: { before: localState.githubRepos, after: repoMerge }
+                }
+              }
+              // Local list already contains both append-only edits; R2 CAS is safe.
+              if (
+                (await surfStateAccountIdentity())?.id !== base.accountId ||
+                surfAutoBaseline !== base
+              )
+                return surfAutoResult('Hesap değişti.')
+              const saved = await surfStateRequest(base.accountId, 'PUT', body, remote.etag)
+              if (surfAutoBaseline !== base) return surfAutoResult('Otomatik kayıt durduruldu.')
+              if (saved.status !== 200 || !saved.etag) {
+                stopSurfAuto()
+                return surfAutoResult('R2 birleştirme yazması doğrulanamadı; veriler korunuyor.')
+              }
+              surfAutoBaseline = { ...base, body, etag: saved.etag }
+              return surfAutoResult('GitHub depo listesi iki yönde eşitlendi.')
+            }
+            if (plan.kind === 'converged' || plan.kind === 'etag-only') {
+              // Neither case writes to R2 or mutates the local browser. A later tick still uses CAS.
+              surfAutoBaseline = {
+                ...base,
+                etag: remote.etag,
+                body: plan.kind === 'converged' ? body : base.body
+              }
+              return surfAutoResult(plan.message)
+            }
+            stopSurfAuto()
+            return surfAutoResult(plan.message)
+          } catch {
+            if (surfAutoBaseline === base) stopSurfAuto()
+            return surfAutoResult('R2 sürümü doğrulanamadı; otomatik kayıt durdu.')
+          }
+        }
+        stopSurfAuto()
+        return surfAutoResult(
+          'Bulut sürümü veya erişim değişti. Otomatik kayıt durdu; veriler korunuyor.'
+        )
+      }
+      if (decision === 'retry')
+        return surfAutoResult(
+          `R2 geçici hata (${remote.status}); sonraki kontrolde yeniden denenecek.`
+        )
+      if (decision === 'unchanged') return surfAutoResult('Bulut kaydı güncel.')
+      // The actual write uses the last acknowledged ETag, never the latest observed unknown version.
+      if ((await surfStateAccountIdentity())?.id !== base.accountId || surfAutoBaseline !== base)
+        return surfAutoResult('Hesap veya kayıt durumu değişti.')
+      const saved = await surfStateRequest(base.accountId, 'PUT', body, base.etag)
+      if (surfAutoBaseline !== base) return surfAutoResult('Otomatik kayıt durduruldu.')
+      if (saved.status === 412 || [401, 402, 403].includes(saved.status)) {
+        stopSurfAuto()
+        return surfAutoResult('Bulut çakışması veya erişim değişikliği; otomatik kayıt durdu.')
+      }
+      if (saved.status !== 200 || !saved.etag)
+        return surfAutoResult('Yazma doğrulanamadı; sonraki kontrol mevcut ETag ile yapılacak.')
+      surfAutoBaseline = { ...base, body, etag: saved.etag }
+      return surfAutoResult('Bulut kaydı güncellendi.')
+    } catch {
+      return surfAutoResult('Bağlantı veya veri hatası; yerel veri değişmedi.')
+    } finally {
+      surfAutoBusy = false
+    }
+  })
+  ipcMain.handle('surf-state:cloud-save', async (event, raw: unknown) => {
+    if (surfAutoBusy || activeSurfLayoutLease()) return false
+    if (!validateIPCSender(event) || !isCoreDocument(event.senderFrame?.url ?? '')) return false
+    const parent = BrowserWindow.fromWebContents(event.sender)
+    if (!parent) return false
+    stopSurfAuto()
+    surfAutoBusy = true
+    try {
+      const account = await surfStateAccountIdentity()
+      if (!account) throw Error('Nitorel hesabına giriş yapın.')
+      const state = await canonicalSurfState(
+        { ...(raw as Record<string, unknown>), collections: await getSurfCollections() },
+        account.id
+      )
+      const text = JSON.stringify(state)
+      if (Buffer.byteLength(text) > MAX_SURF_STATE_BYTES) throw Error('Yedek 2 MB sınırını aşıyor.')
+      const remote = await surfStateRequest(account.id, 'GET')
+      if (remote.status !== 200 && remote.status !== 404)
+        throw Error(`R2 erişimi başarısız (${remote.status}). 402: Pro gerekli.`)
+      if (remote.status === 200 && !remote.etag) throw Error('Bulut sürümü doğrulanamadı.')
+      const existing = remote.status === 200 ? normalizeSurfState(JSON.parse(remote.body)) : null
+      if (existing && JSON.stringify(existing) === text) {
+        await dialog.showMessageBox(parent, { type: 'info', message: 'Bulut kaydı zaten güncel.' })
+        return true
+      }
+      const consent = await dialog.showMessageBox(parent, {
+        type: 'warning',
+        buttons: ['Vazgeç', 'R2’ye kaydet'],
+        defaultId: 0,
+        cancelId: 0,
+        message: existing
+          ? 'Mevcut bulut anlık görüntüsü değiştirilsin mi?'
+          : 'Tarayıcı düzeni R2’ye kaydedilsin mi?',
+        detail: `Hesap: ${account.email}\nYerel: ${state.tabs.length} web sekmesi · ${state.collections.collections.length} koleksiyon · ${state.collections.items.length} bağlantı. ${existing ? `Bulut: ${existing.tabs.length} sekme · ${existing.collections.collections.length} koleksiyon. Mevcut bulut kopyasını önce indirin. ` : ''}Başlıklar ve URL yolları özel bilgi içerebilir. Sorgu ve fragment çıkarılır; çerezler ve parolalar gönderilmez. Bulut dosyası uçtan uca şifreli değildir.`
+      })
+      if (consent.response !== 1) return false
+      const result = await surfStateRequest(
+        account.id,
+        'PUT',
+        text,
+        remote.status === 200 ? remote.etag! : undefined
+      )
+      if (result.status === 412)
+        throw Error('Başka cihaz bulut kaydını değiştirdi. Veri üzerine yazılmadı.')
+      if (result.status !== 200 || !result.etag)
+        throw Error(`R2 kaydı doğrulanamadı (${result.status}).`)
+      await dialog.showMessageBox(parent, {
+        type: 'info',
+        message: 'R2 anlık görüntüsü kaydedildi',
+        detail: `${state.tabs.length} web sekmesi · ${state.collections.collections.length} koleksiyon · ${state.groups.length} sekme klasörü`
+      })
+      return true
+    } catch (err) {
+      await dialog.showMessageBox(parent, {
+        type: 'error',
+        message: 'Bulut kaydı başarısız',
+        detail: err instanceof Error ? err.message : 'Bilinmeyen hata'
+      })
+      return false
+    } finally {
+      surfAutoBusy = false
+    }
+  })
+  // A short-lived lease is bound to the trusted core renderer and current OAuth account.
+  ipcMain.handle('surf-state:layout-begin', async (event) => {
+    if (!canSurfAuto(event) || surfAutoBusy || activeSurfLayoutLease()) return null
+    const parent = BrowserWindow.fromWebContents(event.sender)
+    if (!parent) return null
+    stopSurfAuto()
+    const generation = surfAutoGeneration
+    surfAutoBusy = true
+    try {
+      const account = await surfStateAccountIdentity()
+      if (!account) throw Error('Nitorel hesabına giriş yapın.')
+      const result = await surfStateRequest(account.id, 'GET')
+      if (result.status !== 200 || !result.etag)
+        throw Error(`R2 kaydı alınamadı (${result.status}).`)
+      const state = normalizeSurfState(JSON.parse(result.body))
+      const consent = await dialog.showMessageBox(parent, {
+        type: 'warning',
+        buttons: ['Vazgeç', 'Düzeni ve ayarları geri yükle'],
+        defaultId: 0,
+        cancelId: 0,
+        message: 'R2 çalışma düzenini geri yükle?',
+        detail: `Hesap: ${account.email}\n${state.workspaces.length} alan · ${state.tabs.length} web sekmesi · ${state.groups.length} grup. Eksik sekmeler ortak normal tarayıcı oturumunda oluşturulur; siteler ağ isteği yapabilir. Mevcut sekmeler kapanmaz. Koleksiyonlar ayrı geri yüklenir. Bulut genişliği, grid, bölüm görünümü, yönlendirme etkinliği ve otomatik arşiv süresi uygulanır; mevcut yönlendirme kuralları korunur, GitHub listeleri birleştirilir. Arşiv süresi mevcut sekmeleri de etkileyebilir. Otomatik bulut kaydı kapalı kalır.`
+      })
+      if (
+        consent.response !== 1 ||
+        generation !== surfAutoGeneration ||
+        (await surfStateAccountIdentity())?.id !== account.id ||
+        generation !== surfAutoGeneration ||
+        event.sender.isDestroyed()
+      )
+        return null
+      const identities = await readSurfIdentities(account.id)
+      if (
+        generation !== surfAutoGeneration ||
+        (await surfStateAccountIdentity())?.id !== account.id ||
+        generation !== surfAutoGeneration
+      )
+        return null
+      surfLayoutLease = {
+        senderId: event.sender.id,
+        accountId: account.id,
+        generation,
+        expires: Date.now() + 10 * 60_000,
+        remote: state,
+        identities
+      }
+      return { ...state, identities }
+    } catch (err) {
+      await dialog.showMessageBox(parent, {
+        type: 'error',
+        message: 'R2 düzeni alınamadı',
+        detail: err instanceof Error ? err.message : 'Bilinmeyen hata'
+      })
+      return null
+    } finally {
+      surfAutoBusy = false
+    }
+  })
+  ipcMain.handle('surf-state:layout-check', async (event) => {
+    const lease = activeSurfLayoutLease()
+    if (!canSurfAuto(event) || !lease || lease.senderId !== event.sender.id) return false
+    return (
+      (await surfStateAccountIdentity())?.id === lease.accountId &&
+      activeSurfLayoutLease() === lease &&
+      !event.sender.isDestroyed()
+    )
+  })
+  ipcMain.handle(
+    'surf-state:layout-finish',
+    async (event, summary: unknown, imported?: unknown) => {
+      if (!canSurfAuto(event)) return false
+      const lease = surfLayoutLease
+      if (!lease || lease.senderId !== event.sender.id) return false
+      let identityError = ''
+      if (imported !== undefined) {
+        let tmp: string | undefined
+        try {
+          if (
+            activeSurfLayoutLease() !== lease ||
+            (await surfStateAccountIdentity())?.id !== lease.accountId ||
+            activeSurfLayoutLease() !== lease
+          )
+            throw Error('Hesap veya geri yükleme izni değişti.')
+          const next = extendIdentityMap(lease.identities, imported, lease.remote)
+          const file = surfIdentityFile(lease.accountId)
+          tmp = file + '.' + surfIdentityUUID() + '.tmp'
+          await fs.writeFile(tmp, JSON.stringify(next), {
+            encoding: 'utf8',
+            mode: 0o600,
+            flag: 'wx'
+          })
+          if (
+            activeSurfLayoutLease() !== lease ||
+            (await surfStateAccountIdentity())?.id !== lease.accountId ||
+            activeSurfLayoutLease() !== lease
+          )
+            throw Error('Hesap veya geri yükleme izni değişti.')
+          await fs.rename(tmp, file)
+          tmp = undefined
+        } catch (err) {
+          identityError =
+            ' Kimlik eşlemesi kaydedilemedi; otomatik kayıt açılmamalı. ' +
+            (err instanceof Error ? err.message : '')
+        } finally {
+          if (tmp) await fs.rm(tmp, { force: true }).catch(() => {})
+        }
+      }
+      if (surfLayoutLease === lease) surfLayoutLease = null
+      const parent = BrowserWindow.fromWebContents(event.sender)
+      if (parent)
+        await dialog.showMessageBox(parent, {
+          type: identityError ? 'warning' : 'info',
+          message: 'R2 düzeni geri yükleme sonucu',
+          detail:
+            (typeof summary === 'string' ? summary.slice(0, 1000) : 'İşlem sona erdi.') +
+            identityError
+        })
+      return !identityError
+    }
+  )
+  ipcMain.handle('surf-state:cloud-restore-collections', async (event) => {
+    if (!validateIPCSender(event) || !isCoreDocument(event.senderFrame?.url ?? '')) return false
+    const parent = BrowserWindow.fromWebContents(event.sender)
+    if (!parent) return false
+    if (surfAutoBusy || activeSurfLayoutLease()) {
+      await dialog.showMessageBox(parent, {
+        type: 'info',
+        message: 'R2 işlemi sürüyor; tamamlandığında tekrar deneyin.'
+      })
+      return false
+    }
+    stopSurfAuto()
+    const generation = surfAutoGeneration
+    surfAutoBusy = true
+    try {
+      const account = await surfStateAccountIdentity()
+      if (!account) throw Error('Nitorel hesabına giriş yapın.')
+      const result = await surfStateRequest(account.id, 'GET')
+      if (result.status !== 200 || !result.etag)
+        throw Error(`Bulut kaydı alınamadı (${result.status}).`)
+      const state = normalizeSurfState(JSON.parse(result.body))
+      const consent = await dialog.showMessageBox(parent, {
+        type: 'question',
+        buttons: ['Vazgeç', 'Koleksiyonları birleştir'],
+        defaultId: 0,
+        cancelId: 0,
+        message: 'R2 koleksiyonları geri yüklensin mi?',
+        detail: `Hesap: ${account.email}\n${state.collections.collections.length} koleksiyon · ${state.collections.items.length} bağlantı. Yerel koleksiyonlar silinmez. Çakışan kayıtların iki sürümü de korunur. Sekmeler açılmaz ve diğer sidebar ayarları değişmez. Otomatik bulut kaydı kapalı kalır.`
+      })
+      if (consent.response !== 1) return false
+      const authorized = async () =>
+        generation === surfAutoGeneration &&
+        (await surfStateAccountIdentity())?.id === account.id &&
+        generation === surfAutoGeneration &&
+        !event.sender.isDestroyed()
+      const restored = await restoreCloudCollections(state, authorized, (snapshot) =>
+        ipcSenders.surfCollectionsChanged(snapshot)
+      )
+      await dialog.showMessageBox(parent, {
+        type: 'info',
+        message: 'Koleksiyonlar birleştirildi',
+        detail: `${restored.folderCount} yeni klasör · ${restored.linkCount} yeni bağlantı · ${restored.conflicts} kimlik çakışması. Yerel kayıtlar korundu. Buluta yazılmadı.`
+      })
+      return true
+    } catch (err) {
+      await dialog.showMessageBox(parent, {
+        type: 'error',
+        message: 'R2 geri yükleme başarısız',
+        detail: err instanceof Error ? err.message : 'Bilinmeyen hata'
+      })
+      return false
+    } finally {
+      surfAutoBusy = false
+    }
+  })
+  ipcMain.handle('surf-state:cloud-download', async (event) => {
+    if (!validateIPCSender(event) || !isCoreDocument(event.senderFrame?.url ?? '')) return false
+    const parent = BrowserWindow.fromWebContents(event.sender)
+    if (!parent) return false
+    try {
+      const account = await surfStateAccountIdentity()
+      if (!account) throw Error('Nitorel hesabına giriş yapın.')
+      const result = await surfStateRequest(account.id, 'GET')
+      if (result.status !== 200) throw Error(`Bulut kaydı alınamadı (${result.status}).`)
+      const state = normalizeSurfState(JSON.parse(result.body))
+      const dest = await dialog.showSaveDialog(parent, {
+        title: 'R2 tarayıcı durumunu indir',
+        defaultPath: 'nitorel-surf-sidebar-' + new Date().toISOString().slice(0, 10) + '.json',
+        filters: [{ name: 'Tarayıcı durumu', extensions: ['json'] }]
+      })
+      if (dest.canceled || !dest.filePath) return false
+      if ((await surfStateAccountIdentity())?.id !== account.id) throw Error('Hesap değişti.')
+      await fs.writeFile(dest.filePath, JSON.stringify(state, null, 2), {
+        encoding: 'utf8',
+        mode: 0o600,
+        flag: 'wx'
+      })
+      await dialog.showMessageBox(parent, {
+        type: 'info',
+        message: 'Bulut durumu indirildi',
+        detail:
+          'Mevcut yerel veriler değiştirilmedi. Bu dosya tam durum şemasını içerir; bağlantı yedeği geri yükleme komutuyla aynı format değildir.'
+      })
+      return true
+    } catch (err) {
+      await dialog.showMessageBox(parent, {
+        type: 'error',
+        message: 'Bulut durumu indirilemedi',
+        detail: err instanceof Error ? err.message : 'Bilinmeyen hata'
+      })
+      return false
+    }
+  })
+
+  ipcMain.handle('portable-backup:export', async (event, tabs: unknown) => {
+    if (!validateIPCSender(event) || !isCoreDocument(event.senderFrame?.url ?? '')) return false
+    const parent = BrowserWindow.fromWebContents(event.sender)
+    if (!parent) return false
+    try {
+      const backup = makePortableBackup(await getSurfCollections(), tabs)
+      const text = JSON.stringify(backup, null, 2)
+      if (Buffer.byteLength(text) > MAX_BACKUP_BYTES) throw new Error('Too large')
+      const consent = await dialog.showMessageBox(parent, {
+        type: 'warning',
+        buttons: ['Vazgeç', 'Devam et'],
+        defaultId: 0,
+        cancelId: 0,
+        message: 'Taşınabilir bağlantı yedeği',
+        detail:
+          'Yalnızca açık web sekmeleri ve koleksiyonlar. URL sorgu ve fragment bilgileri çıkarılır; başlıklar ve yollar yine özel bilgi içerebilir. Dosya şifreli değildir. Çerezler, oturum verileri, parolalar ve Nitorel Marks dahil değildir.'
+      })
+      if (consent.response !== 1) return false
+      const dest = await dialog.showSaveDialog(parent, {
+        title: 'Bağlantı yedeğini kaydet',
+        defaultPath: 'nitorel-surf-' + new Date().toISOString().slice(0, 10) + '.json',
+        filters: [{ name: 'Nitorel yedeği', extensions: ['json'] }]
+      })
+      if (dest.canceled || !dest.filePath) return false
+      // No existing backup is overwritten, even if the save picker allows it.
+      await fs.writeFile(dest.filePath, text, { encoding: 'utf8', mode: 0o600, flag: 'wx' })
+      await dialog.showMessageBox(parent, {
+        type: 'info',
+        message: 'Yedek kaydedildi',
+        detail: `${backup.tabs.length} sekme · ${backup.folders.length} koleksiyon · ${backup.links.length} bağlantı`
+      })
+      return true
+    } catch {
+      await dialog.showMessageBox(parent, {
+        type: 'error',
+        message: 'Yedek kaydedilemedi',
+        detail:
+          'Yeni bir dosya adı seçin. Mevcut dosya üzerine yazılmaz; boş veya aşırı büyük yedekler desteklenmez.'
+      })
+      return false
+    }
+  })
+  ipcMain.handle('portable-backup:restore', async (event) => {
+    if (!validateIPCSender(event) || !isCoreDocument(event.senderFrame?.url ?? '')) return false
+    const parent = BrowserWindow.fromWebContents(event.sender)
+    if (!parent) return false
+    try {
+      const src = await dialog.showOpenDialog(parent, {
+        title: 'Bağlantı yedeği seç',
+        properties: ['openFile'],
+        filters: [{ name: 'Nitorel yedeği', extensions: ['json'] }]
+      })
+      if (src.canceled || !src.filePaths[0]) return false
+      const handle = await fs.open(src.filePaths[0], 'r')
+      let text: string
+      try {
+        const stat = await handle.stat()
+        if (!stat.isFile() || stat.size > MAX_BACKUP_BYTES) throw new Error('Invalid file')
+        const buffer = Buffer.alloc(MAX_BACKUP_BYTES + 1)
+        const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0)
+        if (bytesRead > MAX_BACKUP_BYTES) throw new Error('Too large')
+        text = buffer.subarray(0, bytesRead).toString('utf8')
+      } finally {
+        await handle.close()
+      }
+      const backup = parsePortableBackup(JSON.parse(text))
+      const consent = await dialog.showMessageBox(parent, {
+        type: 'question',
+        buttons: ['Vazgeç', 'Geri yükle'],
+        defaultId: 0,
+        cancelId: 0,
+        message: 'Yeni kurtarma koleksiyonu oluşturulsun mu?',
+        detail: `${backup.tabs.length} sekme · ${backup.folders.length} koleksiyon · ${backup.links.length} bağlantı. Mevcut veriler korunur; hiçbir web sayfası otomatik açılmaz.`
+      })
+      if (consent.response !== 1) return false
+      const result = await restorePortableBackup(backup, (snapshot) =>
+        ipcSenders.surfCollectionsChanged(snapshot)
+      )
+      await dialog.showMessageBox(parent, {
+        type: 'info',
+        message: 'Yedek geri yüklendi',
+        detail: `Koleksiyonlar altında Geri yüklenen yedek: ${result.folders} klasör · ${result.links} bağlantı.`
+      })
+      return true
+    } catch {
+      await dialog.showMessageBox(parent, {
+        type: 'error',
+        message: 'Yedek geri yüklenemedi',
+        detail: 'Dosya biçimini, boyutunu ve içeriğini kontrol edin.'
+      })
+      return false
+    }
   })
 
   IPC_EVENTS_MAIN.surfCollectionsGet.handle(async (event) => {
@@ -838,6 +1550,67 @@ function setupIpcHandlers(backendRootPath: string) {
     return toggleReaderModeOnWebContents(active)
   })
 
+  // Raw dedicated IPC avoids routing a password through generic logged event payloads.
+  ipcMain.handle('workspace-lock:status', (event, input: unknown) => {
+    if (!validateIPCSender(event) || !isCoreDocument(event.senderFrame?.url ?? '')) return 'error'
+    const ws = parseWorkspaceSession(input)
+    return ws ? workspaceLockStatus(ws.id) : 'error'
+  })
+  ipcMain.handle('workspace-lock:action', async (event, input: unknown) => {
+    if (!validateIPCSender(event) || !isCoreDocument(event.senderFrame?.url ?? '')) return false
+    const ws = parseWorkspaceSession(input)
+    if (!ws || !input || typeof input !== 'object') return false
+    const { action, password, newPassword, url } = input as Record<string, unknown>
+    if (!['open', 'reset', 'set', 'remove'].includes(String(action))) return false
+    if (url !== undefined && !isWorkspaceWebUrl(url)) return false
+    if (isWorkspaceSessionResetting(ws.id)) return false
+    return withWorkspaceLock(
+      ws.id,
+      async () => {
+        const status = workspaceLockStatus(ws.id)
+        if (status === 'error' || !(await authenticateWorkspace(ws.id, password))) return false
+        if (action === 'open') {
+          createIncognitoWindow(url as string | undefined, ws, true)
+          return true
+        }
+        if (action === 'reset') return resetWorkspaceSession(ws, true)
+        // Never change the password while an authenticated browsing window is open.
+        if (hasWorkspaceWindow(ws.id)) return false
+        if (action === 'set' && validWorkspacePassword(newPassword)) {
+          await setWorkspaceLock(ws.id, newPassword)
+          return true
+        }
+        if (action === 'remove' && status === 'locked') {
+          removeWorkspaceLock(ws.id)
+          return true
+        }
+        return false
+      },
+      false
+    )
+  })
+
+  IPC_EVENTS_MAIN.openWorkspaceSession.handle(async (event, input) => {
+    if (!validateIPCSender(event) || !isCoreDocument(event.senderFrame?.url ?? '')) return false
+    const workspace = parseWorkspaceSession(input)
+    if (
+      !workspace ||
+      isWorkspaceSessionResetting(workspace.id) ||
+      workspaceLockBlocks(workspace.id)
+    )
+      return false
+    if (input.url !== undefined && !isWorkspaceWebUrl(input.url)) return false
+    createIncognitoWindow(input.url, workspace)
+    return true
+  })
+
+  IPC_EVENTS_MAIN.resetWorkspaceSession.handle(async (event, input) => {
+    if (!validateIPCSender(event) || !isCoreDocument(event.senderFrame?.url ?? '')) return false
+    const workspace = parseWorkspaceSession(input)
+    if (!workspace) return false
+    return resetWorkspaceSession(workspace)
+  })
+
   IPC_EVENTS_MAIN.openIncognitoWindow.handle(async (event, initialUrl) => {
     if (!validateIPCSender(event)) return false
     createIncognitoWindow(typeof initialUrl === 'string' ? initialUrl : undefined)
@@ -852,13 +1625,22 @@ function setupIpcHandlers(backendRootPath: string) {
   })
 
   IPC_EVENTS_MAIN.capturePageScreenshot.handle(async (event, opts) => {
-    const mode = opts?.mode === 'full' ? 'full' : 'visible'
+    const mode = opts?.mode === 'region' ? 'region' : opts?.mode === 'full' ? 'full' : 'visible'
     const action = opts?.action === 'clipboard' ? 'clipboard' : 'save'
-    if (!validateIPCSender(event)) return { ok: false, mode, action, error: 'unauthorized' }
+    if (
+      !validateIPCSender(event) ||
+      (mode === 'region' && !isCoreDocument(event.senderFrame?.url ?? ''))
+    )
+      return { ok: false, mode, action, error: 'unauthorized' }
     const active = getActiveViewWebContents()
     if (!active) return { ok: false, mode, action, error: 'no-active-view' }
     ensureActiveViewShown()
-    return captureScreenshotFromWebContents(active, { mode, action })
+    return captureScreenshotFromWebContents(active, {
+      mode,
+      action,
+      region: opts?.region,
+      previewPng: opts?.previewPng
+    })
   })
 
   IPC_EVENTS_MAIN.webHighlightsList.handle(async (event) => {

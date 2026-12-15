@@ -5,6 +5,7 @@ export const DEFAULT_SPLIT_RATIO = 50
 
 export type SplitViewState = {
   secondaryTabId: string | null
+  extraTabIds?: string[]
   ratio: number
 }
 
@@ -40,18 +41,16 @@ export function openSplitState(
   if (!secondaryTabId || secondaryTabId === primaryTabId) {
     return current
   }
-  return {
-    ...current,
-    secondaryTabId
-  }
+  return withSplitTabs(current, [
+    secondaryTabId,
+    ...getSplitTabIds(current).filter(
+      (id) => id !== current.secondaryTabId && id !== primaryTabId && id !== secondaryTabId
+    )
+  ])
 }
 
 export function closeSplitState(current: SplitViewState): SplitViewState {
-  if (current.secondaryTabId === null) return current
-  return {
-    ...current,
-    secondaryTabId: null
-  }
+  return withSplitTabs(current, [])
 }
 
 export function reconcileSplitState(
@@ -59,12 +58,65 @@ export function reconcileSplitState(
   openTabIds: readonly string[],
   activeTabId: string | null
 ): SplitViewState {
-  if (!current.secondaryTabId) return current
-  if (!openTabIds.includes(current.secondaryTabId) || current.secondaryTabId === activeTabId) {
-    return {
-      ...current,
-      secondaryTabId: null
-    }
+  const valid = new Set(openTabIds)
+  return withSplitTabs(
+    current,
+    getSplitTabIds(current).filter((id) => id !== activeTabId && valid.has(id))
+  )
+}
+
+/** Primary plus at most three distinct secondary panes. */
+export function getSplitTabIds(state: SplitViewState): string[] {
+  return [
+    ...new Set(
+      [state.secondaryTabId, ...(state.extraTabIds ?? [])].filter((id): id is string => Boolean(id))
+    )
+  ].slice(0, 3)
+}
+
+function withSplitTabs(current: SplitViewState, raw: string[]): SplitViewState {
+  const ids = [...new Set(raw.filter(Boolean))].slice(0, 3)
+  const previous = getSplitTabIds(current)
+  if (ids.length === previous.length && ids.every((id, i) => id === previous[i])) return current
+  const rest = { ...current }
+  delete rest.extraTabIds
+  return {
+    ...rest,
+    secondaryTabId: ids[0] ?? null,
+    ...(ids.length > 1 ? { extraTabIds: ids.slice(1) } : {})
   }
-  return current
+}
+
+export function addSplitState(
+  current: SplitViewState,
+  primary: string | null,
+  id: string
+): SplitViewState {
+  if (!primary || !id || primary === id) return current
+  const ids = getSplitTabIds(current)
+  if (ids.includes(id) || ids.length >= 3) return current
+  return withSplitTabs(current, [...ids, id])
+}
+
+export function removeSplitState(current: SplitViewState, id: string): SplitViewState {
+  return withSplitTabs(
+    current,
+    getSplitTabIds(current).filter((value) => value !== id)
+  )
+}
+
+export function splitPaneGeometry(
+  index: number,
+  count: number
+): { x: string; y: string; width: string; height: string } {
+  // 3: full-height primary on left; 4: 2x2. Gaps are reserved outside native views.
+  const right = index % 2 === 1 || (count === 3 && index > 0)
+  const bottom = count === 3 ? index === 2 : index >= 2
+  const fullHeight = count === 3 && index === 0
+  return {
+    x: right ? 'calc(50% + 3px)' : '0px',
+    y: bottom ? 'calc(50% + 3px)' : '0px',
+    width: 'calc(50% - 3px)',
+    height: fullHeight ? '100%' : 'calc(50% - 3px)'
+  }
 }

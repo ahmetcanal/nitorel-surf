@@ -92,7 +92,10 @@ export function removeAllowlistHost(current: readonly string[], raw: string): st
   return clean.filter((item) => item !== host)
 }
 
-export function isAllowlistedHost(host: string, list: readonly string[] = ADBLOCK_ALLOWLIST): boolean {
+export function isAllowlistedHost(
+  host: string,
+  list: readonly string[] = ADBLOCK_ALLOWLIST
+): boolean {
   if (!host) return false
   return list.some((domain) => host === domain || host.endsWith('.' + domain))
 }
@@ -105,9 +108,24 @@ export function isAdblockExempt(
 ): boolean {
   const reqHost = hostOf(requestUrl)
   const pageHost = hostOf(pageUrl)
-  if (isAllowlistedHost(reqHost, ADBLOCK_ALLOWLIST) || isAllowlistedHost(pageHost, ADBLOCK_ALLOWLIST)) {
+  if (
+    isAllowlistedHost(reqHost, ADBLOCK_ALLOWLIST) ||
+    isAllowlistedHost(pageHost, ADBLOCK_ALLOWLIST)
+  ) {
     return true
   }
   if (userAllowlist.length === 0) return false
   return isAllowlistedHost(reqHost, userAllowlist) || isAllowlistedHost(pageHost, userAllowlist)
+}
+
+// Shared presentation policy: the effective site exception matches the network policy.
+export function adblockSiteStatus(
+  host: string,
+  userAllowlist: readonly string[] = []
+): 'builtin' | 'user' | 'inherited' | 'none' {
+  if (isAllowlistedHost(host, ADBLOCK_ALLOWLIST)) return 'builtin' as const
+  const clean = sanitizeAllowlistHosts(userAllowlist)
+  if (clean.includes(host)) return 'user' as const
+  if (isAllowlistedHost(host, clean)) return 'inherited' as const
+  return 'none' as const
 }

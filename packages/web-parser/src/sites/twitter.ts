@@ -202,7 +202,7 @@ export class TwitterParser extends WebAppExtractor {
     return SERVICES.find((service) => service.id === 'twitter')?.actions ?? []
   }
 
-  async runAction(document: Document, id: string, inputs: WebServiceActionInputs) {
+  async runAction(_document: Document, id: string, inputs: WebServiceActionInputs) {
     const action = this.getActions().find((action) => action.id === id)
     if (!action) return null
 

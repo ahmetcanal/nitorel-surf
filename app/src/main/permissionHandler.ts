@@ -1,7 +1,12 @@
 // XXX: https://source.chromium.org/chromium/chromium/src/+/main:third_party/blink/renderer/modules/permissions/permission_descriptor.idl
 
 import { desktopCapturer, dialog, OpenExternalPermissionRequest } from 'electron'
-import { checkPermission, getUrlOrigin, normalizePermissionType, shouldShortCircuit } from './permissionPolicy'
+import {
+  checkPermission,
+  getUrlOrigin,
+  normalizePermissionType,
+  shouldShortCircuit
+} from './permissionPolicy'
 import {
   getPermissionConfig,
   updatePermissionConfig,
@@ -204,6 +209,12 @@ export function setupPermissionHandlers(session: Electron.Session) {
       checkboxChecked: false
     })
 
+    // A pending permission dialog can outlive an isolated window. Never
+    // recreate its saved permission after the window closes or is reset.
+    if (!_contents || _contents.isDestroyed()) {
+      callback(false)
+      return
+    }
     const decision = response.response === 0
     if (response.checkboxChecked) updatePermissionConfig(sessionId, origin, permission, decision)
     callback(decision)

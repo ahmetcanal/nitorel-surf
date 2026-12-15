@@ -3,6 +3,10 @@ import { contextBridge, ipcRenderer } from 'electron'
 export type IncognitoNavState = {
   url: string
   title: string
+  workspaceName?: string | null
+  activeWorkspaceTabId?: number | null
+  workspaceTabs?: { id: number; title: string }[]
+  workspaceTabLimit?: number
   canGoBack: boolean
   canGoForward: boolean
   isLoading: boolean
@@ -15,6 +19,8 @@ contextBridge.exposeInMainWorld('incognitoAPI', {
   goForward: () => ipcRenderer.send('incognito:forward'),
   reload: (force = false) => ipcRenderer.send('incognito:reload', force),
   newWindow: () => ipcRenderer.send('incognito:new-window'),
+  selectWorkspaceTab: (id: number) => ipcRenderer.send('workspace-tab:select', id),
+  closeWorkspaceTab: (id: number) => ipcRenderer.send('workspace-tab:close', id),
   onState: (callback: (state: IncognitoNavState) => void) => {
     const listener = (_event: Electron.IpcRendererEvent, state: IncognitoNavState) =>
       callback(state)

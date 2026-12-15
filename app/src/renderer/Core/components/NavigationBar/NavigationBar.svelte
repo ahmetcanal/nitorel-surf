@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { adblockSiteStatus } from '../../../../main/adblockAllowlist'
   import { Icon } from '@deta/icons'
   import { Button, ResourceLoader } from '@deta/ui'
   import BreadcrumbItems from './BreadcrumbItems.svelte'
@@ -13,6 +14,13 @@
   import { useViewManager, ViewType, type WebContentsView } from '@deta/services/views'
   import DownloadsIndicator from './DownloadsIndicator.svelte'
   import { useBrowser } from '@deta/services/browser'
+  import { GITHUB_VIEWS, isGitHubUrl } from '../../stores/githubPanel'
+  import {
+    FEEDCRUMB_READER,
+    isFeedcrumbUrl,
+    feedcrumbLogoUrl,
+    readFeedcrumbUnreadCount
+  } from '../../stores/feedcrumbIntegration'
   import ResourceMenu from './ResourceMenu.svelte'
   import { ResourceTypes } from '@deta/types'
   import type { TabItem } from '@deta/services/tabs'
@@ -108,24 +116,30 @@
     }
   })
   const adblockGloballyEnabled = $derived($settingsStore?.adblockerEnabled !== false)
-  const isSiteAdblockExempt = $derived.by(() => {
-    const host = activePageHost
-    if (!host) return false
-    const list = $settingsStore?.adblock_allowlist ?? []
-    return list.some((domain) => host === domain || host.endsWith('.' + domain))
-  })
+  const adblockStatus = $derived(
+    adblockSiteStatus(activePageHost, $settingsStore?.adblock_allowlist ?? [])
+  )
+  const isSiteAdblockExempt = $derived(adblockStatus !== 'none')
+  const canToggleSiteAdblock = $derived(
+    adblockGloballyEnabled &&
+      !!activePageHost &&
+      adblockStatus !== 'builtin' &&
+      adblockStatus !== 'inherited'
+  )
   const shieldTooltip = $derived.by(() => {
     const conn = isHttpsPage ? 'HTTPS güvenli bağlantı' : 'Şifrelenmemiş HTTP bağlantısı'
     if (!adblockGloballyEnabled) return `${conn} · Reklam engelleyici genel olarak kapalı`
-    if (isSiteAdblockExempt) {
-      return `${conn} · Bu sitede reklam engelleyici duraklatıldı (tekrar açmak için tıkla)`
-    }
-    return `${conn} · Reklam engelleyici etkin (bu sitede duraklatmak için tıkla)`
+    if (adblockStatus === 'builtin')
+      return `${conn} · Dahili uyumluluk istisnası: reklam engelleme uygulanmıyor`
+    if (adblockStatus === 'inherited') return `${conn} · Üst alan adı istisnası: ayarlardan yönet`
+    if (adblockStatus === 'user')
+      return `${conn} · Bu sitede duraklatıldı (yeniden açmak için tıkla)`
+    return `${conn} · Reklam engelleme ayarı açık (duraklatmak için tıkla)`
   })
 
   async function toggleSiteAdblockShield() {
-    if (!activePageHost || !adblockGloballyEnabled) return
-    await window.api.setAdblockSiteExempt(activePageHost, !isSiteAdblockExempt)
+    if (!canToggleSiteAdblock) return
+    await window.api.setAdblockSiteExempt(activePageHost, adblockStatus !== 'user')
     view.webContents?.reload()
   }
 
@@ -218,6 +232,49 @@
   }
 
   // Kenar çubuğunu ana sayfada açar; AppSidebar orada Marks haftalık ajandasını gösterir.
+  const feedcrumbSidebarUrl = $derived(viewManager.activeSidebarView?.url ?? writable(''))
+  const feedcrumbSidebarTitle = $derived(viewManager.activeSidebarView?.title ?? writable(''))
+  const feedcrumbOpen = $derived(
+    Boolean(viewManager.sidebarViewOpen && isFeedcrumbUrl($feedcrumbSidebarUrl))
+  )
+  const feedcrumbUnread = $derived(
+    readFeedcrumbUnreadCount($feedcrumbSidebarUrl, $feedcrumbSidebarTitle)
+  )
+  const feedcrumbBadgeLabel = $derived(
+    feedcrumbUnread !== null && feedcrumbUnread > 0
+      ? `${feedcrumbUnread} okunmamış${feedcrumbOpen ? '' : ' (son bilinen)'}`
+      : ''
+  )
+  const feedcrumbTooltip = $derived(
+    feedcrumbBadgeLabel ? `Feedcrumb — ${feedcrumbBadgeLabel}` : 'Feedcrumb — Okuyucu'
+  )
+  let feedcrumbBrandUrl = $state(feedcrumbLogoUrl(Date.now()))
+  let feedcrumbBrandFailed = $state(false)
+  onMount(() => {
+    if (readonlyLocation) return
+    // Refresh only the public brand asset. Never poll or scrape account data.
+    const refresh = () => {
+      feedcrumbBrandUrl = feedcrumbLogoUrl(Date.now())
+      feedcrumbBrandFailed = false
+    }
+    const timer = setInterval(refresh, 60 * 60 * 1000)
+    return () => clearInterval(timer)
+  })
+  const githubSidebarUrl = $derived(viewManager.activeSidebarView?.url ?? writable(''))
+  const githubOpen = $derived(
+    Boolean(viewManager.sidebarViewOpen && isGitHubUrl($githubSidebarUrl))
+  )
+  let githubLogoFailed = $state(false)
+  function handleOpenGitHub() {
+    if (githubOpen) viewManager.setSidebarState({ open: false })
+    else void browser.navigateToUrl(GITHUB_VIEWS[0].url, { target: 'sidebar' })
+  }
+
+  function handleOpenFeedcrumb() {
+    if (feedcrumbOpen) viewManager.setSidebarState({ open: false })
+    else void browser.navigateToUrl(FEEDCRUMB_READER, { target: 'sidebar' })
+  }
+
   function handleOpenAgenda() {
     browser.navigateToUrl('surf://surf/notebook', { target: 'sidebar' })
   }
@@ -233,8 +290,15 @@
 
   {#if !hideNotebookSidebar && [ViewType.Notebook, ViewType.NotebookHome].includes($activeViewType)}
     <NavigationBarGroup slim>
-      <Button size="md" square onclick={toggleNotebookSidebar}>
-        <Icon name={notebookSidebarOpen ? 'sidebar.left' : 'sidebar.left'} size="1.2em" />
+      <Button
+        size="md"
+        square
+        title="Not defteri ağacını göster/gizle"
+        aria-label="Not defteri ağacını göster/gizle"
+        aria-pressed={notebookSidebarOpen}
+        onclick={toggleNotebookSidebar}
+      >
+        <Icon name="folder.open" size="1.2em" />
       </Button>
     </NavigationBarGroup>
   {:else if !hideNotebookSidebar && $activeViewType === ViewType.Resource}
@@ -242,8 +306,15 @@
       {#snippet children(resource: Resource)}
         {#if resource.type !== ResourceTypes.PDF}
           <NavigationBarGroup slim>
-            <Button size="md" square onclick={toggleNotebookSidebar}>
-              <Icon name={notebookSidebarOpen ? 'sidebar.left' : 'sidebar.left'} size="1.2em" />
+            <Button
+              size="md"
+              square
+              title="Not defteri ağacını göster/gizle"
+              aria-label="Not defteri ağacını göster/gizle"
+              aria-pressed={notebookSidebarOpen}
+              onclick={toggleNotebookSidebar}
+            >
+              <Icon name="folder.open" size="1.2em" />
             </Button>
           </NavigationBarGroup>
         {/if}
@@ -297,6 +368,7 @@
         data-site-shield
         title={shieldTooltip}
         aria-label={shieldTooltip}
+        aria-disabled={!canToggleSiteAdblock}
         onclick={toggleSiteAdblockShield}
       >
         <Icon
@@ -333,7 +405,9 @@
           stroke-linejoin="round"
           aria-hidden="true"
         >
-          <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+          <path
+            d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"
+          />
           <circle cx="12" cy="13" r="4" />
         </svg>
       </button>
@@ -398,6 +472,63 @@
       </ResourceLoader>
     {/if}
 
+    {#if !readonlyLocation}
+      <button
+        type="button"
+        class="feedcrumb-tool"
+        data-github-sidebar
+        class:active={githubOpen}
+        aria-pressed={githubOpen}
+        title="GitHub — PR ve bildirimler"
+        aria-label="GitHub sağ panelini aç veya kapat"
+        onclick={handleOpenGitHub}
+      >
+        {#if !githubLogoFailed}
+          <img
+            class="github-brand-mark"
+            src="https://github.com/favicon.ico"
+            alt=""
+            width="18"
+            height="18"
+            referrerpolicy="no-referrer"
+            draggable="false"
+            onerror={() => (githubLogoFailed = true)}
+          />
+        {:else}
+          <span class="feedcrumb-brand-fallback" aria-hidden="true">GH</span>
+        {/if}
+      </button>
+      <button
+        type="button"
+        class="feedcrumb-tool"
+        data-feedcrumb-sidebar
+        class:active={feedcrumbOpen}
+        aria-pressed={feedcrumbOpen}
+        title={feedcrumbTooltip}
+        aria-label={`${feedcrumbTooltip} — sağ paneli aç veya kapat`}
+        onclick={handleOpenFeedcrumb}
+      >
+        {#if !feedcrumbBrandFailed}
+          <img
+            class="feedcrumb-brand-mark"
+            src={feedcrumbBrandUrl}
+            alt=""
+            width="18"
+            height="18"
+            referrerpolicy="no-referrer"
+            draggable="false"
+            onerror={() => (feedcrumbBrandFailed = true)}
+          />
+        {:else}
+          <span class="feedcrumb-brand-fallback" aria-hidden="true">F</span>
+        {/if}
+        {#if feedcrumbUnread !== null && feedcrumbUnread > 0}
+          <span class="feedcrumb-unread" class:stale={!feedcrumbOpen} aria-hidden="true">
+            {feedcrumbUnread > 999 ? '999+' : feedcrumbUnread}
+          </span>
+        {/if}
+      </button>
+    {/if}
     {#if !viewManager.sidebarViewOpen}
       <Button
         size="md"
@@ -429,6 +560,71 @@
 </nav>
 
 <style lang="scss">
+  .feedcrumb-brand-mark {
+    display: block;
+    width: 18px;
+    height: 18px;
+    object-fit: contain;
+    border-radius: 4px;
+  }
+  .feedcrumb-brand-fallback {
+    width: 18px;
+    height: 18px;
+    display: grid;
+    place-items: center;
+    font-weight: 700;
+  }
+  .feedcrumb-unread {
+    font-size: 10px;
+    line-height: 15px;
+    min-width: 16px;
+    padding: 0 3px;
+    border-radius: 6px;
+    background: light-dark(#272421, #f4e9d7);
+    color: light-dark(#fff, #272421);
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+    &.stale {
+      background: light-dark(#746b60, #a89b8b);
+      color: light-dark(#fff, #1b1712);
+    }
+  }
+  .github-brand-mark {
+    display: block;
+    width: 18px;
+    height: 18px;
+    object-fit: contain;
+    border-radius: 4px;
+    background: #fff;
+  }
+  .feedcrumb-tool {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    min-width: 28px;
+    height: 28px;
+    padding: 0 4px;
+    gap: 3px;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    app-region: no-drag;
+    &:hover,
+    &.active {
+      background: light-dark(#c9853e22, #d4924d33);
+    }
+    &.active {
+      color: light-dark(#82521c, #f4c892);
+    }
+    &:focus-visible {
+      outline: 2px solid #c9853e;
+      outline-offset: -2px;
+    }
+  }
+
   nav {
     padding: 0.3rem 0.75rem;
     padding-left: 0.35rem;

@@ -60,7 +60,9 @@ type Credentials = {
   client_registry?: 'oauth2'
 }
 
-export type NitorelAccount = { signedIn: false } | { signedIn: true; email: string; name: string; picture?: string }
+export type NitorelAccount =
+  | { signedIn: false }
+  | { signedIn: true; email: string; name: string; picture?: string }
 
 export type SyncRequest = {
   method: 'GET' | 'PUT' | 'DELETE'
@@ -179,7 +181,9 @@ async function tokenCall(clientId: string, form: Record<string, string>, prev?: 
     user_id: str(c.sub) || prev?.user_id || '',
     email: str(c.email) || prev?.email || '',
     name: str(c.name) || prev?.name || '',
-    picture: googleProfilePicture(c.picture) ?? (c.sub && c.sub !== prev?.user_id ? undefined : googleProfilePicture(prev?.picture)),
+    picture:
+      googleProfilePicture(c.picture) ??
+      (c.sub && c.sub !== prev?.user_id ? undefined : googleProfilePicture(prev?.picture)),
     access_token: t.access_token,
     refresh_token: t.refresh_token ?? prev?.refresh_token ?? null,
     expires_at: now() + (t.expires_in ?? 3600),
@@ -291,10 +295,77 @@ function authorizeInWindow(url: string, state: string, parent?: BrowserWindow): 
   })
 }
 
+const profilePictures = new WeakMap<
+  Credentials,
+  { at: number; result: Promise<string | undefined> }
+>()
+
+function fetchAccountPicture(creds: Credentials) {
+  const existing = profilePictures.get(creds)
+
+  if (existing && Date.now() - existing.at < 300_000) {
+    return existing.result
+  }
+
+  const result = (async () => {
+    if (!creds.access_token || creds.expires_at <= now()) {
+      return undefined
+    }
+
+    try {
+      const response = await fetch(`${AUTH_BASE}/api/auth/oauth2/userinfo`, {
+        headers: {
+          authorization: `Bearer ${creds.access_token}`
+        },
+        redirect: 'error',
+        signal: AbortSignal.timeout(3500)
+      })
+
+      if (!response.ok) {
+        log.warn('UserInfo status', response.status)
+        return undefined
+      }
+
+      const profile = await response.json()
+
+      if (profile.sub !== creds.user_id) {
+        log.warn('UserInfo subject mismatch')
+        return undefined
+      }
+
+      const picture = googleProfilePicture(profile.picture)
+
+      log.log('UserInfo picture available:', Boolean(picture))
+      return picture
+    } catch {
+      log.warn('UserInfo profile lookup failed')
+      return undefined
+    }
+  })()
+
+  profilePictures.set(creds, {
+    at: Date.now(),
+    result
+  })
+
+  return result
+}
+
 export async function getAccount(): Promise<NitorelAccount> {
   const creds = await load()
   if (!creds || !creds.user_id || !creds.refresh_token) return { signedIn: false }
-  return { signedIn: true, email: creds.email, name: creds.name, picture: googleProfilePicture(creds.picture) }
+  const picture = googleProfilePicture(creds.picture) ?? (await fetchAccountPicture(creds))
+
+  if (cached !== creds) {
+    return getAccount()
+  }
+
+  return {
+    signedIn: true,
+    email: creds.email,
+    name: creds.name,
+    picture
+  }
 }
 
 export async function signIn(parent?: BrowserWindow): Promise<NitorelAccount> {
@@ -470,4 +541,70 @@ export async function putMarksVaultFile(vaultPath: string, body: string): Promis
     return res.status
   }
   return 401
+}
+
+// Browser state never enters the Markdown vault or renderer token scope.
+export async function surfStateAccountIdentity(): Promise<{ id: string; email: string } | null> {
+  const creds = await load()
+  return creds?.user_id && creds.refresh_token ? { id: creds.user_id, email: creds.email } : null
+}
+export async function surfStateRequest(
+  expectedUserId: string,
+  method: 'GET' | 'PUT',
+  body?: string,
+  etag?: string
+): Promise<SyncResponse> {
+  if (method === 'PUT' && (typeof body !== 'string' || Buffer.byteLength(body) > MAX_FILE_BYTES))
+    throw Error('Invalid browser state')
+  for (const force of [false, true]) {
+    if ((await surfStateAccountIdentity())?.id !== expectedUserId) throw Error('Account changed')
+    const token = await accessToken(force)
+    const current = await load()
+    if (!token || !current || current.user_id !== expectedUserId || current.access_token !== token)
+      throw Error('Account changed or signed out')
+    const headers: Record<string, string> = { authorization: `Bearer ${token}` }
+    if (method === 'PUT') {
+      headers['content-type'] = 'application/json'
+      if (etag) headers['if-match'] = etag
+      else headers['if-none-match'] = '*'
+    }
+    const res = await fetch(`${SYNC_BASE}/api/sync/surf-state`, {
+      method,
+      headers,
+      body: method === 'PUT' ? body : undefined,
+      redirect: 'error',
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+    })
+    if (res.status === 401 && !force) continue
+    if ((await surfStateAccountIdentity())?.id !== expectedUserId) throw Error('Account changed')
+    // Bound response consumption even if Content-Length is absent.
+    if (Number(res.headers.get('content-length')) > MAX_FILE_BYTES)
+      throw Error('Response too large')
+    const reader = res.body?.getReader()
+    const chunks: Uint8Array[] = []
+    let total = 0
+    if (reader) {
+      try {
+        for (;;) {
+          const { value, done } = await reader.read()
+          if (done) break
+          total += value.byteLength
+          if (total > MAX_FILE_BYTES) {
+            await reader.cancel()
+            throw Error('Response too large')
+          }
+          chunks.push(value)
+        }
+      } finally {
+        reader.releaseLock()
+      }
+    }
+    if ((await surfStateAccountIdentity())?.id !== expectedUserId) throw Error('Account changed')
+    return {
+      status: res.status,
+      etag: res.headers.get('etag'),
+      body: Buffer.concat(chunks).toString('utf8')
+    }
+  }
+  return { status: 401, etag: null, body: '' }
 }

@@ -1,7 +1,5 @@
 import { type ResourceDataLink, ResourceTypes } from '@deta/types'
 import { type DetectedResource, WebParser } from '..'
-import { WebCrateImporter } from './apps/webcrate'
-import { AppImporter } from './apps'
 
 export type QueueItem = {
   data: ResourceDataLink

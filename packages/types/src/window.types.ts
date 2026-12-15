@@ -1,10 +1,4 @@
-import type {
-  NavigationEntry,
-  Rectangle,
-  Result,
-  WebContentsWillNavigateEventParams
-} from 'electron'
-import type { ChatPrompt } from './ai.types'
+import type { NavigationEntry, Rectangle, Result } from 'electron'
 
 export type SettingsWindowTab =
   | 'general'

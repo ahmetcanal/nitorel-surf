@@ -28,6 +28,8 @@ export type CreateTabOptions = {
    * The initial selection highlight for the tab.
    */
   selectionHighlight?: PageHighlightSelectionData
+  /** Additive cloud import: fresh native identity, appended in wire order. */
+  cloudRestore?: { pinned: boolean; customTitle: string }
 }
 
 export enum TabItemEmitterNames {

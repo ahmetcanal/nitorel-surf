@@ -1,13 +1,21 @@
-import { app, dialog, Menu, shell } from 'electron'
+import { toggleZenMode } from './zenMode'
+import {
+  app,
+  dialog,
+  Menu,
+  shell,
+  type BrowserWindow,
+  type OpenDialogOptions,
+  type SaveDialogOptions,
+  type MessageBoxOptions
+} from 'electron'
 import fs from 'node:fs/promises'
-import { isMac, isWindows, isLinux } from '@deta/utils/system'
+import { isMac } from '@deta/utils/system'
 import { ipcSenders } from './ipcHandlers'
 import { toggleAdblocker } from './adblocker'
 import { join } from 'path'
 import { createSettingsWindow } from './settingsWindow'
-import { updateUserConfig, getUserConfig } from './config'
-import { execFile } from 'child_process'
-import { promisify } from 'util'
+import { getUserConfig } from './config'
 import { importFiles } from './importer'
 import { useLogScope } from '@deta/utils'
 import { getActiveViewWebContents, getMainWindow } from './mainWindow'
@@ -23,13 +31,25 @@ import { clipToMarks, notifyClip } from './nitorelClipper'
 import { exportBookmarksHtmlFromStore, importBookmarksHtmlToStore } from './surfCollectionsStore'
 import { createIncognitoWindow } from './incognitoWindow'
 import { toggleReaderModeOnWebContents } from './readerMode'
+import { openExtensionLab, installLabExtension, manageLabExtensions } from './extensionLab'
 import { Notification } from 'electron'
+import { menuShortcutCombo } from '../shared/shortcutPolicy'
 
 const MAX_BOOKMARKS_FILE_BYTES = 10 * 1024 * 1024
 
+function openBookmarkDialog(win: BrowserWindow | undefined, options: OpenDialogOptions) {
+  return win ? dialog.showOpenDialog(win, options) : dialog.showOpenDialog(options)
+}
+function saveBookmarkDialog(win: BrowserWindow | undefined, options: SaveDialogOptions) {
+  return win ? dialog.showSaveDialog(win, options) : dialog.showSaveDialog(options)
+}
+function bookmarkMessage(win: BrowserWindow | undefined, options: MessageBoxOptions) {
+  return win ? dialog.showMessageBox(win, options) : dialog.showMessageBox(options)
+}
+
 async function importBookmarksHtmlDialog() {
   const win = getMainWindow()
-  const picked = await dialog.showOpenDialog(win ?? undefined, {
+  const picked = await openBookmarkDialog(win, {
     title: 'Yer İmlerini İçe Aktar (Chrome / Brave / Firefox HTML)',
     properties: ['openFile'],
     filters: [{ name: 'HTML Yer İmleri', extensions: ['html', 'htm'] }]
@@ -40,7 +60,7 @@ async function importBookmarksHtmlDialog() {
     const filePath = picked.filePaths[0]
     const stat = await fs.stat(filePath)
     if (stat.size > MAX_BOOKMARKS_FILE_BYTES) {
-      await dialog.showMessageBox(win ?? undefined, {
+      await bookmarkMessage(win, {
         type: 'warning',
         title: 'Yer İmleri İçe Aktarılamadı',
         message: 'Seçilen dosya 10 MB sınırını aşıyor.'
@@ -51,7 +71,7 @@ async function importBookmarksHtmlDialog() {
     const summary = await importBookmarksHtmlToStore(html, (snapshot) => {
       ipcSenders.surfCollectionsChanged(snapshot)
     })
-    await dialog.showMessageBox(win ?? undefined, {
+    await bookmarkMessage(win, {
       type: 'info',
       title: 'Yer İmleri İçe Aktarıldı',
       message: `${summary.foldersCreated} klasör ve ${summary.linksAdded} yer imi koleksiyonlara aktarıldı.`,
@@ -62,7 +82,7 @@ async function importBookmarksHtmlDialog() {
     })
   } catch (error) {
     log.error('Failed to import bookmarks HTML:', error)
-    await dialog.showMessageBox(win ?? undefined, {
+    await bookmarkMessage(win, {
       type: 'error',
       title: 'Yer İmleri İçe Aktarılamadı',
       message: 'HTML yer imi dosyası okunurken bir hata oluştu.'
@@ -74,21 +94,21 @@ async function exportBookmarksHtmlDialog() {
   const win = getMainWindow()
   try {
     const { html, folderCount, linkCount } = await exportBookmarksHtmlFromStore()
-    const picked = await dialog.showSaveDialog(win ?? undefined, {
+    const picked = await saveBookmarkDialog(win, {
       title: 'Yer İmlerini Dışa Aktar (HTML)',
       defaultPath: 'nitorel-surf-yer-imleri.html',
       filters: [{ name: 'HTML Yer İmleri', extensions: ['html'] }]
     })
     if (picked.canceled || !picked.filePath) return
     await fs.writeFile(picked.filePath, html, 'utf-8')
-    await dialog.showMessageBox(win ?? undefined, {
+    await bookmarkMessage(win, {
       type: 'info',
       title: 'Yer İmleri Dışa Aktarıldı',
       message: `${folderCount} klasör ve ${linkCount} yer imi HTML olarak kaydedildi.`
     })
   } catch (error) {
     log.error('Failed to export bookmarks HTML:', error)
-    await dialog.showMessageBox(win ?? undefined, {
+    await bookmarkMessage(win, {
       type: 'error',
       title: 'Yer İmleri Dışa Aktarılamadı',
       message: 'HTML yer imi dosyası kaydedilirken bir hata oluştu.'
@@ -97,14 +117,13 @@ async function exportBookmarksHtmlDialog() {
 }
 
 const log = useLogScope('Main App Menu')
-const execFileAsync = promisify(execFile)
 
 let appMenu: AppMenu | null = null
 
 interface MenuConfig {
   id?: string
   label?: string
-  role?: string
+  role?: Electron.MenuItemConstructorOptions['role']
   type?: 'separator' | 'submenu' | 'checkbox' | 'radio' | undefined
   accelerator?: string
   click?: () => void
@@ -130,14 +149,22 @@ class AppMenu {
       this.getWindowMenu(),
       this.getToolsMenu(),
       this.getNitorelMenu()
-      // this.getHelpMenu()
     ]
   }
 
   public buildMenu(): void {
     // Set initial checkbox states based on user config
     this.updateCheckboxStates()
-    this.menu = Menu.buildFromTemplate(this.template as any)
+    const overrides = getUserConfig().settings.shortcut_overrides
+    const resolve = (items: MenuConfig[]): MenuConfig[] =>
+      items.map((item) => ({
+        ...item,
+        ...(item.accelerator
+          ? { accelerator: menuShortcutCombo(item.accelerator, overrides) }
+          : {}),
+        ...(item.submenu ? { submenu: resolve(item.submenu) } : {})
+      }))
+    this.menu = Menu.buildFromTemplate(resolve(this.template))
     Menu.setApplicationMenu(this.menu)
   }
 
@@ -375,6 +402,13 @@ class AppMenu {
           click: () => ipcSenders.openCheatSheet()
         },
         { type: 'separator' },
+        {
+          label: 'Zen Modu (F8)',
+          click: () => {
+            const win = getMainWindow()
+            if (win) toggleZenMode(win)
+          }
+        },
         { label: 'Tam Ekran', role: 'togglefullscreen' },
         {
           label: 'Geliştirici Araçları',
@@ -559,6 +593,27 @@ class AppMenu {
       label: 'Araçlar',
       submenu: [
         {
+          label: 'Eklentiler (Deneysel)',
+          submenu: [
+            { label: 'Eklenti laboratuvarını aç', click: () => openExtensionLab() },
+            {
+              label: 'Klasörden yükle…',
+              click: () => {
+                const win = getMainWindow()
+                if (win) void installLabExtension(win)
+              }
+            },
+            {
+              label: 'Yüklü eklentiler / kaldır…',
+              click: () => {
+                const win = getMainWindow()
+                if (win) void manageLabExtensions(win)
+              }
+            }
+          ]
+        },
+        { type: 'separator' },
+        {
           id: 'adblocker',
           // this will automatically change to the correct label on startup
           // based on the previous stored state when the adblocker is initialized
@@ -598,40 +653,7 @@ class AppMenu {
               { type: 'separator' },
               { label: 'Pencere', role: 'window' }
             ] as MenuConfig[])
-          : [{ label: 'Kapat', role: 'close' }])
-      ]
-    }
-  }
-
-  private getHelpMenu(): MenuConfig {
-    return {
-      label: 'Yardım',
-      submenu: [
-        {
-          label: 'Kısayol Listesini Aç',
-          click: () => ipcSenders.openCheatSheet(),
-          accelerator: 'F1'
-        },
-        {
-          label: 'Değişiklik Günlüğünü Aç',
-          click: () => ipcSenders.openChangelog()
-        },
-        /* TODO: renable when welcome page is ready and no bug
-        {
-          label: 'Open Welcome Page',
-          click: () => ipcSenders.openWelcomePage()
-        },
-        */
-        { type: 'separator' },
-        {
-          label: 'Geri Bildirim Gönder',
-          click: () => ipcSenders.openFeedbackPage(),
-          accelerator: 'CmdOrCtrl+Shift+H'
-        },
-        {
-          label: 'Klavye Kısayolları',
-          click: () => ipcSenders.openShortcutsPage()
-        }
+          : [{ label: 'Kapat', role: 'close' as const }])
       ]
     }
   }
@@ -647,31 +669,12 @@ export const setAppMenu = (): void => {
   appMenu.buildMenu()
 }
 
+export const refreshShortcutMenu = (): void => appMenu?.buildMenu()
+
 export const changeMenuItemLabel = (id: string, newLabel: string): void => {
   appMenu?.updateMenuItem(id, newLabel)
 }
 
 export const updateTabOrientationMenuItem = (): void => {
   appMenu?.updateTabOrientationMenuItem()
-}
-
-const checkForChangeWithTimeout = async (
-  checkFn: () => Promise<boolean>,
-  interval: number,
-  timeout: number
-): Promise<boolean> => {
-  return new Promise(async (resolve) => {
-    let elapsed = 0
-    const initialResult = await checkFn()
-
-    const intervalId = setInterval(async () => {
-      elapsed += interval
-      const currentResult = await checkFn()
-
-      if (currentResult !== initialResult || elapsed >= timeout) {
-        clearInterval(intervalId)
-        resolve(currentResult !== initialResult)
-      }
-    }, interval)
-  })
 }

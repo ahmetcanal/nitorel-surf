@@ -1,4 +1,5 @@
 import { defineConfig, externalizeDepsPlugin } from 'electron-vite'
+import type { CSSOptions, Plugin } from 'vite'
 import { svelte } from '@sveltejs/vite-plugin-svelte'
 import { resolve } from 'path'
 import { plugin as Markdown, Mode } from 'vite-plugin-markdown'
@@ -23,7 +24,7 @@ const svelteOptions = silenceWarnings
     }
   : {}
 
-const cssConfig = silenceWarnings
+const cssConfig: CSSOptions = silenceWarnings
   ? {
       preprocessorOptions: {
         scss: {
@@ -68,9 +69,10 @@ export default defineConfig({
           return `window.addEventListener('DOMContentLoaded', () => { try{if(typeof document != 'undefined'){var elementStyle = document.createElement('style');elementStyle.id="webview-styles";elementStyle.appendChild(document.createTextNode(${cssCode}));document.head.appendChild(elementStyle);}}catch(e){console.error('vite-plugin-css-injected-by-js', e);} })`
         }
       }),
+      // The existing Rollup 4-compatible plugin ships older Rollup declarations.
       replace({
         'doc.documentElement.style': '{}'
-      }),
+      }) as unknown as Plugin,
       createLicensePlugin('preload')
     ],
     build: {

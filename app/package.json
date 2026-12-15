@@ -6,7 +6,7 @@
   "desktopName": "nitorel-surf.desktop",
   "author": "Nitorel",
   "scripts": {
-    "lint": "eslint . --ext .js,.jsx,.cjs,.mjs,.ts,.tsx,.cts,.mts --fix",
+    "lint": "ESLINT_USE_FLAT_CONFIG=true eslint --config eslint.config.mjs --cache --cache-strategy content .",
     "typecheck:node": "tsc --noEmit -p tsconfig.node.json --composite false",
     "svelte-check": "svelte-check --tsconfig ./tsconfig.json",
     "typecheck": "npm run typecheck:node",

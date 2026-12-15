@@ -1,3 +1,4 @@
+import { handleZenInput } from './zenMode'
 import { IPC_EVENTS_MAIN } from '@deta/services/ipc'
 import {
   WebContentsViewActionType,
@@ -8,6 +9,7 @@ import {
 } from '@deta/types'
 import { app, BrowserWindow, WebContentsView, session, nativeTheme } from 'electron'
 import { validateIPCSender } from './ipcHandlers'
+import { assertOrdinarySessionPartition } from './workspaceSessionBoundary'
 import { IPCListenerUnsubscribe } from '@deta/services/ipc'
 import { EventEmitterBase, useLogScope } from '@deta/utils'
 import path from 'path'
@@ -23,6 +25,9 @@ import { toggleReaderModeOnWebContents } from './readerMode'
 import { normalizeGlanceUrl } from './glancePolicy'
 import { createIncognitoWindow } from './incognitoWindow'
 import { restoreHighlightsOnWebContents } from './webHighlightsStore'
+import { syncForcedDark } from './forcedDarkMode'
+import { applySiteCustomization, markSiteCustomizationEligible } from './siteCustomization'
+import { matchEditableShortcut } from '../shared/shortcutPolicy'
 
 /*
  * Diagnostics (Linux perf hunt):
@@ -56,6 +61,9 @@ export class WCView {
   }
 
   constructor(opts: WebContentsViewCreateOptions, manager: WCViewManager, extraOpts?: any) {
+    // Both regular and overlay views use this constructor. Dedicated sessions
+    // are created by their own managers and must not be reachable here.
+    assertOrdinarySessionPartition(opts.partition)
     this.manager = manager
     this.opts = opts
 
@@ -84,18 +92,22 @@ export class WCView {
         preload: opts.preload || webPagePreload(),
         additionalArguments: opts.additionalArguments || [],
         transparent: opts.transparent,
-        webviewTag: opts.sandbox === false,
-        backgroundColor
+        webviewTag: opts.sandbox === false
       }
     })
 
     this.wcv = view
-    if (opts.transparent) {
-      this.wcv.setBackgroundColor('#00000000')
-    }
+    this.wcv.setBackgroundColor(backgroundColor)
     this.id = opts.id || view.webContents.id + ''
     this.isOverlay = opts.isOverlay ?? Boolean(opts.overlayId)
     this.attached = false
+    if (
+      !this.isOverlay &&
+      opts.sandbox !== false &&
+      (!opts.preload || opts.preload === webPagePreload())
+    ) {
+      markSiteCustomizationEligible(this.wcv.webContents)
+    }
 
     if (opts.bounds) {
       log.log(
@@ -139,6 +151,7 @@ export class WCView {
 
     log.log('[main] webcontentsview-recreate: re-creating WebContentsView with new preferences')
 
+    assertOrdinarySessionPartition(this.opts.partition)
     const wcvSession = session.fromPartition(this.opts.partition || 'persist:horizon')
 
     // Get user theme to set initial background color and prevent white flash
@@ -160,11 +173,23 @@ export class WCView {
         preload: this.opts.preload || webPagePreload(),
         additionalArguments: this.opts.additionalArguments || [],
         transparent: this.opts.transparent,
-        backgroundColor,
         ...webPreferences
       }
     })
 
+    if (
+      !this.isOverlay &&
+      webPreferences.sandbox !== false &&
+      webPreferences.nodeIntegration !== true &&
+      webPreferences.nodeIntegrationInSubFrames !== true &&
+      webPreferences.contextIsolation !== false &&
+      webPreferences.webSecurity !== false &&
+      webPreferences.webviewTag !== true &&
+      webPreferences.preload === webPagePreload()
+    ) {
+      markSiteCustomizationEligible(this.wcv.webContents)
+    }
+    this.wcv.setBackgroundColor(backgroundColor)
     if (currentBounds) {
       this.wcv.setBounds(currentBounds)
     }
@@ -379,7 +404,7 @@ export class WCView {
   }
 
   attachEventListener(
-    event: WebContentsViewEventTypeNames,
+    event: WebContentsViewEventTypeNames | 'will-redirect' | 'before-input-event',
     callback: (...args: any[]) => void
   ): () => void {
     const owner = this.wcv.webContents
@@ -999,6 +1024,10 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
     })
 
     view.attachEventListener('dom-ready', () => {
+      if (!view.isOverlay) {
+        void syncForcedDark(view.wcv.webContents, getUserConfig().settings)
+        void applySiteCustomization(view.wcv.webContents, getUserConfig().settings)
+      }
       IPC_EVENTS_MAIN.webContentsViewEvent.sendToWebContents(this.window.webContents, {
         type: WebContentsViewEventType.DOM_READY,
         viewId: view.id,
@@ -1184,6 +1213,7 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
     })
 
     view.attachEventListener('before-input-event', (event, input) => {
+      if (handleZenInput(this.window, event, input)) return
       if (input.type !== 'keyDown') return
       const key = input.key.toLowerCase()
 
@@ -1194,95 +1224,71 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
         return
       }
 
-      if (input.alt && !input.control && !input.meta && !input.shift && key === 'r') {
+      const action = matchEditableShortcut(
+        input,
+        getUserConfig().settings.shortcut_overrides,
+        process.platform === 'darwin'
+      )
+      if (action) {
         event.preventDefault()
-        void toggleReaderModeOnWebContents(view.wcv.webContents)
+        const core = this.window.webContents
+        switch (action) {
+          case 'TOGGLE_READER_MODE':
+            void toggleReaderModeOnWebContents(view.wcv.webContents)
+            break
+          case 'TOGGLE_COMPACT_MODE':
+            IPC_EVENTS_MAIN.toggleCompactMode.sendToWebContents(core)
+            break
+          case 'TOGGLE_SPLIT_VIEW':
+            IPC_EVENTS_MAIN.toggleSplitView.sendToWebContents(core)
+            break
+          case 'OPEN_COMMAND_PALETTE':
+            core.focus()
+            IPC_EVENTS_MAIN.openCommandPalette.sendToWebContents(core)
+            break
+          case 'OPEN_SCREENSHOT':
+            core.focus()
+            IPC_EVENTS_MAIN.startScreenshotPicker.sendToWebContents(core)
+            break
+          case 'OPEN_READING_LIST':
+            core.focus()
+            IPC_EVENTS_MAIN.openReadingList.sendToWebContents(core)
+            break
+          case 'FIND_IN_PAGE':
+            core.focus()
+            IPC_EVENTS_MAIN.findInPage.sendToWebContents(core)
+            break
+          case 'PRINT_PAGE':
+            view.print()
+            break
+          case 'NEW_INCOGNITO_WINDOW':
+            createIncognitoWindow()
+            break
+          case 'OPEN_HISTORY':
+            core.focus()
+            IPC_EVENTS_MAIN.openHistory.sendToWebContents(core)
+            break
+          case 'OPEN_DOWNLOADS':
+            core.focus()
+            IPC_EVENTS_MAIN.openDownloads.sendToWebContents(core)
+            break
+          case 'OPEN_TAB_SEARCH':
+            core.focus()
+            IPC_EVENTS_MAIN.openTabSearch.sendToWebContents(core)
+            break
+        }
         return
       }
 
-      if ((input.control || input.meta) && input.alt && !input.shift) {
-        if (key === 'c') {
-          event.preventDefault()
-          IPC_EVENTS_MAIN.toggleCompactMode.sendToWebContents(this.window.webContents)
-          return
-        }
-        if (key === 'v') {
-          event.preventDefault()
-          IPC_EVENTS_MAIN.toggleSplitView.sendToWebContents(this.window.webContents)
-          return
-        }
-        if (/^[1-9]$/.test(key)) {
-          event.preventDefault()
-          IPC_EVENTS_MAIN.switchWorkspaceIndex.sendToWebContents(
-            this.window.webContents,
-            Number(key) - 1
-          )
-          return
-        }
+      if ((input.control || input.meta) && input.alt && !input.shift && /^[1-9]$/.test(key)) {
+        event.preventDefault()
+        IPC_EVENTS_MAIN.switchWorkspaceIndex.sendToWebContents(
+          this.window.webContents,
+          Number(key) - 1
+        )
+        return
       }
-
       if (!(input.control || input.meta) || input.alt) return
-
-      if (input.shift && key === 'k') {
-        event.preventDefault()
-        this.window.webContents.focus()
-        IPC_EVENTS_MAIN.openCommandPalette.sendToWebContents(this.window.webContents)
-        return
-      }
-
-      if (input.shift && (key === '1' || key === '!')) {
-        event.preventDefault()
-        this.window.webContents.focus()
-        IPC_EVENTS_MAIN.startScreenshotPicker.sendToWebContents(this.window.webContents)
-        return
-      }
-
-      if (input.shift && key === 'b') {
-        event.preventDefault()
-        this.window.webContents.focus()
-        IPC_EVENTS_MAIN.openReadingList.sendToWebContents(this.window.webContents)
-        return
-      }
-
-      if (!input.shift && key === 'f') {
-        event.preventDefault()
-        this.window.webContents.focus()
-        IPC_EVENTS_MAIN.findInPage.sendToWebContents(this.window.webContents)
-        return
-      }
-
-      if (!input.shift && key === 'p') {
-        event.preventDefault()
-        view.print()
-        return
-      }
-
-      if (input.shift && key === 'p') {
-        event.preventDefault()
-        createIncognitoWindow()
-        return
-      }
-
-      if (!input.shift && key === 'y') {
-        event.preventDefault()
-        this.window.webContents.focus()
-        IPC_EVENTS_MAIN.openHistory.sendToWebContents(this.window.webContents)
-        return
-      }
-
-      if (!input.shift && key === 'j') {
-        event.preventDefault()
-        this.window.webContents.focus()
-        IPC_EVENTS_MAIN.openDownloads.sendToWebContents(this.window.webContents)
-        return
-      }
-
-      if (!input.shift && key === 'k') {
-        event.preventDefault()
-        this.window.webContents.focus()
-        IPC_EVENTS_MAIN.openTabSearch.sendToWebContents(this.window.webContents)
-        return
-      }
 
       if (key === '+' || key === '=') {
         event.preventDefault()

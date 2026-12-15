@@ -19,6 +19,7 @@ export class Overlay {
   id: string
   window: Window
   bounds: Electron.Rectangle | null
+  dismissOnWindowClick = true
 
   private log: ScopedLogger
   private manager: OverlayManager
@@ -58,7 +59,7 @@ export class Overlay {
   }
 
   handleClickOutside(event: MouseEvent) {
-    this.manager.destroy(this.id)
+    if (this.dismissOnWindowClick) this.manager.destroy(this.id)
   }
 
   attachListeners() {
@@ -206,7 +207,11 @@ export class OverlayManager {
     }
   }
 
-  private async createOverlay(opts?: { bounds?: Electron.Rectangle; hidden?: boolean }) {
+  private async createOverlay(opts?: {
+    bounds?: Electron.Rectangle
+    hidden?: boolean
+    dismissOnWindowClick?: boolean
+  }) {
     const overlayId = `overlay-${Date.now()}`
 
     const overlayWindow = window.open(
@@ -227,6 +232,7 @@ export class OverlayManager {
       bounds: opts?.bounds
     })
 
+    overlay.dismissOnWindowClick = opts?.dismissOnWindowClick ?? true
     await overlay.init()
 
     if (!opts?.hidden) {
@@ -236,7 +242,7 @@ export class OverlayManager {
     return overlay
   }
 
-  async create(opts?: { bounds?: Electron.Rectangle }) {
+  async create(opts?: { bounds?: Electron.Rectangle; dismissOnWindowClick?: boolean }) {
     // Try to get an overlay from the pool
     const pooledOverlay = this.overlayPool.pop()
     if (pooledOverlay) {
@@ -246,6 +252,7 @@ export class OverlayManager {
         await pooledOverlay.saveBounds(opts.bounds)
       }
 
+      pooledOverlay.dismissOnWindowClick = opts?.dismissOnWindowClick ?? true
       await pooledOverlay.activate()
       this.overlays.set(pooledOverlay.id, pooledOverlay)
 
