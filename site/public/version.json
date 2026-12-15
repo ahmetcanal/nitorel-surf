@@ -1,5 +1,5 @@
 {
-  "version": "0.2.0-23",
+  "version": "0.2.0-24",
   "url": "https://nitorel.surf/#kurulum",
-  "notes": "Kompakt / Odak Modu, Glance bağlantı önizleme, Çalışma Alanları, Split View, Komut Paleti ve OAuth 2.1 oturum kapatmada token iptali."
+  "notes": "Görünür kenar çubuğu düğmesi, güvenilir tüm sayfa ekran görüntüsü ve koleksiyonlarda doğru site simgeleri."
 }
