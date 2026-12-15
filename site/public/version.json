@@ -1,5 +1,5 @@
 {
-  "version": "0.2.0-24",
+  "version": "0.2.0-25",
   "url": "https://nitorel.surf/#kurulum",
-  "notes": "Görünür kenar çubuğu düğmesi, güvenilir tüm sayfa ekran görüntüsü ve koleksiyonlarda doğru site simgeleri."
+  "notes": "Wayland’de Nitorel Surf’un büyütülmemiş pencereyle açılırken görünmemesine yol açabilen hata düzeltildi."
 }
