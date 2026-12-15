@@ -1169,10 +1169,10 @@
               square
               class="sidebar-toggle-btn"
               active={$compactModeStore.enabled}
-              tooltip={$compactModeStore.enabled
+              title={$compactModeStore.enabled
                 ? 'Kenar çubuğunu göster (Ctrl+Alt+C)'
                 : 'Kenar çubuğunu gizle (Ctrl+Alt+C)'}
-              tooltipSide="bottom"
+              aria-label={$compactModeStore.enabled ? 'Kenar çubuğunu göster' : 'Kenar çubuğunu gizle'}
               onclick={() => {
                 toggleCompactMode()
                 compactSidebarRevealed = false

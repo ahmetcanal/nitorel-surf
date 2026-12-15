@@ -60,7 +60,7 @@ export type SyncStatus =
   | 'offline'
   | 'error'
 
-export type AccountState = { signedIn: false } | { signedIn: true; email: string; name: string }
+export type AccountState = { signedIn: false } | { signedIn: true; email: string; name: string; picture?: string }
 
 type Entry = { path: string; etag: string; hash: string }
 /** `fp`: fingerprint of what the file was built from; `retryAt`: written without its transcript. */
