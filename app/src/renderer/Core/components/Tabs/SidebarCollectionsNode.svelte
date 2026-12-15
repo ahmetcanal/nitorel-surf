@@ -13,7 +13,7 @@
     openContextMenu,
     type CtxItem
   } from '@deta/ui'
-  import { siteFavicon } from '@deta/utils/browser'
+  import { siteIconsStore, siteIconSrc, requestSiteIcon } from '../../stores/siteIcons'
   import { cleanupDropIndicators } from './TabsList/dnd.svelte'
   import Self from './SidebarCollectionsNode.svelte'
   import { collectSubtreeLinks, type SidebarCollectionTreeNode } from './sidebarCollectionsTree'
@@ -498,7 +498,7 @@
             <p class="inline-err" style:--depth={node.depth + 1} role="alert">{inlineError}</p>
           {/if}
         {:else}
-          {@const faviconSrc = siteFavicon(item.url)}
+          {@const faviconSrc = siteIconSrc(item.url, $siteIconsStore)}
           {@const host = hostOf(item.url)}
           {@const itemMenu = linkMenuItems(item)}
           <div
@@ -520,13 +520,14 @@
               }}
             >
               <span class="bm-favicon" aria-hidden="true">
-                {#if faviconSrc && !failedFavicons[item.id]}
+                {#if faviconSrc && !failedFavicons[faviconSrc]}
                   <img
                     src={faviconSrc}
                     alt=""
                     draggable="false"
                     onerror={() => {
-                      failedFavicons = { ...failedFavicons, [item.id]: true }
+                      failedFavicons = { ...failedFavicons, [faviconSrc]: true }
+                      requestSiteIcon(item.url)
                     }}
                   />
                 {:else}

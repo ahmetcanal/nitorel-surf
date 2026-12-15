@@ -802,6 +802,8 @@ const api = {
 
   openIncognitoWindow: (url?: string) => IPC_EVENTS_RENDERER.openIncognitoWindow.invoke(url),
 
+  resolveSiteIcon: (pageUrl: string) => IPC_EVENTS_RENDERER.resolveSiteIcon.invoke(pageUrl),
+
   capturePageScreenshot: (opts: { mode: 'visible' | 'full'; action: 'save' | 'clipboard' }) =>
     IPC_EVENTS_RENDERER.capturePageScreenshot.invoke(opts),
 

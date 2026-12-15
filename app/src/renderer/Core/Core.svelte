@@ -1163,6 +1163,24 @@
           onsearchinput={handleSearchInput}
           tab={tabsService.activeTab}
         >
+          {#snippet leftChildren()}
+            <Button
+              size="md"
+              square
+              class="sidebar-toggle-btn"
+              active={$compactModeStore.enabled}
+              tooltip={$compactModeStore.enabled
+                ? 'Kenar çubuğunu göster (Ctrl+Alt+C)'
+                : 'Kenar çubuğunu gizle (Ctrl+Alt+C)'}
+              tooltipSide="bottom"
+              onclick={() => {
+                toggleCompactMode()
+                compactSidebarRevealed = false
+              }}
+            >
+              <Icon name="sidebar.left" size="1.2em" />
+            </Button>
+          {/snippet}
           {#snippet rightChildren()}
             {#if $compactModeStore.enabled}
               <button

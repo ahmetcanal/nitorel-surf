@@ -1,6 +1,7 @@
 import { clipboard, dialog, nativeImage, Notification, type WebContents } from 'electron'
 import fs from 'node:fs/promises'
 import { getMainWindow } from './mainWindow'
+import { captureFullPagePng, restorePageAfterCapture } from './fullPageCapture'
 
 export type ScreenshotMode = 'visible' | 'full'
 export type ScreenshotAction = 'save' | 'clipboard'
@@ -13,52 +14,50 @@ export interface ScreenshotResult {
   error?: string
 }
 
-const MAX_FULL_PAGE_HEIGHT = 16384
+const CAPTURE_TIMEOUT_MS = 20_000
+const SHOW_SETTLE_MS = 120
+
+function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  return Promise.race([
+    promise,
+    new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error(message)), ms)
+    })
+  ]).finally(() => clearTimeout(timer))
+}
 
 async function capturePngBuffer(contents: WebContents, mode: ScreenshotMode): Promise<Buffer> {
-  if (mode === 'visible') {
-    const img = await contents.capturePage()
-    return img.toPNG()
-  }
-
-  let attachedHere = false
-  try {
-    if (!contents.debugger.isAttached()) {
-      contents.debugger.attach('1.3')
-      attachedHere = true
-    }
-    const metrics = (await contents.debugger.sendCommand('Page.getLayoutMetrics')) as {
-      cssContentSize?: { width?: number; height?: number }
-      contentSize?: { width?: number; height?: number }
-    }
-    const size = metrics.cssContentSize ?? metrics.contentSize
-    const width = Math.max(320, Math.min(4096, Math.ceil(size?.width ?? 1280)))
-    const height = Math.max(200, Math.min(MAX_FULL_PAGE_HEIGHT, Math.ceil(size?.height ?? 900)))
-
-    const shot = (await contents.debugger.sendCommand('Page.captureScreenshot', {
-      format: 'png',
-      fromSurface: true,
-      captureBeyondViewport: true,
-      clip: { x: 0, y: 0, width, height, scale: 1 }
-    })) as { data?: string }
-
-    if (shot?.data) {
-      return Buffer.from(shot.data, 'base64')
-    }
-  } catch {
-    // Graceful fallback to visible viewport capture if DevTools debugger is unavailable.
-  } finally {
-    if (attachedHere && !contents.isDestroyed() && contents.debugger.isAttached()) {
-      try {
-        contents.debugger.detach()
-      } catch {
-        // ignore
+  // The view was just re-attached; give the compositor a frame before capturing.
+  await new Promise((resolve) => setTimeout(resolve, SHOW_SETTLE_MS))
+  if (mode === 'full') {
+    try {
+      return await withTimeout(
+        captureFullPagePng(contents),
+        CAPTURE_TIMEOUT_MS,
+        'Tüm sayfa yakalaması zaman aşımına uğradı.'
+      )
+    } catch (error) {
+      console.warn('[screenshot] full-page capture failed, using visible area', error)
+      // A timed-out capture can leave the debugger attached; free it for the next try.
+      if (!contents.isDestroyed() && contents.debugger.isAttached()) {
+        try {
+          contents.debugger.detach()
+        } catch {
+          // ignore
+        }
       }
+      // Detaching ends the CDP session, which drops the viewport override; the
+      // page's own styles still need restoring.
+      await restorePageAfterCapture(contents)
     }
   }
-
-  const fallback = await contents.capturePage()
-  return fallback.toPNG()
+  const img = await withTimeout(
+    contents.capturePage(),
+    CAPTURE_TIMEOUT_MS,
+    'Ekran görüntüsü zaman aşımına uğradı.'
+  )
+  return img.toPNG()
 }
 
 function buildDefaultFilename(mode: ScreenshotMode): string {

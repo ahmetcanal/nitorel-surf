@@ -2,7 +2,12 @@ import { isMac } from '@deta/utils/system'
 import { app, BrowserWindow, dialog, session } from 'electron'
 import path from 'path'
 import { setAdblockerState, getAdblockerState, setAdblockSiteExempt } from './adblocker'
-import { getActiveViewWebContents, getMainWindow, getWebContentsViews } from './mainWindow'
+import {
+  ensureActiveViewShown,
+  getActiveViewWebContents,
+  getMainWindow,
+  getWebContentsViews
+} from './mainWindow'
 import { getUserConfig, updateUserConfig, updateUserConfigSettings } from './config'
 import { handleDragStart } from './drag'
 import {
@@ -45,6 +50,7 @@ import { toggleReaderModeOnWebContents } from './readerMode'
 import { normalizeGlanceUrl } from './glancePolicy'
 import { createIncognitoWindow } from './incognitoWindow'
 import { captureScreenshotFromWebContents } from './screenshotTool'
+import { resolveSiteIcon } from './siteIconResolver'
 import {
   deleteWebHighlight,
   exportUrlHighlightsMarkdown,
@@ -838,12 +844,20 @@ function setupIpcHandlers(backendRootPath: string) {
     return true
   })
 
+  IPC_EVENTS_MAIN.resolveSiteIcon.handle(async (event, pageUrl) => {
+    if (!validateIPCSender(event) || typeof pageUrl !== 'string' || pageUrl.length > 4096) {
+      return null
+    }
+    return resolveSiteIcon(pageUrl)
+  })
+
   IPC_EVENTS_MAIN.capturePageScreenshot.handle(async (event, opts) => {
     const mode = opts?.mode === 'full' ? 'full' : 'visible'
     const action = opts?.action === 'clipboard' ? 'clipboard' : 'save'
     if (!validateIPCSender(event)) return { ok: false, mode, action, error: 'unauthorized' }
     const active = getActiveViewWebContents()
     if (!active) return { ok: false, mode, action, error: 'no-active-view' }
+    ensureActiveViewShown()
     return captureScreenshotFromWebContents(active, { mode, action })
   })
 
