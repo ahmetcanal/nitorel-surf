@@ -33,7 +33,6 @@
   const activeHistory = $derived(view.navigationHistory)
   const activeHistoryIndex = $derived(view.navigationHistoryIndex)
 
-  let buttonTrigger
 
   // TODO: is there a better way to get breadcrumbs??
   let breadcrumbs = $state([])
@@ -90,7 +89,7 @@
     browser.openResource(resource.id, { offline, target: tab ? 'active_tab' : 'sidebar' })
   }
 
-  const CTX_MENU_ITEMS: CtxItem[] = [
+  const CTX_MENU_ITEMS: CtxItem[] = $derived([
     tab !== undefined
       ? {
           type: 'action',
@@ -175,25 +174,27 @@
         action: onDeleteResource
       }
     ])
-  ]
+  ])
 </script>
 
 <!-- TODO: Maxu we should have proper overlay menu component -->
 <Button
-  bind:ref={buttonTrigger}
   size="md"
   square
   active={$CONTEXT_MENU_KEY === '_note-actions'}
-  onclick={() => {
+  aria-label="Sayfa işlemleri"
+  onclick={(event: MouseEvent) => {
     if ($CONTEXT_MENU_KEY === '_note-actions') closeContextMenu()
     else {
-      const rect = (buttonTrigger.ref as HTMLButtonElement).getBoundingClientRect()
+      const trigger = event.currentTarget
+      if (!(trigger instanceof HTMLElement)) return
+      const rect = trigger.getBoundingClientRect()
       openContextMenu({
         key: '_note-actions',
         useOverlay: true,
         x: rect.right - 185,
         y: rect.bottom,
-        targetEl: buttonTrigger.ref,
+        targetEl: trigger,
         items: CTX_MENU_ITEMS
       })
     }

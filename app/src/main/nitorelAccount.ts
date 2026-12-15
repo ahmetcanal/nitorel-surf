@@ -47,6 +47,7 @@ type Credentials = {
   user_id: string
   email: string
   name: string
+  picture?: string
   access_token: string
   refresh_token: string | null
   /** Unix seconds. */
@@ -59,7 +60,7 @@ type Credentials = {
   client_registry?: 'oauth2'
 }
 
-export type NitorelAccount = { signedIn: false } | { signedIn: true; email: string; name: string }
+export type NitorelAccount = { signedIn: false } | { signedIn: true; email: string; name: string; picture?: string }
 
 export type SyncRequest = {
   method: 'GET' | 'PUT' | 'DELETE'
@@ -136,6 +137,20 @@ function claims(idToken: string | undefined): Record<string, unknown> {
   return payload ? JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) : {}
 }
 
+// Only Google profile-photo HTTPS hosts are accepted; never load arbitrary
+// account-supplied URLs in the privileged browser renderer.
+function googleProfilePicture(value: unknown): string | undefined {
+  if (typeof value !== 'string' || !value) return undefined
+  try {
+    const url = new URL(value)
+    if (url.protocol !== 'https:' || url.username || url.password || url.port) return undefined
+    if (!/^lh[0-9]+\.googleusercontent\.com$/i.test(url.hostname)) return undefined
+    return url.href
+  } catch {
+    return undefined
+  }
+}
+
 class AuthError extends Error {}
 
 async function tokenCall(clientId: string, form: Record<string, string>, prev?: Credentials) {
@@ -164,6 +179,7 @@ async function tokenCall(clientId: string, form: Record<string, string>, prev?: 
     user_id: str(c.sub) || prev?.user_id || '',
     email: str(c.email) || prev?.email || '',
     name: str(c.name) || prev?.name || '',
+    picture: googleProfilePicture(c.picture) ?? (c.sub && c.sub !== prev?.user_id ? undefined : googleProfilePicture(prev?.picture)),
     access_token: t.access_token,
     refresh_token: t.refresh_token ?? prev?.refresh_token ?? null,
     expires_at: now() + (t.expires_in ?? 3600),
@@ -278,7 +294,7 @@ function authorizeInWindow(url: string, state: string, parent?: BrowserWindow): 
 export async function getAccount(): Promise<NitorelAccount> {
   const creds = await load()
   if (!creds || !creds.user_id || !creds.refresh_token) return { signedIn: false }
-  return { signedIn: true, email: creds.email, name: creds.name }
+  return { signedIn: true, email: creds.email, name: creds.name, picture: googleProfilePicture(creds.picture) }
 }
 
 export async function signIn(parent?: BrowserWindow): Promise<NitorelAccount> {
@@ -347,6 +363,7 @@ export async function signOut(): Promise<NitorelAccount> {
           user_id: '',
           email: '',
           name: '',
+          picture: undefined,
           access_token: '',
           refresh_token: null,
           expires_at: 0

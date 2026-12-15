@@ -49,14 +49,16 @@
   })
 
   const account = $derived(sync.account)
+  const picture = $derived(account.signedIn ? account.picture : undefined)
+  let failedPicture = $state<string | undefined>(undefined)
   const initials = $derived.by(() => {
     if (!account.signedIn) return ''
-    const source = account.name || account.email.split('@')[0] || '?'
+    const source = account.name?.trim() || account.email?.split('@')[0]?.trim() || ''
     const parts = source
       .trim()
       .split(/[\s._-]+/)
       .filter(Boolean)
-    return ((parts[0]?.[0] ?? '?') + (parts[1]?.[0] ?? '')).toLocaleUpperCase('tr')
+    return ((parts[0]?.[0] ?? '') + (parts[1]?.[0] ?? '')).toLocaleUpperCase('tr')
   })
 
   const ago = (at: number | null) => {
@@ -218,11 +220,20 @@
       bind:this={avatar}
       class="avatar"
       class:open={$CONTEXT_MENU_KEY === MENU_KEY}
-      title={account.email}
+      title={account.name || account.email || 'Nitorel hesabı'}
       aria-label="Nitorel hesabı"
       onclick={toggleMenu}
     >
-      {initials}
+      {#if picture && picture !== failedPicture}
+        <img src={picture} alt="" referrerpolicy="no-referrer" onerror={() => (failedPicture = picture)} />
+      {:else if initials}
+        {initials}
+      {:else}
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <circle cx="12" cy="8" r="3.5" />
+          <path d="M5 20v-2a7 7 0 0 1 14 0v2" />
+        </svg>
+      {/if}
     </button>
   {:else}
     <button class="sign-in" disabled={busy} onclick={handleSignIn}>
@@ -288,6 +299,16 @@
     background: var(--nt-pink, #f0a9b0);
     border: 1.5px solid var(--nt-ink, #1b1712);
     transition: transform 120ms ease-out;
+    overflow: hidden;
+    padding: 0;
+
+    img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      border-radius: 50%;
+    }
 
     &:hover,
     &.open {
