@@ -1,5 +1,5 @@
 {
-  "version": "0.2.0-22",
+  "version": "0.2.0-23",
   "url": "https://nitorel.surf/#kurulum",
-  "notes": "Gizlilik Merkezi, Gizli Pencere, Okuyucu Modu, Ekran Görüntüsü, Kalıcı Vurgular, Çevrimdışı Okuma Listesi ve Arama Bang'leri."
+  "notes": "Kompakt / Odak Modu, Glance bağlantı önizleme, Çalışma Alanları, Split View, Komut Paleti ve OAuth 2.1 oturum kapatmada token iptali."
 }
