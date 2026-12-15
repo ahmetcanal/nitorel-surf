@@ -7,6 +7,8 @@
   import VerticalPinnedTab from './VerticalPinnedTab.svelte'
   import VerticalUnpinnedTab from './VerticalUnpinnedTab.svelte'
   import SidebarCollectionsTree from './SidebarCollectionsTree.svelte'
+  import WorkspaceSwitcher from './WorkspaceSwitcher.svelte'
+  import { workspacesStore, isTabInActiveWorkspace } from '../../stores/workspaces'
   import { isMac, useDebounce } from '@deta/utils'
   import {
     calculateVerticalTabLayout,
@@ -94,7 +96,9 @@
     }
   }
 
-  const dnd = createTabsDragAndDrop(tabsService)
+  const dnd = createTabsDragAndDrop(tabsService, (tab) =>
+    isTabInActiveWorkspace($workspacesStore, tab.id, tab.pinned)
+  )
 
   const persistUiState = (next: SidebarUiState) => {
     uiState = next
@@ -123,7 +127,12 @@
   }
 
   const allPinnedTabs = $derived(tabsService.tabs.filter((t) => t.pinned))
-  const allUnpinnedTabs = $derived(tabsService.tabs.filter((t) => !t.pinned))
+  // Workspaces: unpinned tabs are listed only in the workspace they belong to.
+  const allUnpinnedTabs = $derived(
+    tabsService.tabs.filter(
+      (t) => !t.pinned && isTabInActiveWorkspace($workspacesStore, t.id, false)
+    )
+  )
   const pinnedTabs = $derived(allPinnedTabs.filter(matchesTabFilter))
   const unpinnedTabs = $derived(allUnpinnedTabs.filter(matchesTabFilter))
   const activeUrl = $derived(tabsService.activeTab?.view?.urlValue ?? '')
@@ -606,6 +615,8 @@
     />
 
     <div class="sidebar-divider"></div>
+
+    <WorkspaceSwitcher />
 
     <!-- 3. Open Unpinned Tabs (strictly unpinned count & unpinned-only reorder zone) -->
     <section class="tabs-section" aria-label="Açık sekmeler">

@@ -20,6 +20,7 @@ import { ListenerScope } from './listenerScope'
 import { planNavigationRestore } from '@deta/services/dist/views/navigationRestore.js'
 import { isCrossSiteNavigation } from '@deta/services/dist/views/siteLock.js'
 import { toggleReaderModeOnWebContents } from './readerMode'
+import { normalizeGlanceUrl } from './glancePolicy'
 import { createIncognitoWindow } from './incognitoWindow'
 import { restoreHighlightsOnWebContents } from './webHighlightsStore'
 
@@ -1199,7 +1200,35 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
         return
       }
 
+      if ((input.control || input.meta) && input.alt && !input.shift) {
+        if (key === 'c') {
+          event.preventDefault()
+          IPC_EVENTS_MAIN.toggleCompactMode.sendToWebContents(this.window.webContents)
+          return
+        }
+        if (key === 'v') {
+          event.preventDefault()
+          IPC_EVENTS_MAIN.toggleSplitView.sendToWebContents(this.window.webContents)
+          return
+        }
+        if (/^[1-9]$/.test(key)) {
+          event.preventDefault()
+          IPC_EVENTS_MAIN.switchWorkspaceIndex.sendToWebContents(
+            this.window.webContents,
+            Number(key) - 1
+          )
+          return
+        }
+      }
+
       if (!(input.control || input.meta) || input.alt) return
+
+      if (input.shift && key === 'k') {
+        event.preventDefault()
+        this.window.webContents.focus()
+        IPC_EVENTS_MAIN.openCommandPalette.sendToWebContents(this.window.webContents)
+        return
+      }
 
       if (input.shift && (key === '1' || key === '!')) {
         event.preventDefault()
@@ -1274,6 +1303,17 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
     })
 
     view.attachEventListener('ipc-message', (_e, channel, ...args) => {
+      if (channel === 'webview-page-event' && args[0] === 'glance_open') {
+        const rawPayload = (args[1] && typeof args[1] === 'object' ? args[1] : null) as Record<
+          string,
+          unknown
+        > | null
+        const safeUrl = normalizeGlanceUrl(rawPayload?.url)
+        if (!safeUrl) return
+        this.window.webContents.focus()
+        IPC_EVENTS_MAIN.openGlance.sendToWebContents(this.window.webContents, safeUrl)
+        return
+      }
       if (channel === 'webview-page-event' && args[0] === 'selection_capture_show') {
         if (this.activeViewId !== view.id) return
         const pageUrl = view.wcv.webContents.getURL()

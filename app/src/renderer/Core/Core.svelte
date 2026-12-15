@@ -24,8 +24,29 @@
   import ScreenshotModal from './components/NavigationBar/ScreenshotModal.svelte'
   import ShortcutsModal from './components/NavigationBar/ShortcutsModal.svelte'
   import ReadingListModal from './components/NavigationBar/ReadingListModal.svelte'
-  import NavigationBarGroup from './components/NavigationBar/NavigationBarGroup.svelte'
+  import GlanceModal from './components/NavigationBar/GlanceModal.svelte'
+  import type { PaletteCommand } from './components/NavigationBar/commandPalette'
   import AppSidebar from './components/Layout/AppSidebar.svelte'
+  import { compactModeStore, toggleCompactMode } from './stores/compactMode'
+  import {
+    workspacesStore,
+    WORKSPACE_COLORS,
+    setActiveWorkspace,
+    setActiveWorkspaceByIndex,
+    createNewWorkspace,
+    assignTabToWorkspace,
+    recordWorkspaceActiveTab,
+    pruneWorkspacesClosedTabs,
+    getTabWorkspaceId
+  } from './stores/workspaces'
+  import {
+    splitViewStore,
+    openSplitWithTab,
+    closeSplitView,
+    setSplitRatio,
+    reconcileSplitView,
+    DEFAULT_SPLIT_RATIO
+  } from './stores/splitView'
   import { isLinux, isMac, isWindows, ResourceTag, useDebounce, wait } from '@deta/utils'
   import { Button, prepareContextMenu } from '@deta/ui'
   import { debugMode } from './stores/debug'
@@ -90,9 +111,41 @@
   let historyModalOpen = $state(false)
   let downloadsModalOpen = $state(false)
   let tabSearchModalOpen = $state(false)
+  let tabSearchInitialQuery = $state('')
   let screenshotModalOpen = $state(false)
   let shortcutsModalOpen = $state(false)
   let readingListModalOpen = $state(false)
+  let glanceUrl = $state<string | null>(null)
+  let compactSidebarRevealed = $state(false)
+  let compactHideTimer: ReturnType<typeof setTimeout> | null = null
+  let tabContentsElement: HTMLDivElement | undefined = $state()
+  let draggingSplitDivider = $state(false)
+  let knownTabIds = new Set<string>()
+
+  const activeWorkspace = $derived(
+    $workspacesStore.workspaces.find((w) => w.id === $workspacesStore.activeWorkspaceId) ??
+      $workspacesStore.workspaces[0]
+  )
+
+  // Horizontal tabs: Compact Mode hides the top tab strip until the pointer reaches the top edge.
+  const compactTopBarHidden = $derived(
+    $compactModeStore.enabled &&
+      $tabOrientation === TabOrientation.Horizontal &&
+      !compactSidebarRevealed
+  )
+
+  const secondarySplitTab = $derived(
+    $splitViewStore.secondaryTabId
+      ? (tabsService.tabs.find((t) => t.id === $splitViewStore.secondaryTabId) ?? null)
+      : null
+  )
+  const splitActive = $derived(
+    Boolean(
+      secondarySplitTab &&
+        tabsService.activeTab &&
+        secondarySplitTab.id !== tabsService.activeTab.id
+    )
+  )
 
   const closeOverlayModals = () => {
     historyModalOpen = false
@@ -101,6 +154,180 @@
     screenshotModalOpen = false
     shortcutsModalOpen = false
     readingListModalOpen = false
+    glanceUrl = null
+  }
+
+  const revealCompactSidebar = () => {
+    if (compactHideTimer) {
+      clearTimeout(compactHideTimer)
+      compactHideTimer = null
+    }
+    compactSidebarRevealed = true
+  }
+
+  const scheduleHideCompactSidebar = () => {
+    if (!$compactModeStore.enabled) return
+    if (compactHideTimer) clearTimeout(compactHideTimer)
+    compactHideTimer = setTimeout(() => {
+      compactSidebarRevealed = false
+      compactHideTimer = null
+    }, 240)
+  }
+
+  // Keep workspace tab membership & active-tab memory synchronized
+  $effect(() => {
+    const currentTabs = tabsService.tabs
+    const currentIds = currentTabs.map((t) => t.id)
+    for (const tab of currentTabs) {
+      if (!knownTabIds.has(tab.id)) {
+        knownTabIds.add(tab.id)
+        if (!tab.pinned && !$workspacesStore.tabWorkspaceMap[tab.id]) {
+          assignTabToWorkspace(tab.id, $workspacesStore.activeWorkspaceId)
+        }
+      }
+    }
+    for (const oldId of Array.from(knownTabIds)) {
+      if (!currentIds.includes(oldId)) knownTabIds.delete(oldId)
+    }
+    pruneWorkspacesClosedTabs(currentIds)
+    reconcileSplitView(currentIds, tabsService.activeTab?.id ?? null)
+  })
+
+  $effect(() => {
+    const active = tabsService.activeTab
+    if (active && !active.pinned) {
+      const state = $workspacesStore
+      // Only tabs with an explicit assignment can pull the sidebar to another
+      // workspace; a brand-new tab is assigned to the active one first.
+      const assigned = state.tabWorkspaceMap[active.id]
+      if (assigned && assigned !== state.activeWorkspaceId) {
+        setActiveWorkspace(assigned)
+      }
+      const wsId = getTabWorkspaceId(state, active.id)
+      recordWorkspaceActiveTab(wsId, active.id)
+    }
+  })
+
+  // Keep ViewManager secondary split view synchronized with Split View store
+  $effect(() => {
+    const targetViewId = splitActive && secondarySplitTab ? secondarySplitTab.view.id : null
+    if (viewManager.secondaryViewId !== targetViewId) {
+      void viewManager.setSecondaryViewId(targetViewId)
+    }
+  })
+
+  const switchToWorkspace = (workspaceId: string) => {
+    const nextState = setActiveWorkspace(workspaceId)
+    const secondary = secondarySplitTab
+    if (
+      secondary &&
+      !secondary.pinned &&
+      getTabWorkspaceId(nextState, secondary.id) !== workspaceId
+    ) {
+      closeSplitView()
+    }
+    const wsTabs = tabsService.tabs.filter(
+      (t) => !t.pinned && getTabWorkspaceId(nextState, t.id) === workspaceId
+    )
+    const rememberedId = nextState.lastActiveTabByWorkspace[workspaceId]
+    const target =
+      wsTabs.find((t) => t.id === rememberedId) ??
+      wsTabs[0] ??
+      tabsService.tabs.find((t) => t.pinned)
+    if (target && target.id !== tabsService.activeTab?.id) {
+      void tabsService.setActiveTab(target.id, true)
+    } else if (wsTabs.length === 0) {
+      tabsService.openNewTabPage()
+    }
+  }
+
+  const switchToWorkspaceByIndex = (index: number) => {
+    const target = setActiveWorkspaceByIndex(index)
+    if (target) switchToWorkspace(target.id)
+  }
+
+  const toggleSplitViewAction = async () => {
+    if (splitActive) {
+      closeSplitView()
+      return
+    }
+    const active = tabsService.activeTab
+    if (!active) return
+    const wsId = $workspacesStore.activeWorkspaceId
+    const candidate =
+      tabsService.tabs.find(
+        (t) => t.id !== active.id && !t.pinned && getTabWorkspaceId($workspacesStore, t.id) === wsId
+      ) ?? tabsService.tabs.find((t) => t.id !== active.id)
+    if (candidate) {
+      openSplitWithTab(active.id, candidate.id)
+      return
+    }
+    const created = await tabsService.create('surf://surf/notebook', {
+      active: false,
+      activate: false
+    })
+    if (created && created.id !== active.id) {
+      openSplitWithTab(active.id, created.id)
+    }
+  }
+
+  const openUrlInSplitView = async (url: string) => {
+    const active = tabsService.activeTab
+    if (!active) {
+      await tabsService.create(url, { active: true, activate: true })
+      return
+    }
+    const created = await tabsService.create(url, { active: false, activate: false })
+    if (created && created.id !== active.id) {
+      openSplitWithTab(active.id, created.id)
+    }
+  }
+
+  const swapSplitTabs = async () => {
+    const primary = tabsService.activeTab
+    const secondary = secondarySplitTab
+    if (!primary || !secondary) return
+    openSplitWithTab(secondary.id, primary.id)
+    await tabsService.setActiveTab(secondary.id, true)
+  }
+
+  const promoteSplitToPrimary = async () => {
+    const secondary = secondarySplitTab
+    if (!secondary) return
+    closeSplitView()
+    await tabsService.setActiveTab(secondary.id, true)
+  }
+
+  const handleSplitDividerMouseDown = (event: MouseEvent) => {
+    if (!tabContentsElement) return
+    event.preventDefault()
+    event.stopPropagation()
+    draggingSplitDivider = true
+    document.body.style.userSelect = 'none'
+    document.body.style.cursor = 'col-resize'
+
+    const onMove = (moveEvent: MouseEvent) => {
+      if (!tabContentsElement) return
+      const rect = tabContentsElement.getBoundingClientRect()
+      if (rect.width <= 0) return
+      const pct = ((moveEvent.clientX - rect.left) / rect.width) * 100
+      setSplitRatio(pct)
+    }
+    const onUp = () => {
+      draggingSplitDivider = false
+      document.body.style.userSelect = ''
+      document.body.style.cursor = ''
+      window.removeEventListener('mousemove', onMove, { capture: true })
+    }
+    window.addEventListener('mousemove', onMove, { capture: true })
+    window.addEventListener('mouseup', onUp, { capture: true, once: true })
+  }
+
+  const openGlancePreview = (url: string) => {
+    if (!/^https?:\/\//i.test(url)) return
+    window.api.focusMainRenderer()
+    closeOverlayModals()
+    glanceUrl = url
   }
 
   const openFindInPage = () => {
@@ -127,12 +354,285 @@
     downloadsModalOpen = next
   }
 
-  const toggleTabSearchModal = () => {
+  const toggleTabSearchModal = (initial = '') => {
     window.api.focusMainRenderer()
-    const next = !tabSearchModalOpen
+    const openingCommands = initial.startsWith('>')
+    const next = tabSearchModalOpen && tabSearchInitialQuery === initial ? false : true
     closeOverlayModals()
+    tabSearchInitialQuery = openingCommands ? '> ' : ''
     tabSearchModalOpen = next
   }
+
+  const paletteCommands = $derived.by<PaletteCommand[]>(() => {
+    const active = tabsService.activeTab
+    const activeUrl = active?.view?.urlValue || ''
+    const cmds: PaletteCommand[] = [
+      {
+        id: 'compact-mode',
+        title: $compactModeStore.enabled
+          ? 'Kompakt / Odak Modunu Kapat'
+          : 'Kompakt / Odak Modunu Aç',
+        subtitle: 'Sol sekme çubuğunu gizle ve tam okuma alanı aç',
+        shortcut: 'Ctrl+Alt+C',
+        keywords: ['compact', 'zen', 'odak', 'focus', 'sidebar', 'gizle'],
+        category: 'Görünüm',
+        run: () => {
+          toggleCompactMode()
+          compactSidebarRevealed = false
+        }
+      },
+      {
+        id: 'split-view',
+        title: splitActive ? 'Yan Yana Bölünmüş Görünümü Kapat' : 'Yan Yana Böl (Split View)',
+        subtitle: splitActive
+          ? 'İkinci bölmeyi kapatıp tek sekme görünümüne dön'
+          : 'İki sekmeyi yan yana aç ve boyutunu sürükleyerek ayarla',
+        shortcut: 'Ctrl+Alt+V',
+        keywords: ['split', 'böl', 'yan yana', 'side by side', 'zen', 'arc'],
+        category: 'Görünüm',
+        run: () => void toggleSplitViewAction()
+      },
+      ...(splitActive
+        ? [
+            {
+              id: 'split-swap',
+              title: 'Bölünmüş Sekmeleri Takas Et',
+              subtitle: 'Sol ve sağ bölmedeki sekmelerin yerini değiştir',
+              keywords: ['swap', 'takas', 'split'],
+              category: 'Görünüm' as const,
+              run: () => void swapSplitTabs()
+            }
+          ]
+        : []),
+      {
+        id: 'reader-mode',
+        title: 'Okuyucu Modunu Aç/Kapat',
+        subtitle: 'Sayfayı reklamsız ve temiz okuma görünümüne al',
+        shortcut: 'Alt+R',
+        keywords: ['reader', 'oku', 'makale', 'defuddle'],
+        category: 'Görünüm',
+        run: () => void window.api.toggleReaderMode()
+      },
+      {
+        id: 'tab-orientation',
+        title: 'Sekme Yönünü Değiştir (Dikey / Yatay)',
+        subtitle: 'Sekme çubuğunu sol kenar veya üst çubuk olarak değiştir',
+        shortcut: 'Ctrl+O',
+        keywords: ['dikey', 'yatay', 'vertical', 'horizontal', 'orientation'],
+        category: 'Görünüm',
+        run: () => void toggleTabOrientation()
+      },
+      {
+        id: 'nitorel-marks-clip',
+        title: "Sayfayı Nitorel Marks'a Kırp (.md)",
+        subtitle: 'Aktif sayfayı Obsidian uyumlu Markdown olarak kaydet',
+        shortcut: 'Ctrl+Shift+M',
+        keywords: ['marks', 'clip', 'markdown', 'kırp', 'pkm'],
+        category: 'Nitorel',
+        run: () => void window.api.nitorelClip()
+      },
+      {
+        id: 'nitorel-sidebar',
+        title: 'Nitorel Yan Panelini Aç/Kapat (Dump / Marks / Day)',
+        subtitle: 'Haftalık ajanda, Dump, Marks ve Day sekmeleri',
+        shortcut: 'Ctrl+Shift+A',
+        keywords: ['nitorel', 'dump', 'marks', 'day', 'ajanda', 'sidebar'],
+        category: 'Nitorel',
+        run: () => {
+          viewManager.setSidebarState({ open: !viewManager.sidebarViewOpen })
+        }
+      },
+      {
+        id: 'nitorel-profile',
+        title: 'Nitorel Profilini Aç',
+        subtitle: 'https://nitorel.com/profil sayfasını yeni sekmede aç',
+        shortcut: 'Ctrl+Shift+N',
+        keywords: ['profil', 'hesap', 'account', 'nitorel'],
+        category: 'Nitorel',
+        run: () =>
+          void tabsService.create('https://nitorel.com/profil', { active: true, activate: true })
+      },
+      {
+        id: 'glance-current',
+        title: 'Aktif Sayfayı Glance ile Önizle',
+        subtitle: 'Mevcut web sayfasını yüzen Glance penceresinde aç (veya Alt+Tık)',
+        keywords: ['glance', 'peek', 'önizle', 'zen'],
+        category: 'Araçlar',
+        run: () => {
+          if (/^https?:\/\//i.test(activeUrl)) openGlancePreview(activeUrl)
+        }
+      },
+      {
+        id: 'new-tab',
+        title: 'Yeni Sekme (Araştırma Masası)',
+        subtitle: 'Aktif çalışma alanında yeni sekme aç',
+        shortcut: 'Ctrl+T',
+        keywords: ['yeni', 'tab', 'sekme'],
+        category: 'Sekme',
+        run: () => tabsService.openNewTabPage()
+      },
+      {
+        id: 'duplicate-tab',
+        title: 'Aktif Sekmeyi Çoğalt',
+        subtitle: 'Mevcut sekmenin kopyasını aç',
+        keywords: ['çoğalt', 'duplicate', 'kopyala'],
+        category: 'Sekme',
+        run: () => {
+          if (activeUrl) void tabsService.create(activeUrl, { active: true, activate: true })
+        }
+      },
+      {
+        id: 'pin-tab',
+        title: active?.pinned ? 'Sekme Sabitlemesini Kaldır' : 'Aktif Sekmeyi Sabitle',
+        subtitle: 'Sabit sekmeler tüm çalışma alanlarında görünür',
+        keywords: ['pin', 'sabitle', 'essentials'],
+        category: 'Sekme',
+        run: async () => {
+          if (!active) return
+          if (active.pinned) await active.unpin()
+          else await active.pin()
+        }
+      },
+      {
+        id: 'screenshot',
+        title: 'Ekran Görüntüsü Al (Görünür / Tüm Sayfa)',
+        subtitle: 'Panoya kopyala veya PNG olarak kaydet',
+        shortcut: 'Ctrl+Shift+1',
+        keywords: ['screenshot', 'ekran', 'görüntü', 'png'],
+        category: 'Araçlar',
+        run: () => toggleScreenshotModal()
+      },
+      {
+        id: 'reading-list',
+        title: 'Okuma Listesi ve Kalıcı Vurgular',
+        subtitle: 'Çevrimdışı makaleler ve sarı vurgular',
+        shortcut: 'Ctrl+Shift+B',
+        keywords: ['okuma', 'vurgu', 'highlight', 'offline'],
+        category: 'Araçlar',
+        run: () => toggleReadingListModal()
+      },
+      {
+        id: 'pip',
+        title: 'Küçük Pencerede Oynat (PiP)',
+        subtitle: 'Aktif sayfadaki videoyu yüzen pencereye al',
+        keywords: ['pip', 'video', 'picture'],
+        category: 'Araçlar',
+        run: () => void window.api.togglePictureInPicture()
+      },
+      {
+        id: 'incognito',
+        title: 'Yeni Gizli Pencere Aç',
+        subtitle: 'Bellek-içi geçici gizli oturum',
+        shortcut: 'Ctrl+Shift+P',
+        keywords: ['gizli', 'incognito', 'private'],
+        category: 'Araçlar',
+        run: () => void window.api.openIncognitoWindow()
+      },
+      {
+        id: 'history',
+        title: 'Tarama Geçmişi',
+        subtitle: 'Ziyaret edilen sayfaları ara',
+        shortcut: 'Ctrl+Y',
+        keywords: ['geçmiş', 'history'],
+        category: 'Araçlar',
+        run: () => toggleHistoryModal()
+      },
+      {
+        id: 'downloads',
+        title: 'İndirilenler',
+        subtitle: 'İndirme yöneticisini aç',
+        shortcut: 'Ctrl+J',
+        keywords: ['indir', 'downloads'],
+        category: 'Araçlar',
+        run: () => toggleDownloadsModal()
+      },
+      {
+        id: 'find-in-page',
+        title: 'Sayfada Bul',
+        subtitle: 'Aktif sayfada metin ara',
+        shortcut: 'Ctrl+F',
+        keywords: ['bul', 'find', 'ara'],
+        category: 'Araçlar',
+        run: () => openFindInPage()
+      },
+      {
+        id: 'print',
+        title: 'Yazdır / PDF Olarak Kaydet',
+        subtitle: 'Aktif sayfayı yazdır veya PDF çıkar',
+        shortcut: 'Ctrl+P',
+        keywords: ['yazdır', 'print', 'pdf'],
+        category: 'Araçlar',
+        run: () => printActivePage()
+      },
+      {
+        id: 'shortcuts',
+        title: 'Klavye Kısayolları Rehberi',
+        subtitle: 'Tüm Nitorel Surf kısayollarını gör',
+        shortcut: 'F1',
+        keywords: ['kısayol', 'shortcut', 'yardım'],
+        category: 'Araçlar',
+        run: () => toggleShortcutsModal()
+      },
+      {
+        id: 'settings',
+        title: 'Ayarları Aç',
+        subtitle: 'Nitorel, gizlilik, bellek tasarrufu ve görünüm ayarları',
+        shortcut: 'Ctrl+,',
+        keywords: ['ayar', 'settings', 'tercih'],
+        category: 'Araçlar',
+        run: () => void window.api.openSettings()
+      }
+    ]
+
+    // Dynamic workspace switch commands
+    $workspacesStore.workspaces.forEach((ws, idx) => {
+      cmds.push({
+        id: `ws-switch-${ws.id}`,
+        title: `Çalışma Alanı: ${ws.name}`,
+        subtitle:
+          ws.id === $workspacesStore.activeWorkspaceId
+            ? 'Şu an aktif çalışma alanı'
+            : `${ws.name} çalışma alanına geç`,
+        shortcut: idx < 4 ? `Ctrl+Alt+${idx + 1}` : undefined,
+        keywords: ['workspace', 'çalışma alanı', 'space', ws.name],
+        category: 'Çalışma Alanı',
+        run: () => switchToWorkspace(ws.id)
+      })
+    })
+
+    if (active && !active.pinned) {
+      const currentWs = getTabWorkspaceId($workspacesStore, active.id)
+      for (const ws of $workspacesStore.workspaces) {
+        if (ws.id === currentWs) continue
+        cmds.push({
+          id: `ws-move-${ws.id}`,
+          title: `Aktif Sekmeyi Taşı: ${ws.name}`,
+          subtitle: `Sekmeyi ${ws.name} çalışma alanına taşı ve oraya geç`,
+          keywords: ['taşı', 'move', 'workspace', 'çalışma alanı', ws.name],
+          category: 'Çalışma Alanı',
+          run: () => {
+            assignTabToWorkspace(active.id, ws.id)
+            setActiveWorkspace(ws.id)
+          }
+        })
+      }
+    }
+
+    cmds.push({
+      id: 'ws-create',
+      title: 'Yeni Çalışma Alanı Oluştur',
+      subtitle: 'Sekmeleri ayırmak için yeni bir çalışma alanı ekle',
+      keywords: ['workspace', 'yeni', 'alan', 'space'],
+      category: 'Çalışma Alanı',
+      run: () => {
+        const nextNum = $workspacesStore.workspaces.length + 1
+        const created = createNewWorkspace(`Alan ${nextNum}`, 'plum')
+        if (created) switchToWorkspace(created.id)
+      }
+    })
+
+    return cmds
+  })
 
   const toggleScreenshotModal = () => {
     window.api.focusMainRenderer()
@@ -324,8 +824,37 @@
     })
 
     shortcutsManager.registerHandler(ShortcutActions.OPEN_TAB_SEARCH, () => {
-      toggleTabSearchModal()
+      toggleTabSearchModal('')
       return true
+    })
+
+    shortcutsManager.registerHandler(ShortcutActions.OPEN_COMMAND_PALETTE, () => {
+      toggleTabSearchModal('> ')
+      return true
+    })
+
+    shortcutsManager.registerHandler(ShortcutActions.TOGGLE_COMPACT_MODE, () => {
+      toggleCompactMode()
+      compactSidebarRevealed = false
+      return true
+    })
+
+    shortcutsManager.registerHandler(ShortcutActions.TOGGLE_SPLIT_VIEW, () => {
+      void toggleSplitViewAction()
+      return true
+    })
+
+    const workspaceSwitchActions = [
+      ShortcutActions.SWITCH_WORKSPACE_1,
+      ShortcutActions.SWITCH_WORKSPACE_2,
+      ShortcutActions.SWITCH_WORKSPACE_3,
+      ShortcutActions.SWITCH_WORKSPACE_4
+    ]
+    workspaceSwitchActions.forEach((action, idx) => {
+      shortcutsManager.registerHandler(action, () => {
+        switchToWorkspaceByIndex(idx)
+        return true
+      })
     })
 
     shortcutsManager.registerHandler(ShortcutActions.NEW_INCOGNITO_WINDOW, () => {
@@ -361,6 +890,20 @@
     window.addEventListener('surf:open-screenshot', onOpenScreenshotEvent)
     unsubs.push(() => window.removeEventListener('surf:open-screenshot', onOpenScreenshotEvent))
 
+    const onSwitchWorkspaceEvent = (event: Event) => {
+      const wsId = (event as CustomEvent<string>).detail
+      if (wsId) switchToWorkspace(wsId)
+    }
+    window.addEventListener('surf:switch-workspace', onSwitchWorkspaceEvent)
+    unsubs.push(() => window.removeEventListener('surf:switch-workspace', onSwitchWorkspaceEvent))
+
+    const onOpenGlanceEvent = (event: Event) => {
+      const targetUrl = (event as CustomEvent<string>).detail
+      if (targetUrl) openGlancePreview(targetUrl)
+    }
+    window.addEventListener('surf:open-glance', onOpenGlanceEvent)
+    unsubs.push(() => window.removeEventListener('surf:open-glance', onOpenGlanceEvent))
+
     unsubs.push(
       keyboardManager.register('Escape', () => {
         if (
@@ -369,7 +912,8 @@
           tabSearchModalOpen ||
           screenshotModalOpen ||
           shortcutsModalOpen ||
-          readingListModalOpen
+          readingListModalOpen ||
+          glanceUrl !== null
         ) {
           closeOverlayModals()
           return true
@@ -396,7 +940,29 @@
       unsubs.push(window.preloadEvents.onOpenDownloads(() => toggleDownloadsModal()))
     }
     if (window.preloadEvents?.onOpenTabSearch) {
-      unsubs.push(window.preloadEvents.onOpenTabSearch(() => toggleTabSearchModal()))
+      unsubs.push(window.preloadEvents.onOpenTabSearch(() => toggleTabSearchModal('')))
+    }
+    if (window.preloadEvents?.onOpenCommandPalette) {
+      unsubs.push(window.preloadEvents.onOpenCommandPalette(() => toggleTabSearchModal('> ')))
+    }
+    if (window.preloadEvents?.onOpenGlance) {
+      unsubs.push(window.preloadEvents.onOpenGlance((url) => openGlancePreview(url)))
+    }
+    if (window.preloadEvents?.onToggleCompactMode) {
+      unsubs.push(
+        window.preloadEvents.onToggleCompactMode(() => {
+          toggleCompactMode()
+          compactSidebarRevealed = false
+        })
+      )
+    }
+    if (window.preloadEvents?.onToggleSplitView) {
+      unsubs.push(window.preloadEvents.onToggleSplitView(() => void toggleSplitViewAction()))
+    }
+    if (window.preloadEvents?.onSwitchWorkspaceIndex) {
+      unsubs.push(
+        window.preloadEvents.onSwitchWorkspaceIndex((idx) => switchToWorkspaceByIndex(idx))
+      )
     }
     if (window.preloadEvents?.onStartScreenshotPicker) {
       unsubs.push(window.preloadEvents.onStartScreenshotPicker(() => toggleScreenshotModal()))
@@ -522,8 +1088,29 @@
 <svelte:window onkeydown={keyboardManager.handleKeyDown} />
 
 <div class="main" class:vertical-layout={$tabOrientation === TabOrientation.Vertical}>
+  {#if compactTopBarHidden}
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <div
+      class="compact-top-edge"
+      style:--ws-accent={WORKSPACE_COLORS[activeWorkspace?.color ?? 'amber'].hex}
+      title="Sekme çubuğunu göster (Kompakt Mod: Ctrl+Alt+C)"
+      onmouseenter={revealCompactSidebar}
+      onclick={revealCompactSidebar}
+    ></div>
+  {/if}
   {#if $tabOrientation === TabOrientation.Horizontal || !isMac()}
-    <div class="app-bar" class:vertical-layout={$tabOrientation === TabOrientation.Vertical}>
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <div
+      class="app-bar"
+      class:vertical-layout={$tabOrientation === TabOrientation.Vertical}
+      class:compact-hidden={compactTopBarHidden}
+      onmouseenter={() => {
+        if ($tabOrientation === TabOrientation.Horizontal) revealCompactSidebar()
+      }}
+      onmouseleave={() => {
+        if ($tabOrientation === TabOrientation.Horizontal) scheduleHideCompactSidebar()
+      }}
+    >
       <div class="tabs">
         {#if !isMac()}
           <div class="windows-menu-button">
@@ -545,9 +1132,28 @@
 
   <main class:vertical-layout={$tabOrientation === TabOrientation.Vertical}>
     {#if $tabOrientation === TabOrientation.Vertical}
-      <div class="vertical-tabs-container">
+      {#if $compactModeStore.enabled && !compactSidebarRevealed}
+        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        <div
+          class="compact-hover-edge"
+          style:--ws-accent={WORKSPACE_COLORS[activeWorkspace?.color ?? 'amber'].hex}
+          title="Kenar çubuğunu göster (Kompakt Mod: Ctrl+Alt+C)"
+          onmouseenter={revealCompactSidebar}
+          onclick={revealCompactSidebar}
+        >
+          <span class="compact-edge-pill"></span>
+        </div>
+      {/if}
+      <!-- svelte-ignore a11y_no_static_element_interactions -->
+      <div
+        class="vertical-tabs-container"
+        class:compact-hidden={$compactModeStore.enabled && !compactSidebarRevealed}
+        onmouseenter={revealCompactSidebar}
+        onmouseleave={scheduleHideCompactSidebar}
+      >
         <TabsListWrapper orientation={$tabOrientation} />
-      </div>{/if}
+      </div>
+    {/if}
 
     <div class="tab-view">
       {#if activeTabView}
@@ -558,6 +1164,29 @@
           tab={tabsService.activeTab}
         >
           {#snippet rightChildren()}
+            {#if $compactModeStore.enabled}
+              <button
+                type="button"
+                class="nav-pill-btn compact-pill"
+                title="Kompakt Mod aktif — çıkmak için tıkla (Ctrl+Alt+C)"
+                onclick={() => {
+                  toggleCompactMode()
+                  compactSidebarRevealed = false
+                }}
+              >
+                Odak
+              </button>
+            {/if}
+            {#if splitActive}
+              <button
+                type="button"
+                class="nav-pill-btn split-pill"
+                title="Bölünmüş görünümü kapat (Ctrl+Alt+V)"
+                onclick={() => closeSplitView()}
+              >
+                Bölünmüş ✕
+              </button>
+            {/if}
             <NitorelAccountButton sync={nitorelSync} />
           {/snippet}
         </NavigationBar>
@@ -570,16 +1199,79 @@
           }}
         />
       {/if}
-      <div class="tab-contents">
+      <div
+        class="tab-contents"
+        class:split-active={splitActive}
+        class:dragging-split={draggingSplitDivider}
+        style:--split-ratio={`${$splitViewStore.ratio}%`}
+        bind:this={tabContentsElement}
+      >
         {#each tabsService.tabs as tab, idx (tab.id)}
-          {#if tabsService.activatedTabs.includes(tab.id)}
-            <WebContentsView
-              view={tabsService.tabs[idx].view}
-              active={tabsService.activeTab?.id === tab.id}
-              location={ViewLocation.Tab}
-            />
+          {#if tabsService.activatedTabs.includes(tab.id) || (splitActive && secondarySplitTab?.id === tab.id)}
+            {@const isPrimary = tabsService.activeTab?.id === tab.id}
+            {@const isSecondary = splitActive && secondarySplitTab?.id === tab.id}
+            <div
+              class="tab-slot"
+              class:primary-split={splitActive && isPrimary}
+              class:secondary-split={isSecondary}
+            >
+              <WebContentsView
+                view={tabsService.tabs[idx].view}
+                active={isPrimary || isSecondary}
+                location={ViewLocation.Tab}
+              />
+            </div>
           {/if}
         {/each}
+
+        {#if splitActive && secondarySplitTab}
+          <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+          <div
+            class="split-divider"
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Bölünmüş görünüm boyutunu ayarla"
+            title="Sürükleyerek boyutlandır · Çift tıkla %50 sıfırla"
+            onmousedown={handleSplitDividerMouseDown}
+            ondblclick={() => setSplitRatio(DEFAULT_SPLIT_RATIO)}
+          ></div>
+
+          <div class="split-secondary-bar">
+            <span class="split-badge">Yan Sekme</span>
+            <span class="split-title" title={secondarySplitTab.view.urlValue || ''}>
+              {secondarySplitTab.customTitle ||
+                secondarySplitTab.view.titleValue ||
+                secondarySplitTab.view.urlValue ||
+                'Sekme'}
+            </span>
+            <div class="split-bar-actions">
+              <button
+                type="button"
+                class="split-bar-btn"
+                title="Sol ve sağ sekmeyi takas et"
+                onclick={() => void swapSplitTabs()}
+              >
+                ⇄ Takas
+              </button>
+              <button
+                type="button"
+                class="split-bar-btn"
+                title="Bu sekmeyi ana görünüme büyüt"
+                onclick={() => void promoteSplitToPrimary()}
+              >
+                Büyüt
+              </button>
+              <button
+                type="button"
+                class="split-bar-btn"
+                title="Bölünmüş görünümü kapat (Ctrl+Alt+V)"
+                onclick={() => closeSplitView()}
+              >
+                ✕
+              </button>
+            </div>
+          </div>
+        {/if}
       </div>
     </div>
 
@@ -599,8 +1291,23 @@
   />
   <TabSearchModal
     open={tabSearchModalOpen}
+    initialQuery={tabSearchInitialQuery}
+    commands={paletteCommands}
     onClose={() => {
       tabSearchModalOpen = false
+      tabSearchInitialQuery = ''
+    }}
+  />
+  <GlanceModal
+    url={glanceUrl}
+    onClose={() => {
+      glanceUrl = null
+    }}
+    onPromoteToTab={(targetUrl) => {
+      void tabsService.create(targetUrl, { active: true, activate: true })
+    }}
+    onOpenInSplit={(targetUrl) => {
+      void openUrlInSplitView(targetUrl)
     }}
   />
   <ScreenshotModal
@@ -976,5 +1683,167 @@
   .vertical-tabs-container {
     flex-shrink: 0;
     height: 100%;
+
+    &.compact-hidden {
+      display: none;
+    }
+  }
+
+  .app-bar.compact-hidden {
+    display: none;
+  }
+
+  .compact-top-edge {
+    height: 6px;
+    flex-shrink: 0;
+    width: 100%;
+    cursor: pointer;
+    background: color-mix(in srgb, var(--ws-accent, #c9853e) 35%, transparent);
+    opacity: 0.5;
+    transition: opacity 120ms ease;
+
+    &:hover {
+      opacity: 1;
+    }
+  }
+
+  .compact-hover-edge {
+    width: 10px;
+    flex-shrink: 0;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    background: transparent;
+    transition: background-color 120ms ease;
+
+    &:hover {
+      background: light-dark(rgba(27, 23, 18, 0.06), rgba(255, 255, 255, 0.08));
+    }
+
+    .compact-edge-pill {
+      width: 3px;
+      height: 44px;
+      border-radius: 999px;
+      background: var(--ws-accent, #c9853e);
+      opacity: 0.72;
+    }
+  }
+
+  .nav-pill-btn {
+    padding: 3px 9px;
+    border-radius: 999px;
+    border: 1px solid light-dark(rgba(27, 23, 18, 0.16), rgba(255, 255, 255, 0.18));
+    background: light-dark(rgba(201, 133, 62, 0.14), rgba(201, 133, 62, 0.24));
+    color: light-dark(#8b4f12, #f4c892);
+    font-size: 0.72rem;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    app-region: no-drag;
+
+    &:hover {
+      filter: brightness(1.06);
+    }
+
+    &.split-pill {
+      background: light-dark(rgba(73, 130, 165, 0.15), rgba(73, 130, 165, 0.26));
+      color: light-dark(#2a5d7d, #9fd0ec);
+    }
+  }
+
+  .tab-slot {
+    position: absolute;
+    inset: 0;
+
+    &.primary-split {
+      right: auto;
+      width: var(--split-ratio, 50%);
+    }
+
+    &.secondary-split {
+      left: calc(var(--split-ratio, 50%) + 6px);
+      top: 34px;
+      right: 0;
+      bottom: 0;
+      width: auto;
+      height: auto;
+    }
+  }
+
+  .split-divider {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: var(--split-ratio, 50%);
+    width: 6px;
+    z-index: 40;
+    cursor: col-resize;
+    background: light-dark(rgba(27, 23, 18, 0.12), rgba(255, 255, 255, 0.14));
+    transition: background-color 120ms ease;
+
+    &:hover,
+    .dragging-split & {
+      background: light-dark(#c9853e, #d4924d);
+    }
+  }
+
+  .split-secondary-bar {
+    position: absolute;
+    top: 0;
+    left: calc(var(--split-ratio, 50%) + 6px);
+    right: 0;
+    height: 34px;
+    z-index: 35;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 10px;
+    background: light-dark(var(--nt-paper, #fbf6ec), #1f1c19);
+    color: light-dark(var(--nt-ink, #1b1712), #f4eee3);
+    border-bottom: 1px solid light-dark(rgba(27, 23, 18, 0.12), rgba(255, 255, 255, 0.12));
+  }
+
+  .split-badge {
+    font-size: 0.68rem;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: light-dark(rgba(73, 130, 165, 0.16), rgba(73, 130, 165, 0.28));
+    color: light-dark(#2a5d7d, #9fd0ec);
+    flex-shrink: 0;
+  }
+
+  .split-title {
+    flex: 1;
+    min-width: 0;
+    font-size: 0.78rem;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .split-bar-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  .split-bar-btn {
+    padding: 3px 8px;
+    border-radius: 6px;
+    border: 1px solid light-dark(rgba(27, 23, 18, 0.14), rgba(255, 255, 255, 0.16));
+    background: transparent;
+    color: inherit;
+    font-size: 0.72rem;
+    font-weight: 600;
+    cursor: pointer;
+
+    &:hover {
+      background: light-dark(rgba(27, 23, 18, 0.07), rgba(255, 255, 255, 0.1));
+    }
   }
 </style>

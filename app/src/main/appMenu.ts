@@ -20,10 +20,7 @@ import {
 } from './nitorelBridge'
 import { getAccount, signIn, signOut } from './nitorelAccount'
 import { clipToMarks, notifyClip } from './nitorelClipper'
-import {
-  exportBookmarksHtmlFromStore,
-  importBookmarksHtmlToStore
-} from './surfCollectionsStore'
+import { exportBookmarksHtmlFromStore, importBookmarksHtmlToStore } from './surfCollectionsStore'
 import { createIncognitoWindow } from './incognitoWindow'
 import { toggleReaderModeOnWebContents } from './readerMode'
 import { Notification } from 'electron'
@@ -355,6 +352,16 @@ class AppMenu {
           click: () => ipcSenders.toggleTabsPosition()
         },
         {
+          label: 'Kompakt / Odak Modu',
+          accelerator: 'CmdOrCtrl+Alt+C',
+          click: () => ipcSenders.toggleCompactMode()
+        },
+        {
+          label: 'Yan Yana Böl (Split View)',
+          accelerator: 'CmdOrCtrl+Alt+V',
+          click: () => ipcSenders.toggleSplitView()
+        },
+        {
           label: 'Okuyucu Modu',
           accelerator: 'Alt+R',
           click: () => {
@@ -391,6 +398,11 @@ class AppMenu {
           label: 'Sekmelerde Ara',
           accelerator: 'CmdOrCtrl+K',
           click: () => ipcSenders.openTabSearch()
+        },
+        {
+          label: 'Komut Paleti',
+          accelerator: 'CmdOrCtrl+Shift+K',
+          click: () => ipcSenders.openCommandPalette()
         },
         {
           label: 'Tarama Geçmişi',

@@ -7,12 +7,17 @@
   import { useViewManager } from '@deta/services/views'
   import type { SurfCollectionsSnapshot } from '@deta/services/ipc'
   import { getCleanHostname } from '@deta/utils'
+  import { filterPaletteCommands, parsePaletteQuery, type PaletteCommand } from './commandPalette'
 
   let {
     open = false,
+    initialQuery = '',
+    commands = [],
     onClose
   }: {
     open: boolean
+    initialQuery?: string
+    commands?: PaletteCommand[]
     onClose: () => void
   } = $props()
 
@@ -22,12 +27,14 @@
 
   type SearchItem = {
     key: string
-    kind: 'tab' | 'collection' | 'history'
+    kind: 'command' | 'tab' | 'collection' | 'history'
     title: string
     subtitle: string
     badge?: string
+    shortcut?: string
     tabId?: string
     url?: string
+    run?: () => unknown
   }
 
   let query = $state('')
@@ -50,11 +57,17 @@
         viewsHidden = true
         void viewManager.hideAll()
       }
+      query = initialQuery
       selectedIndex = 0
       void loadCollections()
       void tick().then(() => {
         inputEl?.focus()
-        inputEl?.select()
+        if (!initialQuery) {
+          inputEl?.select()
+        } else {
+          const len = inputEl?.value.length ?? 0
+          inputEl?.setSelectionRange(len, len)
+        }
       })
     } else if (viewsHidden) {
       viewsHidden = false
@@ -71,16 +84,39 @@
     }
   })
 
+  const parsed = $derived(parsePaletteQuery(query))
+
   const results = $derived.by<SearchItem[]>(() => {
-    const needle = query.trim().toLowerCase()
+    const { commandsOnly, needle } = parsed
     const items: SearchItem[] = []
     const activeId = tabsService.activeTab?.id
+
+    // 0. Commands (always first when starting with `>`, or matched alongside search results)
+    if (commands.length > 0 && (commandsOnly || needle.length > 0)) {
+      const matchedCmds = filterPaletteCommands(commands, needle)
+      const cap = commandsOnly ? 40 : 6
+      for (const cmd of matchedCmds.slice(0, cap)) {
+        items.push({
+          key: `cmd:${cmd.id}`,
+          kind: 'command',
+          title: cmd.title,
+          subtitle: cmd.subtitle,
+          badge: cmd.category,
+          shortcut: cmd.shortcut,
+          run: cmd.run
+        })
+      }
+    }
+
+    if (commandsOnly) {
+      return items.slice(0, 60)
+    }
 
     // 1. Open tabs
     for (const tab of tabsService.tabs) {
       const url = tab.view.urlValue || ''
       const title = tab.customTitle || tab.view.titleValue || getCleanHostname(url) || 'Yeni Sekme'
-      const hay = `${title} ${url}`.toLowerCase()
+      const hay = `${title} ${url}`.toLocaleLowerCase('tr')
       if (needle && !hay.includes(needle)) continue
       const badges: string[] = []
       if (tab.id === activeId) badges.push('Açık')
@@ -102,7 +138,7 @@
       const folderNames = new Map(collections.folders.map((f) => [f.id, f.name]))
       for (const link of collections.links) {
         const folderName = folderNames.get(link.folderId) ?? 'Koleksiyon'
-        const hay = `${link.title} ${link.url} ${folderName}`.toLowerCase()
+        const hay = `${link.title} ${link.url} ${folderName}`.toLocaleLowerCase('tr')
         if (needle && !hay.includes(needle)) continue
         items.push({
           key: `col:${link.id}`,
@@ -115,13 +151,13 @@
       }
     }
 
-    // 3. Recent history (when typing or to fill below tabs/collections)
+    // 3. Recent history (when typing)
     const map = $historyStore
     if (map && needle) {
       const histMatches: SearchItem[] = []
       for (const entry of map.values()) {
         if (!entry?.url || /^surf(-internal)?:/i.test(entry.url)) continue
-        const hay = `${entry.title ?? ''} ${entry.url}`.toLowerCase()
+        const hay = `${entry.title ?? ''} ${entry.url}`.toLocaleLowerCase('tr')
         if (!hay.includes(needle)) continue
         histMatches.push({
           key: `hist:${entry.id}`,
@@ -146,12 +182,14 @@
   })
 
   function activateItem(item: SearchItem) {
-    if (item.kind === 'tab' && item.tabId) {
+    onClose()
+    if (item.kind === 'command' && item.run) {
+      void item.run()
+    } else if (item.kind === 'tab' && item.tabId) {
       void tabsService.setActiveTab(item.tabId, true)
     } else if (item.url) {
       void tabsService.create(item.url, { active: true, activate: true })
     }
-    onClose()
   }
 
   function closeTabItem(tabId: string, event: MouseEvent) {
@@ -184,7 +222,7 @@
     class="modal-backdrop"
     role="dialog"
     aria-modal="true"
-    aria-label="Sekmelerde ve Koleksiyonlarda Ara"
+    aria-label="Hızlı Arama ve Komut Paleti"
     tabindex="-1"
     onclick={(e) => {
       if (e.target === e.currentTarget) onClose()
@@ -198,10 +236,24 @@
           bind:this={inputEl}
           type="text"
           class="search-input"
-          placeholder="Açık sekmeler, koleksiyonlar veya geçmişte ara…"
-          aria-label="Sekme veya koleksiyon ara"
+          placeholder={parsed.commandsOnly
+            ? 'Komut ara (Compact, Split, Workspace, Reader, Marks…)…'
+            : 'Sekme, koleksiyon, geçmiş veya komut (> ile) ara…'}
+          aria-label="Sekme, koleksiyon veya komut ara"
           bind:value={query}
         />
+        <button
+          type="button"
+          class="mode-chip"
+          class:active={parsed.commandsOnly}
+          title="Komut Paleti modunu aç/kapat (>)"
+          onclick={() => {
+            query = parsed.commandsOnly ? parsed.needle : `> ${query}`
+            void tick().then(() => inputEl?.focus())
+          }}
+        >
+          &gt; Komutlar
+        </button>
         <button
           type="button"
           class="close-btn"
@@ -215,7 +267,11 @@
 
       <div class="results-list" role="listbox">
         {#if results.length === 0}
-          <div class="empty-state">Eşleşen sekme, koleksiyon veya geçmiş kaydı yok.</div>
+          <div class="empty-state">
+            {parsed.commandsOnly
+              ? 'Eşleşen komut bulunamadı.'
+              : 'Eşleşen sekme, komut, koleksiyon veya geçmiş kaydı yok.'}
+          </div>
         {:else}
           {#each results as item, idx (item.key)}
             <div
@@ -232,8 +288,17 @@
                 <span class="row-sub">{item.subtitle}</span>
               </div>
               <div class="row-right">
+                {#if item.shortcut}
+                  <kbd class="kbd-hint">{item.shortcut}</kbd>
+                {/if}
                 {#if item.badge}
-                  <span class="badge" class:tab={item.kind === 'tab'}>{item.badge}</span>
+                  <span
+                    class="badge"
+                    class:tab={item.kind === 'tab'}
+                    class:cmd={item.kind === 'command'}
+                  >
+                    {item.badge}
+                  </span>
                 {/if}
                 {#if item.kind === 'tab' && item.tabId}
                   <button
@@ -253,7 +318,9 @@
       </div>
 
       <footer class="modal-foot">
-        <span>↑/↓ seç · Enter aç · Ctrl+K kapat</span>
+        <span
+          >↑/↓ seç · Enter çalıştır · <code>&gt;</code> komutlar · Ctrl+Shift+K komut paleti</span
+        >
       </footer>
     </div>
   </div>
@@ -273,8 +340,8 @@
   }
 
   .modal-card {
-    width: min(640px, 100%);
-    max-height: min(72vh, 560px);
+    width: min(680px, 100%);
+    max-height: min(74vh, 580px);
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -301,6 +368,25 @@
     background: transparent;
     color: inherit;
     font-size: 0.94rem;
+  }
+
+  .mode-chip {
+    padding: 4px 9px;
+    border-radius: 8px;
+    border: 1px solid light-dark(rgba(27, 23, 18, 0.14), rgba(255, 255, 255, 0.14));
+    background: transparent;
+    color: inherit;
+    font-size: 0.74rem;
+    font-weight: 600;
+    cursor: pointer;
+    flex-shrink: 0;
+
+    &.active,
+    &:hover {
+      background: light-dark(rgba(201, 133, 62, 0.18), rgba(201, 133, 62, 0.28));
+      border-color: light-dark(rgba(201, 133, 62, 0.4), rgba(244, 200, 146, 0.4));
+      color: light-dark(#8b4f12, #f4c892);
+    }
   }
 
   .close-btn {
@@ -378,6 +464,17 @@
     flex-shrink: 0;
   }
 
+  .kbd-hint {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.7rem;
+    padding: 2px 6px;
+    border-radius: 5px;
+    border: 1px solid light-dark(rgba(27, 23, 18, 0.16), rgba(255, 255, 255, 0.16));
+    background: light-dark(rgba(27, 23, 18, 0.04), rgba(255, 255, 255, 0.06));
+    color: inherit;
+    opacity: 0.85;
+  }
+
   .badge {
     font-size: 0.72rem;
     font-weight: 600;
@@ -389,6 +486,11 @@
     &.tab {
       background: light-dark(rgba(201, 133, 62, 0.18), rgba(201, 133, 62, 0.28));
       color: light-dark(#8b4f12, #f4c892);
+    }
+
+    &.cmd {
+      background: light-dark(rgba(73, 130, 165, 0.16), rgba(73, 130, 165, 0.28));
+      color: light-dark(#2a5d7d, #9fd0ec);
     }
   }
 
@@ -416,5 +518,12 @@
     font-size: 0.75rem;
     color: light-dark(rgba(27, 23, 18, 0.56), rgba(244, 238, 227, 0.56));
     border-top: 1px solid light-dark(rgba(27, 23, 18, 0.08), rgba(255, 255, 255, 0.08));
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      padding: 0 4px;
+      border-radius: 4px;
+      background: light-dark(rgba(27, 23, 18, 0.07), rgba(255, 255, 255, 0.1));
+    }
   }
 </style>

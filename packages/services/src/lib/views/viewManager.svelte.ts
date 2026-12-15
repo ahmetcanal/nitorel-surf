@@ -73,6 +73,7 @@ export class ViewManager extends EventEmitterBase<ViewManagerEmitterEvents> {
 
   sidebarViewOpen = $state(true)
   activeSidebarView = $state() as WebContentsView | null
+  secondaryViewId = $state<string | null>(null)
 
   views: Writable<WebContentsView[]>
 
@@ -331,7 +332,6 @@ export class ViewManager extends EventEmitterBase<ViewManagerEmitterEvents> {
       createdAt: data.createdAt || new Date().toISOString(),
       updatedAt: data.updatedAt || new Date().toISOString()
     } satisfies WebContentsViewData
-
   }
 
   create(data: Partial<WebContentsViewData>, fresh = false) {
@@ -367,10 +367,33 @@ export class ViewManager extends EventEmitterBase<ViewManagerEmitterEvents> {
     this.log.debug(`created with ID: ${viewId}`, webContents)
 
     if (activate) {
-      await this.activate(viewId)
+      // A freshly mounted split-view pane must not take over as the active view:
+      // re-activate the primary instead, which shows the secondary pane beside it.
+      const primaryId = this.activeViewIdValue
+      if (viewId === this.secondaryViewId && primaryId && primaryId !== viewId) {
+        await this.activate(primaryId)
+      } else {
+        await this.activate(viewId)
+      }
     }
 
     return webContents
+  }
+
+  /**
+   * Split view: keeps a second tab view visible next to the active one. Passing
+   * `null` hides it again by re-activating only the primary view.
+   */
+  async setSecondaryViewId(viewId: string | null) {
+    const prev = this.secondaryViewId
+    this.secondaryViewId = viewId
+    const primaryId = this.activeViewIdValue
+    if (viewId && viewId !== primaryId) {
+      if (primaryId) await this.activate(primaryId)
+      else await this.activate(viewId, { keepOthers: true })
+    } else if (prev && !viewId) {
+      await this.showViews()
+    }
   }
 
   /**
@@ -384,7 +407,7 @@ export class ViewManager extends EventEmitterBase<ViewManagerEmitterEvents> {
    * Before activating a view, it ensures all other views are hidden to maintain
    * proper view hierarchy and prevent visual conflicts.
    */
-  async activate(viewId: string) {
+  async activate(viewId: string, opts?: { keepOthers?: boolean }) {
     const view = this.viewsValue.find((v) => v.id === viewId)
     if (!view) {
       this.log.warn(`WebContentsView with ID ${viewId} does not exist.`)
@@ -393,25 +416,13 @@ export class ViewManager extends EventEmitterBase<ViewManagerEmitterEvents> {
 
     this.log.debug(`Activating WebContentsView with ID: ${viewId}`, view)
 
-    // if (view.parentViewID) {
-    //   this.log.debug(`View with ID ${viewId} has a parent view ID: ${view.parentViewID}`)
-    //   const parentView = this.webContentsViews.get(view.parentViewID)
-    //   if (parentView) {
-    //     this.log.debug(`Refreshing parent view with ID: ${parentView.id}`, parentView)
-    //     await parentView.refreshScreenshot()
-    //   } else {
-    //     this.log.warn(
-    //       `Parent view with ID ${view.parentViewID} does not exist. Cannot refresh screenshot.`
-    //     )
-    //   }
-    // }
-
     if (!view.webContents) {
       this.log.warn(`WebContents for view with ID ${viewId} does not exist.`)
       return false
     }
 
-    if (!view.dataValue.permanentlyActive) {
+    const keepOthers = Boolean(opts?.keepOthers)
+    if (!view.dataValue.permanentlyActive && !keepOthers) {
       await this.hideAll()
     }
 
@@ -422,7 +433,7 @@ export class ViewManager extends EventEmitterBase<ViewManagerEmitterEvents> {
       const overlayView = this.webContentsViews.get(overlayViewId)
       if (overlayView) {
         this.log.debug(`Activating overlay view with ID: ${overlayViewId}`, overlayView)
-        await this.activate(overlayView.id)
+        await this.activate(overlayView.id, opts)
         return true
       } else {
         this.log.warn(`Overaly view with ID ${overlayViewId} does not exist.`)
@@ -431,10 +442,20 @@ export class ViewManager extends EventEmitterBase<ViewManagerEmitterEvents> {
     }
 
     if (view.isPermanentlyClosed || !view.webContents) return false
+    // Split view: show the secondary pane first, because the main process focuses
+    // whichever view it activates last and keyboard focus belongs to the primary tab.
+    if (!keepOthers && this.secondaryViewId && this.secondaryViewId !== view.id) {
+      const secondary = this.viewsValue.find((v) => v.id === this.secondaryViewId)
+      if (secondary && !secondary.isPermanentlyClosed && secondary.webContents) {
+        await secondary.webContents.action(WebContentsViewActionType.ACTIVATE)
+      }
+    }
     const activated = await view.webContents.action(WebContentsViewActionType.ACTIVATE)
     if (view.isPermanentlyClosed) return false
-    this.activeViewId.set(view.id)
-    if (activated === true) this.reclaimInactivePreviews(view)
+    if (!keepOthers) {
+      this.activeViewId.set(view.id)
+      if (activated === true) this.reclaimInactivePreviews(view)
+    }
 
     this.emit(ViewManagerEmitterNames.ACTIVATED, view.webContents)
 
@@ -442,10 +463,13 @@ export class ViewManager extends EventEmitterBase<ViewManagerEmitterEvents> {
   }
 
   private reclaimInactivePreviews(active: WebContentsView) {
-    if (!this.config.settingsValue.memory_saver ||
-        get(active.uiLocation) !== ViewLocation.Tab ||
-        active.permanentlyActiveValue ||
-        this.shouldHideViewsValue) return
+    if (
+      !this.config.settingsValue.memory_saver ||
+      get(active.uiLocation) !== ViewLocation.Tab ||
+      active.permanentlyActiveValue ||
+      this.shouldHideViewsValue
+    )
+      return
 
     const protectedIds = new Set<string>()
     for (const [parent, overlay] of this.viewOverlays) {
@@ -453,16 +477,23 @@ export class ViewManager extends EventEmitterBase<ViewManagerEmitterEvents> {
       protectedIds.add(overlay)
     }
     if (this.activeSidebarView) protectedIds.add(this.activeSidebarView.id)
+    if (this.secondaryViewId) protectedIds.add(this.secondaryViewId)
 
     for (const view of this.viewsValue) {
-      if (!canReclaimPreview({
-        memorySaver: true,
-        hasActiveView: true,
-        isActive: view === active,
-        isTab: get(view.uiLocation) === ViewLocation.Tab,
-        isProtected: protectedIds.has(view.id) || view.permanentlyActiveValue ||
-          view.isFocusedValue || view.isFullScreenValue
-      })) continue
+      if (
+        !canReclaimPreview({
+          memorySaver: true,
+          hasActiveView: true,
+          isActive: view === active,
+          isTab: get(view.uiLocation) === ViewLocation.Tab,
+          isProtected:
+            protectedIds.has(view.id) ||
+            view.permanentlyActiveValue ||
+            view.isFocusedValue ||
+            view.isFullScreenValue
+        })
+      )
+        continue
 
       // Only the expendable image is cleared; the mounted renderer stays live.
       if (view.webContents) view.webContents.releasePreview()
@@ -478,6 +509,7 @@ export class ViewManager extends EventEmitterBase<ViewManagerEmitterEvents> {
       this.webContentsViews.delete(view.id)
       this.viewOverlays.delete(view.id)
       if (this.activeViewIdValue === view.id) this.activeViewId.set(null)
+      if (this.secondaryViewId === view.id) this.secondaryViewId = null
       if (this.activeSidebarView === view) this.setSidebarState({ view: null })
       this.emit(ViewManagerEmitterNames.DELETED, view.id)
     }

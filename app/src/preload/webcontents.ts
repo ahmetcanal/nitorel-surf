@@ -645,6 +645,24 @@ window.addEventListener('focus', (_event: FocusEvent) => {
   sendPageEvent(WebViewEventSendNames.Focus)
 })
 
+// Zen-style Glance preview: Alt+Click on any HTTP(S) link opens a floating preview without creating a tab.
+window.addEventListener(
+  'click',
+  (event: MouseEvent) => {
+    if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.button !== 0) {
+      return
+    }
+    const target = event.target as Element | null
+    const anchor = target?.closest?.('a[href]') as HTMLAnchorElement | null
+    if (!anchor?.href) return
+    if (!/^https?:\/\//i.test(anchor.href)) return
+    event.preventDefault()
+    event.stopPropagation()
+    ipcRenderer.send('webview-page-event', 'glance_open', { url: anchor.href })
+  },
+  { capture: true }
+)
+
 function sendPageEvent<T extends keyof WebViewSendEvents>(
   name: T,
   data?: WebViewSendEvents[T]

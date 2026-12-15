@@ -13,15 +13,23 @@
   import { Button } from '@deta/ui'
   import { HTMLAxisDragZone } from '@deta/dragcula'
   import { createTabsDragAndDrop } from './dnd.svelte'
+  import { workspacesStore, isTabInActiveWorkspace } from '../../../stores/workspaces'
 
   const tabsService = useTabs()
+
+  // Workspaces: pinned tabs are shared, unpinned tabs show only in their workspace.
+  const visibleTabs = $derived(
+    tabsService.tabs.filter((tab) => isTabInActiveWorkspace($workspacesStore, tab.id, tab.pinned))
+  )
 
   let containerElement: HTMLDivElement
   let containerWidth = $state(0)
   let layoutCalculation = $state<LayoutCalculation | null>(null)
   let isResizing = $state(false)
 
-  const dnd = createTabsDragAndDrop(tabsService)
+  const dnd = createTabsDragAndDrop(tabsService, (tab) =>
+    isTabInActiveWorkspace($workspacesStore, tab.id, tab.pinned)
+  )
 
   const handleNewTab = () => {
     tabsService.openNewTabPage()
@@ -29,9 +37,9 @@
 
   // Reactive calculation of layout
   $effect(() => {
-    if (containerWidth > 0 && tabsService.tabs.length > 0) {
+    if (containerWidth > 0 && visibleTabs.length > 0) {
       layoutCalculation = calculateTabLayout(
-        tabsService.tabs,
+        visibleTabs,
         containerWidth,
         tabsService.activeTabIdValue
       )
@@ -91,9 +99,9 @@
     ></div>
   {/if}
 
-  {#each tabsService.tabs as tab, index (tab.id)}
+  {#each visibleTabs as tab, index (tab.id)}
     <TabItem
-      tab={tabsService.tabs[index]}
+      {tab}
       active={tabsService.activeTab?.id === tab.id}
       width={layoutCalculation?.tabDimensions[index]?.width}
       collapsed={layoutCalculation?.tabDimensions[index]?.collapsed ?? false}

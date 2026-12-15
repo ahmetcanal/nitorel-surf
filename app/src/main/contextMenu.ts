@@ -147,6 +147,13 @@ export function setupContextMenu(window: Electron.WebContents, options: contextM
         ...nitorelItems,
         defaultActions.separator(),
         {
+          label: 'Glance ile Önizle (Alt+Tık)',
+          visible: /^https?:\/\//i.test(parameters.linkURL),
+          click: () => {
+            ipcSenders.openGlance(parameters.linkURL)
+          }
+        },
+        {
           label: 'Yeni Sekmede Aç',
           visible: parameters.linkURL.length > 0,
           click: () => {

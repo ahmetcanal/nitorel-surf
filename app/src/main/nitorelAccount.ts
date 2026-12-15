@@ -4,6 +4,16 @@ import { promises as fs } from 'fs'
 import path from 'path'
 import { useLogScope } from '@deta/utils'
 import { isMarksVaultPath, isSurfVaultPath } from './nitorelVaultPath'
+import {
+  NITOREL_AUTH_BASE,
+  NITOREL_SURF_REDIRECT_URI,
+  NITOREL_SURF_SCOPE,
+  OAUTH2_ENDPOINTS,
+  buildAuthorizeUrl,
+  buildRevokePayloads,
+  buildTokenForm,
+  parseCallbackRedirect
+} from './nitorelOAuthPolicy'
 
 /*
  * Nitorel account in Nitorel Surf: one sign-in for the browser and for Surf's own features.
@@ -21,12 +31,12 @@ import { isMarksVaultPath, isSurfVaultPath } from './nitorelVaultPath'
 
 const log = useLogScope('Nitorel Account')
 
-const AUTH_BASE = 'https://auth.nitorel.com'
+const AUTH_BASE = NITOREL_AUTH_BASE
 const SYNC_BASE = 'https://sync.nitorel.com'
 export const NITOREL_PRICING = 'https://nitorel.com/fiyatlandirma'
 // Matched exactly by the server; never served, the sign-in window stops before loading it.
-const REDIRECT_URI = 'http://127.0.0.1:47824/surf-callback'
-const SCOPE = 'openid profile email offline_access sync:vault'
+const REDIRECT_URI = NITOREL_SURF_REDIRECT_URI
+const SCOPE = NITOREL_SURF_SCOPE
 const CLIENT_NAME = 'Nitorel Surf'
 const CREDS_FILE = 'nitorel-account.bin'
 const REQUEST_TIMEOUT_MS = 20_000
@@ -41,6 +51,12 @@ type Credentials = {
   refresh_token: string | null
   /** Unix seconds. */
   expires_at: number
+  /**
+   * Which registration endpoint issued `client_id`. Clients from the retired
+   * `/api/auth/mcp/register` are not valid for the OAuth 2.1 provider, so a
+   * missing marker forces a fresh registration on the next sign-in.
+   */
+  client_registry?: 'oauth2'
 }
 
 export type NitorelAccount = { signedIn: false } | { signedIn: true; email: string; name: string }
@@ -123,10 +139,10 @@ function claims(idToken: string | undefined): Record<string, unknown> {
 class AuthError extends Error {}
 
 async function tokenCall(clientId: string, form: Record<string, string>, prev?: Credentials) {
-  const res = await request(`${AUTH_BASE}/api/auth/mcp/token`, {
+  const res = await request(OAUTH2_ENDPOINTS.token, {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams(form).toString()
+    body: new URLSearchParams(buildTokenForm(form)).toString()
   })
   const text = await res.text()
   if (!res.ok) {
@@ -150,23 +166,26 @@ async function tokenCall(clientId: string, form: Record<string, string>, prev?: 
     name: str(c.name) || prev?.name || '',
     access_token: t.access_token,
     refresh_token: t.refresh_token ?? prev?.refresh_token ?? null,
-    expires_at: now() + (t.expires_in ?? 3600)
+    expires_at: now() + (t.expires_in ?? 3600),
+    client_registry: 'oauth2'
   }
   if (!creds.user_id) throw new Error('Hesap kimliği alınamadı')
   return creds
 }
 
 async function register(): Promise<string> {
-  const res = await request(`${AUTH_BASE}/api/auth/mcp/register`, {
+  const payload = JSON.stringify({
+    client_name: CLIENT_NAME,
+    redirect_uris: [REDIRECT_URI],
+    token_endpoint_auth_method: 'none',
+    grant_types: ['authorization_code', 'refresh_token'],
+    response_types: ['code'],
+    scope: SCOPE
+  })
+  const res = await request(OAUTH2_ENDPOINTS.register, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({
-      client_name: CLIENT_NAME,
-      redirect_uris: [REDIRECT_URI],
-      token_endpoint_auth_method: 'none',
-      grant_types: ['authorization_code', 'refresh_token'],
-      response_types: ['code']
-    })
+    body: payload
   })
   if (!res.ok) throw new Error(`register ${res.status}`)
   const { client_id } = (await res.json()) as { client_id?: string }
@@ -204,19 +223,11 @@ function authorizeInWindow(url: string, state: string, parent?: BrowserWindow): 
     }
 
     const catchRedirect = (event: Electron.Event, target: string) => {
-      let parsed: URL
-      try {
-        parsed = new URL(target)
-      } catch {
-        return
-      }
-      if (`${parsed.origin}${parsed.pathname}` !== REDIRECT_URI) return
+      const parsed = parseCallbackRedirect(target, state, REDIRECT_URI)
+      if (!parsed.matched) return
       event.preventDefault()
-      const params = parsed.searchParams
-      if (params.get('state') !== state) return finish(new Error('state mismatch'))
-      const code = params.get('code')
-      if (!code) return finish(new Error(params.get('error') || 'denied'))
-      finish(null, code)
+      if (!parsed.ok) return finish(new Error(parsed.error))
+      finish(null, parsed.code)
     }
     win.webContents.on('will-redirect', catchRedirect)
     win.webContents.on('will-navigate', catchRedirect)
@@ -272,24 +283,20 @@ export async function getAccount(): Promise<NitorelAccount> {
 
 export async function signIn(parent?: BrowserWindow): Promise<NitorelAccount> {
   const prev = await load()
-  let clientId = prev?.client_id || (await register())
+  const reusable = prev?.client_registry === 'oauth2' ? prev.client_id : ''
+  const clientId = reusable || (await register())
   const verifier = b64url(randomBytes(48))
   const challenge = b64url(createHash('sha256').update(verifier).digest())
   const state = b64url(randomBytes(24))
-  const authorize = new URL(`${AUTH_BASE}/api/auth/mcp/authorize`)
-  const params: Record<string, string> = {
-    response_type: 'code',
-    client_id: clientId,
-    redirect_uri: REDIRECT_URI,
-    scope: SCOPE,
+  const authorizeUrl = buildAuthorizeUrl({
+    clientId,
     state,
-    code_challenge: challenge,
-    code_challenge_method: 'S256',
-    prompt: 'consent'
-  }
-  for (const [k, v] of Object.entries(params)) authorize.searchParams.set(k, v)
+    codeChallenge: challenge,
+    redirectUri: REDIRECT_URI,
+    scope: SCOPE
+  })
 
-  const code = await authorizeInWindow(authorize.toString(), state, parent)
+  const code = await authorizeInWindow(authorizeUrl, state, parent)
   const creds = await tokenCall(clientId, {
     grant_type: 'authorization_code',
     code,
@@ -306,7 +313,31 @@ export async function signIn(parent?: BrowserWindow): Promise<NitorelAccount> {
   return getAccount()
 }
 
-/** Forgets the tokens; keeps the client id so the next sign-in skips registration. */
+async function revokeServerTokens(creds: Credentials | null): Promise<void> {
+  if (!creds) return
+  const payloads = buildRevokePayloads({
+    clientId: creds.client_id,
+    refreshToken: creds.refresh_token,
+    accessToken: creds.access_token
+  })
+  for (const payload of payloads) {
+    try {
+      const form = new URLSearchParams()
+      form.set('token', payload.token)
+      form.set('token_type_hint', payload.token_type_hint)
+      if (payload.client_id) form.set('client_id', payload.client_id)
+      await request(OAUTH2_ENDPOINTS.revoke, {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: form.toString()
+      })
+    } catch (error) {
+      log.warn('best-effort oauth token revocation failed', error)
+    }
+  }
+}
+
+/** Revokes tokens on auth.nitorel.com (best-effort) and clears local credentials. */
 export async function signOut(): Promise<NitorelAccount> {
   const prev = await load()
   await save(
@@ -322,6 +353,7 @@ export async function signOut(): Promise<NitorelAccount> {
         }
       : null
   )
+  void revokeServerTokens(prev)
   return { signedIn: false }
 }
 

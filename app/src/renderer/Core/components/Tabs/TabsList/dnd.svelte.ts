@@ -1,6 +1,7 @@
 import { type DragculaDragEvent } from '@deta/dragcula'
 import { type TabsService, type TabItem } from '@deta/services/tabs'
 import { DragTypeNames, type DragTypes } from '@deta/types'
+import { mapVisibleIndexToFull } from './dndIndex'
 
 // Debounced cleanup to avoid multiple DOM queries
 let cleanupRaf: number | null = null
@@ -21,7 +22,11 @@ export function cleanupDropIndicators() {
 // Track ongoing operations to prevent race conditions
 let isDragOperationInProgress = false
 
-export function createTabsDragAndDrop(tabsService: TabsService) {
+export function createTabsDragAndDrop(
+  tabsService: TabsService,
+  isVisible: (tab: TabItem) => boolean = () => true
+) {
+  const visibleTabs = () => tabsService.tabs.filter(isVisible)
   const handleTabDrop = async (dragEvent: DragculaDragEvent<DragTypes>) => {
     if (!dragEvent.item?.data?.hasData(DragTypeNames.SURF_TAB)) {
       return
@@ -42,7 +47,11 @@ export function createTabsDragAndDrop(tabsService: TabsService) {
       return
     }
 
-    const targetIndex = dragEvent.index ?? tabsService.tabs.length
+    const targetIndex = mapVisibleIndexToFull(
+      tabsService.tabs,
+      visibleTabs(),
+      dragEvent.index ?? visibleTabs().length
+    )
     const dropPosition = dragEvent.dropPosition
 
     // Validate dropPosition
@@ -152,7 +161,11 @@ export function createTabsDragAndDrop(tabsService: TabsService) {
     if (currentIndex === -1) return false
 
     // Get target index from the drag operation
-    const targetIndex = dragOperation.index ?? tabsService.tabs.length
+    const targetIndex = mapVisibleIndexToFull(
+      tabsService.tabs,
+      visibleTabs(),
+      dragOperation.index ?? visibleTabs().length
+    )
 
     return !(targetIndex === currentIndex)
   }
@@ -203,7 +216,7 @@ export function createTabsDragAndDrop(tabsService: TabsService) {
     const tab = tabsService.tabs.find((t) => t.id === draggedTab.id)
     if (!tab || tab.pinned) return false
 
-    const unpinnedTabs = tabsService.tabs.filter((t) => !t.pinned)
+    const unpinnedTabs = tabsService.tabs.filter((t) => !t.pinned && isVisible(t))
     const currentUnpinnedIdx = unpinnedTabs.findIndex((t) => t.id === tab.id)
     if (currentUnpinnedIdx === -1) return false
 
@@ -228,7 +241,9 @@ export function createTabsDragAndDrop(tabsService: TabsService) {
       return
     }
 
-    const unpinnedTabs = tabsService.tabs.filter((t) => !t.pinned)
+    // Only the active workspace's unpinned tabs are rendered, so drop indexes
+    // refer to that filtered list.
+    const unpinnedTabs = tabsService.tabs.filter((t) => !t.pinned && isVisible(t))
     const currentUnpinnedIdx = unpinnedTabs.findIndex((t) => t.id === tab.id)
     if (currentUnpinnedIdx === -1) {
       dragEvent.continue()
@@ -236,10 +251,9 @@ export function createTabsDragAndDrop(tabsService: TabsService) {
       return
     }
 
-    const pinnedCount = tabsService.tabs.length - unpinnedTabs.length
     const rawTarget = dragEvent.index ?? unpinnedTabs.length - 1
     const clampedUnpinnedTarget = Math.max(0, Math.min(rawTarget, unpinnedTabs.length - 1))
-    const fullTargetIndex = pinnedCount + clampedUnpinnedTarget
+    const fullTargetIndex = tabsService.tabs.indexOf(unpinnedTabs[clampedUnpinnedTarget])
     const currentFullIndex = tabsService.tabs.findIndex((t) => t.id === tab.id)
 
     if (currentFullIndex === fullTargetIndex) {
