@@ -6,7 +6,7 @@
   import { useTabs } from '@deta/services/tabs'
   import { useViewManager } from '@deta/services/views'
   import { getCleanHostname } from '@deta/utils'
-  import { siteFavicon } from '@deta/utils/browser'
+  import { siteIconsStore, siteIconSrc, requestSiteIcon } from '../../stores/siteIcons'
   import type { HistoryEntry } from '@deta/types'
 
   let {
@@ -22,6 +22,7 @@
   const historyStore = viewManager.historyEntriesManager.entriesStore
 
   let query = $state('')
+  let failedIcons = $state<Record<string, boolean>>({})
   let inputEl: HTMLInputElement | undefined = $state()
   let viewsHidden = false
 
@@ -152,7 +153,7 @@
         {:else}
           {#each filteredEntries as entry (entry.id)}
             {@const host = getCleanHostname(entry.url)}
-            {@const icon = siteFavicon(entry.url)}
+            {@const icon = siteIconSrc(entry.url, $siteIconsStore)}
             <div class="history-row">
               <button
                 type="button"
@@ -161,8 +162,16 @@
                 title={`${entry.title || host}\n${entry.url}`}
               >
                 <span class="fav" aria-hidden="true">
-                  {#if icon}
-                    <img src={icon} alt="" loading="lazy" />
+                  {#if icon && !failedIcons[icon]}
+                    <img
+                      src={icon}
+                      alt=""
+                      loading="lazy"
+                      onerror={() => {
+                        failedIcons = { ...failedIcons, [icon]: true }
+                        requestSiteIcon(entry.url)
+                      }}
+                    />
                   {:else}
                     <Icon name="world" size="14px" />
                   {/if}

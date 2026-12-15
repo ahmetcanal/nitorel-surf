@@ -199,7 +199,9 @@ export function createWindow() {
         const now = Date.now()
         for (const [id, started] of startedAt) {
           if (now - started.at > 10000) {
-            console.log(`[perf] request still pending after ${now - started.at} ms: ${started.host}`)
+            console.log(
+              `[perf] request still pending after ${now - started.at} ms: ${started.host}`
+            )
             startedAt.delete(id)
           }
         }
@@ -367,14 +369,20 @@ export function createWindow() {
     if (isPDF && !isAttachment) {
       const targetUrl = requestData?.url ?? details.url
       const parsedTarget = parseURL(targetUrl)
-      if (!parsedTarget || (parsedTarget.protocol !== 'http:' && parsedTarget.protocol !== 'https:')) {
+      if (
+        !parsedTarget ||
+        (parsedTarget.protocol !== 'http:' && parsedTarget.protocol !== 'https:')
+      ) {
         callback({ cancel: false })
         return
       }
 
       callback({ cancel: true })
 
-      const pdfTempDir = join(app.getPath('temp'), import.meta.env.M_VITE_PRODUCT_NAME || 'Nitorel Surf')
+      const pdfTempDir = join(
+        app.getPath('temp'),
+        import.meta.env.M_VITE_PRODUCT_NAME || 'Nitorel Surf'
+      )
       const tmpFile = join(pdfTempDir, `${crypto.randomUUID()}.pdf`)
       const MAX_PDF_BYTES = 100 * 1024 * 1024
 
@@ -508,6 +516,18 @@ export function getActiveViewWebContents(): Electron.WebContents | undefined {
   const view = viewManager?.views.get(id)
   if (!view || view.wcv.webContents.isDestroyed()) return undefined
   return view.wcv.webContents
+}
+
+/**
+ * Re-attaches the active tab view if an overlay (e.g. the screenshot dialog) had
+ * hidden it. A detached view never produces frames, so capturing it would hang.
+ */
+export function ensureActiveViewShown(): void {
+  try {
+    viewManager?.showActiveView()
+  } catch {
+    // no active view
+  }
 }
 
 export function getWebContentsViews() {

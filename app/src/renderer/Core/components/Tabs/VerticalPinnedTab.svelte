@@ -5,7 +5,7 @@
   import { type CtxItem, contextMenu } from '@deta/ui'
   import { Icon } from '@deta/icons'
   import { getCleanHostname } from '@deta/utils'
-  import { siteFavicon } from '@deta/utils/browser'
+  import { siteIconsStore, siteIconSrc, requestSiteIcon } from '../../stores/siteIcons'
   import { ViewType } from '@deta/services/views'
 
   let {
@@ -46,7 +46,7 @@
   const isInternal = $derived(/^surf(-internal)?:/.test($url ?? ''))
   const iconSrc = $derived.by(() => {
     if ($faviconURL) return $faviconURL
-    return siteFavicon($url)
+    return siteIconSrc($url, $siteIconsStore)
   })
 
   let imgFailed = $state(false)
@@ -174,6 +174,7 @@
         draggable="false"
         onerror={() => {
           imgFailed = true
+          requestSiteIcon($url)
         }}
       />
     {:else}

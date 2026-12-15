@@ -527,6 +527,11 @@ export type CapturePageScreenshotOutput = {
   error?: string
 }
 
+export interface ResolveSiteIcon extends IPCEvent {
+  payload: string
+  output: string | null
+}
+
 export interface CapturePageScreenshot extends IPCEvent {
   payload: CapturePageScreenshotPayload
   output: CapturePageScreenshotOutput
@@ -785,6 +790,7 @@ const IPC_EVENTS = ipcService.registerEvents({
     'toggle-reader-mode-active'
   ),
   openIncognitoWindow: ipcService.addEventWithReturn<OpenIncognitoWindow>('open-incognito-window'),
+  resolveSiteIcon: ipcService.addEventWithReturn<ResolveSiteIcon>('resolve-site-icon'),
   capturePageScreenshot:
     ipcService.addEventWithReturn<CapturePageScreenshot>('capture-page-screenshot'),
   webHighlightsList: ipcService.addEventWithReturn<WebHighlightsList>('web-highlights-list'),
