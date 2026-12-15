@@ -10,13 +10,18 @@ export type IconCandidate = { href: string; rel: string; sizes: string; type: st
 const LINK_TAG = /<link\b[^>]*>/gi
 const ATTR = /([a-zA-Z_:][-a-zA-Z0-9_:.]*)\s*=\s*("([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/g
 
+const ENTITIES: Record<string, string> = {
+  '&amp;': '&',
+  '&quot;': '"',
+  '&#39;': "'",
+  '&apos;': "'",
+  '&lt;': '<',
+  '&gt;': '>'
+}
+
+// One pass, so "&amp;lt;" becomes "&lt;" and is never decoded twice.
 function decodeEntities(value: string): string {
-  return value
-    .replace(/&amp;/g, '&')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;|&apos;/g, "'")
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
+  return value.replace(/&(?:amp|quot|#39|apos|lt|gt);/g, (entity) => ENTITIES[entity])
 }
 
 export function parseIconLinks(html: string): IconCandidate[] {

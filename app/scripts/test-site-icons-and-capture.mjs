@@ -29,6 +29,8 @@ test('scalable icons win, apple-touch-icon is the last resort', () => {
   assert.equal(pickIconFromHtml('<head></head>', 'https://example.com/'), null)
   const entity = `<head><link rel="shortcut icon" href="/i.ico?a=1&amp;b=2"></head>`
   assert.equal(pickIconFromHtml(entity, 'https://example.com/'), 'https://example.com/i.ico?a=1&b=2')
+  const doubled = `<head><link rel="icon" href="/i.png?q=&amp;lt;x"></head>`
+  assert.equal(pickIconFromHtml(doubled, 'https://example.com/'), 'https://example.com/i.png?q=&lt;x')
 })
 
 test('icon hrefs never resolve to script or local schemes', () => {
