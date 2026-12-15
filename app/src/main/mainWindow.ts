@@ -474,9 +474,10 @@ export function createWindow() {
 
     if (winState.state.isMaximized) {
       mainWindow?.maximize()
-    } else if (!is.dev) {
+    } else if (!is.dev && process.platform !== 'linux') {
       mainWindow?.showInactive()
     } else {
+      // Wayland does not support showInactive(), so use show() on Linux.
       mainWindow?.show()
     }
   })
