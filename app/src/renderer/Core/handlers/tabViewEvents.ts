@@ -3,7 +3,7 @@ import { useViewManager } from '@deta/services/views'
 import type { PreloadEvents } from './preloadEvents'
 import { useBrowser } from '@deta/services/browser'
 
-export const setupTabViewEvents = (events: PreloadEvents) => {
+export const setupTabViewEvents = (events: PreloadEvents): void => {
   const tabsManager = useTabs()
   const viewManager = useViewManager()
   const browser = useBrowser()

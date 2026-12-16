@@ -1629,13 +1629,14 @@ function setupIpcHandlers(backendRootPath: string) {
   })
 
   IPC_EVENTS_MAIN.capturePageScreenshot.handle(async (event, opts) => {
+    if (!validateIPCSender(event)) {
+      return { ok: false, mode: 'visible', action: 'save', error: 'unauthorized' }
+    }
     const mode = opts?.mode === 'region' ? 'region' : opts?.mode === 'full' ? 'full' : 'visible'
     const action = opts?.action === 'clipboard' ? 'clipboard' : 'save'
-    if (
-      !validateIPCSender(event) ||
-      (mode === 'region' && !isCoreDocument(event.senderFrame?.url ?? ''))
-    )
+    if (mode === 'region' && !isCoreDocument(event.senderFrame?.url ?? '')) {
       return { ok: false, mode, action, error: 'unauthorized' }
+    }
     const active = getActiveViewWebContents()
     if (!active) return { ok: false, mode, action, error: 'no-active-view' }
     ensureActiveViewShown()

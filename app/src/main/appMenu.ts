@@ -327,13 +327,18 @@ class AppMenu {
 
             if (paths.length) {
               for (const filePath of paths) {
-                const url = registerDocument(filePath)
+                if (window.isDestroyed()) break
+                try {
+                  const url = registerDocument(filePath)
 
-                IPC_EVENTS_MAIN.newWindowRequest.sendToWebContents(window.webContents, {
-                  url,
-                  disposition: 'foreground-tab',
-                  webContentsId: window.webContents.id
-                })
+                  IPC_EVENTS_MAIN.newWindowRequest.sendToWebContents(window.webContents, {
+                    url,
+                    disposition: 'foreground-tab',
+                    webContentsId: window.webContents.id
+                  })
+                } catch (error) {
+                  log.error('Failed to register local document:', error)
+                }
               }
             }
           }
@@ -726,12 +731,16 @@ documentIPC.on('local-document:drop', (event, paths: unknown) => {
     if (!isDocumentAbsolute(filePath)) continue
     if (!droppedDocumentKind(filePath)) continue
 
-    const url = registerDocument(filePath)
+    try {
+      const url = registerDocument(filePath)
 
-    IPC_EVENTS_MAIN.newWindowRequest.sendToWebContents(window.webContents, {
-      url,
-      disposition: 'foreground-tab',
-      webContentsId: window.webContents.id
-    })
+      IPC_EVENTS_MAIN.newWindowRequest.sendToWebContents(window.webContents, {
+        url,
+        disposition: 'foreground-tab',
+        webContentsId: window.webContents.id
+      })
+    } catch (error) {
+      log.error('Failed to register dropped local document:', error)
+    }
   }
 })

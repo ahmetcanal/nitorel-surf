@@ -1,5 +1,5 @@
 {
-  "version": "0.2.0-27",
+  "version": "0.2.0-31",
   "url": "https://nitorel.surf/#kurulum",
-  "notes": "Yerel Defter, Profiller ve Arşiv artık kenar çubuğunun altında. Her düğme kendi panelini açıyor."
+  "notes": "Yerel belge görüntüleyici eklendi; web sitelerine sürükle-bırak yükleme, dosya yöneticisi/CLI açılışı ve kapanış kararlılığı düzeltildi."
 }

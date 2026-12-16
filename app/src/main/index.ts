@@ -44,6 +44,32 @@ let appOpenedWithURL: string | null = null
 let pendingLocalDocuments: string[] = []
 let localDocumentRendererReady = false
 let surfBackendManager: SurfBackendServerManager | null = null
+let tempCleanupInterval: ReturnType<typeof setInterval> | null = null
+let quitCleanupDone = false
+let quitCleanupInFlight = false
+
+const sendSurfBackendHealth = (isHealthy: boolean) => {
+  const window = getMainWindow()
+  if (!window || window.isDestroyed() || window.webContents.isDestroyed()) return
+  IPC_EVENTS_MAIN.setSurfBackendHealth.sendToWebContents(window.webContents, isHealthy)
+}
+
+const openMainWindow = () => {
+  localDocumentRendererReady = false
+  const window = createWindow()
+  if (!window || window.isDestroyed()) return window
+
+  window.webContents.on('did-start-loading', () => {
+    if (getMainWindow() === window) localDocumentRendererReady = false
+  })
+  window.once('closed', () => {
+    if (!getMainWindow() || getMainWindow() === window) {
+      localDocumentRendererReady = false
+    }
+  })
+
+  return window
+}
 
 async function cleanupTempFiles() {
   const dir = join(app.getPath('temp'), CONFIG.appName)
@@ -152,7 +178,7 @@ const handleOpenUrl = (url: string) => {
       log.warn('No main window found')
       if (BrowserWindow.getAllWindows().length === 0) {
         IPC_EVENTS_MAIN.appReady.once(() => handleOpenUrl(url))
-        createWindow()
+        openMainWindow()
       } else {
         log.error('There are windows, but no main window')
       }
@@ -169,10 +195,18 @@ const handleOpenUrl = (url: string) => {
 }
 
 const flushLocalDocuments = () => {
-  const window = getMainWindow()
-  if (!localDocumentRendererReady || !window || window.isDestroyed()) return
-
   if (pendingLocalDocuments.length === 0) return
+
+  const window = getMainWindow()
+  if (!window || window.isDestroyed()) {
+    if (isAppSetup && BrowserWindow.getAllWindows().length === 0) {
+      openMainWindow()
+    }
+    return
+  }
+
+  if (!localDocumentRendererReady || window.webContents.isDestroyed()) return
+
   if (window.isMinimized()) window.restore()
   window.focus()
 
@@ -215,23 +249,12 @@ const setupBackendServer = async (appPath: string, backendRootPath: string, user
     .on('signal', (signal) => log.info('[backend:signal] signal:', signal))
 
   surfBackendManager
-    ?.on('ready', () => {
-      const webContents = getMainWindow()?.webContents
-      if (webContents) IPC_EVENTS_MAIN.setSurfBackendHealth.sendToWebContents(webContents, true)
-    })
-    .on('close', () => {
-      const webContents = getMainWindow()?.webContents
-      if (webContents) IPC_EVENTS_MAIN.setSurfBackendHealth.sendToWebContents(webContents, false)
-    })
+    ?.on('ready', () => sendSurfBackendHealth(true))
+    .on('close', () => sendSurfBackendHealth(false))
 
   IPC_EVENTS_MAIN.appReady.on(() => {
     if (surfBackendManager) {
-      const webContents = getMainWindow()?.webContents
-      if (webContents)
-        IPC_EVENTS_MAIN.setSurfBackendHealth.sendToWebContents(
-          webContents,
-          surfBackendManager.isHealthy
-        )
+      sendSurfBackendHealth(surfBackendManager.isHealthy)
     }
   })
 
@@ -245,7 +268,7 @@ const initializeApp = async () => {
   log.log('initilizing app', is.dev ? 'in development mode' : 'in production mode')
 
   isAppLaunched = true
-  setInterval(cleanupTempFiles, 60 * 60 * 1000)
+  tempCleanupInterval = setInterval(cleanupTempFiles, 60 * 60 * 1000)
   electronApp.setAppUserModelId('com.nitorel.surf')
 
   const appPath = app.getAppPath() + (isDev ? '' : '.unpacked')
@@ -274,7 +297,7 @@ const initializeApp = async () => {
     flushLocalDocuments()
   })
 
-  createWindow()
+  openMainWindow()
 
   try {
     await setupBackendServer(appPath, backendRootPath, userConfig)
@@ -292,10 +315,9 @@ const initializeApp = async () => {
       handleOpenUrl(appOpenedWithURL)
     }
 
-    const webContents = getMainWindow()?.webContents
-    const isHealthy = surfBackendManager?.isHealthy
-    if (webContents && isHealthy)
-      IPC_EVENTS_MAIN.setSurfBackendHealth.sendToWebContents(webContents, isHealthy)
+    if (surfBackendManager?.isHealthy) {
+      sendSurfBackendHealth(true)
+    }
 
     if (userConfig.show_changelog) {
       ipcSenders.openChangelog()
@@ -362,27 +384,25 @@ const setupApplication = () => {
   }
 
   appOpenedWithURL = extractLaunchUrl(process.argv)
-  pendingLocalDocuments = extractLocalDocumentPaths(process.argv)
+  pendingLocalDocuments = extractLocalDocumentPaths(process.argv, process.cwd())
 
   app
     .on('browser-window-blur', unregisterShortcuts)
     .on('browser-window-focus', registerShortcuts)
     .on('browser-window-blur', () => ipcSenders.browserFocusChanged('unfocused'))
     .on('browser-window-focus', () => ipcSenders.browserFocusChanged('focused'))
-    .on('second-instance', (_event, commandLine) => {
-      const localPaths = extractLocalDocumentPaths(commandLine)
+    .on('second-instance', (_event, commandLine, workingDirectory) => {
+      const localPaths = extractLocalDocumentPaths(commandLine, workingDirectory)
+      const targetUrl = extractLaunchUrl(commandLine)
 
       if (localPaths.length) {
         pendingLocalDocuments.push(...localPaths)
         flushLocalDocuments()
-        return
       }
-
-      const targetUrl = extractLaunchUrl(commandLine)
 
       if (targetUrl) {
         handleOpenUrl(targetUrl)
-      } else {
+      } else if (!localPaths.length) {
         const mainWindow = getMainWindow()
         if (mainWindow && !mainWindow.isDestroyed()) {
           if (mainWindow.isMinimized()) mainWindow.restore()
@@ -402,12 +422,32 @@ const setupApplication = () => {
     )
     .on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) {
-        createWindow()
+        openMainWindow()
       }
     })
-    .on('will-quit', async () => {
+    .on('will-quit', (event) => {
+      if (quitCleanupDone) return
+      event.preventDefault()
+      if (quitCleanupInFlight) return
+      quitCleanupInFlight = true
+      if (tempCleanupInterval) {
+        clearInterval(tempCleanupInterval)
+        tempCleanupInterval = null
+      }
       surfBackendManager?.stop()
-      await cleanupTempFiles()
+      const finishQuit = () => {
+        if (quitCleanupDone) return
+        quitCleanupDone = true
+        app.quit()
+      }
+      const deadline = setTimeout(finishQuit, 2000)
+      deadline.unref()
+      void cleanupTempFiles()
+        .catch((error) => log.error('temp cleanup failed on quit:', error))
+        .finally(() => {
+          clearTimeout(deadline)
+          finishQuit()
+        })
     })
 
   registerProtocols()

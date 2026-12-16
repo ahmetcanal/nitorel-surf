@@ -142,7 +142,7 @@ export function readXlsx(archive: Archive): DocumentSheet[] {
     }))
 }
 
-export function readEpub(archive: Archive) {
+export function readEpub(archive: Archive): Array<{ path: string; html: string }> {
   const container = xml(archive, 'META-INF/container.xml')
   const packagePath = elements(container, 'rootfile')[0]?.getAttribute('full-path')
 
