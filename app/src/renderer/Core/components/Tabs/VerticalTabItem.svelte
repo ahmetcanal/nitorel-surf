@@ -2,6 +2,7 @@
   import { useTabs, TabItem } from '@deta/services/tabs'
   import { Favicon, Button, type CtxItem, contextMenu } from '@deta/ui'
   import { Icon } from '@deta/icons'
+  import { endSplitDrag, startSplitDrag } from '../../stores/splitDrag'
   import { HTMLDragItem, DragData } from '@deta/dragcula'
   import { DragTypeNames } from '@deta/types'
   import { getCleanHostname } from '@deta/utils'
@@ -60,14 +61,15 @@
 
   function handleDragStart(event: DragEvent) {
     event.dataTransfer?.setData('application/x-nitorel-tab-id', tab.id)
+    event.dataTransfer?.setData('text/plain', tab.view.urlValue || tab.id)
     if (event.dataTransfer) {
-      event.dataTransfer.effectAllowed = 'move'
+      event.dataTransfer.effectAllowed = 'copyMove'
     }
-    tabsService.setActiveTab(tab.id, false)
+    startSplitDrag({ tabId: tab.id, title: tab.customTitle || tab.view.titleValue || 'Sekme' })
   }
 
   function handleDragEnd() {
-    // no-op
+    endSplitDrag()
   }
 
   function duplicateTab() {

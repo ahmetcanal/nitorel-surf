@@ -6,6 +6,7 @@
   import { HTMLDragItem, DragData, Dragcula } from '@deta/dragcula'
   import { DragTypeNames } from '@deta/types'
   import { onMount, onDestroy } from 'svelte'
+  import { endSplitDrag, startSplitDrag } from '../../../stores/splitDrag'
 
   let {
     tab,
@@ -55,14 +56,17 @@
     tabsService.delete(tab.id)
   }
 
-  function handleDragStart() {
-    tabsService.setActiveTab(tab.id)
+  function handleDragStart(event: DragEvent) {
+    event.dataTransfer?.setData('application/x-nitorel-tab-id', tab.id)
+    event.dataTransfer?.setData('text/plain', tab.view.urlValue || tab.id)
     isDragging = true
+    startSplitDrag({ tabId: tab.id, title: tab.customTitle || tab.view.titleValue || 'Sekme' })
   }
 
   function handleDragEnd() {
     isDragging = false
     isCurrentlyInPinZone = false
+    endSplitDrag()
   }
 
   // Monitor drag operations to detect when we're in pin zone
