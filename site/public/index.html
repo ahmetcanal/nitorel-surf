@@ -96,11 +96,11 @@
       "featureList": [
         "Sabit sekmeler ve koleksiyon siteleri için site kilidi",
         "Yerel sekme koleksiyonları, sekme klasörleri ve isteğe bağlı arşiv",
-        "Kompakt kenar çubuğu, izole çalışma alanları ve dört bölmeye kadar Split View",
+        "Kompakt kenar çubuğu, izole çalışma alanları ve sürükle-bırak destekli 4'lü Split View",
         "Yerel Defter, Profiller ve Arşiv için üç sütunlu açılır paneller",
         "İsteğe bağlı R2 tarayıcı düzeni kaydı ve çakışma denetimli otomatik eşitleme",
         "GitHub ve Feedcrumb sağ panelleri, Glance önizleme ve bölgesel ekran görüntüsü",
-        "Siteye özel koyu mod, CSS özelleştirmesi, düzenlenebilir kısayollar ve Extension Lab",
+        "Yeniden yüklemesiz canlı Zorla Koyu Mod, siteye özel CSS, düzenlenebilir kısayollar ve Extension Lab",
         "Bellek tasarrufu ve güvenli sekme uyutma (sabit, sesli veya form aktif sekmeler korunur)",
         "Gizlilik Merkezi (veri temizleme, site izinleri, HTTPS-Only modu, site bazlı reklam engelleyici kalkanı)",
         "Gizli Pencere (bellek-içi geçici oturum), Okuyucu Modu, yerleşik Görünür Alan / Tüm Sayfa ekran görüntüsü",
@@ -108,9 +108,9 @@
         "İndirme yöneticisi (Ctrl+J), hızlı sekme/koleksiyon arama (Ctrl+K), HTML yer imi içe/dışa aktarma",
         "Araştırma Masası ve yerel defterler",
         "Defuddle tabanlı izole Markdown (.md) web kırpıcı",
-        "Tek tuşla Nitorel Dump, Marks, Day ve kenar paneli ajanda entegrasyonu",
-        "Nitorel Pro ile Surf defterleri ve Marks için Markdown kasa senkronu",
-        "Varsayılan kapalı arama önerileri, doğrudan siteden favicon ve HTTPS-önce gizlilik varsayılanları"
+        "Tek tuşla Nitorel Dump, Marks Yeni Yazı, Day, geniş yan panel ve çevrimdışı yakalama kuyruğu",
+        "Nitorel Pro ile Surf defterleri, PDF/belge kayıtları ve Marks için Markdown kasa senkronu",
+        "Varsayılan kapalı arama önerileri, engellenmiş arka plan Google sözlük istekleri, doğrudan siteden favicon ve HTTPS-önce gizlilik"
       ]
     },
     {
@@ -2123,14 +2123,14 @@ html[data-theme="dark"] .hero::before {
               <h3>Nitorel Yan Paneli</h3>
               <span class="kbd">Ctrl+Shift+A</span>
             </div>
-            <p>Okuduğun sayfadan ayrılmadan Dump'a fikir at, Marks'a yorumlu alıntı sakla, Day ve haftalık ajandana göz at.</p>
+            <p>Geniş yan panelde Dump'a fikir at, tek tıkla Marks Yeni Yazı aç, Day'e göz at. Ağ kesilse bile yakalamalar yerel kuyrukta bekler ve otomatik iletilir.</p>
           </button>
           <button type="button" class="feat-btn" role="tab" aria-selected="false" data-stage="2" style="--f-bg:var(--sage-wash)">
             <div class="feat-btn-top">
               <h3>Yerel Defter & Pro Kasa Senkronu</h3>
               <span class="kbd">ETag korumalı</span>
             </div>
-            <p>Notların önce bilgisayarında yaşar. Nitorel Pro ile <code>Surf/</code> klasörüne çift yönlü, çakışma korumalı Markdown senkronu açılır.</p>
+            <p>Notların, kırptıkların ve PDF/belge özetlerin önce bilgisayarında yaşar. Nitorel Pro ile <code>Surf/</code> klasörüne ETag korumalı Markdown senkronu açılır.</p>
           </button>
         </div>
 
@@ -2166,7 +2166,7 @@ html[data-theme="dark"] .hero::before {
           <div class="stage-panel" data-panel="1" data-active="false">
             <div class="stage-bar">
               <span>Nitorel Yan Paneli · Canlı örnek</span>
-              <span>Ortak oturum · Tek tık köprü</span>
+              <span>Geniş yan panel · Çevrimdışı kuyruk</span>
             </div>
             <div class="panel-tabs" id="sp-tabs">
               <button type="button" class="panel-tab" aria-selected="true" data-sp="dump">Dump</button>
@@ -2190,7 +2190,7 @@ html[data-theme="dark"] .hero::before {
                 <h4>Bilgisayarın (Surf)</h4>
                 <div class="sync-file">📓 Araştırma / kaynaklar.md</div>
                 <div class="sync-file">📄 Marks / rust-async.md</div>
-                <div class="sync-file">📝 Taslaklar / fikir.md</div>
+                <div class="sync-file">📑 PDF / rapor-2026.md</div>
               </div>
               <div class="sync-mid">
                 <span class="sync-badge">⇄ ETag Korumalı</span>
@@ -2200,7 +2200,7 @@ html[data-theme="dark"] .hero::before {
                 <h4>Nitorel Kasan</h4>
                 <div class="sync-file">Surf/Araştırma/kaynaklar.md</div>
                 <div class="sync-file">Marks/rust-async.md</div>
-                <div class="sync-file">Surf/Taslaklar/fikir.md</div>
+                <div class="sync-file">Surf/Taslaklar/rapor-2026.md</div>
               </div>
             </div>
           </div>
@@ -2293,7 +2293,7 @@ html[data-theme="dark"] .hero::before {
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/></svg>
           </div>
           <h3>Sıfır gürültü gizlilik</h3>
-          <p>Yazarken arama önerileri varsayılan kapalı, favicon'lar doğrudan siteden, HTTPS-Only öncelikli ve tek tuşla bellek-içi gizli pencere.</p>
+          <p>Arama önerileri varsayılan kapalı, Google arka plan sözlük istekleri engelli, favicon'lar doğrudan siteden ve HTTPS-Only öncelikli.</p>
         </article>
       </div>
     </div>
@@ -2325,8 +2325,8 @@ html[data-theme="dark"] .hero::before {
             <div class="bv-split"><span>1</span><span>2</span><span>3</span><span>4</span></div>
           </div>
           <h3>Glance & 4'lü Split View</h3>
-          <p><code>Alt+Tık</code> ile bağlantıyı sekme açmadan önizle. Gerektiğinde dört bölmeye kadar yan yana çalış.</p>
-          <span class="bento-meta">Ctrl+Alt+V · Sürüklenebilir ayırıcı</span>
+          <p><code>Alt+Tık</code> ile bağlantıyı önizle. Sekme veya koleksiyon bağlantısını sayfa kenarına sürükleyip dört bölmeye kadar yan yana çalış.</p>
+          <span class="bento-meta">Sürükle-bırak bölme · Ctrl+Alt+V</span>
         </article>
 
         <article class="bento-card reveal" style="--d:2">
@@ -2361,8 +2361,8 @@ html[data-theme="dark"] .hero::before {
             </div>
           </div>
           <h3>Yerel PDF & Belge Görüntüleyici</h3>
-          <p>Dosya yöneticisinden veya terminalden yerel PDF ve belgelerini doğrudan izole oturumla Surf içinde aç.</p>
-          <span class="bento-meta">v0.2.0-31 ile yeni</span>
+          <p>Dosya yöneticisinden veya terminalden yerel PDF ve belgelerini izole oturumla Surf içinde aç; Pro ile Markdown özetini kasaya aktar.</p>
+          <span class="bento-meta">İzole oturum · Kasa aktarımı</span>
         </article>
 
         <article class="bento-card reveal" style="--d:2">
@@ -2375,7 +2375,7 @@ html[data-theme="dark"] .hero::before {
           </div>
           <h3>Okuyucu, Vurgu & Çeviri</h3>
           <p>Kâğıt okuyucu modu, sayfa üstünde kalıcı vurgular, bölgesel ekran görüntüsü ve sağ tıkla anında Türkçe çeviri.</p>
-          <span class="bento-meta">Siteye özel koyu mod & CSS</span>
+          <span class="bento-meta">Canlı Zorla Koyu Mod & siteye özel CSS</span>
         </article>
       </div>
     </div>
@@ -2880,7 +2880,7 @@ html[data-theme="dark"] .hero::before {
     ],
     marks: [
       ["Defuddle — Tarayıcı içinde izole içerik çıkarıcı", "github.com/kepano/defuddle · #okuma #araclar"],
-      ["Local-first Software: You Own Your Data", "inkandswitch.com · Yorum: mimari referans"]
+      ["Yeni Yazı · Araştırma taslağı", "marks.nitorel.com · Üst çubuktan tek tıkla açılır"]
     ],
     day: [
       ["Bugün · 3 odak görevi, 2 okuma bloğu tamamlandı", "Haftalık ajanda · Nitorel Day"],

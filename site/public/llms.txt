@@ -19,7 +19,8 @@ Nitorel Surf, Arch Linux ve Omarchy (Wayland / Hyprland) için resmi GPG imzalı
 - **Güncelleme:** `sudo pacman -Syu` (veya `omarchy update`)
 - **Performans & Bellek:** İsteğe bağlı Bellek Tasarrufu sıcak sekme/menü havuzlarını kapatır ve boşta kalan arka plan sekmelerini (15/30/60 dk) güvenle uyutur; sabit, sesli veya form aktif sekmeler korunur.
 - **Günlük Tarayıcı & PKM Araçları:** Gizlilik Merkezi (çerez/önbellek temizleme, site izinleri, HTTPS-Only, site bazlı reklam engelleyici kalkanı), Gizli Pencere (`Ctrl+Shift+P`), Okuyucu Modu (`Alt+R`), yerleşik Görünür Alan / Tüm Sayfa ekran görüntüsü (`Ctrl+Shift+1`), İndirme Yöneticisi (`Ctrl+J`), Hızlı Sekme/Koleksiyon Arama (`Ctrl+K`), Kalıcı Web Vurguları, Çevrimdışı Okuma Listesi (`Ctrl+Shift+B`), sağ tık Türkçe çeviri, `@gh`/`@yt`/`@mdn` arama kısayolları (bang) ve HTML yer imi içe/dışa aktarma.
-- **Kenar çubuğu:** Yerel Defter, Profiller ve Arşiv için yukarı açılan üç panel, sekme klasörleri, izole çalışma alanları ve dört bölmeye kadar Split View.
+- **Kenar çubuğu:** Yerel Defter, Profiller ve Arşiv için yukarı açılan üç panel, sekme klasörleri, izole çalışma alanları, sürükle-bırak destekli dört bölmeye kadar Split View, geniş Nitorel uygulama yan paneli (`600px`) ve üst çubukta tek tıkla Marks Yeni Yazı kısayolu.
+- **Çevrimdışı kuyruk ve gizlilik:** Dump/Marks/Day gönderimleri ağ kesintisinde yerel kuyruğa alınır ve bağlantı gelince otomatik iletilir. Arka plan Google yazım denetimi sözlük indirmeleri (`*.gvt1.com`) engellenir; Zorla Koyu Mod ve siteye özel CSS sayfa yenilemeden canlı açılıp kapatılır.
 - **R2 düzen kaydı:** İsteğe bağlı manuel ve oturumluk otomatik kayıt, JSON indirme, eklemeli geri yükleme ve ETag çakışma denetimi. Tam otomatik çakışma birleştirme yoktur.
 - **Lisans:** Apache License 2.0 (ücretsiz, açık kaynak, hesap şartı yok)
 - **Kaynak kodu:** https://github.com/chaoticbrainst-stack/nitorel-surf

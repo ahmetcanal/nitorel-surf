@@ -28,8 +28,8 @@ Nitorel Surf, sıradan tarayıcılardaki sekme yığını sorununu çözmek ve o
 ### Kenar çubuğu ve izole çalışma alanları
 - Yerel Defter, Profiller ve Arşiv düğmeleri dikey kenar çubuğunun altındadır. Her biri yukarı açılan paneli gösterir.
 - Profiller mevcut çalışma alanlarını yönetir. İzole oturumlar ayrı pencerelerde, çalışma alanına özel kalıcı Chromium bölümlerinde açılır. İsteğe bağlı parola kilidi ve oturum sıfırlama vardır. Her izole pencerede en çok 16 sekme açılabilir.
-- Sekme klasörleri adlandırılıp katlanabilir. Arşiv süreye göre uygun sekmeleri listeden ayırır ve geri getirmeyi destekler. Çoklu Split View dört bölmeye kadar açılır.
-- Glance, bölgesel ekran görüntüsü, siteye özel koyu mod ve CSS, düzenlenebilir kısayollar, GitHub ve Feedcrumb panelleri ile izole Extension Lab bulunur. Siteye özel JavaScript çalıştırma kapalıdır.
+- Sekme klasörleri adlandırılıp katlanabilir. Arşiv süreye göre uygun sekmeleri listeden ayırır ve geri getirmeyi destekler. Çoklu Split View dört bölmeye kadar açılır; açık sekmeler, sabit sekmeler ve koleksiyon bağlantıları sayfa alanına sürüklenerek doğrudan Sol, Sağ veya 3./4. bölmeye bırakılabilir.
+- Glance, bölgesel ekran görüntüsü, yeniden yüklemesiz canlı Zorla Koyu Mod ve siteye özel CSS, düzenlenebilir kısayollar, GitHub ve Feedcrumb panelleri ile izole Extension Lab bulunur. Siteye özel JavaScript çalıştırma kapalıdır.
 
 ### Araştırma Masası ve yerel defterler
 - Yeni sekme sayfası bir **Araştırma Masası** olarak çalışır: kaldığın yer, yerel sekme koleksiyonları, kitaplığın (PDF, not, video, bağlantılar) ve tek tıkla Dump / Marks / Day yakalama kutusu tek ekrandadır.
@@ -45,9 +45,9 @@ Nitorel Surf, sıradan tarayıcılardaki sekme yığını sorununu çözmek ve o
 ### Nitorel ekosistemi köprüsü ve yan panel
 - **Dump (`Ctrl+Shift+D`):** Seçili metni kaynak başlığı ve URL'siyle Nitorel Dump gelen kutusuna gönderir.
 - **Marks (`Ctrl+Shift+M`):** Sayfayı temiz Markdown'a çevirir, yerel/kasa/Marks hedeflerine kaydeder; sağ tıkla bağlantıyı doğrudan Marks'a ekler.
-- **Yan panel (`Ctrl+Shift+A`):** Haftalık ajanda, Dump, Marks ve Day sekmeleri mevcut sayfanın yanında açılır.
+- **Yan panel (`Ctrl+Shift+A`) ve Marks Yeni Yazı:** Haftalık ajanda, Dump, Marks ve Day sekmeleri mevcut sayfanın yanında geniş yan panelde (`600px`, dar pencerede uyumlu) açılır. Üst çubuktaki kısayol doğrudan Marks **Yeni Yazı** düzenleyicisini açar. Ağ kesintisinde veya geçici servis hatalarında Dump/Marks/Day yakalamaları yerel kalıcı kuyruğa alınır ve bağlantı gelince otomatik iletilir.
 - **Profil (`Ctrl+Shift+N`):** `https://nitorel.com/profil` sayfasını yeni sekmede açar.
-- **Pro kasa senkronu:** Surf defterleri (`Surf/<defter>/<not>.md`, deftersizler `Surf/Taslaklar/`) ve desteklenen web/YouTube kaynakları (transkript erişilebilir olduğunda transkriptiyle) Nitorel kasasına ETag korumalı olarak eşitlenir; çakışmada veri kaybı olmaz. Sınırlar: Markdown notu başına 2 MB. Ayrı R2 tarayıcı düzeni özelliği açık ve sabit sekmeleri, çalışma alanlarını, grupları, arşivi, koleksiyonları ve seçili kenar çubuğu tercihlerini kapsar. Çerez, parola ve erişim belirteçleri gönderilmez. Otomatik kayıt oturum boyunca isteğe bağlıdır ve ETag değişiminde duraklar. Tam otomatik çakışma birleştirme desteklenmez.
+- **Pro kasa senkronu:** Surf defterleri (`Surf/<defter>/<not>.md`, deftersizler `Surf/Taslaklar/`), desteklenen web/YouTube kaynakları (transkript erişilebilir olduğunda transkriptiyle) ve PDF/yerel belge kayıtları (`surf: belge`) Nitorel kasasına ETag korumalı olarak eşitlenir; çakışmada veri kaybı olmaz. Sınırlar: Markdown notu başına 2 MB (aşan notlar kullanıcıya uyarı ile bildirilir). Ayrı R2 tarayıcı düzeni özelliği açık ve sabit sekmeleri, çalışma alanlarını, grupları, arşivi, koleksiyonları ve seçili kenar çubuğu tercihlerini kapsar. Çerez, parola ve erişim belirteçleri gönderilmez. Otomatik kayıt oturum boyunca isteğe bağlıdır ve ETag değişiminde duraklar. Tam otomatik çakışma birleştirme desteklenmez.
 
 ## 3. Kurulum ve güncelleme (Arch Linux / Omarchy)
 
@@ -70,7 +70,7 @@ Resmi paket imzalama anahtarı:
 
 - **Yerel öncelikli:** Defterler, koleksiyonlar, geçmiş ve kırpılmış `.md` dosyaları bilgisayarda tutulur. Hesap olmadan tüm yerel özellikler çalışır.
 - **Arama önerileri varsayılan olarak kapalı:** `Ayarlar → Genel → Arama → Yazarken arama önerileri` kapatılmış olarak gelir; Enter'a basana kadar yazılanlar dışarı gitmez.
-- **Doğrudan siteden favicon:** Üçüncü taraf favicon proxy servisi (ör. `google.com/s2/favicons`) kullanılmaz; simgeler doğrudan ziyaret edilen siteden yüklenir.
+- **Doğrudan siteden favicon ve sözlük engeli:** Üçüncü taraf favicon proxy servisi (ör. `google.com/s2/favicons`) kullanılmaz; simgeler doğrudan ziyaret edilen siteden yüklenir. Chromium'un arka planda Google sunucularından (`*.gvt1.com`, `dl.google.com`) sessizce `.bdic` yazım denetimi sözlüğü indirmesi engellenir.
 - **HTTPS-önce ve sessiz izin reddi:** Sensör, konum, boşta kalma ve ekran uyandırma istekleri sessizce reddedilir.
 - **Sandbox ayrımı:** Harici web sayfaları sandbox'lı görünümde çalışır; `surf://` iç görünümleriyle geçişte WebContentsView yeniden oluşturulur.
 - **Güvenlik bildirimi:** `https://github.com/chaoticbrainst-stack/nitorel-surf/security/advisories/new` veya `hello@ahmetcanal.com` (ayrıntılar: `https://nitorel.surf/guvenlik` ve `https://nitorel.surf/.well-known/security.txt`).
