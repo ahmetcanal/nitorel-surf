@@ -602,6 +602,10 @@ const api = {
     }
   },
 
+  localDocumentsReady: () => {
+    IPC_EVENTS_RENDERER.localDocumentsReady.send()
+  },
+
   appIsReady: () => {
     IPC_EVENTS_RENDERER.appReady.send()
   },
