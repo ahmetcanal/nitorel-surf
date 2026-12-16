@@ -1,5 +1,5 @@
 {
-  "version": "0.2.0-31",
+  "version": "0.2.0-32",
   "url": "https://nitorel.surf/#kurulum",
-  "notes": "Yerel belge görüntüleyici eklendi; web sitelerine sürükle-bırak yükleme, dosya yöneticisi/CLI açılışı ve kapanış kararlılığı düzeltildi."
+  "notes": "Çevrimdışı yakalama kuyruğu, arka plan Google sözlük indirme engeli, PDF/belge kasa aktarımı, 600px kenar çubuğu uygulama genişliği, Marks Yazı kısayolu ve dar üst çubuk düzeni eklendi."
 }
