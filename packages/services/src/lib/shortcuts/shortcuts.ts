@@ -152,7 +152,7 @@ export const defaultShortcuts: Record<ShortcutActions, ShortcutDefinition<Shortc
   },
   [ShortcutActions.TOGGLE_TAB_ORIENTATION]: {
     action: ShortcutActions.TOGGLE_TAB_ORIENTATION,
-    defaultCombo: 'CmdOrCtrl+O',
+    defaultCombo: 'CmdOrCtrl+Shift+O',
     description: 'Sekme Yönünü Değiştir (Yatay/Dikey)',
     priority: ShortcutPriority.Normal
   },

@@ -1,3 +1,5 @@
+import { ipcRenderer as documentIPC, webUtils as documentWebUtils } from 'electron'
+
 import { ipcRenderer } from 'electron'
 import type {
   WebAppExtractor,
@@ -470,6 +472,44 @@ window.addEventListener(
   },
   { passive: true, capture: true }
 )
+
+// Local document drop handler
+if (process.isMainFrame) {
+  window.addEventListener(
+    'dragover',
+    (event) => {
+      if (!event.isTrusted) return
+      if (!event.dataTransfer?.types.includes('Files')) return
+      event.preventDefault()
+    },
+    true
+  )
+
+  window.addEventListener(
+    'drop',
+    (event) => {
+      if (!event.isTrusted) return
+
+      const files = Array.from(event.dataTransfer?.files ?? [])
+      const paths = files
+        .filter((file) =>
+          /\.(html?|pdf|md|markdown|txt|log|png|jpe?g|webp|svg|gif|json|xml|ya?ml|csv|tsv|epub|docx|odt|xlsx|ods)$/i.test(
+            file.name
+          )
+        )
+        .map((file) => documentWebUtils.getPathForFile(file))
+        .filter(Boolean)
+        .slice(0, 32)
+
+      if (!paths.length) return
+
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      documentIPC.send('local-document:drop', paths)
+    },
+    true
+  )
+}
 
 window.addEventListener('drop', handleDrop, { capture: true })
 

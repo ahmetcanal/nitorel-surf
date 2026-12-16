@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none';
+                 script-src 'self'; worker-src 'self' blob:;
+                 style-src 'self' 'unsafe-inline';
+                 img-src blob: data:; font-src data:;
+                 connect-src 'none';
+                 object-src 'none';
+                 frame-src 'self';
+                 base-uri 'none';
+                 form-action 'none'">
+  <meta charset="UTF-8">
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1">
+  <title>Nitorel Surf — Belge</title>
+  <link rel="stylesheet" href="./document.css">
+</head>
+<body>
+  <header class="document-header">
+    <span class="document-name" id="document-name">
+      Yerel belge
+    </span>
+    <span class="document-format" id="document-format"></span>
+  </header>
+
+  <main class="document-content"
+        id="document-content"
+        aria-live="polite">
+    Belge yükleniyor…
+  </main>
+<script type="module" src="./document.ts"></script>
+</body>
+</html>

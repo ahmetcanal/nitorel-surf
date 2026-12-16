@@ -1,3 +1,5 @@
+import { extractLocalDocumentPaths } from './localDocumentLaunch'
+import { registerDocument } from './localDocumentRegistry'
 import { app, BrowserWindow, protocol } from 'electron'
 import { runBareModeIfRequested } from './bareMode'
 import { UNSAFE_SECURITY_SWITCHES } from './httpsPolicy'
@@ -324,6 +326,10 @@ const setupApplication = () => {
   }
 
   appOpenedWithURL = extractLaunchUrl(process.argv)
+  if (!appOpenedWithURL) {
+    const [localPath] = extractLocalDocumentPaths(process.argv)
+    if (localPath) appOpenedWithURL = registerDocument(localPath)
+  }
 
   app
     .on('browser-window-blur', unregisterShortcuts)
@@ -331,7 +337,17 @@ const setupApplication = () => {
     .on('browser-window-blur', () => ipcSenders.browserFocusChanged('unfocused'))
     .on('browser-window-focus', () => ipcSenders.browserFocusChanged('focused'))
     .on('second-instance', (_event, commandLine) => {
+      const localPaths = extractLocalDocumentPaths(commandLine)
+
+      if (localPaths.length) {
+        for (const localPath of localPaths) {
+          handleOpenUrl(registerDocument(localPath))
+        }
+        return
+      }
+
       const targetUrl = extractLaunchUrl(commandLine)
+
       if (targetUrl) {
         handleOpenUrl(targetUrl)
       } else {

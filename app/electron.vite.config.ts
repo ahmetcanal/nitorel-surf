@@ -82,6 +82,7 @@ export default defineConfig({
           webcontents: resolve(__dirname, 'src/preload/webcontents.ts'),
           overlay: resolve(__dirname, 'src/preload/overlay.ts'),
           resource: resolve(__dirname, 'src/preload/resource.ts'),
+          localDocument: resolve(__dirname, 'src/preload/localDocument.ts'),
           incognito: resolve(__dirname, 'src/preload/incognito.ts')
         }
       },
@@ -117,6 +118,7 @@ export default defineConfig({
           main: resolve(__dirname, 'src/renderer/Core/core.html'),
           settings: resolve(__dirname, 'src/renderer/Settings/settings.html'),
           pdf: resolve(__dirname, 'src/renderer/PDF/pdf.html'),
+          localDocument: resolve(__dirname, 'src/renderer/LocalDocument/document.html'),
           overlay: resolve(__dirname, 'src/renderer/Overlay/overlay.html'),
           resource: resolve(__dirname, 'src/renderer/Resource/resource.html'),
           incognito: resolve(__dirname, 'src/renderer/Incognito/incognito.html')
