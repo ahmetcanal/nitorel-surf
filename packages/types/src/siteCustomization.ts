@@ -54,7 +54,8 @@ export function sanitizeSiteCustomizations(raw: unknown): SiteCustomizations {
       css: v.css,
       js: v.js,
       cssEnabled: v.cssEnabled === true,
-      jsEnabled: v.jsEnabled === true
+      // Preserve script text, but require a future explicit re-enable after security review.
+      jsEnabled: false
     }
   }
   return result
@@ -69,26 +70,21 @@ export function siteCustomizationForUrl(
   const origin = customizationOrigin(url)
   if (!origin) return null
   const rule = sanitizeSiteCustomizations(raw)[origin]
-  return rule && ((rule.cssEnabled && rule.css.trim()) || (rule.jsEnabled && rule.js.trim()))
-    ? rule
-    : null
+  return rule && rule.cssEnabled && rule.css.trim() ? rule : null
 }
 
-// Only generates source. Never executes user JavaScript in the main or UI renderer.
-export function siteStyleSource(origin: string, css: string): string {
-  return `(() => { if (window.top !== window || location.origin !== ${JSON.stringify(origin)} || !/^https?:$/.test(location.protocol)) return;
-    const style = document.createElement('style');
-    style.textContent = ${JSON.stringify(css)};
-    (document.head || document.documentElement).appendChild(style);
-    if (!style.sheet) console.warn('[Nitorel] Site CSS may have been blocked by page policy');
-  })()`
-}
+// CSS is data, not executable JavaScript. Only the isolated web preload consumes it.
+export const SITE_STYLE_CHANNEL = 'nitorel:apply-site-css'
 
-export function siteScriptSource(origin: string, js: string): string {
-  // Syntax-check the body in isolation; a malformed body cannot escape the guarded wrapper.
-  // The function is constructed, never called here.
-  new Function(js)
-  return `(() => { if (window.top !== window || location.origin !== ${JSON.stringify(origin)} || !/^https?:$/.test(location.protocol)) return;
-    try { (function(){\n${js}\n}).call(undefined) } catch (error) { console.warn('[Nitorel] Site script failed', error) }
-  })()`
+export function siteCssForDocument(
+  raw: unknown,
+  documentUrl: unknown,
+  isMainFrame: boolean
+): string | null {
+  if (!isMainFrame || !raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  const payload = raw as { origin?: unknown; css?: unknown }
+  const origin = customizationOrigin(documentUrl)
+  if (!origin || payload.origin !== origin) return null
+  if (typeof payload.css !== 'string' || payload.css.length > SITE_CODE_MAX) return null
+  return payload.css.trim() ? payload.css : null
 }

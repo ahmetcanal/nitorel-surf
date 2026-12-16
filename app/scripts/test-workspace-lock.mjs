@@ -19,14 +19,14 @@ test('reject short, oversized and malformed credentials', async () => {
 })
 test('ordinary open and reset guard before creating sessions', () => {
   const s=source('main/incognitoWindow.ts')
-  assert.match(s,/if \(workspace && !authorized && workspaceLockBlocks\(workspace.id\)\) throw/)
+  assert.match(s,/if \(workspace && !authorized && workspaceLockBlocks\(workspace.id\)\)\s*throw/)
   assert.match(s,/if \(!authorized && workspaceLockBlocks\(workspace.id\)\) return false/)
 })
 test('trusted core only; protected actions verify and serialize before opening or resetting', () => {
   const s=source('main/ipcHandlers.ts').split("ipcMain.handle('workspace-lock:action'")[1].split('IPC_EVENTS_MAIN.openWorkspaceSession')[0]
   assert.match(s,/validateIPCSender.*isCoreDocument/)
   assert.ok(s.indexOf('authenticateWorkspace(ws.id, password)') < s.indexOf('createIncognitoWindow'))
-  assert.match(s,/withWorkspaceLock\(ws.id/)
+  assert.match(s,/withWorkspaceLock\(\s*ws.id/)
   assert.match(s,/if \(hasWorkspaceWindow\(ws.id\)\) return false/)
 })
 test('lock storage fails closed and rate limits failed attempts', () => {

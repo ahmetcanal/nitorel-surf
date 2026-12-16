@@ -8,7 +8,7 @@ const core = read('../src/renderer/Core/Core.svelte')
 test('reset is limited to closed workspace and explicitly confirmed', () => {
   const body = src.slice(src.indexOf('export async function resetWorkspaceSession'), src.indexOf('function ensureIncognitoIpc'))
   assert.match(body, /if \(findWorkspaceWindow\(workspace.id\)\)/)
-  assert.match(body, /defaultId: 0, cancelId: 0/)
+  assert.match(body, /defaultId: 0,\s*cancelId: 0/)
   assert.match(body, /if \(answer.response !== 1 \|\| findWorkspaceWindow\(workspace.id\)\) return false/)
   assert.match(body, /session.fromPartition\(workspaceSessionPartition\(workspace.id\)\)/)
   assert.match(body, /storagePath === session.fromPartition\('persist:horizon'\).getStoragePath\(\)/)
@@ -18,8 +18,8 @@ test('reset is limited to closed workspace and explicitly confirmed', () => {
 test('profile cannot be opened while reset is in progress', () => {
   assert.match(src, /resettingWorkspaceIds.add\(workspace.id\)/)
   assert.match(src, /finally \{\s*resettingWorkspaceIds.delete\(workspace.id\)/)
-  assert.match(ipc, /if \(!workspace \|\| isWorkspaceSessionResetting\(workspace.id\) \|\| workspaceLockBlocks\(workspace.id\)\) return false/)
-  assert.match(src, /if \(isWorkspaceSessionResetting\(workspace.id\)\) throw new Error\('Workspace session reset in progress'\)/)
+  assert.match(ipc, /if \(\s*!workspace \|\|\s*isWorkspaceSessionResetting\(workspace.id\) \|\|\s*workspaceLockBlocks\(workspace.id\)\s*\)\s*return false/)
+  assert.match(src, /if \(isWorkspaceSessionResetting\(workspace.id\)\)\s*throw new Error\('Workspace session reset in progress'\)/)
   assert.match(ipc, /if \(isWorkspaceSessionResetting\(ws.id\)\) return false/)
 })
 test('privileged IPC validates core and URL; commands preserve original tab', () => {

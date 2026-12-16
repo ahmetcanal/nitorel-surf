@@ -121,7 +121,7 @@
         spellcheck={false}
       ></textarea>
       <label class="toggle"
-        ><input type="checkbox" bind:checked={draft.jsEnabled} /> Bu site için JavaScript etkin</label
+        ><input type="checkbox" checked={false} disabled /> Bu sürümde JavaScript devre dışı</label
       >
       <textarea
         aria-label="Site JavaScript kodu"
@@ -131,9 +131,8 @@
         spellcheck={false}
       ></textarea>
       <p class="warning">
-        Yalnız güvendiğiniz kodu çalıştırın. JS sayfa içeriğini ve verilerini okuyabilir,
-        değiştirebilir ve ağ isteği yapabilir. Sayfa güvenlik politikaları CSS/JS uygulamasını
-        engelleyebilir.
+        JavaScript metni saklanır ancak güvenlik incelemesi tamamlanana kadar çalıştırılmaz. CSS
+        etkin kalır; sayfa güvenlik politikası uygulanmasını engelleyebilir.
       </p>
     {:else}<p>Bir web sitesi açın veya kayıtlı kurallarınızı yönetin.</p>{/if}
     {#if error}<p role="alert" class="warning">{error}</p>{/if}

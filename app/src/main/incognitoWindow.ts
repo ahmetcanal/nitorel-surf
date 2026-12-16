@@ -205,14 +205,14 @@ function selectWorkspaceTab(inst: IncognitoInstance, id: number) {
   showWorkspaceView(inst, target)
 }
 
-function addWorkspaceTab(inst: IncognitoInstance, url?: string) {
+function addWorkspaceTab(inst: IncognitoInstance, url?: string): boolean {
   const tabs = inst.workspaceTabs
   if (!inst.workspace || !tabs || inst.win.isDestroyed() || tabs.tabs.size >= MAX_WORKSPACE_TABS)
-    return
-  if (url !== undefined && !isWorkspaceWebUrl(url)) return
+    return false
+  if (url !== undefined && !isWorkspaceWebUrl(url)) return false
   // No renderer-selected partition or pooled view: use the owner's exact session.
   const ownedSession = session.fromPartition(workspaceSessionPartition(inst.workspace.id))
-  if (inst.partition !== workspaceSessionPartition(inst.workspace.id)) return
+  if (inst.partition !== workspaceSessionPartition(inst.workspace.id)) return false
   const view = new WebContentsView({
     webPreferences: {
       session: ownedSession,
@@ -226,12 +226,13 @@ function addWorkspaceTab(inst: IncognitoInstance, url?: string) {
   })
   if (!tabs.add(view.webContents.id, view)) {
     view.webContents.close()
-    return
+    return false
   }
   detachActiveWorkspaceView(inst)
   bindInstanceView(inst, view)
   showWorkspaceView(inst, view)
   if (url) navigateInstance(inst, url)
+  return true
 }
 
 function closeWorkspaceTab(inst: IncognitoInstance, id: number) {
@@ -377,10 +378,12 @@ export function createIncognitoWindow(
     const existing = findWorkspaceWindow(workspace.id)
     if (existing) {
       existing.workspace = workspace
+      if (initialUrl !== undefined && !addWorkspaceTab(existing, initialUrl)) {
+        throw new Error('Workspace tab could not be opened')
+      }
       pushState(existing)
       existing.win.show()
       existing.win.focus()
-      if (initialUrl && isWorkspaceWebUrl(initialUrl)) addWorkspaceTab(existing, initialUrl)
       return existing.win
     }
   }

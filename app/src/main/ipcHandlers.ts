@@ -1600,8 +1600,12 @@ function setupIpcHandlers(backendRootPath: string) {
     )
       return false
     if (input.url !== undefined && !isWorkspaceWebUrl(input.url)) return false
-    createIncognitoWindow(input.url, workspace)
-    return true
+    try {
+      createIncognitoWindow(input.url, workspace)
+      return true
+    } catch {
+      return false
+    }
   })
 
   IPC_EVENTS_MAIN.resetWorkspaceSession.handle(async (event, input) => {

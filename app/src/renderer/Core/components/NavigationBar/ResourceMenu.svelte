@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { writable } from 'svelte/store'
+  import { fromStore, writable } from 'svelte/store'
   import { Icon } from '@deta/icons'
   import { useBrowser } from '@deta/services/browser'
   import { useConfig } from '@deta/services'
@@ -30,6 +30,8 @@
   const notebookManager = useNotebookManager()
   const activeLocation = $derived(view.url ?? writable(''))
   const viewType = $derived(view.type)
+  const contextMenuKey = fromStore(CONTEXT_MENU_KEY)
+  const pageActionsOpen = $derived(contextMenuKey.current === '_note-actions')
   const appearanceSettings = useConfig().settings
   const appearanceOrigin = $derived(siteAppearanceOrigin($activeLocation))
   const globalForcedDark = $derived($appearanceSettings?.force_dark_enabled === true)
@@ -215,13 +217,13 @@
 <button
   type="button"
   class="page-actions-trigger"
-  class:active={$CONTEXT_MENU_KEY === '_note-actions'}
+  class:active={pageActionsOpen}
   aria-label="Sayfa işlemleri"
   aria-haspopup="menu"
-  aria-expanded={$CONTEXT_MENU_KEY === '_note-actions'}
+  aria-expanded={pageActionsOpen}
   title="Sayfa işlemleri"
   onclick={(event) => {
-    if ($CONTEXT_MENU_KEY === '_note-actions') {
+    if (pageActionsOpen) {
       closeContextMenu()
       return
     }

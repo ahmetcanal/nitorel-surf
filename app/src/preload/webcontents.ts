@@ -7,7 +7,7 @@ import type {
 } from '@deta/web-parser'
 import { WebParser } from '@deta/web-parser'
 import type { DetectedWebApp, ResourceDataPDF } from '@deta/types'
-import { DragTypeNames } from '@deta/types'
+import { DragTypeNames, SITE_STYLE_CHANNEL, siteCssForDocument } from '@deta/types'
 import {
   WebViewReceiveEvents,
   WebViewSendEvents,
@@ -29,6 +29,19 @@ const PDFViewerEntryPoint =
   process.argv.find((arg) => arg.startsWith('--pdf-viewer-entry-point='))?.split('=')[1] || ''
 
 let appParser: WebAppExtractor | null = null
+
+// Private main-to-preload channel; no page-facing bridge and no executable source.
+if (process.isMainFrame) {
+  ipcRenderer.on(SITE_STYLE_CHANNEL, (_event, payload: unknown) => {
+    const css = siteCssForDocument(payload, window.location.href, process.isMainFrame)
+    if (css === null) return
+    const target = document.head || document.documentElement
+    if (!target) return
+    const style = document.createElement('style')
+    style.textContent = css
+    target.appendChild(style)
+  })
+}
 
 // disable console logs in production
 if (!import.meta.env.DEV) {

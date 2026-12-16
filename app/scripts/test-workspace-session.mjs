@@ -26,6 +26,6 @@ test('only HTTP(S) URL without URL credentials', () => {
 test('source guards persistent data from incognito cleanup', () => {
   const src = readFileSync(new URL('../src/main/incognitoWindow.ts',import.meta.url),'utf8')
   assert.match(src,/if \(!workspace\) \{\s*void incSession\.clearStorageData/)
-  assert.match(src,/workspace \? workspaceSessionPartition\(workspace.id\)/)
+  assert.match(src,/workspace\s*\? workspaceSessionPartition\(workspace.id\)/)
   assert.match(src,/win\.webContents\.setWindowOpenHandler\(\(\) => \(\{ action: 'deny' \}\)\)/)
 })

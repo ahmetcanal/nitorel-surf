@@ -22,7 +22,7 @@ test('both guest attachment paths deny dedicated partitions', () => {
   const src = read('mainWindow.ts')
   const parts = src.split("contents.on('will-attach-webview',")
   assert.equal(parts.length, 3)
-  for (const part of parts.slice(1)) assert.match(part, /isDedicatedSessionPartition\(params\?\.partition\) \|\| isDedicatedSessionPartition\(webPreferences\.partition\)\) \{\s*event\.preventDefault\(\)/)
+  for (const part of parts.slice(1)) assert.match(part, /isDedicatedSessionPartition\(params\?\.partition\) \|\|\s*isDedicatedSessionPartition\(webPreferences\.partition\)\s*\) \{\s*event\.preventDefault\(\)/)
 })
 test('generic interception and adblock IPC cannot target dedicated profiles', () => {
   const src = read('ipcHandlers.ts')
