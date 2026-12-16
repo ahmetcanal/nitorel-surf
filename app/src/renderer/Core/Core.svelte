@@ -93,6 +93,17 @@
     reconcileSplitView,
     DEFAULT_SPLIT_RATIO
   } from './stores/splitView'
+  import { fromStore } from 'svelte/store'
+  import {
+    splitDragStore,
+    endSplitDrag,
+    canAcceptSplitDrop,
+    computeSplitDropOverlayBounds,
+    resolveSplitDropSide,
+    type SplitDropSide,
+    type SplitOverlayBounds
+  } from './stores/splitDrag'
+  import Overlay from './components/Overlays/Overlay.svelte'
   import { isLinux, isMac, isWindows, ResourceTag, useDebounce, wait } from '@deta/utils'
   import { Button, prepareContextMenu } from '@deta/ui'
   import { debugMode } from './stores/debug'
@@ -452,21 +463,125 @@
     addSplitTab(primary.id, id)
   }
 
-  const openUrlInSplitView = async (url: string) => {
+  const openUrlInSplitView = async (url: string, side: SplitDropSide = 'right') => {
     const active = tabsService.activeTab
     if (!active) {
       await tabsService.create(url, { active: true, activate: true })
       return
     }
-    const created = await tabsService.create(url, { active: false, activate: false })
-    if (created && created.id !== active.id && tabsService.activeTab?.id === active.id) {
-      if (splitTabs.length < 3) {
-        // Explicit split action overrides automatic routing for this new tab.
-        assignTabToWorkspace(created.id, $workspacesStore.activeWorkspaceId)
-        restoreArchivedTabs([created.id])
-        tabsService.activateTab(created.id)
-        addSplitTab(active.id, created.id)
+    const openOnLeft = side === 'left' && !splitActive
+    const created = await tabsService.create(url, {
+      active: openOnLeft,
+      activate: true
+    })
+    if (!created || created.id === active.id) return
+    if (openOnLeft) {
+      assignTabToWorkspace(created.id, $workspacesStore.activeWorkspaceId)
+      restoreArchivedTabs([created.id])
+      tabsService.activateTab(created.id)
+      openSplitWithTab(created.id, active.id)
+      return
+    }
+    if (tabsService.activeTab?.id === active.id && splitTabs.length < 3) {
+      // Explicit split action overrides automatic routing for this new tab.
+      assignTabToWorkspace(created.id, $workspacesStore.activeWorkspaceId)
+      restoreArchivedTabs([created.id])
+      tabsService.activateTab(created.id)
+      addSplitTab(active.id, created.id)
+    }
+  }
+
+  const splitDrag = fromStore(splitDragStore)
+  let splitDragHoverSide = $state<SplitDropSide | null>(null)
+  let splitDropBounds = $state<SplitOverlayBounds | null>(null)
+
+  const splitDropEligible = $derived(
+    splitDrag.current.active &&
+      !zenMode &&
+      canAcceptSplitDrop({
+        draggedTabId: splitDrag.current.tabId,
+        draggedUrl: splitDrag.current.url,
+        activeTabId: tabsService.activeTab?.id ?? null,
+        splitTabIds: splitTabs.map((t) => t.id)
+      })
+  )
+
+  $effect(() => {
+    if (!splitDropEligible || !tabContentsElement) {
+      splitDropBounds = null
+      splitDragHoverSide = null
+      return
+    }
+    const updateBounds = () => {
+      if (!tabContentsElement) return
+      splitDropBounds = computeSplitDropOverlayBounds(tabContentsElement.getBoundingClientRect())
+    }
+    updateBounds()
+    const onDragDone = () => {
+      splitDragHoverSide = null
+      endSplitDrag()
+    }
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onDragDone()
+    }
+    window.addEventListener('dragend', onDragDone, { capture: true })
+    window.addEventListener('keydown', onEscape, { capture: true })
+    window.addEventListener('resize', updateBounds)
+    return () => {
+      window.removeEventListener('dragend', onDragDone, { capture: true })
+      window.removeEventListener('keydown', onEscape, { capture: true })
+      window.removeEventListener('resize', updateBounds)
+    }
+  })
+
+  const handleSplitDragOver = (event: DragEvent, forcedSide?: SplitDropSide) => {
+    event.preventDefault()
+    if (event.dataTransfer) {
+      event.dataTransfer.dropEffect = 'move'
+    }
+    if (forcedSide) {
+      splitDragHoverSide = forcedSide
+      return
+    }
+    const target = event.currentTarget as HTMLElement | null
+    if (!target) return
+    const rect = target.getBoundingClientRect()
+    splitDragHoverSide = resolveSplitDropSide(event.clientX, rect.left, rect.width)
+  }
+
+  const handleSplitDragDrop = async (event: DragEvent, forcedSide?: SplitDropSide) => {
+    event.preventDefault()
+    event.stopPropagation()
+    const drag = splitDrag.current
+    const side = forcedSide ?? splitDragHoverSide ?? 'right'
+    splitDragHoverSide = null
+    endSplitDrag()
+
+    if (!drag.active) return
+    const primary = tabsService.activeTab
+    if (!primary) return
+
+    if (drag.tabId) {
+      const target = tabsService.tabs.find((t) => t.id === drag.tabId)
+      if (!target || target.id === primary.id || splitTabs.length >= 3) return
+      if (!target.pinned) {
+        assignTabToWorkspace(target.id, $workspacesStore.activeWorkspaceId)
       }
+      restoreArchivedTabs([target.id])
+      tabsService.activateTab(target.id)
+      if (side === 'left' && !splitActive) {
+        openSplitWithTab(target.id, primary.id)
+        await tabsService.setActiveTab(target.id, true)
+      } else if (!splitActive) {
+        openSplitWithTab(primary.id, target.id)
+      } else {
+        addSplitTab(primary.id, target.id)
+      }
+      return
+    }
+
+    if (drag.url) {
+      await openUrlInSplitView(drag.url, side)
     }
   }
 
@@ -2072,6 +2187,76 @@
       </div>
     </div>
 
+    {#if splitDropEligible && splitDropBounds}
+      <Overlay bounds={splitDropBounds}>
+        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        <div
+          class="split-drop-overlay"
+          data-split-drop-overlay
+          ondragover={(e) => handleSplitDragOver(e)}
+          ondragleave={(e) => {
+            if (e.currentTarget === e.target) splitDragHoverSide = null
+          }}
+          ondrop={(e) => void handleSplitDragDrop(e)}
+        >
+          {#if !splitActive}
+            <div
+              class="split-drop-zone"
+              class:hovered={splitDragHoverSide === 'left'}
+              data-split-drop-zone="left"
+              ondragover={(e) => {
+                e.stopPropagation()
+                handleSplitDragOver(e, 'left')
+              }}
+              ondrop={(e) => void handleSplitDragDrop(e, 'left')}
+            >
+              <div class="split-drop-card">
+                <span class="split-drop-label">Solda Bölünmüş Ekran</span>
+                {#if splitDrag.current.title}
+                  <span class="split-drop-title">{splitDrag.current.title}</span>
+                {/if}
+              </div>
+            </div>
+            <div
+              class="split-drop-zone"
+              class:hovered={splitDragHoverSide === 'right'}
+              data-split-drop-zone="right"
+              ondragover={(e) => {
+                e.stopPropagation()
+                handleSplitDragOver(e, 'right')
+              }}
+              ondrop={(e) => void handleSplitDragDrop(e, 'right')}
+            >
+              <div class="split-drop-card">
+                <span class="split-drop-label">Sağda Bölünmüş Ekran</span>
+                {#if splitDrag.current.title}
+                  <span class="split-drop-title">{splitDrag.current.title}</span>
+                {/if}
+              </div>
+            </div>
+          {:else}
+            <div
+              class="split-drop-zone full"
+              class:hovered={splitDragHoverSide !== null}
+              data-split-drop-zone="right"
+              ondragover={(e) => {
+                e.stopPropagation()
+                handleSplitDragOver(e, 'right')
+              }}
+              ondrop={(e) => void handleSplitDragDrop(e, 'right')}
+            >
+              <div class="split-drop-card">
+                <span class="split-drop-label">Bölme Ekle ({splitPaneCount + 1}/4)</span>
+                {#if splitDrag.current.title}
+                  <span class="split-drop-title">{splitDrag.current.title}</span>
+                {/if}
+              </div>
+            </div>
+          {/if}
+        </div>
+      </Overlay>
+    {/if}
+
     <AppSidebar hidden={zenMode} />
   </main>
   <HistoryModal
@@ -2757,5 +2942,67 @@
     &:hover {
       background: light-dark(rgba(27, 23, 18, 0.07), rgba(255, 255, 255, 0.1));
     }
+  }
+
+  :global(.split-drop-overlay) {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    gap: 10px;
+    padding: 12px;
+    box-sizing: border-box;
+    background: light-dark(rgba(251, 246, 236, 0.32), rgba(20, 17, 13, 0.36));
+    font-family: 'Inter', system-ui, sans-serif;
+  }
+
+  :global(.split-drop-zone) {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 16px;
+    border: 2px dashed light-dark(rgba(27, 23, 18, 0.32), rgba(244, 233, 215, 0.32));
+    background: light-dark(rgba(251, 246, 236, 0.55), rgba(34, 30, 25, 0.55));
+    transition:
+      background-color 110ms ease,
+      border-color 110ms ease,
+      box-shadow 110ms ease;
+  }
+
+  :global(.split-drop-zone.hovered) {
+    border-style: solid;
+    border-color: light-dark(#1b1712, #f2c48d);
+    background: light-dark(rgba(242, 196, 141, 0.42), rgba(242, 196, 141, 0.2));
+    box-shadow: 0 6px 24px rgba(27, 23, 18, 0.18);
+  }
+
+  :global(.split-drop-card) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    max-width: 280px;
+    padding: 12px 18px;
+    border-radius: 12px;
+    border: 1.5px solid light-dark(#1b1712, rgba(244, 233, 215, 0.55));
+    background: light-dark(#fbf6ec, #24201a);
+    color: light-dark(#1b1712, #f7f2e8);
+    box-shadow: 0 3px 0 light-dark(#1b1712, rgba(0, 0, 0, 0.5));
+    pointer-events: none;
+    text-align: center;
+  }
+
+  :global(.split-drop-label) {
+    font-size: 0.86rem;
+    font-weight: 700;
+  }
+
+  :global(.split-drop-title) {
+    font-size: 0.74rem;
+    opacity: 0.78;
+    max-width: 240px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 </style>

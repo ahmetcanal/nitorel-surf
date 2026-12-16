@@ -8,6 +8,7 @@
   import { useBrowser } from '@deta/services/browser'
   import { spawnBoxSmoke } from '@deta/ui/src/lib/components/Effects/index'
   import { ViewType } from '@deta/services/views'
+  import { endSplitDrag, startSplitDrag } from '../../stores/splitDrag'
 
   let {
     tab,
@@ -76,11 +77,15 @@
 
   function handleDragStart(event: DragEvent) {
     event.dataTransfer?.setData('application/x-nitorel-tab-id', tab.id)
-    tabsService.setActiveTab(tab.id, false)
+    event.dataTransfer?.setData('text/plain', tab.view.urlValue || tab.id)
+    if (event.dataTransfer) {
+      event.dataTransfer.effectAllowed = 'copyMove'
+    }
+    startSplitDrag({ tabId: tab.id, title: displayTitle })
   }
 
   function handleDragEnd() {
-    // no-op
+    endSplitDrag()
   }
 
   function duplicateTab() {

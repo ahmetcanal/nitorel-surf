@@ -14,6 +14,7 @@
     type CtxItem
   } from '@deta/ui'
   import { siteIconsStore, siteIconSrc, requestSiteIcon } from '../../stores/siteIcons'
+  import { endSplitDrag, startSplitDrag } from '../../stores/splitDrag'
   import { cleanupDropIndicators } from './TabsList/dnd.svelte'
   import Self from './SidebarCollectionsNode.svelte'
   import { collectSubtreeLinks, type SidebarCollectionTreeNode } from './sidebarCollectionsTree'
@@ -114,6 +115,7 @@
     e.dataTransfer.setData('application/x-nitorel-collection-item-id', item.id)
     e.dataTransfer.setData('text/uri-list', item.url)
     e.dataTransfer.setData('text/plain', item.url)
+    startSplitDrag({ url: item.url, title: item.title })
   }
 
   const handleNativeDragOver = (e: DragEvent) => {
@@ -535,6 +537,7 @@
               class="link-main"
               draggable="true"
               ondragstart={(e) => handleLinkDragStart(e, item)}
+              ondragend={() => endSplitDrag()}
               title={`${item.title}\n${item.url}`}
               onclick={(e) => onOpenLink(item, e.ctrlKey || e.metaKey || e.shiftKey)}
               onauxclick={(e) => {

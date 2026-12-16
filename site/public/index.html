@@ -79,7 +79,7 @@
       "applicationCategory": "BrowserApplication",
       "applicationSubCategory": "Personal Knowledge Management Browser",
       "operatingSystem": "Arch Linux, Omarchy, Linux (Wayland/Hyprland)",
-      "softwareVersion": "0.2.0-32",
+      "softwareVersion": "0.2.0-33",
       "inLanguage": "tr-TR",
       "isAccessibleForFree": true,
       "license": "https://www.apache.org/licenses/LICENSE-2.0",
@@ -1838,7 +1838,7 @@ html[data-theme="dark"] .hero::before {
         <nav aria-label="Ana menü">
           <a class="hd-feature" href="#kurulum" style="--i:0">
             <span class="hd-badge">LINUX</span>
-            <span><strong>Surf'ü kur</strong><small>Omarchy & Arch'ta tek satırda · v0.2.0-32</small></span>
+            <span><strong>Surf'ü kur</strong><small>Omarchy & Arch'ta tek satırda · v0.2.0-33</small></span>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
           </a>
           <div class="hd-group" role="group" aria-label="Oku" style="--i:1">
@@ -1880,7 +1880,7 @@ html[data-theme="dark"] .hero::before {
       <div class="hero-head">
         <a href="#kurulum" class="eyebrow-tag">
           <span class="dot-live" aria-hidden="true"></span>
-          v0.2.0-32 · Açık kaynak PKM tarayıcısı · Apache-2.0
+          v0.2.0-33 · Açık kaynak PKM tarayıcısı · Apache-2.0
         </a>
         <h1>
           Günlük taramayı<br />
@@ -2424,7 +2424,7 @@ html[data-theme="dark"] .hero::before {
         <div class="install-pills">
           <span class="install-pill"><i style="--p-c:var(--sky)"></i>Arch + Omarchy</span>
           <span class="install-pill"><i style="--p-c:var(--sage)"></i>GPG imzalı paket</span>
-          <span class="install-pill"><i style="--p-c:var(--peach)"></i>v0.2.0-32</span>
+          <span class="install-pill"><i style="--p-c:var(--peach)"></i>v0.2.0-33</span>
           <span class="install-pill"><i style="--p-c:var(--blush)"></i>Super+Space → Nitorel Surf</span>
         </div>
       </div>
@@ -2507,7 +2507,7 @@ html[data-theme="dark"] .hero::before {
       <h2 class="sec-title">Sekmeleri kapat.<br /><em style="--hl:var(--peach)">Düşünmeye</em> başla.</h2>
       <div class="hero-ctas" style="margin-top:26px">
         <a class="btn-tactile btn-wave" href="#kurulum">
-          Surf'ü kur — v0.2.0-32
+          Surf'ü kur — v0.2.0-33
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
         </a>
         <a class="btn-tactile btn-paper" href="https://github.com/chaoticbrainst-stack/nitorel-surf" target="_blank" rel="noopener">
@@ -2898,14 +2898,14 @@ html[data-theme="dark"] .hero::before {
   // 7. INSTALL TERMINAL + COPY BUTTONS
   const termBody = document.getElementById("term-body");
   const cmdStr = "curl -fsSL https://nitorel.com/linux/install.sh | sh -s nitorel-surf";
-  const staticTerm = `<div><span class="p">❯</span> ${cmdStr}</div><div class="dim">:: packages.nitorel.com GPG anahtarı doğrulandı</div><div class="dim">:: nitorel-surf 0.2.0-32 indiriliyor [##########] 100%</div><div class="ok">✓ imza geçerli · Nitorel Release</div><div class="ok">✓ nitorel-surf kuruldu</div><div>Super+Space → <b>Nitorel Surf</b></div>`;
+  const staticTerm = `<div><span class="p">❯</span> ${cmdStr}</div><div class="dim">:: packages.nitorel.com GPG anahtarı doğrulandı</div><div class="dim">:: nitorel-surf 0.2.0-33 indiriliyor [##########] 100%</div><div class="ok">✓ imza geçerli · Nitorel Release</div><div class="ok">✓ nitorel-surf kuruldu</div><div>Super+Space → <b>Nitorel Surf</b></div>`;
   if (reduce) {
     termBody.innerHTML = staticTerm;
   } else {
     const lines = [
       `<div><span class="p">❯</span> ${cmdStr}</div>`,
       `<div class="dim">:: packages.nitorel.com GPG anahtarı doğrulandı</div>`,
-      `<div class="dim">:: nitorel-surf 0.2.0-32 indiriliyor [##########] 100%</div>`,
+      `<div class="dim">:: nitorel-surf 0.2.0-33 indiriliyor [##########] 100%</div>`,
       `<div class="ok">✓ imza geçerli · Nitorel Release</div>`,
       `<div class="ok">✓ nitorel-surf kuruldu</div>`,
       `<div>Super+Space → <b>Nitorel Surf</b></div>`

@@ -7,6 +7,7 @@
   import { getCleanHostname } from '@deta/utils'
   import { siteIconsStore, siteIconSrc, requestSiteIcon } from '../../stores/siteIcons'
   import { ViewType } from '@deta/services/views'
+  import { endSplitDrag, startSplitDrag } from '../../stores/splitDrag'
 
   let {
     tab,
@@ -64,9 +65,16 @@
   function handleDragStart(event: DragEvent) {
     event.dataTransfer?.setData('application/x-nitorel-pinned-tab-id', tab.id)
     event.dataTransfer?.setData('application/x-nitorel-tab-id', tab.id)
+    event.dataTransfer?.setData('text/plain', tab.view.urlValue || tab.id)
     if (event.dataTransfer) {
-      event.dataTransfer.effectAllowed = 'move'
+      event.dataTransfer.effectAllowed = 'copyMove'
     }
+    startSplitDrag({ tabId: tab.id, title: displayTitle })
+  }
+
+  function handleDragEnd() {
+    dragOverTile = false
+    endSplitDrag()
   }
 
   function handleDragOver(event: DragEvent) {
@@ -154,6 +162,7 @@
   draggable="true"
   onclick={handleClick}
   ondragstart={handleDragStart}
+  ondragend={handleDragEnd}
   ondragover={handleDragOver}
   ondragleave={handleDragLeave}
   ondrop={handleDrop}

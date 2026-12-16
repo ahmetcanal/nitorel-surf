@@ -1,5 +1,5 @@
 {
-  "version": "0.2.0-32",
+  "version": "0.2.0-33",
   "url": "https://nitorel.surf/#kurulum",
-  "notes": "Çevrimdışı yakalama kuyruğu, arka plan Google sözlük indirme engeli, PDF/belge kasa aktarımı, 600px kenar çubuğu uygulama genişliği, Marks Yazı kısayolu ve dar üst çubuk düzeni eklendi."
+  "notes": "Tek tıkla çalışan + kaydetme menüsü, genişletilmiş 3 nokta bağlam menüsü, canlı açılıp kapanan Zorla Koyu Mod, Marks Yeni Yazı kısayolu ve sürükleyerek bölünmüş ekran eklendi."
 }
