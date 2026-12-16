@@ -17,6 +17,7 @@ import { resolveContainedFile } from './pathPolicy'
 import { sanitizeForcedDarkOverrides } from '@deta/types'
 import { syncForcedDark } from './forcedDarkMode'
 import { sanitizeSiteCustomizations } from '@deta/types'
+import { applySiteCustomization } from './siteCustomization'
 import { isSafeResourceId } from './dragPolicy'
 import { getWebRequestManager } from './webRequestManager'
 import { updateTabOrientationMenuItem, refreshShortcutMenu } from './appMenu'
@@ -434,6 +435,14 @@ function setupIpcHandlers(backendRootPath: string) {
     if (settings.force_dark_enabled !== undefined || settings.force_dark_sites !== undefined) {
       for (const view of getWebContentsViews()) {
         void syncForcedDark(view.webContents, updatedSettings)
+      }
+    }
+    if (
+      settings.site_customizations !== undefined ||
+      settings.site_customizations_enabled !== undefined
+    ) {
+      for (const view of getWebContentsViews()) {
+        applySiteCustomization(view.webContents, updatedSettings)
       }
     }
     if (settings.shortcut_overrides !== undefined) refreshShortcutMenu()

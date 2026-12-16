@@ -12,13 +12,16 @@ export function clickOutside(callback: Fn): Attachment {
       if (e.detail === 0) return
       if (!element?.contains(e.target as HTMLElement)) callback()
     }
+    const handleWebviewClick = () => {
+      callback()
+    }
 
     window.addEventListener('click', handleClick, { capture: true })
-    window.addEventListener(WEBVIEW_MOUSE_CLICK_WINDOW_EVENT, callback, { capture: true })
+    window.addEventListener(WEBVIEW_MOUSE_CLICK_WINDOW_EVENT, handleWebviewClick, { capture: true })
 
     return () => {
       window.removeEventListener('click', handleClick, { capture: true })
-      window.removeEventListener(WEBVIEW_MOUSE_CLICK_WINDOW_EVENT, () => callback(), {
+      window.removeEventListener(WEBVIEW_MOUSE_CLICK_WINDOW_EVENT, handleWebviewClick, {
         capture: true
       })
     }

@@ -1,5 +1,19 @@
 export type ForcedDarkOverrides = Record<string, boolean>
 
+// Private main-to-preload channel; carries only origin + boolean, never executable script.
+export const FORCED_DARK_CHANNEL = 'nitorel:forced-dark'
+
+// Counter-invert raster media to preserve image and video colours.
+export const FORCED_DARK_CSS = `
+  html {
+    background-color: white;
+    filter: invert(1) hue-rotate(180deg) !important;
+  }
+  img, video, canvas, iframe {
+    filter: invert(1) hue-rotate(180deg) !important;
+  }
+`
+
 export function siteAppearanceOrigin(raw: unknown): string | null {
   if (typeof raw !== 'string' || raw.length > 8192) return null
   try {
@@ -42,4 +56,16 @@ export function setForcedDarkOverride(
     sites[origin] = value
   }
   return sites
+}
+
+export function forcedDarkStateForDocument(
+  raw: unknown,
+  documentUrl: unknown,
+  isMainFrame: boolean
+): boolean | null {
+  if (!isMainFrame || !raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  const payload = raw as { origin?: unknown; enabled?: unknown }
+  const origin = siteAppearanceOrigin(documentUrl)
+  if (!origin || payload.origin !== origin || typeof payload.enabled !== 'boolean') return null
+  return payload.enabled
 }

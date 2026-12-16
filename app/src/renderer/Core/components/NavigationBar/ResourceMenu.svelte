@@ -216,7 +216,7 @@
 
 <button
   type="button"
-  class="page-actions-trigger"
+  class="page-actions-trigger ignore-click-outside"
   class:active={pageActionsOpen}
   aria-label="Sayfa işlemleri"
   aria-haspopup="menu"
@@ -232,7 +232,7 @@
     void openContextMenu({
       key: '_note-actions',
       useOverlay: true,
-      x: rect.right - 230,
+      x: rect.right - 280,
       y: rect.bottom + 4,
       targetEl: trigger,
       items: CTX_MENU_ITEMS

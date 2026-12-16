@@ -19,7 +19,8 @@
 
   let ref: HTMLElement
 
-  function onClick() {
+  function onClick(e: MouseEvent) {
+    e.stopPropagation()
     const clientRect = ref.getBoundingClientRect()
 
     log.debug('Overlay position:', position, 'Trigger bounds:', clientRect)
@@ -31,11 +32,11 @@
         Math.min(clientRect.y - clientRect.height, window.innerHeight - bounds.height)
       )
     } else if (position === 'bottom') {
-      bounds.x = Math.max(0, Math.min(clientRect.x, window.innerWidth - bounds.width))
-      bounds.y = Math.max(
-        0,
-        Math.min(clientRect.y + clientRect.height, window.innerHeight - bounds.height)
+      bounds.x = Math.max(
+        8,
+        Math.min(clientRect.right - bounds.width, window.innerWidth - bounds.width - 8)
       )
+      bounds.y = Math.max(0, Math.min(clientRect.bottom + 4, window.innerHeight - bounds.height))
     } else if (position === 'right') {
       bounds.x = Math.max(
         0,
@@ -54,10 +55,24 @@
 
     open = !open
   }
+
+  function onWindowKeydown(e: KeyboardEvent) {
+    if (open && e.key === 'Escape') {
+      open = false
+    }
+  }
 </script>
 
+<svelte:window onkeydown={onWindowKeydown} />
+
 <div class="popover-root">
-  <button bind:this={ref} onclick={onClick} class="trigger ignore-click-outside">
+  <button
+    type="button"
+    bind:this={ref}
+    onclick={onClick}
+    class="trigger ignore-click-outside"
+    aria-expanded={open}
+  >
     {@render trigger?.()}
   </button>
 
@@ -87,5 +102,17 @@
     display: flex;
     justify-items: center;
     align-items: center;
+    app-region: no-drag;
+  }
+
+  .trigger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    app-region: no-drag;
   }
 </style>

@@ -9,7 +9,15 @@ import type {
 } from '@deta/web-parser'
 import { WebParser } from '@deta/web-parser'
 import type { DetectedWebApp, ResourceDataPDF } from '@deta/types'
-import { DragTypeNames, SITE_STYLE_CHANNEL, siteCssForDocument } from '@deta/types'
+import {
+  DragTypeNames,
+  FORCED_DARK_CHANNEL,
+  FORCED_DARK_CSS,
+  SITE_STYLE_CHANNEL,
+  customizationOrigin,
+  forcedDarkStateForDocument,
+  siteCssForDocument
+} from '@deta/types'
 import {
   WebViewReceiveEvents,
   WebViewSendEvents,
@@ -32,16 +40,53 @@ const PDFViewerEntryPoint =
 
 let appParser: WebAppExtractor | null = null
 
-// Private main-to-preload channel; no page-facing bridge and no executable source.
+// Private main-to-preload channels; no page-facing bridge and no executable source.
+const SITE_STYLE_ATTR = 'data-nitorel-site-css'
+const FORCED_DARK_STYLE_ATTR = 'data-nitorel-forced-dark'
+
 if (process.isMainFrame) {
   ipcRenderer.on(SITE_STYLE_CHANNEL, (_event, payload: unknown) => {
+    const existing = document.querySelector(`style[${SITE_STYLE_ATTR}]`)
+    if (
+      payload &&
+      typeof payload === 'object' &&
+      !Array.isArray(payload) &&
+      (payload as { clear?: unknown }).clear === true
+    ) {
+      const origin = customizationOrigin(window.location.href)
+      if (origin && (payload as { origin?: unknown }).origin === origin) {
+        existing?.remove()
+      }
+      return
+    }
     const css = siteCssForDocument(payload, window.location.href, process.isMainFrame)
     if (css === null) return
     const target = document.head || document.documentElement
     if (!target) return
-    const style = document.createElement('style')
+    const style = existing ?? document.createElement('style')
+    if (!existing) {
+      style.setAttribute(SITE_STYLE_ATTR, '1')
+      target.appendChild(style)
+    }
     style.textContent = css
-    target.appendChild(style)
+  })
+
+  ipcRenderer.on(FORCED_DARK_CHANNEL, (_event, payload: unknown) => {
+    const enabled = forcedDarkStateForDocument(payload, window.location.href, process.isMainFrame)
+    if (enabled === null) return
+    const existing = document.querySelector(`style[${FORCED_DARK_STYLE_ATTR}]`)
+    if (!enabled) {
+      existing?.remove()
+      return
+    }
+    const target = document.head || document.documentElement
+    if (!target) return
+    const style = existing ?? document.createElement('style')
+    if (!existing) {
+      style.setAttribute(FORCED_DARK_STYLE_ATTR, '1')
+      target.appendChild(style)
+    }
+    style.textContent = FORCED_DARK_CSS
   })
 }
 

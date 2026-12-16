@@ -25,9 +25,12 @@ export function applySiteCustomization(contents: WebContents, settings: UserSett
     settings.site_customizations_enabled,
     url
   )
-  if (!rule) return
   // The sandboxed preload checks its own document origin again on receipt.
   try {
+    if (!rule) {
+      contents.send(SITE_STYLE_CHANNEL, { origin, clear: true })
+      return
+    }
     contents.send(SITE_STYLE_CHANNEL, { origin, css: rule.css })
   } catch {
     console.warn('[site-customization] CSS could not be delivered')

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Icon } from '@deta/icons'
   import { ViewType, type WebContentsView } from '@deta/services/views'
-  import { Button, SearchableList, type SearchableItem, SourceCard } from '@deta/ui'
+  import { SearchableList, type SearchableItem, SourceCard } from '@deta/ui'
   import { truncate, useLogScope } from '@deta/utils'
   import OverlayPopover from '../Overlays/OverlayPopover.svelte'
   import { Notebook, NotebookManagerEvents, useNotebookManager } from '@deta/services/notebooks'
@@ -133,25 +133,24 @@
 
 <OverlayPopover bind:open={isMenuOpen} position="bottom" autofocus>
   {#snippet trigger()}
-    <div class="wrapper">
-      <Button size="fill" square>
-        <!-- Nitorel look: peach "+" until saved, ink check once saved (styles in nitorel-theme.css) -->
-        <span
-          class="nitorel-save"
-          class:saved={$isSaved}
-          aria-label={$isSaved ? 'Kaydedildi' : 'Kaydet'}
-        >
-          <Icon name={$isSaved ? 'check' : 'add'} size="13px" />
-        </span>
-      </Button>
-    </div>
+    <span class="wrapper">
+      <!-- Nitorel look: peach "+" until saved, ink check once saved (styles in nitorel-theme.css) -->
+      <span
+        class="nitorel-save"
+        class:saved={$isSaved}
+        title={$isSaved ? 'Kaydedildi — defterlere ekle' : 'Deftere kaydet'}
+        aria-label={$isSaved ? 'Kaydedildi' : 'Kaydet'}
+      >
+        <Icon name={$isSaved ? 'check' : 'add'} size="13px" />
+      </span>
+    </span>
   {/snippet}
 
   <div class="list">
     <!-- Save to Nitorel Surf option -->
     <div class="save-section">
       {#if $isSaved}
-        {#if resource.url}
+        {#if resource?.url}
           <SourceCard
             --width={'5rem'}
             --max-width={''}
@@ -161,7 +160,7 @@
             permanentlyTilted
             interactive={false}
           />
-        {:else if resource.type !== ResourceTypes.DOCUMENT_SPACE_NOTE}
+        {:else if !resource || resource.type !== ResourceTypes.DOCUMENT_SPACE_NOTE}
           <button class="list-item save-to-surf" disabled>
             <Icon name="check" size="19px" color="rgb(87, 83, 77)" />
             <div class="list-item-label">Nitorel Surf’e eklendi!</div>
@@ -185,7 +184,7 @@
         bind:this={searchableList}
         bind:value={searchValue}
         items={notebookItems}
-        searchPlaceholder="Search notebooks to add to..."
+        searchPlaceholder="Defterlerde ara…"
         autofocus={true}
       >
         {#snippet itemRenderer(item)}
@@ -295,7 +294,11 @@
   }
 
   .wrapper {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     margin: 0 4px;
+    padding: 2px;
   }
 
   .save-section {
