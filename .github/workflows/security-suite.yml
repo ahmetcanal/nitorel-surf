@@ -45,3 +45,4 @@ jobs:
           app/scripts/test-security-invariants.mjs
           app/scripts/test-sensitive-permissions.mjs
           app/scripts/test-view-navigation-policy.mjs
+          app/scripts/test-local-document-isolation.mjs

@@ -1,5 +1,6 @@
 import { extractLocalDocumentPaths } from './localDocumentLaunch'
 import { registerDocument } from './localDocumentRegistry'
+import { LOCAL_HTML_SCHEME } from './localDocumentIsolationPolicy'
 import { app, BrowserWindow, protocol } from 'electron'
 import { runBareModeIfRequested } from './bareMode'
 import { UNSAFE_SECURITY_SWITCHES } from './httpsPolicy'
@@ -89,6 +90,10 @@ const initializePaths = () => {
 const registerProtocols = () => {
   app.setAsDefaultProtocolClient('surf')
   protocol.registerSchemesAsPrivileged([
+    {
+      scheme: LOCAL_HTML_SCHEME,
+      privileges: { standard: true }
+    },
     {
       scheme: 'surf',
       privileges: {

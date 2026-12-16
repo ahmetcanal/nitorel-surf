@@ -496,7 +496,7 @@ export function createWindow() {
 
   viewManager = attachWCViewManager(mainWindow)
   viewManager.on('create', (view) => {
-    setupWebContentsViewWebContentsHandlers(view.wcv.webContents)
+    if (!view.isLocalDocument) setupWebContentsViewWebContentsHandlers(view.wcv.webContents)
   })
 
   setupMainWindowWebContentsHandlers(mainWindow.webContents, viewManager)
