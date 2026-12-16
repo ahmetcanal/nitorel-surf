@@ -95,7 +95,12 @@
       },
       "featureList": [
         "Sabit sekmeler ve koleksiyon siteleri için site kilidi",
-        "Yerel sekme koleksiyonları ve sürükle-bırak sekme düzenleme",
+        "Yerel sekme koleksiyonları, sekme klasörleri ve isteğe bağlı arşiv",
+        "Kompakt kenar çubuğu, izole çalışma alanları ve dört bölmeye kadar Split View",
+        "Yerel Defter, Profiller ve Arşiv için üç sütunlu açılır paneller",
+        "İsteğe bağlı R2 tarayıcı düzeni kaydı ve çakışma denetimli otomatik eşitleme",
+        "GitHub ve Feedcrumb sağ panelleri, Glance önizleme ve bölgesel ekran görüntüsü",
+        "Siteye özel koyu mod, CSS özelleştirmesi, düzenlenebilir kısayollar ve Extension Lab",
         "Bellek tasarrufu ve güvenli sekme uyutma (sabit, sesli veya form aktif sekmeler korunur)",
         "Gizlilik Merkezi (veri temizleme, site izinleri, HTTPS-Only modu, site bazlı reklam engelleyici kalkanı)",
         "Gizli Pencere (bellek-içi geçici oturum), Okuyucu Modu, yerleşik Görünür Alan / Tüm Sayfa ekran görüntüsü",
@@ -173,7 +178,7 @@
           "name": "Compact Mode, Glance, Workspaces, Split View ve Komut Paleti nasıl kullanılır?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Ctrl+Alt+C Kompakt / Odak Modu'nu açar: sekme çubuğu gizlenir, fare ekran kenarına gelince yumuşakça geri gelir. Bir bağlantıya Alt+Tık (veya sağ tık → Glance ile Önizle) yeni sekme açmadan yüzen bir önizleme gösterir; oradan sekmeye büyütebilir, yan yana açabilir ya da Marks'a kaydedebilirsin. Kenar çubuğundaki Çalışma Alanları (Genel, Araştırma, İş…) sekmeleri renkli gruplara ayırır, Ctrl+Alt+1–4 ile anında geçilir; sabit sekmeler her alanda görünür. Ctrl+Alt+V iki sekmeyi yan yana böler, ayırıcı sürüklenerek boyutlanır. Ctrl+Shift+K (veya Ctrl+K içinde > yazarak) Komut Paleti tüm tarayıcı ve Nitorel aksiyonlarını klavyeden çalıştırır."
+            "text": "Ctrl+Alt+C Kompakt / Odak Modu'nu açar: sekme çubuğu gizlenir, fare ekran kenarına gelince yumuşakça geri gelir. Bir bağlantıya Alt+Tık (veya sağ tık → Glance ile Önizle) yeni sekme açmadan yüzen bir önizleme gösterir; oradan sekmeye büyütebilir, yan yana açabilir ya da Marks'a kaydedebilirsin. Kenar çubuğundaki Çalışma Alanları (Genel, Araştırma, İş…) sekmeleri renkli gruplara ayırır, Ctrl+Alt+1–4 ile anında geçilir; sabit sekmeler her alanda görünür. Ctrl+Alt+V bölünmüş görünümü açar. Komut paletinden dört bölmeye kadar sekme ekleyebilir, bölmeleri düzenleyebilirsin. Ctrl+Shift+K (veya Ctrl+K içinde > yazarak) Komut Paleti tüm tarayıcı ve Nitorel aksiyonlarını klavyeden çalıştırır."
           }
         },
         {
@@ -189,7 +194,7 @@
           "name": "Nitorel Dump, Marks, Day ve kasa senkronu nasıl çalışır?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Nitorel hesabınla giriş yaptığında Ctrl+Shift+D seçili alıntıyı kaynağıyla Dump'a gönderir, Ctrl+Shift+M sayfayı Defuddle ile temiz Markdown'a çevirip Marks'a ve bilgisayara kaydeder, Ctrl+Shift+A ise haftalık ajanda ile Dump/Marks/Day yan panelini açar. Nitorel Pro ile Surf defterleri ve Marks kırpımları Nitorel kasasına Markdown olarak eşitlenir."
+            "text": "Nitorel hesabınla giriş yaptığında Ctrl+Shift+D seçili alıntıyı kaynağıyla Dump'a gönderir, Ctrl+Shift+M sayfayı Markdown olarak kaydeder ve Ctrl+Shift+A Nitorel yan panelini açar. Pro ile Markdown kasa senkronu kullanılabilir. Tarayıcı düzenini R2'ye kaydetmek ve geri yüklemek için ayrı komutlar vardır. Otomatik kayıt çakışmada duraklar."
           }
         },
         {
@@ -885,6 +890,26 @@ h2{font-size:clamp(2.4rem,5vw,3.8rem);line-height:1.04;margin-top:16px}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.reveal,.rise,.tilt{opacity:1!important;transform:none!important}.sB-md,.sA-toast{opacity:1}}
 
+/* Sidebar tools and cloud state */
+.surf-guide{padding:64px 0 80px;border-top:1px solid var(--border)}
+.surf-guide-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:clamp(24px,5vw,76px);margin-top:26px}
+.surf-guide .guide-window{border:1px solid var(--border);border-radius:22px;background:var(--card);padding:16px;box-shadow:0 22px 60px #0003;min-width:0}
+.guide-window .guide-head{display:flex;align-items:center;justify-content:space-between;padding:6px 6px 15px;color:var(--muted);font:500 .8rem var(--mono)}
+.guide-window .guide-line{padding:12px 10px;border-radius:10px;color:var(--muted);border:1px solid var(--border);margin:7px 0}
+.guide-window .guide-line.active{color:var(--fg);border-color:var(--sky);background:#77bdf218}
+.guide-window .guide-panel{background:var(--bg);border:1px solid var(--border);border-radius:14px;padding:14px;margin-top:16px;min-height:112px}
+.guide-window .guide-panel h3{font:600 1.08rem var(--display);margin-bottom:8px}
+.guide-window .guide-panel p{color:var(--muted);font-size:.88rem}
+.guide-window .guide-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:12px}
+.guide-tabs button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:58px;border:1px solid var(--border);border-radius:10px;background:transparent;color:var(--muted);font:500 clamp(.68rem,2vw,.88rem) var(--sans);cursor:pointer}
+.guide-tabs button[aria-selected="true"]{color:var(--sky);border-color:var(--sky);background:#77bdf218}
+.guide-tabs button:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
+.surf-guide .guide-copy p{color:var(--muted);margin:12px 0}
+.cloud-points{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:24px}
+.cloud-points article{border:1px solid var(--border);background:var(--card);border-radius:16px;padding:16px}
+.cloud-points h3{font:500 1.2rem var(--display);margin-bottom:6px}
+.cloud-points p{color:var(--muted);font-size:.9rem}
+@media(max-width:740px){.surf-guide-grid,.cloud-points{grid-template-columns:1fr}.surf-guide{padding:36px 0}}
 </style>
 </head>
 <body id="top">
@@ -913,9 +938,9 @@ h2{font-size:clamp(2.4rem,5vw,3.8rem);line-height:1.04;margin-top:16px}
             <span class="hd-label">Oku</span>
             <div class="hd-grid">
               <a href="#akis"><span>Akış</span><small>Oku · yakala · bağla</small></a>
-              <a href="#ozellikler"><span>Smart Notes</span><small>Kaynağıyla yazan notlar</small></a>
+              <a href="#kenar"><span>Kenar çubuğu</span><small>Defter · profiller · arşiv</small></a>
               <a href="#ozellikler"><span>Kitaplık</span><small>Sayfa, PDF, video, dosya</small></a>
-              <a href="#ozellikler"><span>Surflet'ler</span><small>Notun içinde küçük uygulamalar</small></a>
+              <a href="#bulut"><span>R2 düzen kaydı</span><small>İsteğe bağlı bulut eşitleme</small></a>
               <a href="#sekmeler"><span>Sekmeler</span><small>Sabitle, koleksiyonla, ara</small></a>
               <a href="#masa"><span>Araştırma Masası</span><small>Koleksiyonlar tek rafta</small></a>
             </div>
@@ -1214,7 +1239,7 @@ h2{font-size:clamp(2.4rem,5vw,3.8rem);line-height:1.04;margin-top:16px}
       <div class="fcopy reveal">
         <span class="idx"><b>05</b> Sakla</span>
         <h2 class="big">Defterlerin.<br /><em>Kasanda.</em></h2>
-        <p class="sub">Notların, kaydettiğin sayfalar ve videolar defterlerde. Pro ile hepsi Nitorel kasana Markdown olarak akar; videolar transkriptiyle.</p>
+        <p class="sub">Notların, kaydettiğin sayfalar ve videolar defterlerde. Pro ile desteklenen içerikleri Markdown olarak Nitorel kasana gönderebilirsin. Video transkriptleri erişilebilir olduğunda eklenir.</p>
         <div class="keys-inline"><span class="kbd">Pro</span><span class="kbd">Surf/&lt;defter&gt;/&lt;başlık&gt;.md</span></div>
       </div>
       <div class="stagebox reveal" style="--d:1">
@@ -1242,7 +1267,7 @@ h2{font-size:clamp(2.4rem,5vw,3.8rem);line-height:1.04;margin-top:16px}
               <div class="d2 f" style="--i:3">podcast-fikri.md</div>
               <div>▸ Marks/</div>
             </div>
-            <div class="foot">5 dk'da bir senkron<br />çakışmada kayıp yok</div>
+            <div class="foot">Pro Markdown kasası<br />ETag denetimi</div>
           </div>
         </div></div>
       </div>
@@ -1324,6 +1349,86 @@ h2{font-size:clamp(2.4rem,5vw,3.8rem);line-height:1.04;margin-top:16px}
     </div>
   </section>
 
+  <section id="kenar" class="shell surf-guide" aria-labelledby="kenar-title">
+    <span class="idx">Kenar çubuğu</span>
+    <h2 class="big" id="kenar-title">Daha sade.<br /><em style="--tone:var(--sky)">Daha erişilebilir.</em></h2>
+    <div class="surf-guide-grid">
+      <div class="guide-copy">
+        <p class="sub">Yerel Defter, Profiller ve Arşiv artık dikey sekme çubuğunun altında üç eşit düğmede. Her düğme yukarı açılan kendi panelini gösterir.</p>
+        <p>Bir deftere geç, çalışma alanını seç veya arşivdeki sekmeleri geri getir. Panel dışına tıklayarak ya da Escape ile kapatabilirsin.</p>
+        <div class="keys-inline"><span class="kbd">Yerel Defter</span><span class="kbd">Profiller</span><span class="kbd">Arşiv</span></div>
+      </div>
+      <div class="guide-window" aria-label="Kenar çubuğu etkileşimli örneği">
+        <div class="guide-head"><span>Dikey sekmeler</span><span>Örnek</span></div>
+        <div class="guide-line active">● Araştırma notları</div>
+        <div class="guide-line">○ Okuma listesi</div>
+        <div class="guide-panel" role="tabpanel" id="guide-panel" aria-labelledby="guide-0" aria-live="polite">
+          <h3 id="guide-title">Yerel Defter</h3><p id="guide-desc">Taslaklar ve yerel defterlere hızlı erişim.</p>
+        </div>
+        <div class="guide-tabs" role="tablist" aria-label="Kenar çubuğu araçları">
+          <button id="guide-0" type="button" role="tab" aria-selected="true" aria-controls="guide-panel"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 3h14v18H5z M9 3v18 M12 8h4"/></svg>Yerel Defter</button>
+          <button id="guide-1" type="button" role="tab" aria-selected="false" aria-controls="guide-panel" tabindex="-1"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M4 21a8 7 0 0 1 16 0"/></svg>Profiller</button>
+          <button id="guide-2" type="button" role="tab" aria-selected="false" aria-controls="guide-panel" tabindex="-1"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 4h18v5H3z M5 9v11h14V9 M10 13h4"/></svg>Arşiv</button>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section id="bulut" class="shell surf-guide" aria-labelledby="bulut-title">
+    <span class="idx">Bulut düzeni</span>
+    <h2 class="big" id="bulut-title">Düzenin.<br /><em style="--tone:var(--teal)">Cihazların.</em></h2>
+    <p class="sub">Nitorel hesabınla R2'ye tarayıcı düzenini kaydet. Diğer cihazda bulut kopyasını indirip çalışma alanlarını, sekmeleri ve tercihleri geri yükleyebilirsin.</p>
+    <div class="cloud-points">
+      <article><h3>Elle kaydet</h3><p>Komut paletinden tarayıcı düzenini R2'ye kaydet veya JSON kopyasını indir.</p></article>
+      <article><h3>Geri yükle</h3><p>Koleksiyonlar, sabit ve açık sekmeler, gruplar, arşiv ve kenar çubuğu tercihleri mevcut veriler korunarak geri yüklenir. Kapasite veya kimlik çakışmaları işlemi durdurabilir.</p></article>
+      <article><h3>İsteğe bağlı otomatik kayıt</h3><p>Oturum boyunca açık kalır. ETag değişirse veya hesap doğrulanamazsa duraklar. Parola, çerez ve erişim belirteçleri düzen kaydına dahil edilmez.</p></article>
+    </div>
+    <p class="sub" style="margin-top:18px">Çakışan sekmeler ve koleksiyonlar için tam otomatik birleştirme henüz yoktur. Önce bulut kopyasını indirip değişiklikleri inceleyebilirsin.</p>
+  </section>
+  <script>
+  (() => {
+    const tabs = [...document.querySelectorAll('.guide-tabs [role="tab"]')];
+    const panel = document.getElementById('guide-panel');
+    const title = document.getElementById('guide-title');
+    const desc = document.getElementById('guide-desc');
+    const content = [
+      ['Yerel Defter', 'Taslaklar ve yerel defterlere hızlı erişim.'],
+      ['Profiller', 'Çalışma alanlarını seç, izole oturum aç veya kilit ayarlarını yönet.'],
+      ['Arşiv', 'Otomatik arşivleme süresini seç ve sekmeleri tek tek veya topluca geri getir.']
+    ];
+    function select(index, focus) {
+      tabs.forEach((tab, i) => {
+        tab.setAttribute('aria-selected', String(i === index));
+        tab.tabIndex = i === index ? 0 : -1;
+      });
+      panel.setAttribute('aria-labelledby', tabs[index].id);
+      title.textContent = content[index][0];
+      desc.textContent = content[index][1];
+      if (focus) tabs[index].focus();
+    }
+    tabs.forEach((tab, i) => {
+      tab.addEventListener('click', () => select(i, false));
+      tab.addEventListener('keydown', e => {
+        const n = e.key === 'ArrowRight' ? (i + 1) % tabs.length :
+          e.key === 'ArrowLeft' ? (i + tabs.length - 1) % tabs.length :
+          e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : -1;
+        if (n >= 0) { e.preventDefault(); select(n, true); }
+      });
+    });
+  })();
+  </script>
+
+  <section class="shell surf-guide" id="araclar" aria-labelledby="araclar-title">
+    <span class="idx">Tarayıcı araçları</span>
+    <h2 class="big" id="araclar-title">Araştırırken.<br /><em style="--tone:var(--violet)">Elinin altında.</em></h2>
+    <div class="cloud-points">
+      <article><h3>Glance ve Split View</h3><p>Alt+Tık ile bağlantıyı yüzen pencerede önizle. Marks'a kaydet veya dört bölmeye kadar sayfaları yan yana aç.</p></article>
+      <article><h3>GitHub ve Feedcrumb</h3><p>PR'larını, incelemeleri ve bildirimleri GitHub sağ panelinden izle. Feedcrumb okuyucusunu aç, yenile ve tam sekmeye taşı.</p></article>
+      <article><h3>Site tercihleri</h3><p>Siteye göre koyu modu ve özel CSS'yi ayarla. Desteklenen klavye kısayollarını kendi düzenine göre değiştir.</p></article>
+      <article><h3>Bölgesel ekran görüntüsü</h3><p>Görünür alanı, tüm sayfayı veya sürükleyerek seçtiğin bölgeyi PNG olarak kaydet ya da panoya kopyala.</p></article>
+      <article><h3>İzole profiller</h3><p>Çalışma alanına özel ayrı oturum penceresi aç. İsteğe bağlı parola kilidi ve oturum sıfırlama ile profilleri yönet.</p></article>
+      <article><h3>Extension Lab</h3><p>Desteklenen açılmamış uzantıları ayrı bir deneysel oturumda yükle. Uzantı izinleri ve uyumluluk sınırlamaları geçerlidir.</p></article>
+    </div>
+  </section>
   <!-- ECOSYSTEM -->
   <section id="nitorel" class="eco">
     <div class="shell two">
@@ -1457,10 +1562,10 @@ h2{font-size:clamp(2.4rem,5vw,3.8rem);line-height:1.04;margin-top:16px}
         <span class="https" aria-hidden="true">Ctrl+Alt+C · Ctrl+Alt+V · Alt+Tık</span>
         <div class="vis" aria-hidden="true"><div class="mini-stack">
           <div class="mini-row" style="--c:var(--amber)"><i></i><span>Kompakt / Odak Modu</span><b>kenar çubuğu gizli</b></div>
-          <div class="mini-row" style="--c:var(--sky)"><i></i><span>Yan yana iki sekme (Split View)</span><b>sürükle · takas</b></div>
+          <div class="mini-row" style="--c:var(--sky)"><i></i><span>Dört bölmeye kadar Split View</span><b>sürükle · takas</b></div>
           <div class="mini-row" style="--c:var(--teal)"><i></i><span>Glance bağlantı önizleme</span><b>sekme açmadan</b></div>
         </div></div>
-        <h3>Odak Modu, Split View ve Glance</h3><p>tam okuma alanı · iki sayfa yan yana · bağlantıyı yüzen pencerede önizle</p>
+        <h3>Odak Modu, Split View ve Glance</h3><p>tam okuma alanı · dört bölmeye kadar karşılaştırma · bağlantıyı yüzen pencerede önizle</p>
       </div>
       <div class="tile w2 reveal scene" style="--d:2">
         <span class="sleep-pill" aria-hidden="true">Ctrl+Alt+1–4 · Ctrl+Shift+K</span>
@@ -1549,7 +1654,7 @@ h2{font-size:clamp(2.4rem,5vw,3.8rem);line-height:1.04;margin-top:16px}
       </details>
       <details class="faq-item reveal">
         <summary>Nitorel Dump, Marks, Day ve kasa senkronu nasıl çalışır?</summary>
-        <p>Nitorel hesabınla giriş yaptığında <code>Ctrl+Shift+D</code> seçili alıntıyı kaynağıyla Dump'a gönderir, <code>Ctrl+Shift+M</code> sayfayı Defuddle ile temiz Markdown'a çevirip Marks'a ve bilgisayara kaydeder, <code>Ctrl+Shift+A</code> ise haftalık ajanda ile Dump/Marks/Day yan panelini açar. Nitorel Pro ile Surf defterleri ve Marks kırpımları Nitorel kasasına Markdown olarak eşitlenir.</p>
+        <p>Nitorel hesabınla giriş yaptığında Ctrl+Shift+D seçili alıntıyı kaynağıyla Dump'a gönderir, Ctrl+Shift+M sayfayı Markdown olarak kaydeder ve Ctrl+Shift+A Nitorel yan panelini açar. Pro ile Markdown kasa senkronu kullanılabilir. Tarayıcı düzenini R2'ye kaydetmek ve geri yüklemek için ayrı komutlar vardır. Otomatik kayıt çakışmada duraklar.</p>
       </details>
       <details class="faq-item reveal">
         <summary>Nitorel Surf'ün Deta Surf ile ilişkisi ve lisansı nedir?</summary>
@@ -1572,7 +1677,7 @@ h2{font-size:clamp(2.4rem,5vw,3.8rem);line-height:1.04;margin-top:16px}
 </main>
 
 <footer class="nf" id="nf" data-seen="false" style="--nf-brand:#8fd0f2;--nf-chars:11">
-  <div class="nf-tape" aria-hidden="true"><div class="nf-tape-track"><span><span><i>[[</i>Okuma listesi<i>]]</i></span><span><i>[[</i>Smart Note<i>]]</i></span><span><i>[[</i>Kaynak<i>]]</i></span><span><i>[[</i>Alıntı<i>]]</i></span><span><i>[[</i>Dump<i>]]</i></span><span><i>[[</i>Marks<i>]]</i></span><span><i>[[</i>PDF<i>]]</i></span><span><i>[[</i>YouTube<i>]]</i></span><span><i>[[</i>Surflet<i>]]</i></span><span><i>[[</i>Kitaplık<i>]]</i></span></span><span><span><i>[[</i>Okuma listesi<i>]]</i></span><span><i>[[</i>Smart Note<i>]]</i></span><span><i>[[</i>Kaynak<i>]]</i></span><span><i>[[</i>Alıntı<i>]]</i></span><span><i>[[</i>Dump<i>]]</i></span><span><i>[[</i>Marks<i>]]</i></span><span><i>[[</i>PDF<i>]]</i></span><span><i>[[</i>YouTube<i>]]</i></span><span><i>[[</i>Surflet<i>]]</i></span><span><i>[[</i>Kitaplık<i>]]</i></span></span></div></div>
+  <div class="nf-tape" aria-hidden="true"><div class="nf-tape-track"><span><span><i>[[</i>Okuma listesi<i>]]</i></span><span><i>[[</i>Glance<i>]]</i></span><span><i>[[</i>Kaynak<i>]]</i></span><span><i>[[</i>Alıntı<i>]]</i></span><span><i>[[</i>Dump<i>]]</i></span><span><i>[[</i>Marks<i>]]</i></span><span><i>[[</i>PDF<i>]]</i></span><span><i>[[</i>YouTube<i>]]</i></span><span><i>[[</i>Surflet<i>]]</i></span><span><i>[[</i>Kitaplık<i>]]</i></span></span><span><span><i>[[</i>Okuma listesi<i>]]</i></span><span><i>[[</i>Glance<i>]]</i></span><span><i>[[</i>Kaynak<i>]]</i></span><span><i>[[</i>Alıntı<i>]]</i></span><span><i>[[</i>Dump<i>]]</i></span><span><i>[[</i>Marks<i>]]</i></span><span><i>[[</i>PDF<i>]]</i></span><span><i>[[</i>YouTube<i>]]</i></span><span><i>[[</i>Surflet<i>]]</i></span><span><i>[[</i>Kitaplık<i>]]</i></span></span></div></div>
   <div class="nf-shell">
     <div class="nf-panel">
       <div class="nf-intro">

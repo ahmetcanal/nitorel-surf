@@ -19,6 +19,8 @@ Nitorel Surf, Arch Linux ve Omarchy (Wayland / Hyprland) için resmi GPG imzalı
 - **Güncelleme:** `sudo pacman -Syu` (veya `omarchy update`)
 - **Performans & Bellek:** İsteğe bağlı Bellek Tasarrufu sıcak sekme/menü havuzlarını kapatır ve boşta kalan arka plan sekmelerini (15/30/60 dk) güvenle uyutur; sabit, sesli veya form aktif sekmeler korunur.
 - **Günlük Tarayıcı & PKM Araçları:** Gizlilik Merkezi (çerez/önbellek temizleme, site izinleri, HTTPS-Only, site bazlı reklam engelleyici kalkanı), Gizli Pencere (`Ctrl+Shift+P`), Okuyucu Modu (`Alt+R`), yerleşik Görünür Alan / Tüm Sayfa ekran görüntüsü (`Ctrl+Shift+1`), İndirme Yöneticisi (`Ctrl+J`), Hızlı Sekme/Koleksiyon Arama (`Ctrl+K`), Kalıcı Web Vurguları, Çevrimdışı Okuma Listesi (`Ctrl+Shift+B`), sağ tık Türkçe çeviri, `@gh`/`@yt`/`@mdn` arama kısayolları (bang) ve HTML yer imi içe/dışa aktarma.
+- **Kenar çubuğu:** Yerel Defter, Profiller ve Arşiv için yukarı açılan üç panel, sekme klasörleri, izole çalışma alanları ve dört bölmeye kadar Split View.
+- **R2 düzen kaydı:** İsteğe bağlı manuel ve oturumluk otomatik kayıt, JSON indirme, eklemeli geri yükleme ve ETag çakışma denetimi. Tam otomatik çakışma birleştirme yoktur.
 - **Lisans:** Apache License 2.0 (ücretsiz, açık kaynak, hesap şartı yok)
 - **Kaynak kodu:** https://github.com/chaoticbrainst-stack/nitorel-surf
 - **Nitorel ekosistemi:** [nitorel.com](https://nitorel.com), [nitoreldump](https://dump.nitorel.com), [nitorelmarks](https://marks.nitorel.com), [nitorelhabit](https://habit.nitorel.com)
