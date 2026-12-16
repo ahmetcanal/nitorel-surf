@@ -4,8 +4,8 @@ import { NITOREL_PROFILE, getNitorelAccount } from './nitorelBridge'
 const log = useLogScope('Nitorel Apps')
 
 /*
- * Dump, Marks and Day open in Surf's side panel, like the weekly agenda. The panel is
- * narrowed for *.nitorel.com pages (AppSidebar), so the apps show their mobile layout.
+ * Dump, Marks and Day open in Surf's side panel, like the weekly agenda. The panel opens
+ * at the app sidebar maximum width (600px, clamped to viewport - 500px on narrow windows).
  * The panel uses the same `persist:horizon` session as the web tabs, so the nitorel.com
  * sign-in is shared. Signed out: the panel opens the Nitorel sign-in page instead.
  */
