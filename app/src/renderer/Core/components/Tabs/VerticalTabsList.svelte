@@ -636,26 +636,28 @@
             <path d="M15 4.5l-4 4L7 10l-1.5 1.5 7 7L14 17l1.5-4 4-4L15 4.5z" />
             <path d="M9 15l-4.5 4.5" />
           </svg>
-          <span>Sabit Sekmeler</span>
+          <span class="section-label">Sabit Sekmeler</span>
           {#if allPinnedTabs.length > 0}
             <span class="section-count" data-pinned-count>{allPinnedTabs.length}</span>
           {/if}
         </span>
 
-        <div class="grid-density" role="group" aria-label="Sabit sekme sütun sayısı">
+        <select
+          class="grid-density"
+          aria-label="Sabit sekme sütun sayısı"
+          title="Sabit sekme sütun sayısı"
+          value={uiState.pinnedGridColumns}
+          onchange={(e) => {
+            const cols = PINNED_COLUMN_OPTIONS.find(
+              (option) => option === Number(e.currentTarget.value)
+            )
+            if (cols !== undefined) persistUiState({ ...uiState, pinnedGridColumns: cols })
+          }}
+        >
           {#each PINNED_COLUMN_OPTIONS as cols (cols)}
-            <button
-              type="button"
-              class="density-btn"
-              class:active={uiState.pinnedGridColumns === cols}
-              title={`Satırda ${cols} sabit sekme`}
-              aria-pressed={uiState.pinnedGridColumns === cols}
-              onclick={() => persistUiState({ ...uiState, pinnedGridColumns: cols })}
-            >
-              {cols}
-            </button>
+            <option value={cols}>{cols}</option>
           {/each}
-        </div>
+        </select>
       </header>
 
       <div class="pinned-grid" style:--pinned-cols={uiState.pinnedGridColumns}>
@@ -751,30 +753,66 @@
             <rect x="4" y="6" width="13" height="12" rx="2" />
             <path d="M8 6V4a1 1 0 0 1 1-1h10a2 2 0 0 1 2 2v10a1 1 0 0 1-1 1h-3" />
           </svg>
-          <span>Açık Sekmeler</span>
+          <span class="section-label">Açık Sekmeler</span>
           <span class="section-dot" aria-hidden="true">·</span>
           <span class="open-count" data-unpinned-count>{allUnpinnedTabs.length}</span>
         </span>
         <button
           type="button"
-          class="group-mini"
+          class="group-mini header-action"
           title="Yeni sekme klasörü"
           aria-label="Yeni sekme klasörü"
-          onclick={() => startGroupEdit()}>+ Klasör</button
+          onclick={() => startGroupEdit()}
         >
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M3 7V5h6l3 3h9v12H3z" />
+            <path d="M12 11v6m-3-3h6" />
+          </svg>
+        </button>
         {#if allUnpinnedTabs.length > 0}
           <button
             type="button"
-            class="save-tabs-btn"
+            class="save-tabs-btn header-action"
+            aria-label="Açık sekmeleri koleksiyona kaydet"
+            aria-busy={savingTabsToCollection}
             data-save-tabs-collection
             disabled={savingTabsToCollection}
             title="Tüm açık web sekmelerini yeni bir koleksiyon klasörüne kaydet"
             onclick={handleSaveAllOpenTabsToCollection}
           >
-            {savedTabsBanner || (savingTabsToCollection ? 'Kaydediliyor…' : 'Koleksiyon Yap')}
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M12 3l8 4.5-8 4.5-8-4.5z" />
+              <path d="M4 12l8 4.5 8-4.5M4 16.5l8 4.5 8-4.5" />
+            </svg>
           </button>
         {/if}
       </header>
+
+      {#if savedTabsBanner || savingTabsToCollection}
+        <small class="save-feedback" role="status">
+          {savedTabsBanner || 'Kaydediliyor…'}
+        </small>
+      {/if}
 
       {#if editingGroup !== null}
         <form class="group-form" onsubmit={submitGroup}>
@@ -958,7 +996,7 @@
           stroke-linecap="round"
           aria-hidden="true"><path d={tool.icon} /></svg
         >
-        {tool.name}
+        <span class="local-toggle-label">{tool.name}</span>
       </button>
     {/each}
     {#if panel === 'Yerel Defter'}
@@ -1427,45 +1465,24 @@
   }
 
   .grid-density {
-    display: inline-flex;
-    align-items: center;
-    gap: 2px;
-    padding: 2px;
-    border-radius: 8px;
-    border: 1px solid light-dark(rgba(27, 23, 18, 0.1), rgba(239, 228, 207, 0.14));
-    background: light-dark(rgba(255, 253, 248, 0.65), rgba(38, 34, 28, 0.55));
-  }
-
-  .density-btn {
-    min-width: 22px;
-    height: 20px;
-    padding: 0 5px;
-    border: 1px solid transparent;
-    border-radius: 6px;
+    flex-shrink: 0;
+    width: 38px;
+    height: 26px;
+    border-radius: 7px;
+    border: 1px solid light-dark(rgba(27, 23, 18, 0.14), rgba(239, 228, 207, 0.16));
     background: transparent;
-    color: light-dark(#766d60, #9d9486);
+    color: inherit;
     font: inherit;
     font-size: 11px;
-    font-weight: 600;
     cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-
-    &:hover {
-      color: light-dark(#1b1712, #ffffff);
-    }
-
-    &.active {
-      background: light-dark(#fffdf9, rgba(64, 56, 46, 0.95));
-      border-color: light-dark(rgba(224, 122, 63, 0.6), rgba(240, 149, 89, 0.6));
-      color: light-dark(#c2581d, #f6ad7b);
-    }
   }
 
   .pinned-grid {
     display: grid;
-    grid-template-columns: repeat(var(--pinned-cols, 5), minmax(0, 1fr));
+    grid-template-columns: repeat(
+      auto-fill,
+      minmax(max(38px, calc((100% + 7px) / var(--pinned-cols, 5) - 7px)), 1fr)
+    );
     gap: 7px;
   }
 
@@ -1844,5 +1861,108 @@
 
   :global([data-tab-id^='tab-']) {
     view-transition-name: var(--tab-id);
+  }
+
+  .tabs-scroll-container {
+    container-type: inline-size;
+    min-height: 0;
+    min-width: 0;
+  }
+
+  .section-head {
+    min-width: 0;
+    justify-content: flex-start;
+    gap: 4px;
+    min-height: 28px;
+  }
+
+  .section-title {
+    flex: 1;
+    gap: 5px;
+    white-space: nowrap;
+    font-size: 12.5px;
+  }
+
+  .section-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+  }
+
+  .section-count,
+  .open-count {
+    flex-shrink: 0;
+    font-size: 10px;
+  }
+
+  .section-count {
+    padding: 1px 5px;
+  }
+
+  .section-dot {
+    display: none;
+  }
+
+  .header-action {
+    flex: 0 0 26px;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .header-action:focus-visible,
+  .grid-density:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 1px;
+  }
+
+  .save-feedback {
+    padding: 2px 6px;
+    font-size: 11px;
+    overflow-wrap: anywhere;
+  }
+
+  .local-toggle {
+    min-width: 0;
+    text-align: center;
+  }
+
+  .local-toggle-label {
+    max-width: 100%;
+    line-height: 1.2;
+    overflow-wrap: normal;
+  }
+
+  @container (max-width: 240px) {
+    .kbd-hint {
+      display: none;
+    }
+
+    .sidebar-filter input {
+      padding-right: 26px;
+    }
+
+    .section-title {
+      font-size: 12px;
+      gap: 4px;
+    }
+
+    .pinned-grid {
+      gap: 5px;
+    }
+  }
+
+  @container (max-width: 190px) {
+    .section-head {
+      padding-inline: 0;
+    }
+
+    .section-title .sec-icon {
+      display: none;
+    }
   }
 </style>

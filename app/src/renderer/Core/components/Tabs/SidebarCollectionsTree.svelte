@@ -726,4 +726,26 @@
       background: light-dark(#f2ece0, rgba(255, 255, 255, 0.14));
     }
   }
+
+  .section-toggle {
+    font-size: 12.5px;
+    white-space: nowrap;
+  }
+
+  .sec-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .sec-actions {
+    flex-shrink: 0;
+  }
+
+  .sec-btn:focus-visible,
+  .section-toggle:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 1px;
+  }
 </style>
