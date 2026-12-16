@@ -19,7 +19,7 @@
 
   type Target = 'dump' | 'marks' | 'day'
   type Result =
-    | { ok: true; status: 'saved' | 'duplicate' }
+    | { ok: true; status: 'saved' | 'duplicate' | 'queued' }
     | { ok: false; reason: 'signed-out' | 'failed'; detail?: string }
 
   let {
@@ -132,8 +132,13 @@
         text = ''
         show({
           tone: 'ok',
-          text: result.status === 'duplicate' ? 'Bu link Marks’ta zaten var' : meta.done,
-          open: target
+          text:
+            result.status === 'duplicate'
+              ? 'Bu link Marks’ta zaten var'
+              : result.status === 'queued'
+                ? 'Çevrimdışı kuyruğa alındı; bağlantı gelince gönderilecek'
+                : meta.done,
+          open: result.status === 'queued' ? undefined : target
         })
         onCaptured?.(target)
         field?.focus()

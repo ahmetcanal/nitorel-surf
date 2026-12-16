@@ -56,7 +56,7 @@ export type SelectionMarksSaveInput = {
 export type SelectionMarksSaveResult =
   | {
       ok: true
-      status: 'saved' | 'duplicate'
+      status: 'saved' | 'duplicate' | 'queued'
       bookmarkId: string
       targetKind: 'collection' | 'inbox'
       collectionId: string | null

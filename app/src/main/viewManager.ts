@@ -81,7 +81,7 @@ export class WCView {
   constructor(
     opts: WebContentsViewCreateOptions,
     manager: WCViewManager,
-    extraOpts?: any,
+    extraOpts?: Electron.WebContentsViewConstructorOptions,
     private readonly localDocument?: LocalDocumentIsolation
   ) {
     // Both regular and overlay views use this constructor. Dedicated sessions

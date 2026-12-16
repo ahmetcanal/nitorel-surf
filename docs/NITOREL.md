@@ -12,11 +12,11 @@ Sağ üstteki **Nitorel ile giriş** düğmesi (ya da `Nitorel` menüsü → "Ni
 3. Aynı pencere `.nitorel.com` çerezini de yazar: Dump/Marks gönderimi ayrı giriş istemez.
 4. Avatar menüsü: şimdi senkronla, Profil, Pro'ya geç (Pro yoksa), çıkış.
 
-| Parça | Nerede | Not |
-| --- | --- | --- |
-| OAuth istemcisi | `app/src/main/nitorelAccount.ts` | Better Auth `mcp` eklentisi, PKCE, `prompt=consent`, kapsam `openid profile email offline_access sync:vault` |
-| Yönlendirme | `http://127.0.0.1:47824/surf-callback` | Port açılmaz: giriş penceresi yönlendirmeyi yakalar. Sunucu tam eşleşme ister, değiştirme |
-| Token | `userData/nitorel-account.bin` | `safeStorage` ile şifreli (yoksa 0600 dosya). Erişim 1 sa, yenileme 30 gün. Arayüze hiç gitmez |
+| Parça           | Nerede                                 | Not                                                                                                          |
+| --------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| OAuth istemcisi | `app/src/main/nitorelAccount.ts`       | Better Auth `mcp` eklentisi, PKCE, `prompt=consent`, kapsam `openid profile email offline_access sync:vault` |
+| Yönlendirme     | `http://127.0.0.1:47824/surf-callback` | Port açılmaz: giriş penceresi yönlendirmeyi yakalar. Sunucu tam eşleşme ister, değiştirme                    |
+| Token           | `userData/nitorel-account.bin`         | `safeStorage` ile şifreli (yoksa 0600 dosya). Erişim 1 sa, yenileme 30 gün. Arayüze hiç gitmez               |
 
 ## Not senkronu (Nitorel Pro)
 
@@ -28,18 +28,18 @@ notlar `Surf/Taslaklar/`. Nitorel web ve Linux uygulamasında `Surf` klasörü o
 - Kasa vekili (`nitorelSync` IPC) yalnız ana pencereden ve yalnız `Surf/` altındaki `.md` dosyalarına izin verir.
 - Motor: `app/src/renderer/Core/nitorel/nitorelSync.svelte.ts`. Durum `localStorage` `nitorel-sync-v1`, hesaba bağlı.
 
-| Durum | Ne olur |
-| --- | --- |
-| Yalnız Surf'te değişti | Kasaya yazılır |
-| Yalnız kasada değişti | Surf notuna alınır |
-| İkisinde de değişti | Surf metni `… (çakışma Surf <tarih>).md` olarak kasaya, kasa metni Surf'e. Kayıp yok |
-| Kasada silindi, Surf'te değişmedi | Not Surf'te kalır, bağı kopar, tekrar yüklenmez |
-| Surf'te silindi, kasada değişmedi | Kasadan silinir |
-| Kasada yeni dosya (`Surf/` altında) | Surf'te not olur, klasör adındaki deftere girer |
-| Pro yok | Rozet "Senkron Pro ile", tıklayınca fiyatlandırma |
+| Durum                               | Ne olur                                                                              |
+| ----------------------------------- | ------------------------------------------------------------------------------------ |
+| Yalnız Surf'te değişti              | Kasaya yazılır                                                                       |
+| Yalnız kasada değişti               | Surf notuna alınır                                                                   |
+| İkisinde de değişti                 | Surf metni `… (çakışma Surf <tarih>).md` olarak kasaya, kasa metni Surf'e. Kayıp yok |
+| Kasada silindi, Surf'te değişmedi   | Not Surf'te kalır, bağı kopar, tekrar yüklenmez                                      |
+| Surf'te silindi, kasada değişmedi   | Kasadan silinir                                                                      |
+| Kasada yeni dosya (`Surf/` altında) | Surf'te not olur, klasör adındaki deftere girer                                      |
+| Pro yok                             | Rozet "Senkron Pro ile", tıklayınca fiyatlandırma                                    |
 
-Sınırlar: not başına 2 MB; resim/PDF gömmeleri Markdown'a çevrilen kadarıyla gider; sekme,
-geçmiş, yer imi ve şifre senkronu yok. Defterlerdeki desteklenen web kaynakları ve YouTube videoları ayrıca tek yönlü (Surf → kasa) Markdown olarak dışa aktarılır; video transkripti yalnız erişilebildiğinde eklenir. PDF ve diğer dosya türleri bu kaynak dışa aktarımına dahil değildir.
+Sınırlar: not başına 2 MB (aşan notlar atlanır ve uyarı gösterir); resim gömmeleri Markdown'a çevrilen kadarıyla gider; sekme,
+geçmiş, yer imi ve şifre senkronu yok. Defterlerdeki desteklenen web kaynakları, YouTube videoları ve PDF/belge kaynakları ayrıca tek yönlü (Surf → kasa) Markdown olarak dışa aktarılır; video transkripti yalnız erişilebildiğinde eklenir, ikili PDF dosyalarının kendisi yerelde kalırken metin/meta veri kaydı kasaya yazılır.
 
 ## Görünüm
 
@@ -59,11 +59,11 @@ betikleri onu görmez), ağa hiçbir şey göndermez.
 Nereden: üst çubuktaki **Marks'a ekle** düğmesi · avatar menüsü · sağ tık "Sayfayı Marks'a ekle
 (.md)" · `Ctrl+Shift+M`. Sonuç düğmede (✓/✗, üzerine gelince ayrıntı) ve masaüstü bildiriminde.
 
-| Hedef (Ayarlar → Nitorel'den aç/kapat) | Nereye | Koşul |
-| --- | --- | --- |
-| Nitorel kasası | `Marks/<başlık>.md` | Surf'te Nitorel girişi + Pro. Ana süreç yazar; renderer'lar bu yolu göremez |
-| Bilgisayar | `Belgeler/Nitorel Surf/Marks/<başlık>.md` (değiştirilebilir) | Yok |
-| Marks gelen kutusu | yer imi: URL + başlık + kısa özet + `.md` adı | nitorel.com çerezi |
+| Hedef (Ayarlar → Nitorel'den aç/kapat) | Nereye                                                       | Koşul                                                                       |
+| -------------------------------------- | ------------------------------------------------------------ | --------------------------------------------------------------------------- |
+| Nitorel kasası                         | `Marks/<başlık>.md`                                          | Surf'te Nitorel girişi + Pro. Ana süreç yazar; renderer'lar bu yolu göremez |
+| Bilgisayar                             | `Belgeler/Nitorel Surf/Marks/<başlık>.md` (değiştirilebilir) | Yok                                                                         |
+| Marks gelen kutusu                     | yer imi: URL + başlık + kısa özet + `.md` adı                | nitorel.com çerezi                                                          |
 
 - Dosya biçimi: YAML özellikler (`title`, `source`, `author`, `published`, `created`,
   `description`, `site`, `image`, `tags`), `# Başlık`, içerik. Obsidian Web Clipper ile uyumlu.
@@ -71,13 +71,13 @@ Nereden: üst çubuktaki **Marks'a ekle** düğmesi · avatar menüsü · sağ t
 - Sayfa okunamazsa (PDF görüntüleyici, boş sayfa) yalnız bağlantı ve başlık kaydedilir.
 - Ayarlar: `userData/nitorel-clipper.json`.
 
-| Parça | Dosya |
-| --- | --- |
-| Çıkarma + kayıt | `app/src/main/nitorelClipper.ts` |
-| Markdown biçimi (saf, testli) | `app/src/main/nitorelClipFormat.ts` |
-| Defuddle 0.19.13 tarayıcı paketi (MIT) | `app/src/main/vendor/defuddle.full.js` |
-| Düğme + menü | `app/src/renderer/Core/nitorel/NitorelAccountButton.svelte` |
-| Ayarlar → Nitorel | `app/src/renderer/Settings/components/NitorelSettings.svelte` |
+| Parça                                  | Dosya                                                         |
+| -------------------------------------- | ------------------------------------------------------------- |
+| Çıkarma + kayıt                        | `app/src/main/nitorelClipper.ts`                              |
+| Markdown biçimi (saf, testli)          | `app/src/main/nitorelClipFormat.ts`                           |
+| Defuddle 0.19.13 tarayıcı paketi (MIT) | `app/src/main/vendor/defuddle.full.js`                        |
+| Düğme + menü                           | `app/src/renderer/Core/nitorel/NitorelAccountButton.svelte`   |
+| Ayarlar → Nitorel                      | `app/src/renderer/Settings/components/NitorelSettings.svelte` |
 
 Testler: `node --test app/scripts/test-nitorel-clip.mjs`.
 
@@ -91,12 +91,12 @@ biçimi (özellikler, etiketler, canlı önizleme), kısayollar. Avatar menüsü
 
 ## Komutlar
 
-| Kısayol        | Sağ tık menüsü                    | Hedef                                                       |
-| -------------- | --------------------------------- | ----------------------------------------------------------- |
-| `Ctrl+Shift+M` | Sayfayı Marks'a ekle (.md)        | Kırpıcı: kasa + bilgisayar `.md`, Marks yer imi (yukarıda)  |
-|                | Bağlantıyı Nitorel Marks'a kaydet | Marks gelen kutusu (link + link metni)                      |
-| `Ctrl+Shift+D` | Seçimi Nitorel Dump'a gönder      | Dump gelen kutusu (alıntı + "Kaynak: başlık · URL")         |
-| `Ctrl+Shift+N` |                                   | nitorel.com/profil'i yeni sekmede açar                      |
+| Kısayol        | Sağ tık menüsü                    | Hedef                                                      |
+| -------------- | --------------------------------- | ---------------------------------------------------------- |
+| `Ctrl+Shift+M` | Sayfayı Marks'a ekle (.md)        | Kırpıcı: kasa + bilgisayar `.md`, Marks yer imi (yukarıda) |
+|                | Bağlantıyı Nitorel Marks'a kaydet | Marks gelen kutusu (link + link metni)                     |
+| `Ctrl+Shift+D` | Seçimi Nitorel Dump'a gönder      | Dump gelen kutusu (alıntı + "Kaynak: başlık · URL")        |
+| `Ctrl+Shift+N` |                                   | nitorel.com/profil'i yeni sekmede açar                     |
 
 Sonuç masaüstü bildirimi olarak gelir (Omarchy'de mako). Oturum yoksa Profil sekmesi açılır.
 
@@ -111,9 +111,9 @@ Sonuç masaüstü bildirimi olarak gelir (Omarchy'de mako). Oturum yoksa Profil 
 - Hesap kimliği `auth.nitorel.com/api/auth/get-session` ile okunur ve `?account=` olarak gider.
 - Dump notları her gönderimde yeni `operation_id` (`surf-<uuid>`) taşır.
 
-## Sınırlar (MVP)
+## Sınırlar ve çevrimdışı kuyruk
 
-- Çevrimdışı kuyruk yok: ağ yoksa bildirim "kaydedilemedi" der, tekrar gönder.
+- **Çevrimdışı yakalama kuyruğu:** Ağ kesintisi veya geçici sunucu hatası (`http_0`, `502/503/504`, `429`) durumunda Dump, Marks ve Day gönderimleri `userData/nitorel-capture-queue.json` (0600, en fazla 200 öğe) içine kaydedilir ve `operation_id` korunarak uygulama açılışında, 60 sn aralıkla ve ilk başarılı gönderimde otomatik olarak iletilir. Oturum kapalıysa (`401`/`signed-out`) kuyruk beklemede kalır.
 - Metin üst sınırı 2000 karakter (Nitorel ile aynı).
 - Marks'a kaynaklı alıntı gönderirken yorum ve koleksiyon hedefi kullanılabilir; koleksiyon ataması başarısız olursa gelen kutusuna düşebilir. Bu özellik geçerli oturum ve Marks servisinin desteğine bağlıdır.
 - Surf'ün yerel sekme koleksiyonları ile Marks koleksiyonları farklı veri alanlarıdır; otomatik eşitleme varsayılmamalıdır.

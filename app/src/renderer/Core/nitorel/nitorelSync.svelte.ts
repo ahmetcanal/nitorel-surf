@@ -60,7 +60,9 @@ export type SyncStatus =
   | 'offline'
   | 'error'
 
-export type AccountState = { signedIn: false } | { signedIn: true; email: string; name: string; picture?: string }
+export type AccountState =
+  | { signedIn: false }
+  | { signedIn: true; email: string; name: string; picture?: string }
 
 type Entry = { path: string; etag: string; hash: string }
 /** `fp`: fingerprint of what the file was built from; `retryAt`: written without its transcript. */
@@ -100,9 +102,15 @@ const api = () =>
     nitorelSync: (req: SyncReq) => Promise<SyncAnswer>
   }
 
-/** Saved pages (links, articles, posts) and YouTube videos; PDFs and other types are not exported. */
+/** Saved pages (links, articles, posts), YouTube videos and PDF/document resources. */
 function sourceKindOf(type: string): SourceKind | null {
   if (type === ResourceTypes.POST_YOUTUBE) return 'video'
+  if (
+    type === ResourceTypes.PDF ||
+    (type.startsWith(ResourceTypes.DOCUMENT) && type !== ResourceTypes.DOCUMENT_SPACE_NOTE)
+  ) {
+    return 'belge'
+  }
   if (
     type.startsWith(ResourceTypes.LINK) ||
     type.startsWith(ResourceTypes.ARTICLE) ||
@@ -262,9 +270,16 @@ export class NitorelSync {
   private async sourceMarkdown(src: LocalSource): Promise<{ md: string; partial: boolean }> {
     const r = src.resource
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const data = ((await (r as ResourceJSON<any>).getParsedData()) ?? {}) as Record<string, any>
+    let data: Record<string, any> = {}
+    try {
+      // Binary PDFs may not hold a JSON payload; fall back cleanly to resource metadata.
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      data = ((await (r as ResourceJSON<any>).getParsedData()) ?? {}) as Record<string, any>
+    } catch (err) {
+      log.warn('source payload is not JSON, using metadata only', r.id, err)
+    }
     const str = (v: unknown) => (typeof v === 'string' ? v : '')
-    const url = r.url || str(data.url)
+    const url = r.url || str(data.url) || str(data.downloadURL)
     let body = ''
     let partial = false
     let image = str(data.image) || (Array.isArray(data.images) ? str(data.images[0]) : '')
@@ -278,6 +293,20 @@ export class NitorelSync {
         log.warn('transcript not available', r.id, err)
       }
       partial = !body
+    } else if (src.kind === 'belge') {
+      const html = str(data.content_html)
+      const plain = str(data.content_plain) || str(data.text)
+      body = r.path?.endsWith('.md') || !html ? plain : await htmlToMarkdown(html)
+      if (body.length > MAX_SOURCE_CHARS) {
+        body = body.slice(0, MAX_SOURCE_CHARS) + "\n\n… (metin kısaltıldı, tamamı Surf'te)"
+      }
+      if (!body.trim()) {
+        const fileName = r.path ? r.path.split(/[\\/]/).pop() : ''
+        const fileHint = fileName ? ` (\`${fileName}\`)` : ''
+        body =
+          `> Bu belge${fileHint} ikili dosya olarak Surf içinde yerelde saklanır; ` +
+          `metin içeriği çıkarılamadığı için yalnız kaynak kaydı aktarıldı.`
+      }
     } else {
       const html = str(data.content_html)
       const plain = str(data.content_plain)
@@ -524,7 +553,8 @@ export class NitorelSync {
         if (state.unlinked.includes(note.id)) continue
         const md = await this.markdownOf(note)
         if (new TextEncoder().encode(md).length > MAX_BYTES) {
-          log.warn('note too large for sync, skipped', note.id)
+          log.warn('note too large for sync, skipped', note.id, title)
+          this.lastError = `"${title}" 2 MB kasa sınırını aştığı için atlandı.`
           continue
         }
         const hash = await sha(md)

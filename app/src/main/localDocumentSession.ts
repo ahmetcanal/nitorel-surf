@@ -22,7 +22,7 @@ export function releaseLocalDocument(contents: WebContents): void {
 
 let registered = false
 
-export function registerLocalDocumentIPC() {
+export function registerLocalDocumentIPC(): void {
   if (registered) return
 
   ipcMain.handle('local-document:load', (event) => {
@@ -56,7 +56,7 @@ export async function bindLocalDocument(
   filePath: string,
   isolation: LocalDocumentIsolation,
   renderMarkdown: (source: string) => string
-) {
+): Promise<void> {
   if (isolation.mode !== 'viewer' || contents.session !== isolation.session)
     throw new Error('Invalid document viewer session')
   registerLocalDocumentIPC()

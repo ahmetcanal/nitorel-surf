@@ -203,7 +203,13 @@
       })
       if (state?.token !== current.token) return
       if (res.ok) {
-        feedback = { tone: 'ok', text: "Dump'a gönderildi" }
+        feedback = {
+          tone: 'ok',
+          text:
+            res.status === 'queued'
+              ? 'Çevrimdışı kuyruğa alındı; bağlantı gelince gönderilecek'
+              : "Dump'a gönderildi"
+        }
         closeTimer = setTimeout(() => closeOverlay(true), 1200)
       } else if (res.reason === 'signed-out') {
         feedback = {
@@ -261,18 +267,22 @@
       })
       if (state?.token !== current.token) return
       if (res.ok) {
-        api().sendSelectionOverlayAction?.({
-          type: 'saved-marks',
-          token: current.token,
-          collectionId: res.collectionId,
-          bookmarkId: res.bookmarkId
-        })
+        if (res.status !== 'queued') {
+          api().sendSelectionOverlayAction?.({
+            type: 'saved-marks',
+            token: current.token,
+            collectionId: res.collectionId,
+            bookmarkId: res.bookmarkId
+          })
+        }
         const targetLabel =
-          res.targetKind === 'collection' && res.collectionName
-            ? `Marks · ${res.collectionName} defterine kaydedildi`
-            : res.warning === 'collection_assign_failed'
-              ? 'Deftere atanamadı; Marks Gelen Kutusu’na kaydedildi'
-              : 'Marks Gelen Kutusu’na kaydedildi'
+          res.status === 'queued'
+            ? 'Çevrimdışı kuyruğa alındı; bağlantı gelince gönderilecek'
+            : res.targetKind === 'collection' && res.collectionName
+              ? `Marks · ${res.collectionName} defterine kaydedildi`
+              : res.warning === 'collection_assign_failed'
+                ? 'Deftere atanamadı; Marks Gelen Kutusu’na kaydedildi'
+                : 'Marks Gelen Kutusu’na kaydedildi'
         feedback = { tone: 'ok', text: targetLabel }
         closeTimer = setTimeout(() => closeOverlay(true), 1400)
       } else if (res.reason === 'signed-out') {

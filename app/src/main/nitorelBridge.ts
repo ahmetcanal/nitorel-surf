@@ -2,6 +2,15 @@ import { BrowserWindow, Notification, session } from 'electron'
 import { randomUUID } from 'crypto'
 import { useLogScope } from '@deta/utils'
 import {
+  enqueueOfflineCapture,
+  flushOfflineCaptureQueue,
+  getOfflineCaptureQueueCount,
+  startOfflineCaptureFlusher,
+  stopOfflineCaptureFlusher,
+  type FlushStepOutcome
+} from './nitorelCaptureQueue'
+import { isTransientCaptureError, type QueuedCapturePayload } from './nitorelCaptureQueuePolicy'
+import {
   formatSelectionMarksNote,
   hasDuplicateCollectionName,
   MARKS_TITLE_MAX,
@@ -64,7 +73,7 @@ function getLoopbackFixtureOrigin(): string | null {
 }
 
 export type BridgeResult =
-  | { ok: true; status: 'saved' | 'duplicate' }
+  | { ok: true; status: 'saved' | 'duplicate' | 'queued' }
   | { ok: false; reason: 'signed-out' | 'failed'; detail?: string }
 
 type FetchAnswer = BridgeFetchAnswer
@@ -197,8 +206,18 @@ function isWebUrl(url: string): boolean {
   return /^https?:\/\//i.test(url)
 }
 
-/** Saves a link into the Marks inbox (server de-duplicates by URL). */
-export async function saveToMarks(url: string, note = ''): Promise<BridgeResult> {
+function localDateStamp(): string {
+  const now = new Date()
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+}
+
+function scheduleQueueFlush(): void {
+  if (getOfflineCaptureQueueCount() === 0) return
+  void flushOfflineCaptureQueue(replayQueuedCapture, { force: true })
+}
+
+async function deliverToMarks(url: string, note: string): Promise<BridgeResult> {
   if (!isWebUrl(url)) return { ok: false, reason: 'failed', detail: 'not_a_web_page' }
   try {
     const account = await getNitorelAccount()
@@ -225,16 +244,31 @@ export async function saveToMarks(url: string, note = ''): Promise<BridgeResult>
   }
 }
 
-/** Appends a note to the Dump inbox with a fresh operation id. */
-export async function sendToDump(text: string): Promise<BridgeResult> {
-  const clean = text.trim().slice(0, TEXT_MAX)
+/** Saves a link into the Marks inbox (server de-duplicates by URL). */
+export async function saveToMarks(url: string, note = ''): Promise<BridgeResult> {
+  if (!isWebUrl(url)) return { ok: false, reason: 'failed', detail: 'not_a_web_page' }
+  const cleanUrl = url.trim().slice(0, TEXT_MAX)
+  const cleanNote = note.trim().slice(0, TEXT_MAX)
+  const result = await deliverToMarks(cleanUrl, cleanNote)
+  if (result.ok) {
+    scheduleQueueFlush()
+    return result
+  }
+  if (result.reason === 'failed' && isTransientCaptureError(result.detail)) {
+    enqueueOfflineCapture({ kind: 'marks', url: cleanUrl, note: cleanNote }, result.detail)
+    return { ok: true, status: 'queued' }
+  }
+  return result
+}
+
+async function deliverToDump(clean: string, operationId: string): Promise<BridgeResult> {
   if (!clean) return { ok: false, reason: 'failed', detail: 'empty' }
   try {
     const account = await getNitorelAccount()
     if (!account) return { ok: false, reason: 'signed-out' }
     const answer = await bridgeFetch(
       `${DUMP_CAPTURE}?${new URLSearchParams({ account: account.id })}`,
-      { method: 'POST', body: { text: clean, operation_id: `surf-${randomUUID()}` } }
+      { method: 'POST', body: { text: clean, operation_id: operationId } }
     )
     if (answer.status === 401) return { ok: false, reason: 'signed-out' }
     if (answer.status >= 200 && answer.status < 300) return { ok: true, status: 'saved' }
@@ -245,19 +279,31 @@ export async function sendToDump(text: string): Promise<BridgeResult> {
   }
 }
 
-/** Adds a new entry to today's Day log (local date). */
-export async function sendToDay(text: string): Promise<BridgeResult> {
-  const clean = text.trim().slice(0, DAY_TEXT_MAX)
+/** Appends a note to the Dump inbox with a fresh operation id. */
+export async function sendToDump(text: string): Promise<BridgeResult> {
+  const clean = text.trim().slice(0, TEXT_MAX)
   if (!clean) return { ok: false, reason: 'failed', detail: 'empty' }
-  const now = new Date()
-  const pad = (n: number) => String(n).padStart(2, '0')
-  const date = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+  const operationId = `surf-${randomUUID()}`
+  const result = await deliverToDump(clean, operationId)
+  if (result.ok) {
+    scheduleQueueFlush()
+    return result
+  }
+  if (result.reason === 'failed' && isTransientCaptureError(result.detail)) {
+    enqueueOfflineCapture({ kind: 'dump', text: clean, operationId }, result.detail)
+    return { ok: true, status: 'queued' }
+  }
+  return result
+}
+
+async function deliverToDay(clean: string, date: string, entryId: string): Promise<BridgeResult> {
+  if (!clean) return { ok: false, reason: 'failed', detail: 'empty' }
   try {
     const account = await getNitorelAccount()
     if (!account) return { ok: false, reason: 'signed-out' }
     const answer = await bridgeFetch(
       `${DAY_ENTRIES}?${new URLSearchParams({ account: account.id, date })}`,
-      { method: 'POST', body: { id: randomUUID(), action: 'create', text: clean, mood: null } }
+      { method: 'POST', body: { id: entryId, action: 'create', text: clean, mood: null } }
     )
     if (answer.status === 401) return { ok: false, reason: 'signed-out' }
     if (answer.status >= 200 && answer.status < 300) return { ok: true, status: 'saved' }
@@ -266,6 +312,24 @@ export async function sendToDay(text: string): Promise<BridgeResult> {
     log.error('sendToDay failed', err)
     return { ok: false, reason: 'failed', detail: String(err) }
   }
+}
+
+/** Adds a new entry to today's Day log (local date). */
+export async function sendToDay(text: string): Promise<BridgeResult> {
+  const clean = text.trim().slice(0, DAY_TEXT_MAX)
+  if (!clean) return { ok: false, reason: 'failed', detail: 'empty' }
+  const date = localDateStamp()
+  const entryId = randomUUID()
+  const result = await deliverToDay(clean, date, entryId)
+  if (result.ok) {
+    scheduleQueueFlush()
+    return result
+  }
+  if (result.reason === 'failed' && isTransientCaptureError(result.detail)) {
+    enqueueOfflineCapture({ kind: 'day', text: clean, date, entryId }, result.detail)
+    return { ok: true, status: 'queued' }
+  }
+  return result
 }
 
 /** Builds a Dump note from a selection: quote, then where it came from. */
@@ -551,26 +615,53 @@ export async function editMarksCollection(input: {
   }
 }
 
+async function deliverSelectionToDump(
+  input: SelectionDumpSaveInput,
+  opKey: string
+): Promise<BridgeResult> {
+  const note = selectionNote(input.quote, input.title, input.url)
+  if (!note) return { ok: false, reason: 'failed', detail: 'empty' }
+  try {
+    const account = await getNitorelAccount()
+    if (!account) return { ok: false, reason: 'signed-out' }
+    const answer = await bridgeFetch(
+      `${DUMP_CAPTURE}?${new URLSearchParams({ account: account.id })}`,
+      { method: 'POST', body: { text: note, operation_id: `surf-sel-${opKey}` } }
+    )
+    if (answer.status === 401) return { ok: false, reason: 'signed-out' }
+    if (answer.status >= 200 && answer.status < 300) return { ok: true, status: 'saved' }
+    return { ok: false, reason: 'failed', detail: `http_${answer.status}` }
+  } catch (err) {
+    log.error('sendSelectionToDump failed', err)
+    return { ok: false, reason: 'failed', detail: String(err) }
+  }
+}
+
 /** Sends a web text selection directly to Dump (never writes to a Marks notebook). */
 export async function sendSelectionToDump(input: SelectionDumpSaveInput): Promise<BridgeResult> {
   const note = selectionNote(input.quote, input.title, input.url)
   if (!note) return { ok: false, reason: 'failed', detail: 'empty' }
   const opKey = input.operationId?.trim() || randomUUID()
   return dumpSelectionDedup.run(opKey, async () => {
-    try {
-      const account = await getNitorelAccount()
-      if (!account) return { ok: false, reason: 'signed-out' }
-      const answer = await bridgeFetch(
-        `${DUMP_CAPTURE}?${new URLSearchParams({ account: account.id })}`,
-        { method: 'POST', body: { text: note, operation_id: `surf-sel-${opKey}` } }
-      )
-      if (answer.status === 401) return { ok: false, reason: 'signed-out' }
-      if (answer.status >= 200 && answer.status < 300) return { ok: true, status: 'saved' }
-      return { ok: false, reason: 'failed', detail: `http_${answer.status}` }
-    } catch (err) {
-      log.error('sendSelectionToDump failed', err)
-      return { ok: false, reason: 'failed', detail: String(err) }
+    const result = await deliverSelectionToDump(input, opKey)
+    if (result.ok) {
+      scheduleQueueFlush()
+      return result
     }
+    if (result.reason === 'failed' && isTransientCaptureError(result.detail)) {
+      enqueueOfflineCapture(
+        {
+          kind: 'selection-dump',
+          quote: input.quote,
+          title: input.title,
+          url: input.url,
+          operationId: opKey
+        },
+        result.detail
+      )
+      return { ok: true, status: 'queued' }
+    }
+    return result
   })
 }
 
@@ -580,7 +671,7 @@ export async function sendSelectionToDump(input: SelectionDumpSaveInput): Promis
  * collection via `/api/marks/one/library` (`edit_bookmark`), preserving existing notes on duplicate URLs.
  * Never claims a collection save unless the server explicitly confirms it.
  */
-export async function saveSelectionToMarks(
+async function deliverSelectionToMarks(
   input: SelectionMarksSaveInput
 ): Promise<SelectionMarksSaveResult> {
   const cleanUrl = input.url.trim()
@@ -592,78 +683,54 @@ export async function saveSelectionToMarks(
     typeof input.collectionId === 'string' && input.collectionId.trim()
       ? input.collectionId.trim()
       : null
-  const opKey = input.operationId?.trim() || randomUUID()
 
-  return marksSelectionDedup.run(opKey, async () => {
-    try {
-      const account = await getNitorelAccount()
-      if (!account) return { ok: false, reason: 'signed-out' }
+  try {
+    const account = await getNitorelAccount()
+    if (!account) return { ok: false, reason: 'signed-out' }
 
-      const captureAnswer = await bridgeFetch(
-        `${MARKS_CAPTURE}?${new URLSearchParams({ account: account.id })}`,
-        {
-          method: 'POST',
-          body: {
-            url: cleanUrl.slice(0, TEXT_MAX),
-            title: cleanTitle,
-            note: formattedNote
-          }
-        }
-      )
-      if (captureAnswer.status === 401) return { ok: false, reason: 'signed-out' }
-      const captureBody = captureAnswer.body as { status?: unknown; id?: unknown } | null
-      const captureStatus = captureBody?.status
-      const bookmarkId = typeof captureBody?.id === 'string' ? captureBody.id : ''
-      if (
-        captureAnswer.status < 200 ||
-        captureAnswer.status >= 300 ||
-        (captureStatus !== 'saved' && captureStatus !== 'duplicate') ||
-        !bookmarkId
-      ) {
-        return { ok: false, reason: 'failed', detail: `http_${captureAnswer.status}` }
-      }
-
-      // If saving straight to inbox on a brand-new bookmark, capture already stored the quote & title.
-      if (!targetCollectionId && captureStatus === 'saved') {
-        return {
-          ok: true,
-          status: 'saved',
-          bookmarkId,
-          targetKind: 'inbox',
-          collectionId: null
+    const captureAnswer = await bridgeFetch(
+      `${MARKS_CAPTURE}?${new URLSearchParams({ account: account.id })}`,
+      {
+        method: 'POST',
+        body: {
+          url: cleanUrl.slice(0, TEXT_MAX),
+          title: cleanTitle,
+          note: formattedNote
         }
       }
+    )
+    if (captureAnswer.status === 401) return { ok: false, reason: 'signed-out' }
+    const captureBody = captureAnswer.body as { status?: unknown; id?: unknown } | null
+    const captureStatus = captureBody?.status
+    const bookmarkId = typeof captureBody?.id === 'string' ? captureBody.id : ''
+    if (
+      captureAnswer.status < 200 ||
+      captureAnswer.status >= 300 ||
+      (captureStatus !== 'saved' && captureStatus !== 'duplicate') ||
+      !bookmarkId
+    ) {
+      return { ok: false, reason: 'failed', detail: `http_${captureAnswer.status}` }
+    }
 
-      // Assign to the chosen Marks collection (by permanent ID) and/or append the quote on duplicate URLs.
-      for (let attempt = 0; attempt < 2; attempt++) {
-        const lib = await getMarksLibrary({ collection: '*', offset: 0 })
-        if (!lib.ok) {
-          if (captureStatus === 'duplicate') {
-            return { ok: false, reason: 'failed', detail: 'quote_append_failed' }
-          }
-          if (targetCollectionId) {
-            return {
-              ok: true,
-              status: captureStatus,
-              bookmarkId,
-              targetKind: 'inbox',
-              collectionId: null,
-              warning: 'collection_assign_failed'
-            }
-          }
-          return {
-            ok: true,
-            status: captureStatus,
-            bookmarkId,
-            targetKind: 'inbox',
-            collectionId: null
-          }
+    // If saving straight to inbox on a brand-new bookmark, capture already stored the quote & title.
+    if (!targetCollectionId && captureStatus === 'saved') {
+      return {
+        ok: true,
+        status: 'saved',
+        bookmarkId,
+        targetKind: 'inbox',
+        collectionId: null
+      }
+    }
+
+    // Assign to the chosen Marks collection (by permanent ID) and/or append the quote on duplicate URLs.
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const lib = await getMarksLibrary({ collection: '*', offset: 0 })
+      if (!lib.ok) {
+        if (captureStatus === 'duplicate') {
+          return { ok: false, reason: 'failed', detail: 'quote_append_failed' }
         }
-
-        const matchedCollection = targetCollectionId
-          ? (lib.collections.find((c) => c.id === targetCollectionId) ?? null)
-          : null
-        if (targetCollectionId && !matchedCollection) {
+        if (targetCollectionId) {
           return {
             ok: true,
             status: captureStatus,
@@ -673,106 +740,167 @@ export async function saveSelectionToMarks(
             warning: 'collection_assign_failed'
           }
         }
+        return {
+          ok: true,
+          status: captureStatus,
+          bookmarkId,
+          targetKind: 'inbox',
+          collectionId: null
+        }
+      }
 
-        const existing = lib.items.find((item) => item.id === bookmarkId)
-        const nextTitle = (existing?.title || cleanTitle).trim().slice(0, MARKS_TITLE_MAX)
-        const nextNote = existing
-          ? mergeSelectionIntoExistingNote(existing.note, formattedNote)
-          : formattedNote
-        const nextCollectionId = matchedCollection
-          ? matchedCollection.id
-          : (existing?.collectionId ?? null)
+      const matchedCollection = targetCollectionId
+        ? (lib.collections.find((c) => c.id === targetCollectionId) ?? null)
+        : null
+      if (targetCollectionId && !matchedCollection) {
+        return {
+          ok: true,
+          status: captureStatus,
+          bookmarkId,
+          targetKind: 'inbox',
+          collectionId: null,
+          warning: 'collection_assign_failed'
+        }
+      }
 
-        const editAnswer = await bridgeFetch(
-          `${MARKS_LIBRARY}?${new URLSearchParams({ account: account.id })}`,
-          {
-            method: 'POST',
-            body: {
-              action: 'edit_bookmark',
-              revision: lib.revision,
-              id: bookmarkId,
-              title: nextTitle,
-              note: nextNote,
-              collectionId: nextCollectionId
-            }
+      const existing = lib.items.find((item) => item.id === bookmarkId)
+      const nextTitle = (existing?.title || cleanTitle).trim().slice(0, MARKS_TITLE_MAX)
+      const nextNote = existing
+        ? mergeSelectionIntoExistingNote(existing.note, formattedNote)
+        : formattedNote
+      const nextCollectionId = matchedCollection
+        ? matchedCollection.id
+        : (existing?.collectionId ?? null)
+
+      const editAnswer = await bridgeFetch(
+        `${MARKS_LIBRARY}?${new URLSearchParams({ account: account.id })}`,
+        {
+          method: 'POST',
+          body: {
+            action: 'edit_bookmark',
+            revision: lib.revision,
+            id: bookmarkId,
+            title: nextTitle,
+            note: nextNote,
+            collectionId: nextCollectionId
           }
-        )
-        if (editAnswer.status === 409 && attempt === 0) continue
-        const editOk =
-          editAnswer.status >= 200 &&
-          editAnswer.status < 300 &&
-          (editAnswer.body as { ok?: unknown } | null)?.ok === true
-        if (editOk) {
-          if (matchedCollection) {
-            // Read back from the target collection to prove BOTH the link AND the quote landed there.
-            const verifyLib = await getMarksLibrary({
-              collection: matchedCollection.id,
-              offset: 0
-            })
-            const verified =
-              verifyLib.ok &&
-              verifyBookmarkHasQuoteInCollection(
-                verifyLib.items,
-                bookmarkId,
-                matchedCollection.id,
-                input.quote
-              )
-            if (verified) {
-              return {
-                ok: true,
-                status: captureStatus,
-                bookmarkId,
-                targetKind: 'collection',
-                collectionId: matchedCollection.id,
-                collectionName: matchedCollection.name
-              }
-            }
-            if (captureStatus === 'duplicate') {
-              return { ok: false, reason: 'failed', detail: 'quote_verify_failed' }
-            }
+        }
+      )
+      if (editAnswer.status === 409 && attempt === 0) continue
+      const editOk =
+        editAnswer.status >= 200 &&
+        editAnswer.status < 300 &&
+        (editAnswer.body as { ok?: unknown } | null)?.ok === true
+      if (editOk) {
+        if (matchedCollection) {
+          // Read back from the target collection to prove BOTH the link AND the quote landed there.
+          const verifyLib = await getMarksLibrary({
+            collection: matchedCollection.id,
+            offset: 0
+          })
+          const verified =
+            verifyLib.ok &&
+            verifyBookmarkHasQuoteInCollection(
+              verifyLib.items,
+              bookmarkId,
+              matchedCollection.id,
+              input.quote
+            )
+          if (verified) {
             return {
               ok: true,
               status: captureStatus,
               bookmarkId,
-              targetKind: 'inbox',
-              collectionId: null,
-              warning: 'collection_assign_failed'
+              targetKind: 'collection',
+              collectionId: matchedCollection.id,
+              collectionName: matchedCollection.name
             }
+          }
+          if (captureStatus === 'duplicate') {
+            return { ok: false, reason: 'failed', detail: 'quote_verify_failed' }
           }
           return {
             ok: true,
             status: captureStatus,
             bookmarkId,
             targetKind: 'inbox',
-            collectionId: null
+            collectionId: null,
+            warning: 'collection_assign_failed'
           }
         }
-        break
+        return {
+          ok: true,
+          status: captureStatus,
+          bookmarkId,
+          targetKind: 'inbox',
+          collectionId: null
+        }
       }
+      break
+    }
 
-      if (captureStatus === 'duplicate') {
-        return { ok: false, reason: 'failed', detail: 'quote_append_failed' }
-      }
+    if (captureStatus === 'duplicate') {
+      return { ok: false, reason: 'failed', detail: 'quote_append_failed' }
+    }
+    return {
+      ok: true,
+      status: captureStatus,
+      bookmarkId,
+      targetKind: 'inbox',
+      collectionId: null,
+      ...(targetCollectionId ? { warning: 'collection_assign_failed' as const } : {})
+    }
+  } catch (err) {
+    log.error('saveSelectionToMarks failed', err)
+    return { ok: false, reason: 'failed', detail: String(err) }
+  }
+}
+
+export async function saveSelectionToMarks(
+  input: SelectionMarksSaveInput
+): Promise<SelectionMarksSaveResult> {
+  const cleanUrl = input.url.trim()
+  if (!isWebUrl(cleanUrl)) return { ok: false, reason: 'failed', detail: 'not_a_web_page' }
+  const formattedNote = formatSelectionMarksNote(input.quote, input.comment ?? '')
+  if (!formattedNote) return { ok: false, reason: 'failed', detail: 'empty_quote' }
+  const targetCollectionId =
+    typeof input.collectionId === 'string' && input.collectionId.trim()
+      ? input.collectionId.trim()
+      : null
+  const opKey = input.operationId?.trim() || randomUUID()
+
+  return marksSelectionDedup.run(opKey, async () => {
+    const result = await deliverSelectionToMarks(input)
+    if (result.ok) {
+      scheduleQueueFlush()
+      return result
+    }
+    if (result.reason === 'failed' && isTransientCaptureError(result.detail)) {
+      enqueueOfflineCapture(
+        {
+          kind: 'selection-marks',
+          quote: input.quote,
+          title: input.title,
+          url: cleanUrl,
+          comment: input.comment ?? '',
+          collectionId: targetCollectionId,
+          operationId: opKey
+        },
+        result.detail
+      )
       return {
         ok: true,
-        status: captureStatus,
-        bookmarkId,
-        targetKind: 'inbox',
-        collectionId: null,
-        ...(targetCollectionId ? { warning: 'collection_assign_failed' as const } : {})
+        status: 'queued',
+        bookmarkId: '',
+        targetKind: targetCollectionId ? 'collection' : 'inbox',
+        collectionId: targetCollectionId
       }
-    } catch (err) {
-      log.error('saveSelectionToMarks failed', err)
-      return { ok: false, reason: 'failed', detail: String(err) }
     }
+    return result
   })
 }
 
-/**
- * Saves a web URL directly into a specific authorized Marks collection (by permanent collection ID).
- * Preserves existing notes when the URL is already in Marks, and verifies the collection assignment.
- */
-export async function saveLinkToMarksCollection(input: {
+async function deliverLinkToMarksCollection(input: {
   url: string
   title?: string
   note?: string
@@ -895,16 +1023,122 @@ export async function saveLinkToMarksCollection(input: {
   }
 }
 
+/**
+ * Saves a web URL directly into a specific authorized Marks collection (by permanent collection ID).
+ * Preserves existing notes when the URL is already in Marks, and verifies the collection assignment.
+ */
+export async function saveLinkToMarksCollection(input: {
+  url: string
+  title?: string
+  note?: string
+  collectionId: string
+}): Promise<SelectionMarksSaveResult> {
+  const cleanUrl = input.url.trim()
+  if (!isWebUrl(cleanUrl)) return { ok: false, reason: 'failed', detail: 'not_a_web_page' }
+  const targetCollectionId = input.collectionId.trim()
+  if (!targetCollectionId) return { ok: false, reason: 'failed', detail: 'missing_collection' }
+  const result = await deliverLinkToMarksCollection(input)
+  if (result.ok) {
+    scheduleQueueFlush()
+    return result
+  }
+  if (result.reason === 'failed' && isTransientCaptureError(result.detail)) {
+    enqueueOfflineCapture(
+      {
+        kind: 'marks-collection',
+        url: cleanUrl,
+        title: (input.title || cleanUrl).trim().slice(0, MARKS_TITLE_MAX),
+        note: (input.note || '').trim().slice(0, TEXT_MAX),
+        collectionId: targetCollectionId
+      },
+      result.detail
+    )
+    return {
+      ok: true,
+      status: 'queued',
+      bookmarkId: '',
+      targetKind: 'collection',
+      collectionId: targetCollectionId
+    }
+  }
+  return result
+}
+
+function toFlushOutcome(result: BridgeResult | SelectionMarksSaveResult): FlushStepOutcome {
+  if (result.ok) return { status: 'ok' }
+  if (result.reason === 'signed-out') return { status: 'signed-out' }
+  if (isTransientCaptureError(result.detail)) {
+    return { status: 'retry', detail: result.detail ?? 'transient_failure' }
+  }
+  return { status: 'drop', detail: result.detail ?? 'permanent_failure' }
+}
+
+async function replayQueuedCapture(payload: QueuedCapturePayload): Promise<FlushStepOutcome> {
+  switch (payload.kind) {
+    case 'dump':
+      return toFlushOutcome(await deliverToDump(payload.text, payload.operationId))
+    case 'day':
+      return toFlushOutcome(await deliverToDay(payload.text, payload.date, payload.entryId))
+    case 'marks':
+      return toFlushOutcome(await deliverToMarks(payload.url, payload.note))
+    case 'selection-dump':
+      return toFlushOutcome(
+        await deliverSelectionToDump(
+          {
+            quote: payload.quote,
+            title: payload.title,
+            url: payload.url,
+            operationId: payload.operationId
+          },
+          payload.operationId
+        )
+      )
+    case 'selection-marks':
+      return toFlushOutcome(
+        await deliverSelectionToMarks({
+          quote: payload.quote,
+          title: payload.title,
+          url: payload.url,
+          comment: payload.comment,
+          collectionId: payload.collectionId,
+          operationId: payload.operationId
+        })
+      )
+    case 'marks-collection':
+      return toFlushOutcome(
+        await deliverLinkToMarksCollection({
+          url: payload.url,
+          title: payload.title,
+          note: payload.note,
+          collectionId: payload.collectionId
+        })
+      )
+  }
+}
+
+export function startNitorelCaptureQueueFlusher(): void {
+  startOfflineCaptureFlusher(replayQueuedCapture)
+}
+
+export function stopNitorelCaptureQueueFlusher(): void {
+  stopOfflineCaptureFlusher()
+}
+
 export function notifyResult(
   target: 'Marks' | 'Dump',
   result: BridgeResult,
   openProfile: () => void
-) {
+): void {
   let title: string
   let body: string
   if (result.ok) {
     title = `Nitorel ${target}`
-    body = result.status === 'duplicate' ? 'Bu bağlantı zaten kayıtlı.' : 'Kaydedildi.'
+    body =
+      result.status === 'duplicate'
+        ? 'Bu bağlantı zaten kayıtlı.'
+        : result.status === 'queued'
+          ? 'Çevrimdışı kuyruğa alındı; bağlantı gelince gönderilecek.'
+          : 'Kaydedildi.'
   } else if (result.reason === 'signed-out') {
     title = 'Nitorel oturumu yok'
     body = 'nitorel.com/profil açılıyor: giriş yapıp tekrar dene.'

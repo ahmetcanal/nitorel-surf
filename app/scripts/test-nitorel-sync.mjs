@@ -77,6 +77,17 @@ test('sources become Markdown with a marker the notes sync recognises', () => {
   assert.equal(isSourceMarkdown(md), true)
   assert.equal(sourceUrlOf(md), 'https://ornek.com/derin?a=1')
   assert.equal(isSourceMarkdown(buildSourceMarkdown({ ...page, kind: 'video' })), true)
+  const pdfDoc = buildSourceMarkdown({
+    ...page,
+    kind: 'belge',
+    title: 'Araştırma Raporu',
+    url: 'https://ornek.com/rapor.pdf',
+    body: '> Bu belge ikili dosya olarak Surf içinde yerelde saklanır.'
+  })
+  assert.match(pdfDoc, /^---\ntype: kaynak\nsurf: belge\ntitle: "Araştırma Raporu"\n/)
+  assert.match(pdfDoc, /"Okuma" defterinden belge/)
+  assert.equal(isSourceMarkdown(pdfDoc), true)
+  assert.equal(sourceUrlOf(pdfDoc), 'https://ornek.com/rapor.pdf')
 })
 
 test('notes are never mistaken for sources', () => {

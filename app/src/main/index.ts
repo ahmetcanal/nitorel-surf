@@ -23,6 +23,7 @@ import { SurfBackendServerManager } from './surfBackend'
 import { CrashHandler } from './crashHandler'
 import { useLogScope } from '@deta/utils'
 import { initializeSFFSMain } from './sffs'
+import { startNitorelCaptureQueueFlusher, stopNitorelCaptureQueueFlusher } from './nitorelBridge'
 
 const log = useLogScope('Main')
 
@@ -288,6 +289,7 @@ const initializeApp = async () => {
   // Not awaited: the window must not wait for filter lists. Sessions created before the
   // engine is ready are queued and get blocking as soon as it loads.
   void setupAdblocker()
+  startNitorelCaptureQueueFlusher()
 
   IPC_EVENTS_MAIN.localDocumentsReady.on((event) => {
     const window = getMainWindow()
@@ -434,6 +436,7 @@ const setupApplication = () => {
         clearInterval(tempCleanupInterval)
         tempCleanupInterval = null
       }
+      stopNitorelCaptureQueueFlusher()
       surfBackendManager?.stop()
       const finishQuit = () => {
         if (quitCleanupDone) return
