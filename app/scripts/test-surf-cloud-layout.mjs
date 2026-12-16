@@ -1,0 +1,14 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {planCloudLayout} from '../src/renderer/Core/stores/cloudLayoutRestore.ts'
+const w=(id,name='Work',color='sage')=>({id,name,color})
+const t=(id,workspaceId='remote',url='https://example.org/',pinned=false)=>({id,workspaceId,url,pinned,customTitle:'',title:'Example'})
+const remote=()=>({workspaces:[w('remote')],activeWorkspaceId:'remote',tabs:[t('a'),t('b'),t('p','remote','https://example.com/',true)],groups:[{id:'rg',workspaceId:'remote',name:'Research',collapsed:true,tabIds:['a']}],archive:{minutes:15,ids:['b']}})
+const local=()=>({workspaces:[],groups:[],tabs:[]})
+let n=0;const gen=()=>String(++n)
+test('fresh local identities preserve order, pins, group and archive references',()=>{const p=planCloudLayout(remote(),local(),gen);assert.notEqual(p.workspaces[0].id,'remote');assert.notEqual(p.groups[0].id,'rg');assert.deepEqual(p.tabs.map(t=>t.remoteId),['a','b','p']);assert.equal(p.tabs[0].groupId,p.groups[0].id);assert.equal(p.tabs[1].archived,true);assert.equal(p.tabs[2].pinned,true);assert.ok(p.tabs.every(t=>t.workspaceId===p.workspaces[0].id))})
+test('matching previous import is idempotent, including duplicate URL in different groups',()=>{const p=planCloudLayout(remote(),local(),gen);const l={workspaces:p.workspaces,groups:p.groups,tabs:p.tabs.map((t,i)=>({id:'l'+i,...t}))};const again=planCloudLayout(remote(),l,gen);assert.equal(again.workspaces.length,0);assert.equal(again.groups.length,0);assert.deepEqual(again.tabs.map(t=>t.existingId),['l0','l1','l2'])})
+test('existing workspace id collision with different metadata does not overwrite',()=>{const l={...local(),workspaces:[w('remote','Personal','rose')]};const before=JSON.stringify(l);const p=planCloudLayout(remote(),l,gen);assert.notEqual(p.workspaces[0].id,'remote');assert.equal(JSON.stringify(l),before)})
+test('private local query and different pin state never reused',()=>{const l={...local(),workspaces:[w('local')],tabs:[{id:'x',workspaceId:'local',url:'https://example.org/?token=secret',pinned:false,customTitle:'',groupId:null,archived:true},{id:'y',workspaceId:'local',url:'https://example.com/',pinned:false,customTitle:'',groupId:null,archived:false}]};assert.ok(planCloudLayout(remote(),l,gen).tabs.every(t=>!t.existingId))})
+test('workspace capacity fails before application',()=>{assert.throws(()=>planCloudLayout(remote(),{...local(),workspaces:Array.from({length:9},(_,i)=>w('w'+i,'Other'+i))},gen),/9 çalışma/)})
+test('matching identical tabs consumes each local id once',()=>{const r=remote();r.tabs=[t('a'),t('b')];r.groups=[];r.archive.ids=[];const l={...local(),workspaces:[w('local')],tabs:[{id:'x',workspaceId:'local',url:'https://example.org/',customTitle:'',pinned:false,groupId:null,archived:false}]};assert.deepEqual(planCloudLayout(r,l,gen).tabs.map(t=>t.existingId),['x',null])})

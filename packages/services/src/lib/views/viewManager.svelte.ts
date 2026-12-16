@@ -74,6 +74,15 @@ export class ViewManager extends EventEmitterBase<ViewManagerEmitterEvents> {
   sidebarViewOpen = $state(true)
   activeSidebarView = $state() as WebContentsView | null
   secondaryViewId = $state<string | null>(null)
+  extraSplitViewIds = $state<string[]>([])
+
+  get splitViewIds(): string[] {
+    return [
+      ...new Set(
+        [this.secondaryViewId, ...this.extraSplitViewIds].filter((id): id is string => Boolean(id))
+      )
+    ]
+  }
 
   views: Writable<WebContentsView[]>
 
@@ -252,6 +261,10 @@ export class ViewManager extends EventEmitterBase<ViewManagerEmitterEvents> {
   }
 
   private reusePooledViewIfPossible(data: WebContentsViewData) {
+    // The warm pools are prepared only in the shared default session.
+    // Never hand a profile or workspace a view carrying another session.
+    if (data.partition !== 'persist:horizon') return null
+
     if (this.viewPoolWebPages.size === 0 && this.viewPoolSurfProtocol.size === 0) {
       return null
     }
@@ -370,8 +383,12 @@ export class ViewManager extends EventEmitterBase<ViewManagerEmitterEvents> {
       // A freshly mounted split-view pane must not take over as the active view:
       // re-activate the primary instead, which shows the secondary pane beside it.
       const primaryId = this.activeViewIdValue
-      if (viewId === this.secondaryViewId && primaryId && primaryId !== viewId) {
-        await this.activate(primaryId)
+      if (this.splitViewIds.includes(viewId)) {
+        const primary = primaryId ? this.getViewById(primaryId) : null
+        // A preview currently owns the native surface: leave the split hidden.
+        if (primary?.permanentlyActiveValue || this.shouldHideViewsValue) return webContents
+        if (primary?.webContents && primaryId !== viewId) await this.activate(primary.id)
+        else await this.activate(viewId, { keepOthers: true })
       } else {
         await this.activate(viewId)
       }
@@ -385,17 +402,19 @@ export class ViewManager extends EventEmitterBase<ViewManagerEmitterEvents> {
    * `null` hides it again by re-activating only the primary view.
    */
   async setSecondaryViewId(viewId: string | null) {
-    const prev = this.secondaryViewId
-    this.secondaryViewId = viewId
-    const primaryId = this.activeViewIdValue
-    if (viewId && viewId !== primaryId) {
-      if (primaryId) await this.activate(primaryId)
-      else await this.activate(viewId, { keepOthers: true })
-    } else if (prev && !viewId) {
-      await this.showViews()
-    }
+    await this.setSplitViewIds(viewId ? [viewId] : [])
   }
 
+  async setSplitViewIds(ids: readonly string[], primaryId = this.activeViewIdValue) {
+    const next = [...new Set(ids)].filter((id) => id && id !== primaryId).slice(0, 3)
+    const prev = this.splitViewIds
+    if (prev.length === next.length && prev.every((id, i) => id === next[i])) return
+    this.secondaryViewId = next[0] ?? null
+    this.extraSplitViewIds = next.slice(1)
+    const active = this.getActiveView()
+    if (active?.permanentlyActiveValue || this.shouldHideViewsValue) return
+    if (primaryId) await this.activate(primaryId)
+  }
   /**
    * Activates a specific web contents view, making it visible and focused.
    * This method handles the complex logic of view activation, including:
@@ -444,10 +463,13 @@ export class ViewManager extends EventEmitterBase<ViewManagerEmitterEvents> {
     if (view.isPermanentlyClosed || !view.webContents) return false
     // Split view: show the secondary pane first, because the main process focuses
     // whichever view it activates last and keyboard focus belongs to the primary tab.
-    if (!keepOthers && this.secondaryViewId && this.secondaryViewId !== view.id) {
-      const secondary = this.viewsValue.find((v) => v.id === this.secondaryViewId)
-      if (secondary && !secondary.isPermanentlyClosed && secondary.webContents) {
-        await secondary.webContents.action(WebContentsViewActionType.ACTIVATE)
+    if (!keepOthers && !view.permanentlyActiveValue) {
+      for (const id of this.splitViewIds) {
+        if (id === view.id) continue
+        const secondary = this.viewsValue.find((v) => v.id === id)
+        if (secondary && !secondary.isPermanentlyClosed && secondary.webContents) {
+          await secondary.webContents.action(WebContentsViewActionType.ACTIVATE)
+        }
       }
     }
     const activated = await view.webContents.action(WebContentsViewActionType.ACTIVATE)
@@ -477,7 +499,7 @@ export class ViewManager extends EventEmitterBase<ViewManagerEmitterEvents> {
       protectedIds.add(overlay)
     }
     if (this.activeSidebarView) protectedIds.add(this.activeSidebarView.id)
-    if (this.secondaryViewId) protectedIds.add(this.secondaryViewId)
+    for (const id of this.splitViewIds) protectedIds.add(id)
 
     for (const view of this.viewsValue) {
       if (
@@ -509,7 +531,11 @@ export class ViewManager extends EventEmitterBase<ViewManagerEmitterEvents> {
       this.webContentsViews.delete(view.id)
       this.viewOverlays.delete(view.id)
       if (this.activeViewIdValue === view.id) this.activeViewId.set(null)
-      if (this.secondaryViewId === view.id) this.secondaryViewId = null
+      if (this.splitViewIds.includes(view.id)) {
+        const remaining = this.splitViewIds.filter((id) => id !== view.id)
+        this.secondaryViewId = remaining[0] ?? null
+        this.extraSplitViewIds = remaining.slice(1)
+      }
       if (this.activeSidebarView === view) this.setSidebarState({ view: null })
       this.emit(ViewManagerEmitterNames.DELETED, view.id)
     }
@@ -536,7 +562,7 @@ export class ViewManager extends EventEmitterBase<ViewManagerEmitterEvents> {
 
   async hideAll() {
     // @ts-ignore
-    window.api.webContentsViewManagerAction(WebContentsViewManagerActionType.HIDE_ALL)
+    await window.api.webContentsViewManagerAction(WebContentsViewManagerActionType.HIDE_ALL)
   }
 
   async showViews() {

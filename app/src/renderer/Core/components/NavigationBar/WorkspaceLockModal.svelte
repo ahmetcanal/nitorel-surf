@@ -1,0 +1,210 @@
+<script lang="ts">
+  import { onMount, tick } from 'svelte'
+  import { useViewManager } from '@deta/services/views'
+  import type { WorkspaceLockRequest } from './workspaceLockRequest'
+  let { request, onClose }: { request: WorkspaceLockRequest; onClose: () => void } = $props()
+  const viewManager = useViewManager()
+  let status = $state<'locked' | 'unlocked' | 'error' | 'loading'>('loading')
+  let password = $state('')
+  let newPassword = $state('')
+  let repeat = $state('')
+  let busy = $state(false)
+  let error = $state('')
+  let panel: HTMLDialogElement
+  onMount(() => {
+    let alive = true
+    void viewManager.hideAll()
+    panel.showModal()
+    void window.api
+      .workspaceLockStatus({ id: request.id, name: request.name })
+      .then((s) => {
+        if (alive) {
+          status = s
+          void tick().then(() => panel.querySelector('input')?.focus())
+        }
+      })
+      .catch(() => {
+        if (alive) status = 'error'
+      })
+    return () => {
+      alive = false
+      password = ''
+      newPassword = ''
+      repeat = ''
+      void viewManager.showViews()
+    }
+  })
+  async function submit(action: 'open' | 'reset' | 'set' | 'remove') {
+    if (busy || status === 'loading' || status === 'error') return
+    if (action === 'set' && (newPassword.length < 8 || newPassword !== repeat)) {
+      error = 'En az 8 karakter girin; parolalar aynı olmalı.'
+      return
+    }
+    busy = true
+    error = ''
+    try {
+      const ok = await window.api.workspaceLockAction({
+        id: request.id,
+        name: request.name,
+        url: request.url,
+        action,
+        password,
+        newPassword: action === 'set' ? newPassword : undefined
+      })
+      if (ok) onClose()
+      else
+        error =
+          'İşlem tamamlanamadı. Parolayı kontrol edin, birkaç saniye bekleyin. Kilit değişikliği için izole pencere kapalı olmalı.'
+    } catch {
+      error = 'İşlem tamamlanamadı.'
+    } finally {
+      busy = false
+      password = ''
+      newPassword = ''
+      repeat = ''
+    }
+  }
+</script>
+
+<dialog
+  bind:this={panel}
+  oncancel={(e) => {
+    e.preventDefault()
+    if (!busy) onClose()
+  }}
+  aria-labelledby="workspace-lock-title"
+>
+  <header>
+    <h2 id="workspace-lock-title">{request.name} · Oturum kilidi</h2>
+    <button type="button" onclick={onClose} disabled={busy} aria-label="Kapat">×</button>
+  </header>
+  <p>
+    Yalnız bağımsız profil penceresini korur. Disk şifrelemesi değildir. Unutulan parola için
+    kurtarma mekanizması yoktur.
+  </p>
+  {#if status === 'loading'}<p role="status">Yükleniyor…</p>
+  {:else if status === 'error'}<p role="alert">Kilit verisi okunamadı; erişim durduruldu.</p>
+  {:else}
+    <form
+      onsubmit={(e) => {
+        e.preventDefault()
+        void submit(request.mode === 'manage' ? 'set' : request.mode)
+      }}
+    >
+      {#if status === 'locked'}
+        <label
+          >Mevcut parola<input
+            type="password"
+            autocomplete="current-password"
+            maxlength="128"
+            bind:value={password}
+            required
+            disabled={busy}
+          /></label
+        >
+      {/if}
+      {#if request.mode === 'manage'}
+        <label
+          >Yeni parola<input
+            type="password"
+            autocomplete="new-password"
+            minlength="8"
+            maxlength="128"
+            bind:value={newPassword}
+            disabled={busy}
+          /></label
+        >
+        <label
+          >Yeni parola tekrar<input
+            type="password"
+            autocomplete="new-password"
+            minlength="8"
+            maxlength="128"
+            bind:value={repeat}
+            disabled={busy}
+          /></label
+        >
+      {/if}
+      {#if error}<p role="alert">{error}</p>{/if}
+      <footer>
+        {#if request.mode === 'manage' && status === 'locked'}<button
+            type="button"
+            disabled={busy || !password}
+            onclick={() => void submit('remove')}>Kilidi kaldır</button
+          >{/if}
+        <button type="button" disabled={busy} onclick={onClose}>Vazgeç</button>
+        <button type="submit" disabled={busy || (status === 'locked' && !password)}
+          >{busy
+            ? 'İşleniyor…'
+            : request.mode === 'manage'
+              ? 'Parolayı kaydet'
+              : request.mode === 'reset'
+                ? 'Devam et'
+                : 'Oturumu aç'}</button
+        >
+      </footer>
+    </form>
+  {/if}
+</dialog>
+
+<style>
+  dialog {
+    width: min(440px, calc(100vw - 32px));
+    max-height: 80vh;
+    overflow: auto;
+    padding: 20px;
+    border: 1px solid light-dark(#d5cbbb, #544c43);
+    border-radius: 12px;
+    color: light-dark(#201b16, #f4eee3);
+    background: light-dark(#fbf6ec, #211e1b);
+  }
+  dialog::backdrop {
+    background: #0006;
+  }
+  header,
+  footer {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    justify-content: space-between;
+  }
+  h2 {
+    font-size: 1rem;
+    margin: 0;
+  }
+  p {
+    font-size: 0.85rem;
+    line-height: 1.5;
+  }
+  form,
+  label {
+    display: grid;
+    gap: 8px;
+  }
+  label {
+    font-size: 0.85rem;
+  }
+  input,
+  button {
+    color: inherit;
+    background: transparent;
+    border: 1px solid light-dark(#d5cbbb, #544c43);
+    padding: 8px;
+    border-radius: 6px;
+  }
+  input {
+    min-width: 0;
+  }
+  button {
+    cursor: pointer;
+  }
+  button:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+  footer {
+    flex-wrap: wrap;
+    margin-top: 8px;
+    justify-content: flex-end;
+  }
+</style>

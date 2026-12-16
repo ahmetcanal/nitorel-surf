@@ -1,4 +1,8 @@
 import fs from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
+import { parsePortableBackup, recoveryTree } from './portableBackupPolicy'
+import { mergeCloudCollections } from './surfCloudRestorePolicy'
+import { normalizeSurfState } from './surfStatePolicy'
 import path from 'node:path'
 import { app } from 'electron'
 import {
@@ -100,8 +104,8 @@ export async function exportBookmarksHtmlFromStore(): Promise<{
   const current = await readSnapshotFromDisk()
   return {
     html: exportBookmarksHtml(current),
-    folderCount: current.folders.length,
-    linkCount: current.links.length
+    folderCount: current.collections.length,
+    linkCount: current.items.length
   }
 }
 
@@ -122,35 +126,97 @@ export function saveTabsToNewCollection(
 
     const name = folderName.trim() || `Açık Sekmeler (${new Date().toLocaleDateString('tr-TR')})`
     const created = applySurfCollectionsMutation(current, {
-      type: 'create_folder',
+      type: 'create-collection',
       name
     })
     if (!created.ok) {
       return { folderId: null, linksAdded: 0, snapshot: current }
     }
     current = created.snapshot
-    const folderId = created.folder?.id ?? current.folders[current.folders.length - 1]?.id ?? null
+    const folderId = created.collectionId ?? null
     if (!folderId) {
       return { folderId: null, linksAdded: 0, snapshot: current }
     }
 
-    let linksAdded = 0
-    for (const tab of validTabs) {
-      const added = applySurfCollectionsMutation(current, {
-        type: 'add_link',
-        folderId,
-        url: tab.url,
-        title: tab.title || tab.url
-      })
-      if (added.ok) {
-        current = added.snapshot
-        linksAdded++
-      }
+    const added = applySurfCollectionsMutation(current, {
+      type: 'add-links',
+      collectionId: folderId,
+      links: validTabs
+    })
+    if (!added.ok || !added.addedCount) {
+      return { folderId: null, linksAdded: 0, snapshot: await readSnapshotFromDisk() }
     }
+    current = added.snapshot
+    const linksAdded = added.addedCount
 
     await writeSnapshotToDisk(current)
     onChanged?.(current)
     return { folderId, linksAdded, snapshot: current }
+  })
+  writeQueue = task.catch(() => {})
+  return task
+}
+
+// Single serialized atomic write, never replace or remove existing records.
+export function restorePortableBackup(
+  input: unknown,
+  onChanged?: (snapshot: SurfCollectionsSnapshot) => void
+): Promise<{ folders: number; links: number }> {
+  const backup = parsePortableBackup(input)
+  const task = writeQueue.then(async () => {
+    const current = await readSnapshotFromDisk()
+    const recovered = recoveryTree(backup, () => randomUUID())
+    const now = new Date().toISOString()
+    const next: SurfCollectionsSnapshot = {
+      ...current,
+      collections: [
+        ...current.collections,
+        ...recovered.folders.map((f) => ({ ...f, color: 'amber' as const, createdAt: now }))
+      ],
+      items: [
+        ...current.items,
+        ...recovered.links.map((l) => ({
+          id: randomUUID(),
+          collectionId: l.folderId,
+          url: l.url,
+          title: l.title,
+          addedAt: now
+        }))
+      ],
+      selectedCollectionId: current.selectedCollectionId
+    }
+    await writeSnapshotToDisk(next)
+    onChanged?.(next)
+    return { folders: recovered.folders.length, links: recovered.links.length }
+  })
+  writeQueue = task.catch(() => {})
+  return task
+}
+
+// Serialize with all existing collection mutations; check account again inside the queue.
+export function restoreCloudCollections(
+  raw: unknown,
+  authorized: () => Promise<boolean>,
+  onChanged?: (snapshot: SurfCollectionsSnapshot) => void
+): Promise<{ folderCount: number; linkCount: number; conflicts: number }> {
+  const remote = normalizeSurfState(raw)
+  const task = writeQueue.then(async () => {
+    const local = await readSnapshotFromDisk()
+    const result = mergeCloudCollections(local, remote.collections)
+    if (!(await authorized())) throw Error('Hesap veya geri yükleme işlemi değişti.')
+    if (
+      result.folderCount ||
+      result.linkCount ||
+      result.snapshot.selectedCollectionId !== local.selectedCollectionId
+    ) {
+      await writeSnapshotToDisk(result.snapshot)
+      onChanged?.(result.snapshot)
+    }
+    return {
+      folderCount: result.folderCount,
+      linkCount: result.linkCount,
+      conflicts: result.conflicts
+    }
   })
   writeQueue = task.catch(() => {})
   return task

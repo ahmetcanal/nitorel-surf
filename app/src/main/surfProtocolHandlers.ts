@@ -5,7 +5,6 @@ import { isSafeResourceId } from './dragPolicy'
 import path, { join } from 'path'
 import { stat, mkdir, rename } from 'fs/promises'
 import { Worker } from 'worker_threads'
-import { IPC_EVENTS_MAIN } from '@deta/services/ipc'
 import { pathToFileURL } from 'url'
 import { getResourceFileExtension, getResourceFileName, useLogScope } from '@deta/utils'
 import { SFFSMain, useSFFSMain } from './sffs'
@@ -138,9 +137,6 @@ const processImageWithWorker = async (
 ): Promise<Response> => {
   const messageID = params.imgPath
   if (messageID === undefined) throw 'HSAF'
-
-  let postJob = true
-  if (imageProcessorHandles.has(messageID)) postJob = false
 
   let resolve: ((value: Response) => void) | null = null
   const promise = new Promise<Response>((res) => {

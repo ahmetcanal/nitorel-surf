@@ -509,19 +509,31 @@ export interface ToggleReaderModeActive extends IPCEvent {
   output: ReaderModeToggleOutput
 }
 
+export interface OpenWorkspaceSession extends IPCEvent {
+  payload: { id: string; name: string; url?: string }
+  output: boolean
+}
+
+export interface ResetWorkspaceSession extends IPCEvent {
+  payload: { id: string; name: string }
+  output: boolean
+}
+
 export interface OpenIncognitoWindow extends IPCEvent {
   payload: string | undefined
   output: boolean
 }
 
 export type CapturePageScreenshotPayload = {
-  mode: 'visible' | 'full'
+  mode: 'visible' | 'full' | 'region'
   action: 'save' | 'clipboard'
+  region?: { x: number; y: number; width: number; height: number }
+  previewPng?: string
 }
 
 export type CapturePageScreenshotOutput = {
   ok: boolean
-  mode: 'visible' | 'full'
+  mode: 'visible' | 'full' | 'region'
   action: 'save' | 'clipboard'
   filePath?: string
   error?: string
@@ -678,6 +690,9 @@ const IPC_EVENTS = ipcService.registerEvents({
   openReadingList: ipcService.addEvent<void>('open-reading-list'),
   openGlance: ipcService.addEvent<string>('open-glance'),
   toggleCompactMode: ipcService.addEvent<void>('toggle-compact-mode'),
+  zenModeToggle: ipcService.addEvent<void>('zen-mode-toggle'),
+  zenModeExit: ipcService.addEvent<void>('zen-mode-exit'),
+  zenModeChanged: ipcService.addEvent<boolean>('zen-mode-changed'),
   toggleSplitView: ipcService.addEvent<void>('toggle-split-view'),
   switchWorkspaceIndex: ipcService.addEvent<number>('switch-workspace-index'),
   controlWindow: ipcService.addEvent<ControlWindow>('control-window'),
@@ -697,6 +712,7 @@ const IPC_EVENTS = ipcService.registerEvents({
   setupVerificationCode: ipcService.addEvent<string>('setup-verification-code'),
   webContentsViewEvent: ipcService.addEvent<WebContentsViewEvent>('webcontentsview-event'),
   focusMainRenderer: ipcService.addEvent<void>('focus-main-renderer'),
+  extensionModeChange: ipcService.addEvent<'horizontal' | 'vertical'>('extension-mode-change'),
   updateViewBounds: ipcService.addEvent<UpdateViewBounds>('update-view-bounds'),
 
   // events that return a value
@@ -789,6 +805,10 @@ const IPC_EVENTS = ipcService.registerEvents({
   toggleReaderModeActive: ipcService.addEventWithReturn<ToggleReaderModeActive>(
     'toggle-reader-mode-active'
   ),
+  openWorkspaceSession:
+    ipcService.addEventWithReturn<OpenWorkspaceSession>('open-workspace-session'),
+  resetWorkspaceSession:
+    ipcService.addEventWithReturn<ResetWorkspaceSession>('reset-workspace-session'),
   openIncognitoWindow: ipcService.addEventWithReturn<OpenIncognitoWindow>('open-incognito-window'),
   resolveSiteIcon: ipcService.addEventWithReturn<ResolveSiteIcon>('resolve-site-icon'),
   capturePageScreenshot:

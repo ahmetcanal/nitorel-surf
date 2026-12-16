@@ -253,9 +253,32 @@
   }
 
   const handleDropTabData = async (
-    payload: { tabId?: string; url?: string; title?: string },
+    payload: { tabId?: string; url?: string; title?: string; itemId?: string },
     collectionId: string
   ) => {
+    if (payload.itemId) {
+      const item = items.find((i) => i.id === payload.itemId)
+      if (!item || item.collectionId === collectionId) return
+
+      try {
+        const res = await mutate({
+          type: 'edit-link',
+          itemId: item.id,
+          collectionId
+        })
+
+        if (res.ok) {
+          onEnsureExpanded(collectionId)
+          flashBanner('Bağlantı taşındı.')
+        } else {
+          flashBanner(res.error)
+        }
+      } catch {
+        flashBanner('Bağlantı taşınamadı.')
+      }
+      return
+    }
+
     let url = payload.url ?? ''
     let title = payload.title ?? ''
     if (!url && payload.tabId) {

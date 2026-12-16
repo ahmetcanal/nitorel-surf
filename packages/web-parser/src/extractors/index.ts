@@ -42,6 +42,7 @@ export abstract class WebAppExtractor {
       if (atomLink2) {
         return atomLink2.getAttribute('href')
       }
+      return null
     }
 
     const feedLink = getFeedLink()

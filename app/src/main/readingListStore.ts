@@ -188,17 +188,18 @@ export async function saveActivePageToReadingList(
     };
   })()`
 
-  let extracted: {
+  type ExtractedArticle = {
     title: string
     site: string
     author: string
     contentHtml: string
     plainText: string
-  } | null = null
+  }
+  let extracted: ExtractedArticle | null = null
   try {
     extracted = (await contents.executeJavaScriptInIsolatedWorld(EXTRACT_WORLD_ID, [
       { code: script }
-    ])) as typeof extracted
+    ])) as ExtractedArticle | null
   } catch {
     extracted = null
   }
@@ -274,7 +275,9 @@ export async function openOfflineReadingWindow(id: string): Promise<boolean> {
     }
   })
 
-  const metaParts = [article.site, article.author, `${article.readMinutes} dk okuma`].filter(Boolean)
+  const metaParts = [article.site, article.author, `${article.readMinutes} dk okuma`].filter(
+    Boolean
+  )
   const html = `<!doctype html>
 <html lang="tr">
 <head>

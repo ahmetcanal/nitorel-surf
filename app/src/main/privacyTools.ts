@@ -1,6 +1,8 @@
 import { session } from 'electron'
+import { assertOrdinarySessionPartition } from './workspaceSessionBoundary'
 import {
   clearAllPermissions,
+  clearSessionPermissions,
   getPermissionConfig,
   getUserConfig,
   removePermission
@@ -26,10 +28,7 @@ export type StoredPermissionItem = {
 
 const PREFERRED_SPELLCHECK_LANGS = ['tr', 'tr-TR', 'en-US', 'en-GB']
 
-export function applySpellcheckToSession(
-  targetSession: Electron.Session,
-  enabled?: boolean
-): void {
+export function applySpellcheckToSession(targetSession: Electron.Session, enabled?: boolean): void {
   const isEnabled = enabled ?? getUserConfig().settings?.spellcheck_enabled !== false
   try {
     targetSession.setSpellCheckerEnabled(isEnabled)
@@ -93,6 +92,7 @@ export async function clearBrowsingData(
   options: ClearBrowsingDataOptions,
   partition = 'persist:horizon'
 ): Promise<ClearBrowsingDataResult> {
+  assertOrdinarySessionPartition(partition)
   const targetSession = session.fromPartition(partition)
   const cleared: string[] = []
 
@@ -117,8 +117,13 @@ export async function clearBrowsingData(
   }
 
   if (options.permissions) {
-    clearAllPermissions()
-    cleared.push('permissions')
+    // Generic browsing-data cleanup is scoped to its target session. The
+    // separately named clear-all permission action remains explicit/global.
+    const storagePath = targetSession.getStoragePath()
+    if (storagePath) {
+      clearSessionPermissions(storagePath)
+      cleared.push('permissions')
+    }
   }
 
   return { cleared }

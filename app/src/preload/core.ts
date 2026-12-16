@@ -13,7 +13,6 @@ import {
   type DownloadRequestMessage,
   type DownloadUpdatedMessage,
   type DownloadDoneMessage,
-  type SFFSResource,
   type DownloadPathResponseMessage,
   SettingsWindowTab,
   BrowserType,
@@ -114,6 +113,10 @@ const eventHandlers = {
     return IPC_EVENTS_RENDERER.openGlance.on((_, url) => {
       callback(url)
     })
+  },
+
+  onZenModeChanged: (callback: (active: boolean) => void) => {
+    return IPC_EVENTS_RENDERER.zenModeChanged.on((_, active) => callback(active))
   },
 
   onToggleCompactMode: (callback: () => void) => {
@@ -379,7 +382,7 @@ const eventHandlers = {
             const fileBuffer = await fsp.readFile(filePath)
             const fileName = path.basename(filePath)
             const fileType = mime.lookup(fileName.toLowerCase()) || 'application/octet-stream'
-            return new File([fileBuffer], fileName, {
+            return new File([Uint8Array.from(fileBuffer)], fileName, {
               type: fileType
             })
           })
@@ -607,6 +610,9 @@ const api = {
     IPC_EVENTS_RENDERER.startDrag.send({ resourceId, filePath, fileType })
   },
 
+  toggleZenMode: () => IPC_EVENTS_RENDERER.zenModeToggle.send(),
+  exitZenMode: () => IPC_EVENTS_RENDERER.zenModeExit.send(),
+
   getUserConfigSettings: () => userConfig.settings,
 
   updateUserConfigSettings: async (settings: Partial<UserSettings>) => {
@@ -680,6 +686,39 @@ const api = {
     note?: string
     collectionId: string
   }) => IPC_EVENTS_RENDERER.nitorelMarksSaveToCollection.invoke(input),
+  exportPortableBackup: (
+    tabs: Array<{ workspace: string; url: string; title: string }>
+  ): Promise<boolean> => ipcRenderer.invoke('portable-backup:export', tabs),
+  restorePortableBackup: (): Promise<boolean> => ipcRenderer.invoke('portable-backup:restore'),
+  enableSurfAutoSync: (state: unknown): Promise<{ enabled: boolean; message: string }> =>
+    ipcRenderer.invoke('surf-state:auto-enable', state),
+  tickSurfAutoSync: (
+    state: unknown
+  ): Promise<{
+    enabled: boolean
+    message: string
+    repoPull?: { before: string[]; after: string[] }
+  }> => ipcRenderer.invoke('surf-state:auto-tick', state),
+  checkSurfRepoPull: (proposal: { before: string[]; after: string[] }): Promise<boolean> =>
+    ipcRenderer.invoke('surf-state:auto-repo-pull-check', proposal),
+  stopSurfAutoSync: (): Promise<{ enabled: boolean; message: string }> =>
+    ipcRenderer.invoke('surf-state:auto-stop'),
+  saveSurfCloudState: (state: unknown): Promise<boolean> =>
+    ipcRenderer.invoke('surf-state:cloud-save', state),
+  beginSurfLayoutRestore: (): Promise<
+    | (ReturnType<typeof import('../main/surfStatePolicy').normalizeSurfState> & {
+        identities: import('../main/surfStableIdentity').IdentityMap
+      })
+    | null
+  > => ipcRenderer.invoke('surf-state:layout-begin'),
+  checkSurfLayoutRestore: (): Promise<boolean> => ipcRenderer.invoke('surf-state:layout-check'),
+  finishSurfLayoutRestore: (
+    summary: string,
+    identities?: import('../main/surfStableIdentity').IdentityMap
+  ): Promise<boolean> => ipcRenderer.invoke('surf-state:layout-finish', summary, identities),
+  restoreSurfCloudCollections: (): Promise<boolean> =>
+    ipcRenderer.invoke('surf-state:cloud-restore-collections'),
+  downloadSurfCloudState: (): Promise<boolean> => ipcRenderer.invoke('surf-state:cloud-download'),
   surfCollectionsGet: () => IPC_EVENTS_RENDERER.surfCollectionsGet.invoke(),
   surfCollectionsMutate: (
     input: Parameters<typeof IPC_EVENTS_RENDERER.surfCollectionsMutate.invoke>[0]
@@ -800,12 +839,31 @@ const api = {
 
   toggleReaderMode: () => IPC_EVENTS_RENDERER.toggleReaderModeActive.invoke(),
 
+  workspaceLockStatus: (workspace: {
+    id: string
+    name: string
+  }): Promise<'locked' | 'unlocked' | 'error'> =>
+    ipcRenderer.invoke('workspace-lock:status', workspace),
+  workspaceLockAction: (input: {
+    id: string
+    name: string
+    action: 'open' | 'reset' | 'set' | 'remove'
+    url?: string
+    password?: string
+    newPassword?: string
+  }): Promise<boolean> => ipcRenderer.invoke('workspace-lock:action', input),
+  openWorkspaceSession: (workspace: { id: string; name: string; url?: string }) =>
+    IPC_EVENTS_RENDERER.openWorkspaceSession.invoke(workspace),
+  resetWorkspaceSession: (workspace: { id: string; name: string }) =>
+    IPC_EVENTS_RENDERER.resetWorkspaceSession.invoke(workspace),
+
   openIncognitoWindow: (url?: string) => IPC_EVENTS_RENDERER.openIncognitoWindow.invoke(url),
 
   resolveSiteIcon: (pageUrl: string) => IPC_EVENTS_RENDERER.resolveSiteIcon.invoke(pageUrl),
 
-  capturePageScreenshot: (opts: { mode: 'visible' | 'full'; action: 'save' | 'clipboard' }) =>
-    IPC_EVENTS_RENDERER.capturePageScreenshot.invoke(opts),
+  capturePageScreenshot: (
+    opts: Parameters<typeof IPC_EVENTS_RENDERER.capturePageScreenshot.invoke>[0]
+  ) => IPC_EVENTS_RENDERER.capturePageScreenshot.invoke(opts),
 
   listWebHighlights: () => IPC_EVENTS_RENDERER.webHighlightsList.invoke(),
 
@@ -829,18 +887,6 @@ const api = {
   togglePictureInPicture: () => IPC_EVENTS_RENDERER.togglePipActive.invoke(),
 
   checkForSurfUpdate: (force?: boolean) => IPC_EVENTS_RENDERER.checkSurfUpdate.invoke(force),
-
-  webContentsViewManagerAction: <T extends WebContentsViewManagerActionType>(
-    type: T,
-    ...args: WebContentsViewManagerActionPayloads[T] extends undefined
-      ? []
-      : [payload: WebContentsViewManagerActionPayloads[T]]
-  ) => {
-    const action = { type, payload: args[0] } as WebContentsViewManagerAction
-    return IPC_EVENTS_RENDERER.webContentsViewManagerAction.invoke(action) as Promise<
-      WebContentsViewManagerActionOutputs[T]
-    >
-  },
 
   webContentsViewAction: <T extends WebContentsViewActionType>(
     viewId: string,

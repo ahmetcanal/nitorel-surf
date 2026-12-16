@@ -43,7 +43,7 @@ export class YoutubePlaylistImporter extends AppImporter {
     await wait(3000)
   }
 
-  async fetchPlaylist(limit: number = 100, cursor?: string) {
+  async fetchPlaylist(_limit: number = 100, _cursor?: string) {
     const extractedResource = await this.webviewExtractor.runAction(
       'get_posts_from_youtube_playlist'
     )

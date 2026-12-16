@@ -100,6 +100,15 @@
       .url-input::placeholder {
         color: #8b8277;
       }
+      .workspace-tabs { display: flex; align-items: center; gap: 4px; height: 38px; padding: 3px 10px; overflow-x: auto; background: #211e1b; border-bottom: 1px solid rgba(255,255,255,.12); }
+      .workspace-tabs[hidden] { display: none; }
+      .workspace-tab { display: flex; align-items: center; gap: 2px; flex: 0 0 152px; min-width: 0; border-radius: 6px; background: rgba(255,255,255,.04); }
+      .workspace-tab.active { background: rgba(201,133,62,.22); }
+      .workspace-tab button { color: inherit; font: inherit; border: 0; background: transparent; cursor: pointer; height: 29px; }
+      .workspace-tab .tab-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; padding: 0 6px; font-size: 12px; }
+      .workspace-tab .tab-close { width: 25px; flex: 0 0 25px; font-size: 14px; }
+      .workspace-tab button:focus-visible { outline: 2px solid #f4c892; outline-offset: -2px; }
+      body.workspace-mode .empty { height: calc(100vh - 88px); }
       .empty {
         height: calc(100vh - 50px);
         display: flex;
@@ -159,6 +168,7 @@
       <button id="newWin" class="nav-btn" title="Yeni Gizli Pencere (Ctrl+Shift+P)">+</button>
     </header>
 
+    <nav id="workspaceTabs" class="workspace-tabs" aria-label="İzole oturum sekmeleri" hidden></nav>
     <main class="empty" id="emptyState">
       <section class="empty-card">
         <h1>Gizli Penceredesin</h1>
@@ -184,6 +194,40 @@
       const urlInput = document.getElementById('urlInput')
       const lockEl = document.getElementById('lock')
       const emptyState = document.getElementById('emptyState')
+      const tabStrip = document.getElementById('workspaceTabs')
+      let workspaceMode = false
+      let tabSignature = ''
+      function renderWorkspaceTabs(state) {
+        const tabs = state.workspaceTabs || []
+        const signature = JSON.stringify([state.activeWorkspaceTabId, tabs])
+        newWinBtn.disabled = tabs.length >= (state.workspaceTabLimit || 16)
+        if (signature === tabSignature) return
+        tabSignature = signature
+        const focused = document.activeElement?.dataset?.tabKey
+        tabStrip.replaceChildren()
+        for (const tab of tabs) {
+          const wrapper = document.createElement('div')
+          wrapper.className = 'workspace-tab' + (tab.id === state.activeWorkspaceTabId ? ' active' : '')
+          const label = document.createElement('button')
+          label.type = 'button'
+          label.className = 'tab-label'
+          label.textContent = tab.title
+          label.title = tab.title
+          label.dataset.tabKey = 'select-' + tab.id
+          label.setAttribute('aria-pressed', String(tab.id === state.activeWorkspaceTabId))
+          label.addEventListener('click', () => api.selectWorkspaceTab(tab.id))
+          const close = document.createElement('button')
+          close.type = 'button'
+          close.className = 'tab-close'
+          close.textContent = '×'
+          close.dataset.tabKey = 'close-' + tab.id
+          close.setAttribute('aria-label', tab.title + ' sekmesini kapat')
+          close.addEventListener('click', () => api.closeWorkspaceTab(tab.id))
+          wrapper.append(label, close)
+          tabStrip.append(wrapper)
+        }
+        if (focused) [...tabStrip.querySelectorAll('button')].find(b => b.dataset.tabKey === focused)?.focus()
+      }
 
       backBtn.addEventListener('click', () => api.goBack())
       forwardBtn.addEventListener('click', () => api.goForward())
@@ -199,6 +243,23 @@
       })
 
       api.onState((state) => {
+        if (state.workspaceName) {
+          const badge = document.querySelector('.badge')
+          badge.textContent = state.workspaceName + ' · İzole'
+          badge.title = 'Kalıcı, çalışma alanına özel site oturumu; gizli mod değildir.'
+          document.querySelector('.empty-card h1').textContent = 'Bağımsız çalışma alanı oturumu'
+          document.querySelector('.empty-card p').textContent = 'Bu pencerenin çerezleri ve site depolaması ana tarayıcıdan ve diğer çalışma alanı oturumlarından ayrıdır. Kapatınca silinmez.'
+          const list = document.querySelector('.empty-card ul')
+          list.textContent = 'Bu penceredeki sekmeler aynı bağımsız oturumu kullanır. Ana pencerenin sekmeleri ve sağ paneli ortak oturumda kalır.'
+          workspaceMode = true
+          document.body.classList.add('workspace-mode')
+          tabStrip.hidden = false
+          newWinBtn.hidden = false
+          newWinBtn.style.display = ''
+          newWinBtn.title = 'Yeni izole sekme (Ctrl+T)'
+          newWinBtn.setAttribute('aria-label', newWinBtn.title)
+          renderWorkspaceTabs(state)
+        }
         backBtn.disabled = !state.canGoBack
         forwardBtn.disabled = !state.canGoForward
         reloadBtn.textContent = state.isLoading ? '✕' : '↻'
@@ -228,7 +289,10 @@
           e.preventDefault()
           urlInput.focus()
           urlInput.select()
-        } else if (mod && e.shiftKey && e.key.toLowerCase() === 'p') {
+        } else if (workspaceMode && !e.shiftKey && mod && e.key.toLowerCase() === 't') {
+          e.preventDefault()
+          api.newWindow()
+        } else if (!workspaceMode && mod && e.shiftKey && e.key.toLowerCase() === 'p') {
           e.preventDefault()
           api.newWindow()
         }

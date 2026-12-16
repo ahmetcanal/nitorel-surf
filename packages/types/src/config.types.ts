@@ -16,6 +16,14 @@ export type UserSettings = {
   automatic_chat_prompt_generation: boolean
   adblockerEnabled: boolean
   adblock_allowlist?: string[]
+  site_customizations?: Record<
+    string,
+    { css: string; js: string; cssEnabled: boolean; jsEnabled: boolean }
+  >
+  site_customizations_enabled?: boolean
+  force_dark_enabled?: boolean
+  force_dark_sites?: Record<string, boolean>
+  shortcut_overrides?: Record<string, string>
   spellcheck_enabled?: boolean
   https_only_mode?: boolean
   custom_search_bangs?: { shortcut: string; name: string; template: string }[]

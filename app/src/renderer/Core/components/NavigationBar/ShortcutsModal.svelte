@@ -5,6 +5,14 @@
   import { Icon } from '@deta/icons'
   import { useViewManager } from '@deta/services/views'
   import { isMac } from '@deta/utils'
+  import { useConfig } from '@deta/services'
+  import {
+    editableActions,
+    editableShortcuts,
+    assignableCombos,
+    sanitizeShortcutOverrides,
+    type EditableShortcut
+  } from '../../../../shared/shortcutPolicy'
 
   let {
     open = false,
@@ -17,6 +25,32 @@
   const viewManager = useViewManager()
   const mod = isMac() ? '⌘' : 'Ctrl'
   const alt = isMac() ? '⌥' : 'Alt'
+  const settingsStore = useConfig().settings
+  const overrides = $derived(sanitizeShortcutOverrides($settingsStore.shortcut_overrides))
+  const labelCombo = (combo: string) => combo.replace('CmdOrCtrl', mod).replaceAll('+', ' + ')
+  const editableDefaults = new Set(
+    editableActions.map((action) => labelCombo(editableShortcuts[action].combo))
+  )
+  const filteredEditable = $derived(
+    editableActions.filter((action) => {
+      const needle = query.trim().toLocaleLowerCase('tr')
+      return (
+        !needle ||
+        `${editableShortcuts[action].label} ${labelCombo(overrides[action] ?? editableShortcuts[action].combo)}`
+          .toLocaleLowerCase('tr')
+          .includes(needle)
+      )
+    })
+  )
+  const available = (action: EditableShortcut, combo: string) =>
+    !editableActions.some((other) => other !== action && overrides[other] === combo)
+  function changeShortcut(action: EditableShortcut, combo: string) {
+    const next = { ...overrides }
+    if (!combo) delete next[action]
+    else if (available(action, combo) && assignableCombos.includes(combo)) next[action] = combo
+    else return
+    void window.api.updateUserConfigSettings({ shortcut_overrides: next })
+  }
 
   const GROUPS = [
     {
@@ -44,6 +78,7 @@
         { keys: `${mod} + P`, desc: 'Yazdır / PDF kaydet' },
         { keys: `${alt} + R`, desc: 'Okuyucu Modu (reklamsız okuma)' },
         { keys: `${mod} + + / - / 0`, desc: 'Yakınlaştır / uzaklaştır / sıfırla' },
+        { keys: 'F8', desc: 'Zen Modunu aç/kapat (Esc ile çık)' },
         { keys: 'F1', desc: 'Bu kısayol listesini aç/kapat' }
       ]
     },
@@ -89,12 +124,14 @@
 
   const filteredGroups = $derived.by(() => {
     const needle = query.trim().toLowerCase()
-    if (!needle) return GROUPS
     return GROUPS.map((group) => ({
       ...group,
       items: group.items.filter(
         (item) =>
-          item.desc.toLowerCase().includes(needle) || item.keys.toLowerCase().includes(needle)
+          !editableDefaults.has(item.keys) &&
+          (!needle ||
+            item.desc.toLowerCase().includes(needle) ||
+            item.keys.toLowerCase().includes(needle))
       )
     })).filter((group) => group.items.length > 0)
   })
@@ -146,6 +183,42 @@
       </div>
 
       <div class="modal-list">
+        {#if filteredEditable.length > 0}
+          <section class="group editable-group">
+            <h3>Düzenlenebilir kısayollar</h3>
+            <p class="edit-hint">
+              Çakışan ve sistem için ayrılmış kombinasyonlar seçilemez. F1 daima bu pencereyi açar.
+            </p>
+            <ul>
+              {#each filteredEditable as action (action)}
+                <li>
+                  <span class="desc">{editableShortcuts[action].label}</span>
+                  <select
+                    aria-label={`${editableShortcuts[action].label} kısayolu`}
+                    value={overrides[action] ?? ''}
+                    onchange={(event) => changeShortcut(action, event.currentTarget.value)}
+                  >
+                    <option value=""
+                      >{labelCombo(editableShortcuts[action].combo)} (varsayılan)</option
+                    >
+                    {#each assignableCombos as combo (combo)}
+                      <option value={combo} disabled={!available(action, combo)}
+                        >{labelCombo(combo)}</option
+                      >
+                    {/each}
+                  </select>
+                </li>
+              {/each}
+            </ul>
+            <button
+              class="reset-shortcuts"
+              type="button"
+              onclick={() => window.api.updateUserConfigSettings({ shortcut_overrides: {} })}
+            >
+              Varsayılanlara dön
+            </button>
+          </section>
+        {/if}
         {#each filteredGroups as group (group.title)}
           <section class="group">
             <h3>{group.title}</h3>
@@ -158,9 +231,10 @@
               {/each}
             </ul>
           </section>
-        {:else}
-          <div class="empty-state">Eşleşen kısayol yok.</div>
         {/each}
+        {#if filteredGroups.length === 0 && filteredEditable.length === 0}
+          <div class="empty-state">Eşleşen kısayol yok.</div>
+        {/if}
       </div>
 
       <footer class="modal-foot">
@@ -284,6 +358,27 @@
         background: light-dark(rgba(27, 23, 18, 0.04), rgba(255, 255, 255, 0.05));
       }
     }
+  }
+
+  .editable-group select,
+  .reset-shortcuts {
+    max-width: 52%;
+    font: inherit;
+    color: inherit;
+    background: light-dark(#fff, #292521);
+    border: 1px solid light-dark(#d5caba, #554c43);
+    border-radius: 7px;
+    padding: 5px 7px;
+  }
+  .edit-hint {
+    font-size: 12px;
+    opacity: 0.75;
+    margin: 0 0 8px;
+  }
+  .reset-shortcuts {
+    cursor: pointer;
+    margin: 6px 8px;
+    max-width: 100%;
   }
 
   kbd {

@@ -1,6 +1,8 @@
 // export * from './legacy/index'
 export * from './resources.types'
 export * from './config.types'
+export * from './siteAppearance'
+export * from './siteCustomization'
 export * from './events.types'
 export * from './actions.types'
 export * from './ipc.webview.types'

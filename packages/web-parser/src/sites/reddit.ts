@@ -80,7 +80,7 @@ export class RedditParser extends WebAppExtractor {
     }
   }
 
-  getRSSFeedUrl(document: Document) {
+  getRSSFeedUrl(_document: Document) {
     const subreddit = this.getSubreddit()
     if (!subreddit) return null
 

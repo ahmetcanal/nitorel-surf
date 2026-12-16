@@ -1,10 +1,9 @@
 import { ResourceTypes, type ResourceDataArticle } from '@deta/types'
-import { Readability, isProbablyReaderable } from '@mozilla/readability'
+import { isProbablyReaderable } from '@mozilla/readability'
 
 import { MetadataExtractor, WebAppExtractor } from '../extractors'
 import type { DetectedWebApp } from '../types'
-import { generateNameFromURL, sanitizeHTML } from '../utils'
-import { parseStringIntoUrl, parseTextIntoISOString } from '@deta/utils'
+import { generateNameFromURL } from '../utils'
 import { DOMExtractor } from '../extractors/dom'
 
 export type RawArticleData = {

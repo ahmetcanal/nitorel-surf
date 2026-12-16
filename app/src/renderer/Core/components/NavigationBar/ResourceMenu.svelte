@@ -1,19 +1,20 @@
 <script lang="ts">
-  import { writable } from 'svelte/store'
+  import { fromStore, writable } from 'svelte/store'
   import { Icon } from '@deta/icons'
   import { useBrowser } from '@deta/services/browser'
+  import { useConfig } from '@deta/services'
+  import {
+    forcedDarkForUrl,
+    siteAppearanceOrigin,
+    sanitizeForcedDarkOverrides,
+    setForcedDarkOverride
+  } from '@deta/types'
   import { useNotebookManager } from '@deta/services/notebooks'
   import { useResourceManager, type Resource } from '@deta/services/resources'
   import type { TabItem } from '@deta/services/tabs'
   import { constructBreadcrumbs } from './breadcrumbs'
   import { isWebResourceType, ResourceTypes, ViewType, type Option } from '@deta/types'
-  import {
-    Button,
-    closeContextMenu,
-    CONTEXT_MENU_KEY,
-    openContextMenu,
-    type CtxItem
-  } from '@deta/ui'
+  import { closeContextMenu, CONTEXT_MENU_KEY, openContextMenu, type CtxItem } from '@deta/ui'
   import { conditionalArrayItem, isMac, useLogScope } from '@deta/utils'
   import type { WebContentsView } from '@deta/services/views'
 
@@ -29,10 +30,26 @@
   const notebookManager = useNotebookManager()
   const activeLocation = $derived(view.url ?? writable(''))
   const viewType = $derived(view.type)
+  const contextMenuKey = fromStore(CONTEXT_MENU_KEY)
+  const pageActionsOpen = $derived(contextMenuKey.current === '_note-actions')
+  const appearanceSettings = useConfig().settings
+  const appearanceOrigin = $derived(siteAppearanceOrigin($activeLocation))
+  const globalForcedDark = $derived($appearanceSettings?.force_dark_enabled === true)
+  const darkOverrides = $derived(sanitizeForcedDarkOverrides($appearanceSettings?.force_dark_sites))
+  const siteForcedDark = $derived(
+    forcedDarkForUrl($activeLocation, globalForcedDark, darkOverrides)
+  )
+  const hasSiteOverride = $derived(appearanceOrigin !== null && appearanceOrigin in darkOverrides)
+
+  function changeSiteAppearance(value: boolean | null) {
+    if (!appearanceOrigin) return
+    void window.api.updateUserConfigSettings({
+      force_dark_sites: setForcedDarkOverride(darkOverrides, appearanceOrigin, value)
+    })
+  }
 
   const activeHistory = $derived(view.navigationHistory)
   const activeHistoryIndex = $derived(view.navigationHistoryIndex)
-
 
   // TODO: is there a better way to get breadcrumbs??
   let breadcrumbs = $state([])
@@ -111,6 +128,26 @@
       action: () => (tab ? tab.copyURL() : view.copyURL())
     },
 
+    { type: 'separator' },
+    {
+      type: 'action',
+      text: globalForcedDark
+        ? 'Tüm Sitelerde Zorla Koyu: Açık'
+        : 'Tüm Sitelerde Zorla Koyu: Kapalı',
+      action: () =>
+        void window.api.updateUserConfigSettings({ force_dark_enabled: !globalForcedDark })
+    },
+    ...conditionalArrayItem<CtxItem>(!!appearanceOrigin, {
+      type: 'action',
+      text: siteForcedDark ? 'Bu Sitede Zorla Koyu Modu Kapat' : 'Bu Sitede Zorla Koyu Modu Aç',
+      action: () => changeSiteAppearance(!siteForcedDark)
+    }),
+    ...conditionalArrayItem<CtxItem>(hasSiteOverride, {
+      type: 'action',
+      text: 'Bu Site İçin Genel Ayarı Kullan',
+      action: () => changeSiteAppearance(null)
+    }),
+
     ...conditionalArrayItem<CtxItem>(!tab, [
       { type: 'separator' },
       {
@@ -177,28 +214,55 @@
   ])
 </script>
 
-<!-- TODO: Maxu we should have proper overlay menu component -->
-<Button
-  size="md"
-  square
-  active={$CONTEXT_MENU_KEY === '_note-actions'}
+<button
+  type="button"
+  class="page-actions-trigger"
+  class:active={pageActionsOpen}
   aria-label="Sayfa işlemleri"
-  onclick={(event: MouseEvent) => {
-    if ($CONTEXT_MENU_KEY === '_note-actions') closeContextMenu()
-    else {
-      const trigger = event.currentTarget
-      if (!(trigger instanceof HTMLElement)) return
-      const rect = trigger.getBoundingClientRect()
-      openContextMenu({
-        key: '_note-actions',
-        useOverlay: true,
-        x: rect.right - 185,
-        y: rect.bottom,
-        targetEl: trigger,
-        items: CTX_MENU_ITEMS
-      })
+  aria-haspopup="menu"
+  aria-expanded={pageActionsOpen}
+  title="Sayfa işlemleri"
+  onclick={(event) => {
+    if (pageActionsOpen) {
+      closeContextMenu()
+      return
     }
+    const trigger = event.currentTarget
+    const rect = trigger.getBoundingClientRect()
+    void openContextMenu({
+      key: '_note-actions',
+      useOverlay: true,
+      x: rect.right - 230,
+      y: rect.bottom + 4,
+      targetEl: trigger,
+      items: CTX_MENU_ITEMS
+    }).catch((error) => {
+      closeContextMenu()
+      log.error('Page actions menu failed', error)
+    })
   }}
 >
   <Icon name="dots.vertical" size="1.085em" />
-</Button>
+</button>
+
+<style lang="scss">
+  .page-actions-trigger {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    app-region: no-drag;
+    flex-shrink: 0;
+
+    &:hover,
+    &.active {
+      background: light-dark(#0000000d, #ffffff14);
+    }
+  }
+</style>

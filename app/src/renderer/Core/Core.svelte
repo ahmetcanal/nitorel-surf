@@ -1,15 +1,51 @@
 <script lang="ts">
   import { onMount, onDestroy, tick } from 'svelte'
+  import { SvelteMap } from 'svelte/reactivity'
+  import { get as readStore, writable as routingWritable } from 'svelte/store'
+  import { TabsServiceEmitterNames, type TabItem } from '@deta/services/tabs'
+  import { routingHost, resolveWorkspaceRoute } from './stores/workspaceRoutingModel'
+  import { tabArchiveStore, archiveTabs, restoreArchivedTabs } from './stores/tabArchive'
+  import { archiveCandidates } from './stores/tabArchiveModel'
+  import { tabGroupsStore } from './stores/tabGroups'
+  import { TAB_GROUPS_KEY } from './stores/tabGroupsModel'
+  import { WORKSPACES_STORAGE_KEY } from './stores/workspacesModel'
+  import { TAB_ARCHIVE_KEY } from './stores/tabArchiveModel'
+  import { planCloudLayout } from './stores/cloudLayoutRestore'
+  import type { IdentityMap } from '../../main/surfStableIdentity'
+  import {
+    planCloudPreferences,
+    persistCloudPreferences,
+    SIDEBAR_WIDTH_KEY,
+    SURF_PREFS_RESTORED
+  } from './stores/cloudPreferencesRestore'
+  import {
+    ROUTING_STORAGE_KEY,
+    normalizeRoutingState,
+    MAX_ROUTING_RULES
+  } from './stores/workspaceRoutingModel'
+  import { GITHUB_REPOS_KEY, normalizeGitHubRepos } from './stores/githubPanel'
+  import { SIDEBAR_UI_STORAGE_KEY } from './components/Tabs/sidebarCollectionsTree'
+  import { normalizeArchiveMinutes } from './stores/tabArchiveModel'
+  import { loadSidebarUiState } from './components/Tabs/sidebarCollectionsTree'
+  import { loadGitHubRepos } from './stores/githubPanel'
+  import {
+    workspaceRoutingStore,
+    setWorkspaceRoutingEnabled,
+    saveWorkspaceRoute,
+    deleteWorkspaceRoute
+  } from './stores/workspaceRouting'
 
   import { useLogScope, setLogLevel } from '@deta/utils/io'
   import { ViewLocation, ViewType, type Fn } from '@deta/types'
 
   import { ShortcutActions } from '@deta/services/shortcuts'
+  import { editableActions, sanitizeShortcutOverrides } from '../../shared/shortcutPolicy'
   import { initServices } from '@deta/services/helpers'
   import { handlePreloadEvents } from './handlers/preloadEvents'
 
   import WebContentsView from './components/WebContentsView.svelte'
   import TabsListWrapper from './components/Tabs/TabsListWrapper.svelte'
+  import FloatingSidebar from './components/Tabs/FloatingSidebar.svelte'
   import {
     tabOrientation,
     toggleTabOrientation,
@@ -25,7 +61,10 @@
   import ShortcutsModal from './components/NavigationBar/ShortcutsModal.svelte'
   import ReadingListModal from './components/NavigationBar/ReadingListModal.svelte'
   import GlanceModal from './components/NavigationBar/GlanceModal.svelte'
+  import SiteCustomizationModal from './components/NavigationBar/SiteCustomizationModal.svelte'
   import type { PaletteCommand } from './components/NavigationBar/commandPalette'
+  import WorkspaceLockModal from './components/NavigationBar/WorkspaceLockModal.svelte'
+  import type { WorkspaceLockRequest } from './components/NavigationBar/workspaceLockRequest'
   import AppSidebar from './components/Layout/AppSidebar.svelte'
   import { compactModeStore, toggleCompactMode } from './stores/compactMode'
   import {
@@ -42,6 +81,10 @@
   import {
     splitViewStore,
     openSplitWithTab,
+    addSplitTab,
+    removeSplitTab,
+    getSplitTabIds,
+    splitPaneGeometry,
     closeSplitView,
     setSplitRatio,
     reconcileSplitView,
@@ -86,7 +129,92 @@
     }
   })
 
+  // Archive is a reversible sidebar classification, not a tab close or a renderer discard.
+  $effect(() => {
+    const activeId = tabsService.activeTab?.id
+    const ids = $tabArchiveStore.ids
+    const protectedIds = tabsService.tabs
+      .filter(
+        (t) => t.pinned || t.id === activeId || getSplitTabIds($splitViewStore).includes(t.id)
+      )
+      .map((t) => t.id)
+    if (protectedIds.some((id) => ids.includes(id))) restoreArchivedTabs(protectedIds)
+  })
+
+  onMount(() => {
+    const sweep = () => {
+      const state = readStore(tabArchiveStore)
+      if (!state.minutes) return
+      try {
+        const ids = archiveCandidates(state, tabsService.getTabLifecycleSnapshot())
+        // No delete, close, unmount, or navigation. Existing tab records remain the source of truth.
+        if (ids.length) archiveTabs(ids)
+      } catch (error) {
+        log.warn('Tab archive sweep skipped:', error)
+      }
+    }
+    const timer = setInterval(sweep, 15_000)
+    const offDeleted = tabsService.on(TabsServiceEmitterNames.DELETED, (id) =>
+      restoreArchivedTabs([id])
+    )
+    return () => {
+      clearInterval(timer)
+      offDeleted()
+    }
+  })
+
   const activeTabView = $derived(tabsService.activeTab?.view)
+  const emptyRoutingUrl = routingWritable('')
+  const routingActiveUrlStore = $derived(activeTabView?.url ?? emptyRoutingUrl)
+
+  // Listen only to actual new-tab events, not restored tabs or later navigations.
+  // Blank new tabs are eligible on their first HTTP(S) URL.
+  onMount(() => {
+    const pending = new SvelteMap<string, () => void>()
+    const stop = (id: string) => {
+      const unsubscribe = pending.get(id)
+      pending.delete(id)
+      unsubscribe?.()
+    }
+    const created = (tab: TabItem) => {
+      stop(tab.id)
+      if (tab.pinned || tab.restoredFromCloud) return
+      const initialState = readStore(workspacesStore)
+      const initialWorkspace =
+        initialState.tabWorkspaceMap[tab.id] ?? initialState.activeWorkspaceId
+      let settled = false
+      let unsubscribe: (() => void) | undefined
+      const onUrl = (url: string) => {
+        if (settled || !routingHost(url)) return
+        settled = true
+        stop(tab.id)
+        const current = readStore(workspacesStore)
+        // Respect a manual move made before the first real navigation.
+        const assigned = current.tabWorkspaceMap[tab.id]
+        if (tab.pinned || (assigned && assigned !== initialWorkspace)) return
+        const target = resolveWorkspaceRoute(
+          readStore(workspaceRoutingStore),
+          url,
+          current.workspaces.map((w) => w.id)
+        )
+        if (target) {
+          assignTabToWorkspace(tab.id, target)
+          if (tabsService.activeTab?.id === tab.id) setActiveWorkspace(target)
+        }
+      }
+      // Svelte subscriptions deliver their initial value synchronously.
+      unsubscribe = tab.view.url.subscribe(onUrl)
+      if (settled) unsubscribe()
+      else pending.set(tab.id, unsubscribe)
+    }
+    const offCreated = tabsService.on(TabsServiceEmitterNames.CREATED, created)
+    const offDeleted = tabsService.on(TabsServiceEmitterNames.DELETED, stop)
+    return () => {
+      offCreated()
+      offDeleted()
+      for (const id of pending.keys()) stop(id)
+    }
+  })
 
   let prevActiveTabId: string | null = null
   $effect(() => {
@@ -114,9 +242,36 @@
   let tabSearchInitialQuery = $state('')
   let screenshotModalOpen = $state(false)
   let shortcutsModalOpen = $state(false)
+  let siteCustomizationOpen = $state(false)
+  let siteCustomizationUrl = $state('')
+  let workspaceLockRequest = $state<WorkspaceLockRequest | null>(null)
   let readingListModalOpen = $state(false)
   let glanceUrl = $state<string | null>(null)
+  let zenMode = $state(false)
+
+  function exitZenMode() {
+    window.api.exitZenMode()
+  }
+
+  function handleCoreKeyDown(event: KeyboardEvent) {
+    const key = event.key.toLowerCase()
+    if (
+      zenMode &&
+      (key === 'escape' || key === 'esc' || key === 'f8' || event.code === 'F8') &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.altKey &&
+      !event.shiftKey
+    ) {
+      event.preventDefault()
+      event.stopPropagation()
+      if (!event.repeat) exitZenMode()
+      return
+    }
+    keyboardManager.handleKeyDown(event)
+  }
   let compactSidebarRevealed = $state(false)
+  let mainLayoutElement: HTMLElement | undefined = $state()
   let compactHideTimer: ReturnType<typeof setTimeout> | null = null
   let tabContentsElement: HTMLDivElement | undefined = $state()
   let draggingSplitDivider = $state(false)
@@ -134,18 +289,15 @@
       !compactSidebarRevealed
   )
 
-  const secondarySplitTab = $derived(
-    $splitViewStore.secondaryTabId
-      ? (tabsService.tabs.find((t) => t.id === $splitViewStore.secondaryTabId) ?? null)
-      : null
+  const splitTabs = $derived(
+    getSplitTabIds($splitViewStore)
+      .map((id) => tabsService.tabs.find((t) => t.id === id))
+      .filter((t) => t !== undefined && t.id !== tabsService.activeTab?.id)
   )
-  const splitActive = $derived(
-    Boolean(
-      secondarySplitTab &&
-        tabsService.activeTab &&
-        secondarySplitTab.id !== tabsService.activeTab.id
-    )
-  )
+  const secondarySplitTab = $derived(splitTabs[0] ?? null)
+  const splitActive = $derived(Boolean(splitTabs.length && tabsService.activeTab))
+  const multiSplit = $derived(splitActive && splitTabs.length > 1)
+  const splitPaneCount = $derived(splitTabs.length + 1)
 
   const closeOverlayModals = () => {
     historyModalOpen = false
@@ -153,7 +305,9 @@
     tabSearchModalOpen = false
     screenshotModalOpen = false
     shortcutsModalOpen = false
+    workspaceLockRequest = null
     readingListModalOpen = false
+    siteCustomizationOpen = false
     glanceUrl = null
   }
 
@@ -171,7 +325,7 @@
     compactHideTimer = setTimeout(() => {
       compactSidebarRevealed = false
       compactHideTimer = null
-    }, 240)
+    }, 350)
   }
 
   // Keep workspace tab membership & active-tab memory synchronized
@@ -208,21 +362,33 @@
     }
   })
 
+  $effect(() => {
+    const active = tabsService.activeTab
+    if (!active) return
+    const ws = active.pinned
+      ? $workspacesStore.activeWorkspaceId
+      : getTabWorkspaceId($workspacesStore, active.id)
+    for (const tab of splitTabs) {
+      if (!tab.pinned && getTabWorkspaceId($workspacesStore, tab.id) !== ws) removeSplitTab(tab.id)
+    }
+  })
+
   // Keep ViewManager secondary split view synchronized with Split View store
   $effect(() => {
-    const targetViewId = splitActive && secondarySplitTab ? secondarySplitTab.view.id : null
-    if (viewManager.secondaryViewId !== targetViewId) {
-      void viewManager.setSecondaryViewId(targetViewId)
+    const targetViewIds = splitActive ? splitTabs.map((tab) => tab.view.id) : []
+    const previous = viewManager.splitViewIds
+    if (
+      previous.length !== targetViewIds.length ||
+      previous.some((id, i) => id !== targetViewIds[i])
+    ) {
+      void viewManager.setSplitViewIds(targetViewIds, tabsService.activeTab?.view.id ?? null)
     }
   })
 
   const switchToWorkspace = (workspaceId: string) => {
     const nextState = setActiveWorkspace(workspaceId)
-    const secondary = secondarySplitTab
     if (
-      secondary &&
-      !secondary.pinned &&
-      getTabWorkspaceId(nextState, secondary.id) !== workspaceId
+      splitTabs.some((tab) => !tab.pinned && getTabWorkspaceId(nextState, tab.id) !== workspaceId)
     ) {
       closeSplitView()
     }
@@ -254,11 +420,12 @@
     const active = tabsService.activeTab
     if (!active) return
     const wsId = $workspacesStore.activeWorkspaceId
-    const candidate =
-      tabsService.tabs.find(
-        (t) => t.id !== active.id && !t.pinned && getTabWorkspaceId($workspacesStore, t.id) === wsId
-      ) ?? tabsService.tabs.find((t) => t.id !== active.id)
+    const candidate = tabsService.tabs.find(
+      (t) => t.id !== active.id && !t.pinned && getTabWorkspaceId($workspacesStore, t.id) === wsId
+    )
     if (candidate) {
+      restoreArchivedTabs([candidate.id])
+      tabsService.activateTab(candidate.id)
       openSplitWithTab(active.id, candidate.id)
       return
     }
@@ -271,6 +438,17 @@
     }
   }
 
+  const addPane = async (id: string) => {
+    const primary = tabsService.activeTab
+    const target = tabsService.tabs.find((t) => t.id === id)
+    if (!primary || !target || id === primary.id || splitTabs.length >= 3 || target.pinned) return
+    if (getTabWorkspaceId($workspacesStore, target.id) !== $workspacesStore.activeWorkspaceId)
+      return
+    restoreArchivedTabs([id])
+    tabsService.activateTab(id)
+    addSplitTab(primary.id, id)
+  }
+
   const openUrlInSplitView = async (url: string) => {
     const active = tabsService.activeTab
     if (!active) {
@@ -278,8 +456,14 @@
       return
     }
     const created = await tabsService.create(url, { active: false, activate: false })
-    if (created && created.id !== active.id) {
-      openSplitWithTab(active.id, created.id)
+    if (created && created.id !== active.id && tabsService.activeTab?.id === active.id) {
+      if (splitTabs.length < 3) {
+        // Explicit split action overrides automatic routing for this new tab.
+        assignTabToWorkspace(created.id, $workspacesStore.activeWorkspaceId)
+        restoreArchivedTabs([created.id])
+        tabsService.activateTab(created.id)
+        addSplitTab(active.id, created.id)
+      }
     }
   }
 
@@ -363,10 +547,397 @@
     tabSearchModalOpen = next
   }
 
+  async function requestWorkspaceLock(request: WorkspaceLockRequest) {
+    const status = await window.api.workspaceLockStatus({ id: request.id, name: request.name })
+    if (status === 'unlocked' && request.mode === 'open') {
+      if (await window.api.openWorkspaceSession(request)) return
+    }
+    if (status === 'unlocked' && request.mode === 'reset') {
+      await window.api.resetWorkspaceSession(request)
+      return
+    }
+    closeOverlayModals()
+    window.api.focusMainRenderer()
+    workspaceLockRequest = request
+  }
+
+  const captureSurfCloudState = () => {
+    const ws = readStore(workspacesStore),
+      groups = readStore(tabGroupsStore),
+      archive = readStore(tabArchiveStore),
+      routing = readStore(workspaceRoutingStore),
+      ui = loadSidebarUiState(localStorage)
+    const safeText = (value: string | undefined, limit = 200) =>
+      Array.from(value ?? '', (ch) =>
+        ch.charCodeAt(0) < 32 || ch.charCodeAt(0) === 127 ? ' ' : ch
+      )
+        .join('')
+        .slice(0, limit)
+    const tabs = tabsService.tabs
+      .filter((t) => {
+        try {
+          const u = new URL(t.view.urlValue ?? '')
+          return ['http:', 'https:'].includes(u.protocol) && !u.username && !u.password
+        } catch {
+          return false
+        }
+      })
+      .map((t) => ({
+        id: t.id,
+        workspaceId: getTabWorkspaceId(ws, t.id),
+        url: t.view.urlValue,
+        title: safeText(t.view.titleValue),
+        customTitle: safeText(t.customTitle, 80),
+        pinned: t.pinned
+      }))
+    const width = Number(localStorage.getItem('nitorel-vertical-sidebar-width') || 276)
+    return {
+      version: 1,
+      format: 'nitorel-surf-sidebar',
+      workspaces: ws.workspaces,
+      activeWorkspaceId: ws.activeWorkspaceId,
+      tabs,
+      groups: groups.groups.filter((g) => ws.workspaces.some((w) => w.id === g.workspaceId)),
+      archive,
+      routing: {
+        ...routing,
+        rules: routing.rules.filter((r) => ws.workspaces.some((w) => w.id === r.workspaceId))
+      },
+      sidebar: { ...ui, width: Number.isFinite(width) ? Math.max(220, Math.min(420, width)) : 276 },
+      githubRepos: loadGitHubRepos(localStorage)
+    }
+  }
+  let surfAutoState = $state({ enabled: false, message: 'Otomatik bulut kaydı kapalı.' })
+  let surfAutoPending = $state(false)
+  const setSurfAutoState = async (action: 'enable' | 'tick' | 'stop') => {
+    if (surfAutoPending) return
+    surfAutoPending = true
+    try {
+      if (action === 'stop') surfAutoState = await window.api.stopSurfAutoSync()
+      else {
+        await tabsService.ready
+        const state = captureSurfCloudState()
+        if (action === 'enable') surfAutoState = await window.api.enableSurfAutoSync(state)
+        else {
+          const result = await window.api.tickSurfAutoSync(state)
+          surfAutoState = { enabled: result.enabled, message: result.message }
+          const pull = result.repoPull
+          if (pull) {
+            const unchanged = () =>
+              JSON.stringify(loadGitHubRepos(localStorage)) === JSON.stringify(pull.before)
+            if (!unchanged() || !(await window.api.checkSurfRepoPull(pull)) || !unchanged()) {
+              surfAutoState = await window.api.stopSurfAutoSync()
+              return
+            }
+            localStorage.setItem(GITHUB_REPOS_KEY, JSON.stringify(pull.after))
+            window.dispatchEvent(new Event(SURF_PREFS_RESTORED))
+            surfAutoState = {
+              enabled: true,
+              message: 'GitHub depoları birleştirildi; sonraki kontrol R2 sürümünü doğrulayacak.'
+            }
+          }
+        }
+      }
+    } catch {
+      surfAutoState = {
+        enabled: surfAutoState.enabled,
+        message: 'Otomatik kayıt işlemi başarısız.'
+      }
+    } finally {
+      surfAutoPending = false
+    }
+  }
+  onMount(() => {
+    // Renderer reload must not inherit unattended consent from a previous renderer.
+    void setSurfAutoState('stop')
+    const timer = setInterval(() => {
+      if (surfAutoState.enabled) void setSurfAutoState('tick')
+    }, 5 * 60_000)
+    return () => {
+      clearInterval(timer)
+      void window.api.stopSurfAutoSync().catch(() => {})
+    }
+  })
+  let surfLayoutRestoring = $state(false)
+  const restoreSurfLayout = async () => {
+    if (surfLayoutRestoring || surfAutoPending) return
+    surfLayoutRestoring = true
+    let started = false,
+      created = 0,
+      reused = 0,
+      addedWorkspaces = 0,
+      addedGroups = 0
+    let failure = '',
+      preferencesSummary = ''
+    let imported: IdentityMap | undefined
+    try {
+      await setSurfAutoState('stop')
+      await tabsService.ready
+      const remote = await window.api.beginSurfLayoutRestore()
+      if (!remote) return
+      started = true
+      const check = async () => {
+        if (!(await window.api.checkSurfLayoutRestore()))
+          throw Error('Hesap veya geri yükleme izni değişti.')
+      }
+      const ws = readStore(workspacesStore),
+        gs = readStore(tabGroupsStore),
+        ar = readStore(tabArchiveStore)
+      const plan = planCloudLayout(
+        remote,
+        {
+          workspaces: ws.workspaces,
+          groups: gs.groups,
+          tabs: tabsService.tabs.map((t) => ({
+            id: t.id,
+            workspaceId: getTabWorkspaceId(ws, t.id),
+            url: t.view.urlValue ?? '',
+            customTitle: t.customTitle ?? '',
+            pinned: t.pinned,
+            archived: ar.ids.includes(t.id),
+            groupId: gs.groups.find((g) => g.tabIds.includes(t.id))?.id ?? null
+          }))
+        },
+        () => crypto.randomUUID(),
+        remote.identities
+      )
+      const identityPairs: IdentityMap = {
+        workspaces: [...plan.workspaceMap].map(([wire, local]) => [local, wire]),
+        groups: [...plan.groupMap].map(([wire, local]) => [local, wire]),
+        tabs: []
+      }
+      await check()
+      const current = readStore(workspacesStore)
+      if (current !== ws) throw Error('Çalışma alanları değişti; tekrar deneyin.')
+      if (plan.workspaces.length) {
+        const next = { ...current, workspaces: [...current.workspaces, ...plan.workspaces] }
+        localStorage.setItem(WORKSPACES_STORAGE_KEY, JSON.stringify(next))
+        workspacesStore.set(next)
+        addedWorkspaces = plan.workspaces.length
+      }
+      const currentGroups = readStore(tabGroupsStore)
+      if (currentGroups !== gs) throw Error('Sekme grupları değişti; tekrar deneyin.')
+      if (plan.groups.length) {
+        const next = { groups: [...currentGroups.groups, ...plan.groups] }
+        localStorage.setItem(TAB_GROUPS_KEY, JSON.stringify(next))
+        tabGroupsStore.set(next)
+        addedGroups = plan.groups.length
+      }
+      for (const t of plan.tabs) {
+        if (t.existingId) {
+          identityPairs.tabs.push([t.existingId, t.remoteId])
+          reused++
+          continue
+        }
+        await check()
+        if (!readStore(workspacesStore).workspaces.some((w) => w.id === t.workspaceId))
+          throw Error('Hedef çalışma alanı kaldırıldı.')
+        if (
+          t.groupId &&
+          !readStore(tabGroupsStore).groups.some(
+            (g) => g.id === t.groupId && g.workspaceId === t.workspaceId
+          )
+        )
+          throw Error('Hedef grup kaldırıldı.')
+        if (tabsService.tabs.length >= 500) throw Error('Sekme sınırı aşıldı.')
+        const tab = await tabsService.create(t.url, {
+          active: false,
+          activate: false,
+          cloudRestore: { pinned: t.pinned, customTitle: t.customTitle }
+        })
+        created++
+        identityPairs.tabs.push([tab.id, t.remoteId])
+        // The new tab is local immediately. Account checks stop further mutations, never close it.
+        await check()
+        const now = readStore(workspacesStore)
+        if (!now.workspaces.some((w) => w.id === t.workspaceId))
+          throw Error('Hedef çalışma alanı kaldırıldı.')
+        const next = {
+          ...now,
+          tabWorkspaceMap: { ...now.tabWorkspaceMap, [tab.id]: t.workspaceId }
+        }
+        localStorage.setItem(WORKSPACES_STORAGE_KEY, JSON.stringify(next))
+        workspacesStore.set(next)
+        if (t.groupId) {
+          const state = readStore(tabGroupsStore)
+          if (!state.groups.some((g) => g.id === t.groupId && g.workspaceId === t.workspaceId))
+            throw Error('Hedef grup kaldırıldı.')
+          const next = {
+            groups: state.groups.map((g) =>
+              g.id === t.groupId ? { ...g, tabIds: [...g.tabIds, tab.id] } : g
+            )
+          }
+          localStorage.setItem(TAB_GROUPS_KEY, JSON.stringify(next))
+          tabGroupsStore.set(next)
+        }
+        if (t.archived) {
+          const state = readStore(tabArchiveStore),
+            next = { ...state, ids: [...new Set([...state.ids, tab.id])] }
+          localStorage.setItem(TAB_ARCHIVE_KEY, JSON.stringify(next))
+          tabArchiveStore.set(next)
+        }
+      }
+      // The same explicitly confirmed snapshot and account lease cover preferences.
+      const collectionSnapshot = await window.api.surfCollectionsGet()
+      await check()
+      const nowWorkspaces = readStore(workspacesStore)
+      const preferences = planCloudPreferences(
+        remote,
+        {
+          routing: readStore(workspaceRoutingStore),
+          githubRepos: loadGitHubRepos(localStorage),
+          sidebar: loadSidebarUiState(localStorage),
+          collections: collectionSnapshot.collections
+        },
+        plan.workspaceMap,
+        new Set(nowWorkspaces.workspaces.map((w) => w.id)),
+        {
+          normalizeRoutingState,
+          maxRoutingRules: MAX_ROUTING_RULES,
+          normalizeGitHubRepos,
+          normalizeArchiveMinutes
+        }
+      )
+      const nextArchive = { ...readStore(tabArchiveStore), minutes: preferences.archiveMinutes }
+      persistCloudPreferences(localStorage, [
+        [ROUTING_STORAGE_KEY, JSON.stringify(preferences.routing)],
+        [GITHUB_REPOS_KEY, JSON.stringify(preferences.githubRepos)],
+        [SIDEBAR_UI_STORAGE_KEY, JSON.stringify(preferences.sidebar)],
+        [SIDEBAR_WIDTH_KEY, String(preferences.width)],
+        [TAB_ARCHIVE_KEY, JSON.stringify(nextArchive)]
+      ])
+      workspaceRoutingStore.set(preferences.routing)
+      tabArchiveStore.set(nextArchive)
+      window.dispatchEvent(new Event(SURF_PREFS_RESTORED))
+      await check()
+      // Commit mapping only after the complete approved local restore.
+      imported = identityPairs
+      preferencesSummary = ` Ayarlar uygulandı. Atlanan: ${preferences.skippedRoutes} yönlendirme, ${preferences.skippedRepos} GitHub deposu, ${preferences.skippedFolders} klasör görünümü.`
+    } catch (err) {
+      failure = err instanceof Error ? err.message : 'Bilinmeyen hata'
+    } finally {
+      if (started)
+        await window.api
+          .finishSurfLayoutRestore(
+            `${created} yeni sekme · ${reused} mevcut eşleşme · ${addedWorkspaces} yeni alan · ${addedGroups} yeni grup. ${failure ? 'İşlem kısmen durdu: ' + failure : 'Eklemeli geri yükleme tamamlandı.'} Mevcut sekmeler kapatılmadı. Buluta yazılmadı.${preferencesSummary}`,
+            failure ? undefined : imported
+          )
+          .catch(() => {})
+      surfLayoutRestoring = false
+    }
+  }
   const paletteCommands = $derived.by<PaletteCommand[]>(() => {
     const active = tabsService.activeTab
     const activeUrl = active?.view?.urlValue || ''
     const cmds: PaletteCommand[] = [
+      {
+        id: 'site-customizations',
+        title: 'Site Özelleştirmeleri (CSS / JavaScript)',
+        subtitle: 'Siteye özel kod ekle, durdur veya sıfırla',
+        category: 'Araçlar',
+        keywords: ['css', 'js', 'javascript', 'userscript', 'style', 'site'],
+        run: () => {
+          window.api.focusMainRenderer()
+          closeOverlayModals()
+          siteCustomizationUrl = activeUrl
+          siteCustomizationOpen = true
+        }
+      },
+      {
+        id: 'surf-state-auto-toggle',
+        title: surfAutoState.enabled ? 'Otomatik R2 Kaydını Durdur' : 'Otomatik R2 Kaydını Aç',
+        subtitle: surfAutoState.message,
+        keywords: ['r2', 'sync', 'senkron', 'otomatik', 'bulut'],
+        category: 'Nitorel',
+        run: () => void setSurfAutoState(surfAutoState.enabled ? 'stop' : 'enable')
+      },
+      ...(surfAutoState.enabled
+        ? [
+            {
+              id: 'surf-state-auto-now',
+              title: 'R2 Otomatik Kaydı Şimdi Kontrol Et',
+              subtitle: surfAutoState.message,
+              keywords: ['r2', 'sync', 'senkron'],
+              category: 'Nitorel' as const,
+              run: () => void setSurfAutoState('tick')
+            }
+          ]
+        : []),
+      {
+        id: 'surf-state-cloud-save',
+        title: 'Tarayıcı Düzenini R2’ye Kaydet',
+        subtitle:
+          'Sabit sekmeler, çalışma alanları, koleksiyonlar, gruplar, arşiv ve sidebar ayarları',
+        keywords: ['r2', 'sync', 'senkron', 'bulut', 'sidebar'],
+        category: 'Nitorel',
+        run: () => {
+          void window.api.saveSurfCloudState(captureSurfCloudState())
+        }
+      },
+      {
+        id: 'surf-state-cloud-restore-layout',
+        title: 'R2 Çalışma Alanlarını ve Sekmeleri Geri Yükle',
+        subtitle:
+          'Eksik sekmeleri ekle; sidebar, arşiv, yönlendirme ve GitHub ayarlarını geri yükle',
+        keywords: ['r2', 'sync', 'senkron', 'bulut', 'sekme', 'çalışma alanı'],
+        category: 'Nitorel',
+        run: () => void restoreSurfLayout()
+      },
+      {
+        id: 'surf-state-cloud-restore-collections',
+        title: 'R2 Koleksiyonlarını Geri Yükle',
+        subtitle: 'Buluttaki klasör ve bağlantıları mevcut koleksiyonlarla birleştir',
+        keywords: ['r2', 'sync', 'senkron', 'bulut', 'koleksiyon', 'geri yükle'],
+        category: 'Nitorel',
+        run: async () => {
+          await setSurfAutoState('stop')
+          await window.api.restoreSurfCloudCollections()
+        }
+      },
+      {
+        id: 'surf-state-cloud-download',
+        title: 'R2 Tarayıcı Durumunu İndir',
+        subtitle: 'Bulut kopyasını JSON olarak kaydet; yerel düzeni değiştirme',
+        keywords: ['r2', 'sync', 'senkron', 'bulut', 'yedek'],
+        category: 'Nitorel',
+        run: () => void window.api.downloadSurfCloudState()
+      },
+      {
+        id: 'portable-backup-export',
+        title: 'Bağlantı Yedeği Oluştur',
+        subtitle: 'Açık sekmeler ve koleksiyonlar · yerel JSON · oturum verisi yok',
+        keywords: ['yedek', 'backup', 'export', 'koleksiyon'],
+        category: 'Araçlar',
+        run: () =>
+          void window.api.exportPortableBackup(
+            tabsService.tabs.map((tab) => ({
+              workspace: tab.pinned
+                ? 'Sabit sekmeler'
+                : ($workspacesStore.workspaces.find(
+                    (w) => w.id === getTabWorkspaceId($workspacesStore, tab.id)
+                  )?.name ?? 'Genel'),
+              url: tab.view.urlValue ?? '',
+              title: tab.view.titleValue ?? ''
+            }))
+          )
+      },
+      {
+        id: 'portable-backup-restore',
+        title: 'Bağlantı Yedeğini Geri Yükle',
+        subtitle: 'Mevcut verileri silmeden yeni kurtarma koleksiyonu oluştur',
+        keywords: ['yedek', 'restore', 'import', 'geri yükle'],
+        category: 'Araçlar',
+        run: () => void window.api.restorePortableBackup()
+      },
+      {
+        id: 'zen-mode',
+        title: zenMode ? 'Zen Modunu Kapat' : 'Zen Modunu Aç',
+        subtitle: 'Tarayıcı çerçevesini ve araç çubuklarını gizle',
+        shortcut: 'F8',
+        keywords: ['zen', 'fullscreen', 'tam ekran', 'odak'],
+        category: 'Görünüm',
+        run: () => window.api.toggleZenMode()
+      },
       {
         id: 'compact-mode',
         title: $compactModeStore.enabled
@@ -495,7 +1066,7 @@
       },
       {
         id: 'screenshot',
-        title: 'Ekran Görüntüsü Al (Görünür / Tüm Sayfa)',
+        title: 'Ekran Görüntüsü Al (Görünür / Tüm Sayfa / Bölge)',
         subtitle: 'Panoya kopyala veya PNG olarak kaydet',
         shortcut: 'Ctrl+Shift+1',
         keywords: ['screenshot', 'ekran', 'görüntü', 'png'],
@@ -584,6 +1155,100 @@
       }
     ]
 
+    // Routing rules are exposed through the existing command palette, not a second overlay.
+    const routing = $workspaceRoutingStore
+    const currentHost = routingHost($routingActiveUrlStore)
+    cmds.push({
+      id: 'ws-routing-toggle',
+      title: routing.enabled ? 'Otomatik Yönlendirmeyi Kapat' : 'Otomatik Yönlendirmeyi Aç',
+      subtitle: `${routing.rules.length} kayıtlı kural · Yeni sekmeler için`,
+      keywords: ['yönlendir', 'routing', 'kural', 'workspace'],
+      category: 'Çalışma Alanı',
+      run: () => setWorkspaceRoutingEnabled(!routing.enabled)
+    })
+    if (currentHost) {
+      for (const ws of $workspacesStore.workspaces) {
+        const existing = routing.rules.find((r) => r.host === currentHost)
+        cmds.push({
+          id: `ws-routing-add-${ws.id}`,
+          title: `Yönlendir: ${currentHost} → ${ws.name}`,
+          subtitle:
+            existing?.workspaceId === ws.id
+              ? 'Bu kural zaten kayıtlı'
+              : 'Bu alan adı ve alt alan adlarını yeni sekmelerde otomatik taşı',
+          keywords: ['yönlendir', 'routing', 'kural', 'ekle', ws.name, currentHost],
+          category: 'Çalışma Alanı',
+          run: () => saveWorkspaceRoute(currentHost, ws.id)
+        })
+      }
+    }
+    for (const rule of routing.rules) {
+      const workspace = $workspacesStore.workspaces.find((w) => w.id === rule.workspaceId)
+      cmds.push({
+        id: `ws-routing-remove-${rule.host}`,
+        title: `Yönlendirme Kuralını Sil: ${rule.host}`,
+        subtitle: `Hedef: ${workspace?.name ?? 'Silinmiş çalışma alanı'}`,
+        keywords: ['yönlendir', 'routing', 'kural', 'sil', rule.host],
+        category: 'Çalışma Alanı',
+        run: () => deleteWorkspaceRoute(rule.host)
+      })
+    }
+
+    // Choose explicit existing tabs; never auto-import a tab from a different workspace.
+    if (active && splitTabs.length < 3) {
+      for (const tab of tabsService.tabs) {
+        if (tab.id === active.id || tab.pinned || splitTabs.some((t) => t.id === tab.id)) continue
+        if (getTabWorkspaceId($workspacesStore, tab.id) !== $workspacesStore.activeWorkspaceId)
+          continue
+        cmds.push({
+          id: `split-add-${tab.id}`,
+          title: `Bölmeye Ekle: ${tab.customTitle || tab.view.titleValue || tab.view.urlValue || 'Sekme'}`,
+          subtitle: `${splitTabs.length + 2} bölmeli görünüm`,
+          keywords: ['split', 'bölme', 'ekle', 'üçlü', 'dörtlü'],
+          category: 'Görünüm',
+          run: () => void addPane(tab.id)
+        })
+      }
+    }
+
+    // Independent session window: do not label ordinary shared tabs as isolated.
+    for (const ws of $workspacesStore.workspaces) {
+      cmds.push({
+        id: `ws-session-${ws.id}`,
+        title: `İzole Oturum Aç: ${ws.name}`,
+        subtitle: 'Ayrı kalıcı web oturumu · bağımsız pencere',
+        keywords: ['izole', 'oturum', 'session', 'profil', ws.name],
+        category: 'Çalışma Alanı',
+        run: () => void requestWorkspaceLock({ id: ws.id, name: ws.name, mode: 'open' })
+      })
+      if (/^https?:\/\//i.test(activeUrl)) {
+        cmds.push({
+          id: `ws-session-url-${ws.id}`,
+          title: `Bu Sayfayı İzole Oturumda Aç: ${ws.name}`,
+          subtitle: 'Bağlantıyı ayrı oturumda aç · mevcut sekmeye dokunma',
+          keywords: ['izole', 'oturum', 'sayfa', 'session', ws.name],
+          category: 'Çalışma Alanı',
+          run: () =>
+            void requestWorkspaceLock({ id: ws.id, name: ws.name, url: activeUrl, mode: 'open' })
+        })
+      }
+      cmds.push({
+        id: `ws-session-reset-${ws.id}`,
+        title: `İzole Oturumu Temizle: ${ws.name}`,
+        subtitle: 'Yalnız bu kapalı profilin site verileri · onay gerekir',
+        keywords: ['izole', 'oturum', 'temizle', 'çerez', 'reset', ws.name],
+        category: 'Çalışma Alanı',
+        run: () => void requestWorkspaceLock({ id: ws.id, name: ws.name, mode: 'reset' })
+      })
+      cmds.push({
+        id: `ws-session-lock-${ws.id}`,
+        title: `İzole Oturum Kilidi: ${ws.name}`,
+        subtitle: 'Uygulama parolası ekle, değiştir veya kaldır',
+        keywords: ['izole', 'kilit', 'parola', 'profil', ws.name],
+        category: 'Çalışma Alanı',
+        run: () => void requestWorkspaceLock({ id: ws.id, name: ws.name, mode: 'manage' })
+      })
+    }
     // Dynamic workspace switch commands
     $workspacesStore.workspaces.forEach((ws, idx) => {
       cmds.push({
@@ -715,6 +1380,17 @@
     log.debug('User settings:', settings)
 
     await tabsService.ready
+
+    unsubs.push(
+      config.settings.subscribe((settings) => {
+        const overrides = sanitizeShortcutOverrides(settings.shortcut_overrides)
+        for (const action of editableActions) {
+          const combo = overrides[action]
+          if (combo) shortcutsManager.setCustomShortcut(ShortcutActions[action], combo)
+          else shortcutsManager.resetShortcut(ShortcutActions[action])
+        }
+      })
+    )
 
     // @ts-ignore
     window.setLogLevel = (level: LogLevel) => {
@@ -912,6 +1588,8 @@
           tabSearchModalOpen ||
           screenshotModalOpen ||
           shortcutsModalOpen ||
+          siteCustomizationOpen ||
+          workspaceLockRequest !== null ||
           readingListModalOpen ||
           glanceUrl !== null
         ) {
@@ -947,6 +1625,20 @@
     }
     if (window.preloadEvents?.onOpenGlance) {
       unsubs.push(window.preloadEvents.onOpenGlance((url) => openGlancePreview(url)))
+    }
+    if (window.preloadEvents?.onZenModeChanged) {
+      unsubs.push(
+        window.preloadEvents.onZenModeChanged((active) => {
+          zenMode = active
+          if (compactHideTimer) clearTimeout(compactHideTimer)
+          compactHideTimer = null
+          compactSidebarRevealed = false
+          if (active) {
+            closeOverlayModals()
+            findInPageOpen = false
+          }
+        })
+      )
     }
     if (window.preloadEvents?.onToggleCompactMode) {
       unsubs.push(
@@ -1064,6 +1756,7 @@
   })
 
   onDestroy(() => {
+    if (compactHideTimer) clearTimeout(compactHideTimer)
     log.debug('Core component destroyed')
     unsubs.forEach((unsub) => unsub())
     viewManager.onDestroy()
@@ -1085,10 +1778,21 @@
   })
 </script>
 
-<svelte:window onkeydown={keyboardManager.handleKeyDown} />
+<svelte:window onkeydown={handleCoreKeyDown} />
 
-<div class="main" class:vertical-layout={$tabOrientation === TabOrientation.Vertical}>
-  {#if compactTopBarHidden}
+<div
+  class="main"
+  class:zen-mode={zenMode}
+  class:vertical-layout={$tabOrientation === TabOrientation.Vertical}
+>
+  {#if zenMode}
+    <div class="zen-exit-bar">
+      <button type="button" onclick={exitZenMode} aria-label="Zen modundan çık">
+        Zen modundan çık <kbd>Esc</kbd>
+      </button>
+    </div>
+  {/if}
+  {#if !zenMode && compactTopBarHidden}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div
       class="compact-top-edge"
@@ -1098,7 +1802,7 @@
       onclick={revealCompactSidebar}
     ></div>
   {/if}
-  {#if $tabOrientation === TabOrientation.Horizontal || !isMac()}
+  {#if !zenMode && ($tabOrientation === TabOrientation.Horizontal || !isMac())}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div
       class="app-bar"
@@ -1130,29 +1834,47 @@
     </div>
   {/if}
 
-  <main class:vertical-layout={$tabOrientation === TabOrientation.Vertical}>
-    {#if $tabOrientation === TabOrientation.Vertical}
-      {#if $compactModeStore.enabled && !compactSidebarRevealed}
-        <!-- svelte-ignore a11y_no_static_element_interactions -->
-        <div
+  <main
+    bind:this={mainLayoutElement}
+    class:vertical-layout={$tabOrientation === TabOrientation.Vertical}
+  >
+    {#if !zenMode && $tabOrientation === TabOrientation.Vertical}
+      {#if $compactModeStore.enabled}
+        <button
+          type="button"
           class="compact-hover-edge"
+          aria-label="Kenar çubuğunu göster"
           style:--ws-accent={WORKSPACE_COLORS[activeWorkspace?.color ?? 'amber'].hex}
-          title="Kenar çubuğunu göster (Kompakt Mod: Ctrl+Alt+C)"
           onmouseenter={revealCompactSidebar}
+          onmouseleave={scheduleHideCompactSidebar}
           onclick={revealCompactSidebar}
         >
           <span class="compact-edge-pill"></span>
+        </button>
+
+        {#if compactSidebarRevealed && mainLayoutElement}
+          <FloatingSidebar
+            anchor={mainLayoutElement}
+            onenter={revealCompactSidebar}
+            onleave={scheduleHideCompactSidebar}
+            onclose={() => {
+              if (compactHideTimer) clearTimeout(compactHideTimer)
+              compactHideTimer = null
+              compactSidebarRevealed = false
+            }}
+            onpin={() => {
+              if (compactHideTimer) clearTimeout(compactHideTimer)
+              compactHideTimer = null
+              compactSidebarRevealed = false
+              toggleCompactMode()
+            }}
+          />
+        {/if}
+      {:else}
+        <div class="vertical-tabs-container">
+          <TabsListWrapper orientation={$tabOrientation} />
         </div>
       {/if}
-      <!-- svelte-ignore a11y_no_static_element_interactions -->
-      <div
-        class="vertical-tabs-container"
-        class:compact-hidden={$compactModeStore.enabled && !compactSidebarRevealed}
-        onmouseenter={revealCompactSidebar}
-        onmouseleave={scheduleHideCompactSidebar}
-      >
-        <TabsListWrapper orientation={$tabOrientation} />
-      </div>
     {/if}
 
     <div class="tab-view">
@@ -1172,7 +1894,9 @@
               title={$compactModeStore.enabled
                 ? 'Kenar çubuğunu göster (Ctrl+Alt+C)'
                 : 'Kenar çubuğunu gizle (Ctrl+Alt+C)'}
-              aria-label={$compactModeStore.enabled ? 'Kenar çubuğunu göster' : 'Kenar çubuğunu gizle'}
+              aria-label={$compactModeStore.enabled
+                ? 'Kenar çubuğunu göster'
+                : 'Kenar çubuğunu gizle'}
               onclick={() => {
                 toggleCompactMode()
                 compactSidebarRevealed = false
@@ -1220,19 +1944,58 @@
       <div
         class="tab-contents"
         class:split-active={splitActive}
+        class:multi-split={multiSplit}
         class:dragging-split={draggingSplitDivider}
         style:--split-ratio={`${$splitViewStore.ratio}%`}
         bind:this={tabContentsElement}
       >
         {#each tabsService.tabs as tab, idx (tab.id)}
-          {#if tabsService.activatedTabs.includes(tab.id) || (splitActive && secondarySplitTab?.id === tab.id)}
+          {#if tabsService.activatedTabs.includes(tab.id) || (splitActive && splitTabs.some((t) => t.id === tab.id))}
             {@const isPrimary = tabsService.activeTab?.id === tab.id}
-            {@const isSecondary = splitActive && secondarySplitTab?.id === tab.id}
+            {@const paneIndex = isPrimary ? 0 : splitTabs.findIndex((t) => t.id === tab.id) + 1}
+            {@const isSecondary = splitActive && !isPrimary && paneIndex > 0}
+            {@const geometry = splitPaneGeometry(paneIndex, splitPaneCount)}
             <div
               class="tab-slot"
               class:primary-split={splitActive && isPrimary}
               class:secondary-split={isSecondary}
+              class:multi-pane={multiSplit && (isPrimary || isSecondary)}
+              style:--pane-x={geometry.x}
+              style:--pane-y={geometry.y}
+              style:--pane-width={geometry.width}
+              style:--pane-height={geometry.height}
             >
+              {#if multiSplit && (isPrimary || isSecondary)}
+                <div class="multi-pane-bar">
+                  <span title={tab.view.urlValue || ''}
+                    >{paneIndex + 1} · {tab.customTitle || tab.view.titleValue || 'Sekme'}</span
+                  >
+                  {#if isSecondary}
+                    <button
+                      type="button"
+                      title="Ana görünümde aç"
+                      aria-label="Sekmeyi büyüt"
+                      onclick={() => {
+                        closeSplitView()
+                        void tabsService.setActiveTab(tab.id, true)
+                      }}>↗</button
+                    >
+                    <button
+                      type="button"
+                      title="Bölmeyi kaldır (sekme açık kalır)"
+                      aria-label="Bölmeyi kaldır"
+                      onclick={() => removeSplitTab(tab.id)}>×</button
+                    >
+                  {:else}
+                    <button
+                      type="button"
+                      title="Bölünmüş görünümü kapat"
+                      aria-label="Bölünmüş görünümü kapat"
+                      onclick={() => closeSplitView()}>×</button
+                    >
+                  {/if}
+                </div>
+              {/if}
               <WebContentsView
                 view={tabsService.tabs[idx].view}
                 active={isPrimary || isSecondary}
@@ -1242,7 +2005,7 @@
           {/if}
         {/each}
 
-        {#if splitActive && secondarySplitTab}
+        {#if splitActive && secondarySplitTab && !multiSplit}
           <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
           <div
             class="split-divider"
@@ -1293,7 +2056,7 @@
       </div>
     </div>
 
-    <AppSidebar />
+    <AppSidebar hidden={zenMode} />
   </main>
   <HistoryModal
     open={historyModalOpen}
@@ -1318,6 +2081,7 @@
   />
   <GlanceModal
     url={glanceUrl}
+    getPrimaryViewId={() => tabsService.activeTab?.view.id}
     onClose={() => {
       glanceUrl = null
     }}
@@ -1330,9 +2094,15 @@
   />
   <ScreenshotModal
     open={screenshotModalOpen}
+    capturePreview={() => activeTabView?.webContents?.capturePage('high') ?? Promise.resolve(null)}
     onClose={() => {
       screenshotModalOpen = false
     }}
+  />
+  <SiteCustomizationModal
+    open={siteCustomizationOpen}
+    url={siteCustomizationUrl}
+    onClose={() => (siteCustomizationOpen = false)}
   />
   <ShortcutsModal
     open={shortcutsModalOpen}
@@ -1340,6 +2110,14 @@
       shortcutsModalOpen = false
     }}
   />
+  {#if workspaceLockRequest}
+    {#key workspaceLockRequest}
+      <WorkspaceLockModal
+        request={workspaceLockRequest}
+        onClose={() => (workspaceLockRequest = null)}
+      />
+    {/key}
+  {/if}
   <ReadingListModal
     open={readingListModalOpen}
     onClose={() => {
@@ -1416,6 +2194,59 @@
       height: calc(100% - 32px);
       justify-content: unset;
       overflow: hidden;
+    }
+  }
+
+  .zen-exit-bar {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    flex: 0 0 26px;
+    padding: 0 8px;
+    app-region: no-drag;
+    background: light-dark(#f7f2e8, #24211e);
+    color: light-dark(#38342e, #f4efe5);
+
+    button {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: 0;
+      border-radius: 5px;
+      padding: 3px 7px;
+      font: inherit;
+      font-size: 11px;
+      color: inherit;
+      background: transparent;
+      cursor: pointer;
+      app-region: no-drag;
+
+      &:hover,
+      &:focus-visible {
+        background: light-dark(#e8ddcc, #423b34);
+      }
+    }
+
+    kbd {
+      font-size: 10px;
+      opacity: 0.7;
+    }
+  }
+
+  .main.zen-mode {
+    main {
+      flex: 1;
+      min-height: 0;
+      height: auto;
+    }
+    .tab-view > :global(nav.navbar) {
+      display: none;
+    }
+    .split-secondary-bar {
+      display: none;
+    }
+    .tab-slot.secondary-split {
+      top: 0;
     }
   }
 
@@ -1701,10 +2532,6 @@
   .vertical-tabs-container {
     flex-shrink: 0;
     height: 100%;
-
-    &.compact-hidden {
-      display: none;
-    }
   }
 
   .app-bar.compact-hidden {
@@ -1726,6 +2553,8 @@
   }
 
   .compact-hover-edge {
+    padding: 0;
+    border: 0;
     width: 10px;
     flex-shrink: 0;
     height: 100%;
@@ -1788,6 +2617,55 @@
       width: auto;
       height: auto;
     }
+  }
+
+  .multi-split .tab-slot.multi-pane {
+    left: var(--pane-x);
+    top: calc(var(--pane-y) + 34px);
+    right: auto;
+    bottom: auto;
+    width: var(--pane-width);
+    height: calc(var(--pane-height) - 34px);
+  }
+  .multi-pane-bar {
+    position: absolute;
+    z-index: 36;
+    top: -34px;
+    left: 0;
+    right: 0;
+    height: 34px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 0 8px;
+    box-sizing: border-box;
+    background: light-dark(var(--nt-paper, #fbf6ec), #1f1c19);
+    color: light-dark(var(--nt-ink, #1b1712), #f4eee3);
+    border-bottom: 1px solid light-dark(#1b171222, #ffffff22);
+    app-region: no-drag;
+  }
+  .multi-pane-bar span {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 12px;
+  }
+  .multi-pane-bar button {
+    color: inherit;
+    background: transparent;
+    border: 0;
+    border-radius: 5px;
+    width: 26px;
+    height: 26px;
+    cursor: pointer;
+  }
+  .multi-pane-bar button:hover {
+    background: light-dark(#1b171212, #ffffff16);
+  }
+  .multi-pane-bar button:focus-visible {
+    outline: 2px solid #c9853e;
   }
 
   .split-divider {

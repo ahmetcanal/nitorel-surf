@@ -1,0 +1,90 @@
+export type SiteCustomization = {
+  css: string
+  js: string
+  cssEnabled: boolean
+  jsEnabled: boolean
+}
+export type SiteCustomizations = Record<string, SiteCustomization>
+export const SITE_CODE_MAX = 32768
+export const SITE_RULE_MAX = 50
+const TOTAL_MAX = 524288
+
+export const emptySiteCustomization = (): SiteCustomization => ({
+  css: '',
+  js: '',
+  cssEnabled: false,
+  jsEnabled: false
+})
+
+export function customizationOrigin(raw: unknown): string | null {
+  if (typeof raw !== 'string' || raw.length > 8192) return null
+  try {
+    const url = new URL(raw)
+    return (url.protocol === 'https:' || url.protocol === 'http:') && !url.username && !url.password
+      ? url.origin
+      : null
+  } catch {
+    return null
+  }
+}
+
+export function sanitizeSiteCustomizations(raw: unknown): SiteCustomizations {
+  const result: SiteCustomizations = {}
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return result
+  let total = 0
+  for (const [key, value] of Object.entries(raw).slice(0, SITE_RULE_MAX)) {
+    if (
+      customizationOrigin(key) !== key ||
+      !value ||
+      typeof value !== 'object' ||
+      Array.isArray(value)
+    )
+      continue
+    const v = value as Partial<SiteCustomization>
+    if (
+      typeof v.css !== 'string' ||
+      typeof v.js !== 'string' ||
+      v.css.length > SITE_CODE_MAX ||
+      v.js.length > SITE_CODE_MAX
+    )
+      continue
+    if (total + v.css.length + v.js.length > TOTAL_MAX) continue
+    total += v.css.length + v.js.length
+    result[key] = {
+      css: v.css,
+      js: v.js,
+      cssEnabled: v.cssEnabled === true,
+      // Preserve script text, but require a future explicit re-enable after security review.
+      jsEnabled: false
+    }
+  }
+  return result
+}
+
+export function siteCustomizationForUrl(
+  raw: unknown,
+  enabled: unknown,
+  url: unknown
+): SiteCustomization | null {
+  if (enabled === false) return null
+  const origin = customizationOrigin(url)
+  if (!origin) return null
+  const rule = sanitizeSiteCustomizations(raw)[origin]
+  return rule && rule.cssEnabled && rule.css.trim() ? rule : null
+}
+
+// CSS is data, not executable JavaScript. Only the isolated web preload consumes it.
+export const SITE_STYLE_CHANNEL = 'nitorel:apply-site-css'
+
+export function siteCssForDocument(
+  raw: unknown,
+  documentUrl: unknown,
+  isMainFrame: boolean
+): string | null {
+  if (!isMainFrame || !raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  const payload = raw as { origin?: unknown; css?: unknown }
+  const origin = customizationOrigin(documentUrl)
+  if (!origin || payload.origin !== origin) return null
+  if (typeof payload.css !== 'string' || payload.css.length > SITE_CODE_MAX) return null
+  return payload.css.trim() ? payload.css : null
+}

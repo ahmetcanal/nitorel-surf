@@ -1,0 +1,3 @@
+# Extension lab QA
+
+Open Tools > Extensions (Experimental) > Extension lab. Load this folder after reviewing the permission dialog. Reload https://example.com/ and check that the green marker appears only in the lab, not in the normal browser or private window. Remove the extension and verify the marker disappears after reload. Restart Surf and verify that it has not automatically loaded. Chrome Store, background workers, extension action compatibility, Bitwarden/uBlock, updates, and integration with normal workspaces are not certified by this test. Never use real credentials for the lab smoke test.

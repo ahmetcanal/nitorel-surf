@@ -32,7 +32,6 @@ function parseArguments() {
 
   return args
 }
-const args = parseArguments()
 
 const eventHandlers = {
   onSetupVerificationCode: (callback: (code: string) => void) => {

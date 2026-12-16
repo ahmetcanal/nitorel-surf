@@ -7,7 +7,7 @@ import type {
 } from '@deta/web-parser'
 import { WebParser } from '@deta/web-parser'
 import type { DetectedWebApp, ResourceDataPDF } from '@deta/types'
-import { DragTypeNames } from '@deta/types'
+import { DragTypeNames, SITE_STYLE_CHANNEL, siteCssForDocument } from '@deta/types'
 import {
   WebViewReceiveEvents,
   WebViewSendEvents,
@@ -21,7 +21,6 @@ import {
 import { type ResourceArticle, type Resource } from '@deta/services/resources'
 import { isInternalViewerURL, normalizeURL } from '@deta/utils/formatting'
 import { htmlToMarkdown } from '@deta/utils/formatting'
-import { setupChromeWebStoreApi } from './helpers/chrome-web-store'
 import { indexCitationTexts } from './helpers/citationIndex'
 import { observeFormActivity } from './helpers/formActivity'
 import { highlightVerifiedWebQuote, observeWebSelection } from './helpers/selectionCapture'
@@ -30,6 +29,19 @@ const PDFViewerEntryPoint =
   process.argv.find((arg) => arg.startsWith('--pdf-viewer-entry-point='))?.split('=')[1] || ''
 
 let appParser: WebAppExtractor | null = null
+
+// Private main-to-preload channel; no page-facing bridge and no executable source.
+if (process.isMainFrame) {
+  ipcRenderer.on(SITE_STYLE_CHANNEL, (_event, payload: unknown) => {
+    const css = siteCssForDocument(payload, window.location.href, process.isMainFrame)
+    if (css === null) return
+    const target = document.head || document.documentElement
+    if (!target) return
+    const style = document.createElement('style')
+    style.textContent = css
+    target.appendChild(style)
+  })
+}
 
 // disable console logs in production
 if (!import.meta.env.DEV) {
@@ -487,7 +499,7 @@ async function handleDrop(e: DragEvent) {
       for (const item of (newDataTransfer ?? e.dataTransfer)?.items ?? []) {
         if (item.kind === 'file') {
           const f = item.getAsFile()!
-          console.log(`[drop] new DT file of type ${item.type}`, f.name, f.type, f.path)
+          console.log(`[drop] new DT file of type ${item.type}`, f.name, f.type)
           //console.log('contents', await item.getAsFile()?.text())
         } else {
           item.getAsString((data) => {
@@ -504,9 +516,7 @@ async function handleDrop(e: DragEvent) {
           clientX: e.clientX,
           clientY: e.clientY,
           screenX: e.screenX,
-          screenY: e.screenY,
-          pageX: e.pageX,
-          pageY: e.pageY
+          screenY: e.screenY
         })
       )
 
@@ -536,9 +546,7 @@ async function handleDrop(e: DragEvent) {
           clientX: e.clientX,
           clientY: e.clientY,
           screenX: e.screenX,
-          screenY: e.screenY,
-          pageX: e.pageX,
-          pageY: e.pageY
+          screenY: e.screenY
         })
       )
     }
@@ -576,7 +584,8 @@ async function createNewDataTransfer(
       resource.type.startsWith(ResourceTypes.POST) ||
       resource.type.startsWith(ResourceTypes.DOCUMENT)
     ) {
-      newDataTransfer.setData('text/uri-list', (resource as ResourceArticle).metadata?.sourceURI)
+      const sourceURI = (resource as ResourceArticle).metadata?.sourceURI
+      if (sourceURI) newDataTransfer.setData('text/uri-list', sourceURI)
 
       if (resource.type === ResourceTypes.DOCUMENT_SPACE_NOTE) {
         let contentHtml = Buffer.from(buffer).toString()
@@ -629,9 +638,7 @@ const handleDragEnterLeave = (eventType: 'dragenter' | 'dragleave') => {
         clientX: e.clientX,
         clientY: e.clientY,
         screenX: e.screenX,
-        screenY: e.screenY,
-        pageX: e.pageX,
-        pageY: e.pageY
+        screenY: e.screenY
       })
     )
     isHandling = false
@@ -708,7 +715,7 @@ ipcRenderer.on('webview-event', (_event, payload) => {
   }
 })
 // Handle special permission events
-window.addEventListener(WebViewGestureRequiredEventNames.RequestEnterPIP, (e) => {
+window.addEventListener(WebViewGestureRequiredEventNames.RequestEnterPIP, () => {
   handleReuqestEnterPictureInPicture()
 })
 
@@ -730,7 +737,7 @@ window.addEventListener('submit', (e: Event) => {
   }
 })
 
-window.addEventListener('fullscreenchange', (e: Event) => {
+window.addEventListener('fullscreenchange', () => {
   sendPageEvent(WebViewEventSendNames.FullscreenChange, {
     fullscreen: document.fullscreenElement != undefined
   })

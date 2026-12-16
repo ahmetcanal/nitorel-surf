@@ -54,7 +54,7 @@
     onRemoveLink: (itemId: string) => void
     onSaveActiveTab: (collectionId: string) => void
     onDropTabData: (
-      payload: { tabId?: string; url?: string; title?: string },
+      payload: { tabId?: string; url?: string; title?: string; itemId?: string },
       collectionId: string
     ) => void
     onStartAddLink: (collectionId: string) => void
@@ -108,6 +108,14 @@
     cleanupDropIndicators()
   }
 
+  const handleLinkDragStart = (e: DragEvent, item: SurfCollectionItem) => {
+    if (!e.dataTransfer) return
+    e.dataTransfer.effectAllowed = 'copyMove'
+    e.dataTransfer.setData('application/x-nitorel-collection-item-id', item.id)
+    e.dataTransfer.setData('text/uri-list', item.url)
+    e.dataTransfer.setData('text/plain', item.url)
+  }
+
   const handleNativeDragOver = (e: DragEvent) => {
     if (
       !e.dataTransfer?.types.includes('application/x-nitorel-tab-id') &&
@@ -116,7 +124,11 @@
       return
     }
     e.preventDefault()
-    e.dataTransfer.dropEffect = 'copy'
+    e.dataTransfer.dropEffect = e.dataTransfer.types.includes(
+      'application/x-nitorel-collection-item-id'
+    )
+      ? 'move'
+      : 'copy'
     nativeDragOver = true
   }
 
@@ -126,6 +138,14 @@
 
   const handleNativeDrop = (e: DragEvent) => {
     nativeDragOver = false
+    const itemId = e.dataTransfer?.getData('application/x-nitorel-collection-item-id')
+    if (itemId) {
+      e.preventDefault()
+      e.stopPropagation()
+      onDropTabData({ itemId }, node.collection.id)
+      return
+    }
+
     const tabId = e.dataTransfer?.getData('application/x-nitorel-tab-id')
     if (tabId) {
       e.preventDefault()
@@ -513,6 +533,8 @@
             <button
               type="button"
               class="link-main"
+              draggable="true"
+              ondragstart={(e) => handleLinkDragStart(e, item)}
               title={`${item.title}\n${item.url}`}
               onclick={(e) => onOpenLink(item, e.ctrlKey || e.metaKey || e.shiftKey)}
               onauxclick={(e) => {

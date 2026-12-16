@@ -1,5 +1,4 @@
 import type {
-  AnnotationRangeData,
   AnnotationType,
   DetectedResource,
   DetectedWebApp,

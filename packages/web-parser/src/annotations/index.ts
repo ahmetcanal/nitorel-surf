@@ -80,7 +80,7 @@ export function wrapRangeInNode(range: Range, wrapperNode: Node, onClick?: (id: 
     }
   )
 
-  const nodesToWrap = []
+  const nodesToWrap: Node[] = []
   if (iterator.referenceNode.nodeType === Node.TEXT_NODE) {
     nodesToWrap.push(iterator.referenceNode)
   }
@@ -111,7 +111,6 @@ export function wrapRangeInNode(range: Range, wrapperNode: Node, onClick?: (id: 
       e.stopPropagation()
 
       const id = (highlightNode as Element).getAttribute('id')
-      const type = (highlightNode as Element).getAttribute('data-annotation-type') as AnnotationType
       console.log('clicked on highlight', highlightNode)
 
       if (onClick) {

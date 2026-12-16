@@ -194,31 +194,23 @@
 
     &.active {
       border: 0.5px solid light-dark(#fff, var(--border-subtle-dark));
-      background: light-dark(
-        radial-gradient(
-          290.88% 100% at 50% 0%,
-          rgba(253, 250, 244, 0.96) 0%,
-          rgba(253, 250, 244, 0.93) 100%
-        ),
-        radial-gradient(
-          290.88% 100% at 50% 0%,
-          color-mix(in srgb, var(--surface-elevated-dark) 90%, transparent) 0%,
-          color-mix(in srgb, var(--app-background-dark) 85%, transparent) 100%
-        )
+      background: radial-gradient(
+        290.88% 100% at 50% 0%,
+        light-dark(rgba(253, 250, 244, 0.96), color-mix(in srgb, var(--surface-elevated-dark) 90%, transparent)) 0%,
+        light-dark(rgba(253, 250, 244, 0.93), color-mix(in srgb, var(--app-background-dark) 85%, transparent)) 100%
       );
-      box-shadow: light-dark(
-        0 -0.5px 1px 0 rgba(73, 130, 165, 0.15) inset,
-        0 1px 1px 0 #fff inset,
-        0 12px 5px 0 #4c4842,
-        0 7px 4px 0 rgba(76, 72, 66, 0.01),
-        0 3px 3px 0 rgba(76, 72, 66, 0.01),
-        0 1px 2px 0 rgba(76, 72, 66, 0.01),
-        0 1px 1px 0 #1b1712,
-        0 1px 1px 0 rgba(27, 23, 18, 0.01),
-        0 1px 1px 0 rgba(27, 23, 18, 0.02),
-        0 0 1px 0 rgba(27, 23, 18, 0.04)
-      ,
-        0 8px 18px var(--shadow-soft-dark));
+      box-shadow:
+        0 -0.5px 1px 0 light-dark(rgba(73, 130, 165, 0.15), transparent) inset,
+        0 1px 1px 0 light-dark(#fff, transparent) inset,
+        0 12px 5px 0 light-dark(#4c4842, transparent),
+        0 7px 4px 0 light-dark(rgba(76, 72, 66, 0.01), transparent),
+        0 3px 3px 0 light-dark(rgba(76, 72, 66, 0.01), transparent),
+        0 1px 2px 0 light-dark(rgba(76, 72, 66, 0.01), transparent),
+        0 1px 1px 0 light-dark(#1b1712, transparent),
+        0 1px 1px 0 light-dark(rgba(27, 23, 18, 0.01), transparent),
+        0 1px 1px 0 light-dark(rgba(27, 23, 18, 0.02), transparent),
+        0 0 1px 0 light-dark(rgba(27, 23, 18, 0.04), transparent),
+        0 8px 18px light-dark(transparent, var(--shadow-soft-dark));
       .tab-title {
         color: light-dark(var(--on-surface-accent), var(--on-surface-accent-dark));
       }
@@ -305,44 +297,25 @@
     }
 
     &:hover:not(.active) {
-    &:hover:not(.active) {
       border-radius: 18px;
       border: 0.5px solid light-dark(#fff, var(--border-subtle-dark));
-      background: light-dark(
-        radial-gradient(
-          290.88% 100% at 50% 0%,
-          rgba(253, 250, 244, 0.77) 0%,
-          rgba(253, 250, 244, 0.74) 100%
-        ),
-        radial-gradient(
-          290.88% 100% at 50% 0%,
-          color-mix(in srgb, var(--surface-elevated-dark) 85%, transparent) 0%,
-          color-mix(in srgb, var(--app-background-dark) 70%, transparent) 100%
-        )
+      background: radial-gradient(
+        290.88% 100% at 50% 0%,
+        light-dark(rgba(253, 250, 244, 0.77), color-mix(in srgb, var(--surface-elevated-dark) 85%, transparent)) 0%,
+        light-dark(rgba(253, 250, 244, 0.74), color-mix(in srgb, var(--app-background-dark) 70%, transparent)) 100%
       );
-      box-shadow: light-dark(
-        0 -0.5px 1px 0 rgba(73, 130, 165, 0.15) inset,
-        0 1px 1px 0 #fff inset,
-        0 12px 5px 0 #4c4842,
-        0 7px 4px 0 rgba(76, 72, 66, 0.01),
-        0 3px 3px 0 rgba(76, 72, 66, 0.01),
-        0 1px 2px 0 rgba(76, 72, 66, 0.01),
-        0 1px 1px 0 #1b1712,
-        0 1px 1px 0 rgba(27, 23, 18, 0.01),
-        0 1px 1px 0 rgba(27, 23, 18, 0.02),
-        0 0 1px 0 rgba(27, 23, 18, 0.04)
-      ,
-        0 6px 14px var(--shadow-soft-dark));
-      transition: none;
-    }
-        0 12px 5px 0 rgba(76, 72, 66, 0),
-        0 7px 4px 0 rgba(76, 72, 66, 0.01),
-        0 3px 3px 0 rgba(76, 72, 66, 0.01),
-        0 1px 2px 0 rgba(76, 72, 66, 0.01),
-        0 1px 1px 0 rgba(27, 23, 18, 0),
-        0 1px 1px 0 rgba(27, 23, 18, 0.01),
-        0 1px 1px 0 rgba(27, 23, 18, 0.02),
-        0 0 1px 0 rgba(27, 23, 18, 0.04);
+      box-shadow:
+        0 -0.5px 1px 0 light-dark(rgba(73, 130, 165, 0.15), transparent) inset,
+        0 1px 1px 0 light-dark(#fff, transparent) inset,
+        0 12px 5px 0 light-dark(#4c4842, transparent),
+        0 7px 4px 0 light-dark(rgba(76, 72, 66, 0.01), transparent),
+        0 3px 3px 0 light-dark(rgba(76, 72, 66, 0.01), transparent),
+        0 1px 2px 0 light-dark(rgba(76, 72, 66, 0.01), transparent),
+        0 1px 1px 0 light-dark(#1b1712, transparent),
+        0 1px 1px 0 light-dark(rgba(27, 23, 18, 0.01), transparent),
+        0 1px 1px 0 light-dark(rgba(27, 23, 18, 0.02), transparent),
+        0 0 1px 0 light-dark(rgba(27, 23, 18, 0.04), transparent),
+        0 6px 14px light-dark(transparent, var(--shadow-soft-dark));
       transition: none;
     }
 

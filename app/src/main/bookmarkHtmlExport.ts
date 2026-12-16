@@ -37,29 +37,45 @@ export function exportBookmarksHtml(
     '<DL><p>'
   ]
 
-  const folders = [...snapshot.folders].sort((a, b) => a.order - b.order)
-  const linksByFolder = new Map<string, typeof snapshot.links>()
-  for (const link of snapshot.links) {
-    const list = linksByFolder.get(link.folderId) ?? []
-    list.push(link)
-    linksByFolder.set(link.folderId, list)
+  const children = new Map<string | null, typeof snapshot.collections>()
+  const linksByFolder = new Map<string, typeof snapshot.items>()
+  for (const folder of snapshot.collections) {
+    const list = children.get(folder.parentId) ?? []
+    list.push(folder)
+    children.set(folder.parentId, list)
   }
-
-  for (const folder of folders) {
-    const folderLinks = (linksByFolder.get(folder.id) ?? []).sort((a, b) => a.order - b.order)
+  for (const link of snapshot.items) {
+    const list = linksByFolder.get(link.collectionId) ?? []
+    list.push(link)
+    linksByFolder.set(link.collectionId, list)
+  }
+  const visited = new Set<string>()
+  // Iterative traversal avoids stack overflow for deeply nested user collections.
+  const stack: Array<{ folder: (typeof snapshot.collections)[number]; close: boolean }> = []
+  for (const folder of [...(children.get(null) ?? [])].reverse())
+    stack.push({ folder, close: false })
+  while (stack.length) {
+    const { folder, close } = stack.pop()!
+    if (close) {
+      lines.push('    </DL><p>')
+      continue
+    }
+    if (visited.has(folder.id)) continue
+    visited.add(folder.id)
     const addDate = toUnixSeconds(folder.createdAt, nowSec)
-    const modDate = toUnixSeconds(folder.updatedAt, addDate)
     lines.push(
-      `    <DT><H3 ADD_DATE="${addDate}" LAST_MODIFIED="${modDate}">${escapeBookmarkHtml(folder.name)}</H3>`
+      `    <DT><H3 ADD_DATE="${addDate}" LAST_MODIFIED="${addDate}">${escapeBookmarkHtml(folder.name)}</H3>`
     )
     lines.push('    <DL><p>')
-    for (const link of folderLinks) {
-      const linkAddDate = toUnixSeconds(link.createdAt, addDate)
+    for (const link of linksByFolder.get(folder.id) ?? []) {
+      const linkAddDate = toUnixSeconds(link.addedAt, addDate)
       const safeHref = escapeBookmarkHtml(link.url)
       const safeTitle = escapeBookmarkHtml(link.title || link.url)
       lines.push(`        <DT><A HREF="${safeHref}" ADD_DATE="${linkAddDate}">${safeTitle}</A>`)
     }
-    lines.push('    </DL><p>')
+    stack.push({ folder, close: true })
+    for (const child of [...(children.get(folder.id) ?? [])].reverse())
+      stack.push({ folder: child, close: false })
   }
 
   lines.push('</DL><p>')

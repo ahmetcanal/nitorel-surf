@@ -182,5 +182,5 @@ export const getPackageRelease = (): string | null => {
   const pkg = JSON.parse(readFileSync(path.join(app.getAppPath(), 'package.json'), 'utf8'))
   const rel = typeof pkg.nitorelPkgrel === 'string' ? pkg.nitorelPkgrel.trim() : ''
   if (/^[0-9]+(\.[0-9]+)?$/.test(rel)) packageRelease = rel
-  return packageRelease
+  return packageRelease ?? null
 }

@@ -1,0 +1,14 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {planSurfReconcile} from '../src/main/surfReconcilePolicy.ts'
+import {normalizeSurfState} from '../src/main/surfStatePolicy.ts'
+const fixture=()=>normalizeSurfState({version:1,format:'nitorel-surf-sidebar',workspaces:[{id:'w',name:'Work',color:'amber'}],activeWorkspaceId:'w',tabs:[{id:'a',workspaceId:'w',url:'https://example.com/',title:'A',customTitle:'',pinned:false},{id:'b',workspaceId:'w',url:'https://example.org/',title:'B',customTitle:'',pinned:false}],collections:{version:1,collections:[{id:'c',name:'Folder',parentId:null,color:'amber',createdAt:'2026-12-15'}],items:[],selectedCollectionId:null},groups:[],archive:{minutes:0,ids:[]},routing:{enabled:false,rules:[]},sidebar:{width:276,pinnedGridColumns:5,expandedCollectionIds:[],collectionsSectionCollapsed:false,localNotebooksCollapsed:true},githubRepos:[]})
+const change=(s,fn)=>{const c=structuredClone(s);fn(c);return normalizeSurfState(c)}
+test('equal changed content acknowledges the remote revision without writing',()=>{const b=fixture(),l=change(b,s=>s.tabs.reverse());assert.equal(planSurfReconcile(b,l,l).kind,'converged')})
+test('ETag-only update does not discard pending local change',()=>{const b=fixture(),l=change(b,s=>s.githubRepos.push('owner/repo'));const p=planSurfReconcile(b,l,b);assert.equal(p.kind,'etag-only');assert.deepEqual(p.localOnly,['github'])})
+test('remote-only deletion is not silently restored or uploaded',()=>{const b=fixture(),r=change(b,s=>s.tabs.pop());const p=planSurfReconcile(b,b,r);assert.equal(p.kind,'review');assert.deepEqual(p.remoteOnly,['layout'])})
+test('local deletion and remote tab reorder conflict',()=>{const b=fixture(),l=change(b,s=>s.tabs.pop()),r=change(b,s=>s.tabs.reverse());assert.deepEqual(planSurfReconcile(b,l,r).conflicts,['layout'])})
+test('disjoint edits identified without automatic apply',()=>{const b=fixture(),l=change(b,s=>s.githubRepos.push('owner/repo')),r=change(b,s=>s.sidebar.width=320);const p=planSurfReconcile(b,l,r);assert.equal(p.kind,'review');assert.deepEqual(p.localOnly,['github']);assert.deepEqual(p.remoteOnly,['sidebar']);assert.deepEqual(p.conflicts,[])})
+test('folder deletion and remote expansion flagged as cross-section conflict',()=>{const b=fixture(),l=change(b,s=>s.collections.collections=[]),r=change(b,s=>s.sidebar.expandedCollectionIds=['c']);assert.deepEqual(planSurfReconcile(b,l,r).conflicts,['collections','sidebar'])})
+test('different native identity not treated as convergence',()=>{const b=fixture(),r=change(b,s=>s.tabs[0].id='foreign');assert.equal(planSurfReconcile(b,b,r).kind,'review')})
+test('planner never mutates input snapshots',()=>{const b=fixture(),l=change(b,s=>s.sidebar.width=300),r=change(b,s=>s.sidebar.width=320);const before=JSON.stringify([b,l,r]);assert.deepEqual(planSurfReconcile(b,l,r).conflicts,['sidebar']);assert.equal(JSON.stringify([b,l,r]),before)})
