@@ -64,7 +64,10 @@
   import SiteCustomizationModal from './components/NavigationBar/SiteCustomizationModal.svelte'
   import type { PaletteCommand } from './components/NavigationBar/commandPalette'
   import WorkspaceLockModal from './components/NavigationBar/WorkspaceLockModal.svelte'
-  import type { WorkspaceLockRequest } from './components/NavigationBar/workspaceLockRequest'
+  import {
+    resolveWorkspaceOpen,
+    type WorkspaceLockRequest
+  } from './components/NavigationBar/workspaceLockRequest'
   import AppSidebar from './components/Layout/AppSidebar.svelte'
   import { compactModeStore, toggleCompactMode } from './stores/compactMode'
   import {
@@ -548,11 +551,24 @@
   }
 
   async function requestWorkspaceLock(request: WorkspaceLockRequest) {
-    const status = await window.api.workspaceLockStatus({ id: request.id, name: request.name })
-    if (status === 'unlocked' && request.mode === 'open') {
-      if (await window.api.openWorkspaceSession(request)) return
-    }
-    if (status === 'unlocked' && request.mode === 'reset') {
+    const readStatus = (): ReturnType<typeof window.api.workspaceLockStatus> =>
+      window.api.workspaceLockStatus({ id: request.id, name: request.name })
+    if (request.mode === 'open') {
+      const outcome = await resolveWorkspaceOpen(readStatus, () =>
+        window.api.openWorkspaceSession(request)
+      )
+      if (outcome === 'opened') return
+      if (outcome !== 'locked') {
+        closeOverlayModals()
+        window.api.focusMainRenderer()
+        window.alert(
+          outcome === 'status-error'
+            ? 'Oturum kilidi doğrulanamadı; güvenlik nedeniyle oturum açılmadı.'
+            : 'İzole oturum açılamadı. Sekme sınırına ulaşıldıysa bir sekmeyi kapatıp tekrar deneyin.'
+        )
+        return
+      }
+    } else if (request.mode === 'reset' && (await readStatus()) === 'unlocked') {
       await window.api.resetWorkspaceSession(request)
       return
     }
