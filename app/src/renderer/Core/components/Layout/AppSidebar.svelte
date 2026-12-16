@@ -11,6 +11,11 @@
   import GitHubPanelTools from './GitHubPanelTools.svelte'
   import { isGitHubUrl } from '../../stores/githubPanel'
   import { FEEDCRUMB_READER, isFeedcrumbUrl } from '../../stores/feedcrumbIntegration'
+  import {
+    APP_SIDEBAR_WIDTH_MAX,
+    clampAppSidebarWidth,
+    getMaxAppSidebarWidth
+  } from './appSidebarWidth'
   import { useTabs } from '@deta/services/tabs'
   import { useKVTable, type BaseKVItem } from '@deta/services'
   import { onMount } from 'svelte'
@@ -62,16 +67,18 @@
     }
   })
 
-  // Dump, Marks, Day ve nitorel.com girişi kenar çubuğunda telefon genişliğinde açılır,
-  // böylece uygulamalar mobil düzenlerini gösterir. Bu genişlik ayrı tutulur ve saklanmaz.
-  const APP_WIDTH_MIN = 360
-  const APP_WIDTH_MAX = 600
+  // Dump, Marks, Day, Feedcrumb ve nitorel.com girişi kenar çubuğunda uygulama üst sınırı (600px,
+  // dar ekranda pencere - 500px) ile açılır; kullanıcı isterse 360px–600px aralığında daraltabilir.
   const isNitorelPage = (url: string | null | undefined) =>
     !!url && /^https:\/\/([a-z0-9-]+\.)*nitorel\.com(\/|[?#]|$)/i.test(url)
   const feedcrumbMode = $derived(!showAgenda && isFeedcrumbUrl($activeSidebarLocation))
   const githubMode = $derived(!showAgenda && isGitHubUrl($activeSidebarLocation))
   const appMode = $derived(!showAgenda && (isNitorelPage($activeSidebarLocation) || feedcrumbMode))
-  let appWidth = $state(420)
+  let viewportWidth = $state(
+    typeof window !== 'undefined' ? window.innerWidth : APP_SIDEBAR_WIDTH_MAX + 500
+  )
+  let appWidth = $state(getMaxAppSidebarWidth(viewportWidth))
+  const effectiveAppWidth = $derived(clampAppSidebarWidth(appWidth, viewportWidth))
   let openingFeedcrumbTab = $state(false)
   let feedcrumbTabError = $state('')
 
@@ -117,10 +124,7 @@
   const handleResizingMouseMove = (e: MouseEvent) => {
     e.preventDefault()
     if (appMode) {
-      appWidth = Math.max(
-        APP_WIDTH_MIN,
-        Math.min(appWidth - e.movementX, APP_WIDTH_MAX, window.innerWidth - 500)
-      )
+      appWidth = clampAppSidebarWidth(effectiveAppWidth - e.movementX, window.innerWidth)
       return
     }
     targetSidebarWidth = Math.max(
@@ -169,28 +173,44 @@
     }
   })
 
-  onMount(async () => {
-    if ((await sidebarStore.read('cfg')) === undefined) {
-      await sidebarStore.create({ id: 'cfg', siderbar_width: 670, sidebar_location: 'surf://new' })
+  onMount(() => {
+    const syncViewportWidth = () => {
+      viewportWidth = window.innerWidth
     }
+    syncViewportWidth()
+    window.addEventListener('resize', syncViewportWidth)
 
-    const cfg = await sidebarStore.read('cfg')
+    void (async () => {
+      if ((await sidebarStore.read('cfg')) === undefined) {
+        await sidebarStore.create({
+          id: 'cfg',
+          siderbar_width: 670,
+          sidebar_location: 'surf://new'
+        })
+      }
 
-    // NOTE: We could move the initialization into core so that it loads a bit faster on first open
-    if (viewManager.activeSidebarView === undefined) {
-      viewManager.setSidebarState({
-        open: false,
-        view: viewManager.create({ url: cfg.sidebar_location, permanentlyActive: true })
-      })
+      const cfg = await sidebarStore.read('cfg')
+
+      // NOTE: We could move the initialization into core so that it loads a bit faster on first open
+      if (viewManager.activeSidebarView === undefined) {
+        viewManager.setSidebarState({
+          open: false,
+          view: viewManager.create({ url: cfg.sidebar_location, permanentlyActive: true })
+        })
+      }
+
+      targetSidebarWidth = cfg.siderbar_width ?? 670
+      rafCbk()
+    })()
+
+    return () => {
+      window.removeEventListener('resize', syncViewportWidth)
     }
-
-    targetSidebarWidth = cfg.siderbar_width ?? 670
-    rafCbk()
   })
 </script>
 
 {#if !hidden && viewManager.sidebarViewOpen && viewManager.activeSidebarView}
-  <div class="container" style:--sidebarWidth={(appMode ? appWidth : sidebarWidth) + 'px'}>
+  <div class="container" style:--sidebarWidth={(appMode ? effectiveAppWidth : sidebarWidth) + 'px'}>
     <div class="resize-handle" onmousedown={handleResizeMouseDown} data-resizing={isResizing}></div>
     <aside class:open={viewManager.sidebarViewOpen}>
       <div class="sidebar-content">

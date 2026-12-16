@@ -596,11 +596,16 @@
     flex-shrink: 1;
     font-family: 'Inter', sans-serif;
     min-width: 0;
+    overflow: hidden;
   }
 
   .hostname,
   .title {
     position: relative;
+    min-width: 0;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
     mix-blend-mode: darken;
 
     @media (prefers-color-scheme: dark) {
@@ -620,7 +625,10 @@
         to right,
         transparent calc(var(--progress) + 0.05rem) #1b1712 var(--progress)
       );
+      min-width: 0;
+      overflow: hidden;
       white-space: nowrap;
+      text-overflow: ellipsis;
     }
 
     :global(svg.riso) {
