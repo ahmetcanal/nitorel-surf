@@ -53,7 +53,12 @@
   let scrollContainerElement: HTMLDivElement
   let localFooterElement: HTMLDivElement | undefined = $state()
   let filterInputElement: HTMLInputElement | undefined = $state()
-  let localNotebooksPopoverOpen = $state(false)
+  const footerTools = [
+    { name: 'Yerel Defter', icon: 'M5 3h14v18H5z M9 3v18 M12 8h4' },
+    { name: 'Profiller', icon: 'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M4 21a8 7 0 0 1 16 0' },
+    { name: 'Arşiv', icon: 'M3 4h18v5H3z M5 9v11h14V9 M10 13h4' }
+  ] as const
+  let panel = $state<(typeof footerTools)[number]['name'] | null>(null)
   let containerHeight = $state(0)
   let layoutCalculation = $state<VerticalLayoutCalculation | null>(null)
   let isResizing = $state(false)
@@ -161,7 +166,6 @@
       (t) => !$tabArchiveStore.ids.includes(t.id) || t.id === tabsService.activeTab?.id
     )
   )
-  let archiveExpanded = $state(false)
   let archiveError = $state('')
   function restoreTab(tab: TabItem) {
     if (!restoreArchivedTabs([tab.id])) {
@@ -387,7 +391,7 @@
   const handleOpenLocalNotebook = (notebookId: string, newTab: boolean) => {
     const url =
       notebookId === 'drafts' ? 'surf://surf/notebook/drafts' : `surf://surf/notebook/${notebookId}`
-    localNotebooksPopoverOpen = false
+    panel = null
     if (!newTab) {
       const normalized = stripTrailingSlashes(url)
       const existingTab = tabsService.tabs.find(
@@ -486,8 +490,9 @@
     }
 
     const handleGlobalKeydown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && localNotebooksPopoverOpen) {
-        localNotebooksPopoverOpen = false
+      if (e.key === 'Escape' && panel && !(e.target instanceof HTMLInputElement)) {
+        localFooterElement?.querySelector<HTMLButtonElement>('.local-toggle.open')?.focus()
+        panel = null
         return
       }
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k') {
@@ -498,10 +503,10 @@
     }
 
     const handleGlobalPointerDown = (e: PointerEvent) => {
-      if (!localNotebooksPopoverOpen) return
+      if (!panel) return
       const target = e.target as Node | null
       if (localFooterElement && target && localFooterElement.contains(target)) return
-      localNotebooksPopoverOpen = false
+      panel = null
     }
 
     tick().then(() => updateHeight())
@@ -727,8 +732,6 @@
 
     <div class="sidebar-divider"></div>
 
-    <WorkspaceSwitcher />
-
     <!-- 3. Open Unpinned Tabs (strictly unpinned count & unpinned-only reorder zone) -->
     <section class="tabs-section" aria-label="Açık sekmeler">
       <header class="section-head">
@@ -918,41 +921,122 @@
         {/each}
       </div>
 
-      <div class="tab-archive">
-        <div class="archive-head">
+      <div class="add-tab-btn-container">
+        <button type="button" class="new-tab-btn" onclick={handleNewTab}>
+          <span class="new-tab-plus" aria-hidden="true">+</span>
+          <span class="new-tab-label">Yeni Sekme</span>
+          <span class="kbd-hint" aria-hidden="true">{isMac() ? '⌘T' : 'Ctrl + T'}</span>
+        </button>
+      </div>
+    </section>
+  </div>
+
+  <div
+    class="local-footer"
+    bind:this={localFooterElement}
+    onfocusout={(e) => {
+      if (e.relatedTarget instanceof Node && !e.currentTarget.contains(e.relatedTarget))
+        panel = null
+    }}
+  >
+    {#each footerTools as tool (tool.name)}
+      <button
+        type="button"
+        class="local-toggle"
+        class:open={panel === tool.name}
+        aria-expanded={panel === tool.name}
+        onclick={() => (panel = panel === tool.name ? null : tool.name)}
+      >
+        <svg
+          width="17"
+          height="17"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.7"
+          stroke-linejoin="round"
+          stroke-linecap="round"
+          aria-hidden="true"><path d={tool.icon} /></svg
+        >
+        {tool.name}
+      </button>
+    {/each}
+    {#if panel === 'Yerel Defter'}
+      <div
+        class="local-popover"
+        role="region"
+        aria-label="Yerel Defterler"
+        data-local-notebooks-popover
+      >
+        <div class="local-popover-head">
+          <span>Yerel Defterler</span>
+          <span class="local-count">{localNotebooks.length}</span>
+        </div>
+        <div class="local-popover-list">
           <button
-            class="archive-toggle"
             type="button"
-            aria-expanded={archiveExpanded}
-            onclick={() => (archiveExpanded = !archiveExpanded)}
-          >
-            <span aria-hidden="true">{archiveExpanded ? '▾' : '▸'}</span>
-            <span>Arşiv · {archivedTabs.length}</span>
-          </button>
-          <select
-            aria-label="Otomatik sekme arşivleme süresi (tüm çalışma alanları)"
-            title="Tüm çalışma alanları için otomatik arşivleme"
-            value={$tabArchiveStore.minutes}
-            onchange={(e) => {
-              const ok = setArchiveMinutes(normalizeArchiveMinutes(Number(e.currentTarget.value)))
-              archiveError = ok ? '' : 'Ayar kaydedilemedi.'
+            class="local-item"
+            class:active={isLocalNotebookActive('drafts')}
+            onclick={(e) => handleOpenLocalNotebook('drafts', e.ctrlKey || e.metaKey || e.shiftKey)}
+            onauxclick={(e) => {
+              if (e.button === 1) handleOpenLocalNotebook('drafts', true)
             }}
           >
-            {#each ARCHIVE_MINUTES as minutes (minutes)}
-              <option value={minutes}
-                >{minutes === 0
-                  ? 'Kapalı'
-                  : minutes === 1440
-                    ? '24 saat'
-                    : minutes === 10080
-                      ? '7 gün'
-                      : `${minutes} dk`}</option
-              >
-            {/each}
-          </select>
+            <span class="local-item-dot" aria-hidden="true"></span>
+            <span class="local-item-name">Taslaklar</span>
+          </button>
+          {#each localNotebooks as nb (nb.id)}
+            <button
+              type="button"
+              class="local-item"
+              class:active={isLocalNotebookActive(nb.id)}
+              onclick={(e) => handleOpenLocalNotebook(nb.id, e.ctrlKey || e.metaKey || e.shiftKey)}
+              onauxclick={(e) => {
+                if (e.button === 1) handleOpenLocalNotebook(nb.id, true)
+              }}
+            >
+              <span class="local-item-dot" aria-hidden="true"></span>
+              <span class="local-item-name">{nb.nameValue}</span>
+            </button>
+          {/each}
         </div>
-        {#if archiveError}<small role="status">{archiveError}</small>{/if}
-        {#if archiveExpanded || normalizedSidebarFilter}
+      </div>
+    {:else if panel === 'Profiller'}
+      <div class="local-popover" role="region" aria-label="Profiller">
+        <div class="local-popover-head">Profiller</div>
+        <div class="local-popover-list"><WorkspaceSwitcher /></div>
+      </div>
+    {:else if panel === 'Arşiv'}
+      <div class="local-popover" role="region" aria-label="Arşiv">
+        <div class="local-popover-head">
+          Arşiv <span class="local-count">{archivedTabs.length}</span>
+        </div>
+        <div class="local-popover-list">
+          <label class="archive-head"
+            >Otomatik arşivleme
+            <select
+              aria-label="Otomatik sekme arşivleme süresi (tüm çalışma alanları)"
+              title="Tüm çalışma alanları için otomatik arşivleme"
+              value={$tabArchiveStore.minutes}
+              onchange={(e) => {
+                const ok = setArchiveMinutes(normalizeArchiveMinutes(Number(e.currentTarget.value)))
+                archiveError = ok ? '' : 'Ayar kaydedilemedi.'
+              }}
+            >
+              {#each ARCHIVE_MINUTES as minutes (minutes)}
+                <option value={minutes}
+                  >{minutes === 0
+                    ? 'Kapalı'
+                    : minutes === 1440
+                      ? '24 saat'
+                      : minutes === 10080
+                        ? '7 gün'
+                        : `${minutes} dk`}</option
+                >
+              {/each}
+            </select>
+          </label>
+          {#if archiveError}<small role="status">{archiveError}</small>{/if}
           {#each archivedTabs.filter(matchesTabFilter) as tab (tab.id)}
             <button
               type="button"
@@ -980,111 +1064,10 @@
           <small class="archive-note"
             >Arşiv sekmeleri kapatmaz; açık sekme listesinden ayırır.</small
           >
-        {/if}
-      </div>
-      <div class="add-tab-btn-container">
-        <button type="button" class="new-tab-btn" onclick={handleNewTab}>
-          <span class="new-tab-plus" aria-hidden="true">+</span>
-          <span class="new-tab-label">Yeni Sekme</span>
-          <span class="kbd-hint" aria-hidden="true">{isMac() ? '⌘T' : 'Ctrl + T'}</span>
-        </button>
-      </div>
-    </section>
-  </div>
-
-  <!-- 4. Local Surf Notebooks: fixed footer trigger with upward pop-up menu -->
-  {#if localNotebooks.length > 0}
-    <div class="local-footer" bind:this={localFooterElement}>
-      {#if localNotebooksPopoverOpen}
-        <div
-          class="local-popover"
-          role="menu"
-          aria-label="Yerel Defterler"
-          data-local-notebooks-popover
-        >
-          <div class="local-popover-head">
-            <span>Yerel Defterler</span>
-            <span class="local-count">{localNotebooks.length}</span>
-          </div>
-          <div class="local-popover-list">
-            <button
-              type="button"
-              role="menuitem"
-              class="local-item"
-              class:active={isLocalNotebookActive('drafts')}
-              onclick={(e) =>
-                handleOpenLocalNotebook('drafts', e.ctrlKey || e.metaKey || e.shiftKey)}
-              onauxclick={(e) => {
-                if (e.button === 1) handleOpenLocalNotebook('drafts', true)
-              }}
-            >
-              <span class="local-item-dot" aria-hidden="true"></span>
-              <span class="local-item-name">Taslaklar</span>
-            </button>
-            {#each localNotebooks as nb (nb.id)}
-              <button
-                type="button"
-                role="menuitem"
-                class="local-item"
-                class:active={isLocalNotebookActive(nb.id)}
-                onclick={(e) =>
-                  handleOpenLocalNotebook(nb.id, e.ctrlKey || e.metaKey || e.shiftKey)}
-                onauxclick={(e) => {
-                  if (e.button === 1) handleOpenLocalNotebook(nb.id, true)
-                }}
-              >
-                <span class="local-item-dot" aria-hidden="true"></span>
-                <span class="local-item-name">{nb.nameValue}</span>
-              </button>
-            {/each}
-          </div>
         </div>
-      {/if}
-
-      <button
-        type="button"
-        class="local-toggle"
-        class:open={localNotebooksPopoverOpen}
-        aria-haspopup="menu"
-        aria-expanded={localNotebooksPopoverOpen}
-        onclick={() => {
-          localNotebooksPopoverOpen = !localNotebooksPopoverOpen
-        }}
-      >
-        <svg
-          class="local-folder-icon"
-          viewBox="0 0 24 24"
-          width="16"
-          height="16"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.8"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z" />
-        </svg>
-        <span class="local-label">Yerel Defterler</span>
-        <span class="local-count">{localNotebooks.length}</span>
-        <svg
-          class="local-chev"
-          class:open={localNotebooksPopoverOpen}
-          viewBox="0 0 16 16"
-          width="13"
-          height="13"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.8"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M4 10l4-4 4 4" />
-        </svg>
-      </button>
-    </div>
-  {/if}
+      </div>
+    {/if}
+  </div>
 
   {#if !floating}
     <div
@@ -1096,18 +1079,11 @@
 </div>
 
 <style lang="scss">
-  .tab-archive {
-    border-top: 1px solid light-dark(#1b17121a, #ffffff1a);
-    margin-top: 4px;
-    padding: 5px 2px;
-    app-region: no-drag;
-  }
   .archive-head {
     display: flex;
     align-items: center;
     gap: 5px;
   }
-  .archive-toggle,
   .archive-restore,
   .archive-restore-all {
     display: flex;
@@ -1122,10 +1098,6 @@
     cursor: pointer;
     padding: 6px;
     border-radius: 6px;
-  }
-  .archive-toggle {
-    flex: 1;
-    min-width: 0;
   }
   .archive-head select {
     max-width: 90px;
@@ -1147,12 +1119,10 @@
     text-overflow: ellipsis;
     min-width: 0;
   }
-  .archive-toggle:hover,
   .archive-restore:hover,
   .archive-restore-all:hover {
     background: light-dark(#1b171210, #ffffff12);
   }
-  .archive-toggle:focus-visible,
   .archive-restore:focus-visible,
   .archive-restore-all:focus-visible {
     outline: 2px solid #c9853e;
@@ -1635,8 +1605,9 @@
     flex-shrink: 0;
     padding: 8px 10px 10px;
     border-top: 1px solid light-dark(rgba(27, 23, 18, 0.1), rgba(239, 228, 207, 0.12));
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    container-type: inline-size;
     app-region: no-drag;
   }
 
@@ -1708,14 +1679,17 @@
     width: 100%;
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 7px 8px;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    min-height: 48px;
+    padding: 5px 0;
     border: 1px solid transparent;
     border-radius: 9px;
     background: transparent;
     color: light-dark(#3b352d, #d4ccc0);
     font: inherit;
-    font-size: 13.5px;
+    font-size: clamp(10px, 4cqi, 12px);
     font-weight: 560;
     cursor: pointer;
     text-align: left;
@@ -1735,19 +1709,22 @@
     }
   }
 
-  .local-folder-icon {
-    color: light-dark(#6c6356, #a89f91);
-    flex-shrink: 0;
+  .local-toggle:focus-visible {
+    outline: 2px solid currentColor;
   }
-
-  .local-label {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  .archive-head {
+    justify-content: space-between;
+    font-size: 12px;
+    flex-wrap: wrap;
   }
-
+  @media (prefers-reduced-motion: reduce) {
+    .local-popover {
+      animation: none;
+    }
+    .local-toggle {
+      transition: none;
+    }
+  }
   .local-count {
     font-size: 11.5px;
     font-weight: 600;
@@ -1756,16 +1733,6 @@
     padding: 1px 7px;
     border-radius: 999px;
     line-height: 1.35;
-  }
-
-  .local-chev {
-    color: light-dark(#7c7366, #9d9486);
-    flex-shrink: 0;
-    transition: transform 120ms ease;
-
-    &.open {
-      transform: rotate(180deg);
-    }
   }
 
   .local-item {
