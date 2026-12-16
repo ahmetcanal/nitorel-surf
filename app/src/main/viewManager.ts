@@ -990,8 +990,10 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
         this.activeOverlayViewId = null
       }
 
-      this.window.contentView.removeChildView(view.wcv)
-      log.log('[main] Removed WebContentsView from window for id:', view.id)
+      if (!this.window.isDestroyed()) {
+        this.window.contentView.removeChildView(view.wcv)
+        log.log('[main] Removed WebContentsView from window for id:', view.id)
+      }
 
       this.emit('destroy', view)
     } catch (e) {
@@ -1007,6 +1009,8 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
     this.views.forEach((view) => {
       this.destroyView(view)
     })
+
+    if (this.window.isDestroyed()) return
 
     const remainingViews = this.window.contentView.children
     if (remainingViews.length > 0) {

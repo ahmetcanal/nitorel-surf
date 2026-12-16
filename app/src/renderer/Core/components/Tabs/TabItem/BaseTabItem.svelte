@@ -196,8 +196,16 @@
       border: 0.5px solid light-dark(#fff, var(--border-subtle-dark));
       background: radial-gradient(
         290.88% 100% at 50% 0%,
-        light-dark(rgba(253, 250, 244, 0.96), color-mix(in srgb, var(--surface-elevated-dark) 90%, transparent)) 0%,
-        light-dark(rgba(253, 250, 244, 0.93), color-mix(in srgb, var(--app-background-dark) 85%, transparent)) 100%
+        light-dark(
+            rgba(253, 250, 244, 0.96),
+            color-mix(in srgb, var(--surface-elevated-dark) 90%, transparent)
+          )
+          0%,
+        light-dark(
+            rgba(253, 250, 244, 0.93),
+            color-mix(in srgb, var(--app-background-dark) 85%, transparent)
+          )
+          100%
       );
       box-shadow:
         0 -0.5px 1px 0 light-dark(rgba(73, 130, 165, 0.15), transparent) inset,
@@ -269,7 +277,10 @@
           background: light-dark(var(--white-60), var(--tab-hover-overlay-dark));
           border-radius: 8px;
           outline: 0.5px solid
-            light-dark(var(--white-60), color-mix(in srgb, var(--overlay-light-dark) 65%, transparent));
+            light-dark(
+              var(--white-60),
+              color-mix(in srgb, var(--overlay-light-dark) 65%, transparent)
+            );
           z-index: 1;
         }
       }
@@ -301,8 +312,16 @@
       border: 0.5px solid light-dark(#fff, var(--border-subtle-dark));
       background: radial-gradient(
         290.88% 100% at 50% 0%,
-        light-dark(rgba(253, 250, 244, 0.77), color-mix(in srgb, var(--surface-elevated-dark) 85%, transparent)) 0%,
-        light-dark(rgba(253, 250, 244, 0.74), color-mix(in srgb, var(--app-background-dark) 70%, transparent)) 100%
+        light-dark(
+            rgba(253, 250, 244, 0.77),
+            color-mix(in srgb, var(--surface-elevated-dark) 85%, transparent)
+          )
+          0%,
+        light-dark(
+            rgba(253, 250, 244, 0.74),
+            color-mix(in srgb, var(--app-background-dark) 70%, transparent)
+          )
+          100%
       );
       box-shadow:
         0 -0.5px 1px 0 light-dark(rgba(73, 130, 165, 0.15), transparent) inset,
@@ -381,7 +400,7 @@
       color: light-dark(var(--on-surface-muted), var(--on-surface-muted-dark));
       opacity: 1;
     }
-        color: light-dark(var(--accent), var(--accent-dark));
+  }
 
   .pin-indicator {
     position: absolute;

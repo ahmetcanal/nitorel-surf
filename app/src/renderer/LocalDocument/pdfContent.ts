@@ -3,7 +3,7 @@ import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 
 GlobalWorkerOptions.workerSrc = workerUrl
 
-export async function renderPdf(data: Uint8Array, container: HTMLElement) {
+export async function renderPdf(data: Uint8Array, container: HTMLElement): Promise<void> {
   const task = getDocument({
     data: Uint8Array.from(data),
     isEvalSupported: false,
@@ -34,7 +34,7 @@ export async function renderPdf(data: Uint8Array, container: HTMLElement) {
     let pageNumber = 1
     let busy = false
 
-    async function showPage() {
+    const showPage = async (): Promise<void> => {
       if (busy) return
       busy = true
       previous.disabled = true

@@ -140,7 +140,7 @@ interface LocalDocumentPayload {
   renderedMarkdown?: string
 }
 
-export async function renderDocument(payload: LocalDocumentPayload) {
+export async function renderDocument(payload: LocalDocumentPayload): Promise<void> {
   clearContent()
 
   name.textContent = payload.name

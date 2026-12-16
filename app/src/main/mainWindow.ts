@@ -507,7 +507,15 @@ export function createWindow() {
   //   mainWindow.loadFile(join(__dirname, '../renderer/Core/core.html'))
   // }
 
+  const createdWindow = mainWindow
+  createdWindow.once('closed', () => {
+    if (mainWindow === createdWindow) {
+      mainWindow = undefined
+    }
+  })
+
   mainWindow.loadURL('surf-internal://Core/Core/core.html')
+  return createdWindow
 }
 
 export function getMainWindow(): BrowserWindow | undefined {

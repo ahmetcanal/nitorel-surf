@@ -473,51 +473,38 @@ window.addEventListener(
   { passive: true, capture: true }
 )
 
-// Local document drop handler
-if (process.isMainFrame) {
-  window.addEventListener(
-    'dragover',
-    (event) => {
-      if (!event.isTrusted) return
-      if (!event.dataTransfer?.types.includes('Files')) return
-      event.preventDefault()
-    },
-    true
-  )
+const LOCAL_DOCUMENT_FILE_RE =
+  /\.(html?|pdf|md|markdown|txt|log|png|jpe?g|webp|svg|gif|json|xml|ya?ml|csv|tsv|epub|docx|odt|xlsx|ods)$/i
 
-  window.addEventListener(
-    'drop',
-    (event) => {
-      if (!event.isTrusted) return
+function extractDroppedLocalDocumentPaths(event: DragEvent): string[] {
+  if (!process.isMainFrame || !event.isTrusted) return []
 
-      const files = Array.from(event.dataTransfer?.files ?? [])
-      const paths = files
-        .filter((file) =>
-          /\.(html?|pdf|md|markdown|txt|log|png|jpe?g|webp|svg|gif|json|xml|ya?ml|csv|tsv|epub|docx|odt|xlsx|ods)$/i.test(
-            file.name
-          )
-        )
-        .map((file) => documentWebUtils.getPathForFile(file))
-        .filter(Boolean)
-        .slice(0, 32)
+  return Array.from(event.dataTransfer?.files ?? [])
+    .filter((file) => LOCAL_DOCUMENT_FILE_RE.test(file.name))
+    .map((file) => documentWebUtils.getPathForFile(file))
+    .filter(Boolean)
+    .slice(0, 32)
+}
 
-      if (!paths.length) return
-
-      event.preventDefault()
-      event.stopImmediatePropagation()
-      documentIPC.send('local-document:drop', paths)
-    },
-    true
-  )
+function isNativeFileDropTarget(target: EventTarget | null): boolean {
+  return target instanceof HTMLInputElement && target.type === 'file'
 }
 
 window.addEventListener('drop', handleDrop, { capture: true })
 
 async function handleDrop(e: DragEvent) {
   if (isDropping) return
+  const resourceId = e.dataTransfer?.getData(DragTypeNames.SURF_RESOURCE_ID)
+  if (!resourceId && isNativeFileDropTarget(e.target)) {
+    dragDepth = 0
+    return
+  }
+
   isDropping = true
 
   try {
+    const droppedLocalPaths = resourceId ? [] : extractDroppedLocalDocumentPaths(e)
+
     e.preventDefault()
     e.stopImmediatePropagation()
     e.dataTransfer!.effectAllowed = 'all'
@@ -528,7 +515,6 @@ async function handleDrop(e: DragEvent) {
       dataTransfer: e.dataTransfer
     })
 
-    const resourceId = e.dataTransfer?.getData(DragTypeNames.SURF_RESOURCE_ID)
     if (resourceId) {
       const metadata = await getDragMetadata(resourceId)
       if (!metadata) return
@@ -578,7 +564,7 @@ async function handleDrop(e: DragEvent) {
         ;(document.activeElement ?? document.body).dispatchEvent(pasteEvent)
       }
     } else {
-      e.target!.dispatchEvent(
+      const notPrevented = e.target!.dispatchEvent(
         new DragEvent('drop', {
           dataTransfer: e.dataTransfer,
           bubbles: true,
@@ -589,6 +575,10 @@ async function handleDrop(e: DragEvent) {
           screenY: e.screenY
         })
       )
+
+      if (notPrevented && droppedLocalPaths.length > 0) {
+        documentIPC.send('local-document:drop', droppedLocalPaths)
+      }
     }
   } catch (error) {
     console.error('error handling drop:', error)

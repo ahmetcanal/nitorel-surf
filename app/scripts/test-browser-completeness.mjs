@@ -49,42 +49,39 @@ test('bookmark HTML export escapes entities safely and round-trips with importer
 
   const snapshot = {
     version: 1,
-    folders: [
-      {
-        id: 'f2',
-        name: 'Dev & Docs',
-        order: 1,
-        createdAt: '2026-01-02T00:00:00.000Z',
-        updatedAt: '2026-01-02T00:00:00.000Z'
-      },
+    collections: [
       {
         id: 'f1',
         name: 'Haberler <TR>',
-        order: 0,
-        createdAt: '2026-01-01T00:00:00.000Z',
-        updatedAt: '2026-01-01T00:00:00.000Z'
+        parentId: null,
+        color: 'amber',
+        createdAt: '2026-01-01T00:00:00.000Z'
+      },
+      {
+        id: 'f2',
+        name: 'Dev & Docs',
+        parentId: null,
+        color: 'teal',
+        createdAt: '2026-01-02T00:00:00.000Z'
       }
     ],
-    links: [
+    items: [
       {
         id: 'l1',
-        folderId: 'f1',
+        collectionId: 'f1',
         title: 'Nitorel & Surf',
         url: 'https://nitorel.surf/?a=1&b=2',
-        order: 0,
-        createdAt: '2026-01-01T00:00:00.000Z',
-        updatedAt: '2026-01-01T00:00:00.000Z'
+        addedAt: '2026-01-01T00:00:00.000Z'
       },
       {
         id: 'l2',
-        folderId: 'f2',
+        collectionId: 'f2',
         title: 'Docs <v2>',
         url: 'https://nitorel.com/docs',
-        order: 0,
-        createdAt: '2026-01-02T00:00:00.000Z',
-        updatedAt: '2026-01-02T00:00:00.000Z'
+        addedAt: '2026-01-02T00:00:00.000Z'
       }
-    ]
+    ],
+    selectedCollectionId: 'f1'
   }
 
   const html = exportBookmarksHtml(snapshot, 1700000000)
