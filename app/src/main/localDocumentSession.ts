@@ -1,13 +1,24 @@
 import { ipcMain, type WebContents } from 'electron'
 import { readLocalDocument } from './localDocumentAccess'
 import { readDocumentArchive } from './localDocumentArchive'
+import type { LocalDocumentIsolation } from './localDocumentIsolation'
 
 type DocumentPayload = Awaited<ReturnType<typeof readLocalDocument>> & {
   archive?: Map<string, Uint8Array>
   renderedMarkdown?: string
 }
 
-const documents = new Map<number, DocumentPayload>()
+const documents = new WeakMap<
+  WebContents,
+  {
+    payload: DocumentPayload
+    isolation: LocalDocumentIsolation
+  }
+>()
+
+export function releaseLocalDocument(contents: WebContents): void {
+  documents.delete(contents)
+}
 
 let registered = false
 
@@ -22,16 +33,19 @@ export function registerLocalDocumentIPC() {
       throw new Error('Unauthorized document frame')
     }
 
-    const payload = documents.get(sender.id)
-
-    if (!payload) {
+    const binding = documents.get(sender)
+    if (
+      !binding ||
+      !binding.isolation.isActive() ||
+      sender.isDestroyed() ||
+      sender.session !== binding.isolation.session ||
+      frame.url !== binding.isolation.entryUrl
+    ) {
       throw new Error('Unauthorized document access')
     }
 
-    // Tek kullanımlık belge aktarımı.
-    documents.delete(sender.id)
-
-    return payload
+    // Keep the binding only for this native viewer so reload continues to work.
+    return binding.payload
   })
 
   registered = true
@@ -40,11 +54,16 @@ export function registerLocalDocumentIPC() {
 export async function bindLocalDocument(
   contents: WebContents,
   filePath: string,
+  isolation: LocalDocumentIsolation,
   renderMarkdown: (source: string) => string
 ) {
+  if (isolation.mode !== 'viewer' || contents.session !== isolation.session)
+    throw new Error('Invalid document viewer session')
   registerLocalDocumentIPC()
 
   const payload: DocumentPayload = await readLocalDocument(filePath)
+
+  if (payload.kind === 'html') throw new Error('HTML requires its own renderer')
 
   if (payload.kind === 'office' || payload.kind === 'spreadsheet' || payload.kind === 'book') {
     payload.archive = await readDocumentArchive(payload.data)
@@ -54,32 +73,13 @@ export async function bindLocalDocument(
     payload.renderedMarkdown = renderMarkdown(new TextDecoder().decode(payload.data))
   }
 
-  if (contents.isDestroyed()) {
+  if (contents.isDestroyed() || !isolation.isActive()) {
     throw new Error('Document viewer closed')
   }
 
-  documents.set(contents.id, payload)
+  documents.set(contents, { payload, isolation })
 
-  const cleanup = () => {
-    documents.delete(contents.id)
-  }
-
+  const cleanup = () => releaseLocalDocument(contents)
   contents.once('destroyed', cleanup)
   contents.once('render-process-gone', cleanup)
-
-  contents.setWindowOpenHandler(() => ({
-    action: 'deny'
-  }))
-
-  contents.on('will-navigate', (event) => {
-    event.preventDefault()
-  })
-
-  contents.on('will-redirect', (event) => {
-    event.preventDefault()
-  })
-
-  contents.on('will-attach-webview', (event) => {
-    event.preventDefault()
-  })
 }

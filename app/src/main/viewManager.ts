@@ -1,7 +1,12 @@
 import { openIsolatedHtml } from './localHtmlRenderer'
 import { consumeDocument, isLocalDocumentRequest } from './localDocumentRegistry'
-import { bindLocalDocument } from './localDocumentSession'
-import { pathToFileURL } from 'node:url'
+import { bindLocalDocument, releaseLocalDocument } from './localDocumentSession'
+import {
+  createLocalDocumentIsolation,
+  guardLocalDocumentContents,
+  type LocalDocumentIsolation
+} from './localDocumentIsolation'
+import { isStoredLocalDocumentViewUrl } from './localDocumentIsolationPolicy'
 import MarkdownIt from 'markdown-it'
 import { handleZenInput } from './zenMode'
 import { IPC_EVENTS_MAIN } from '@deta/services/ipc'
@@ -20,7 +25,11 @@ import { EventEmitterBase, useLogScope } from '@deta/utils'
 import path from 'path'
 import { isDev } from '@deta/utils/system'
 import { checkIfSurfProtocolUrl, PDFViewerEntryPoint } from './utils'
-import { crossesPrivilegedViewBoundary, normalizeColorScheme } from './viewNavigationPolicy'
+import {
+  crossesPrivilegedViewBoundary,
+  isSafeExternalOpenUrl,
+  normalizeColorScheme
+} from './viewNavigationPolicy'
 import { MessageChannelMain } from 'electron/main'
 import { getUserConfig } from './config'
 import { ListenerScope } from './listenerScope'
@@ -65,7 +74,16 @@ export class WCView {
     title: ''
   }
 
-  constructor(opts: WebContentsViewCreateOptions, manager: WCViewManager, extraOpts?: any) {
+  get isLocalDocument(): boolean {
+    return this.localDocument !== undefined
+  }
+
+  constructor(
+    opts: WebContentsViewCreateOptions,
+    manager: WCViewManager,
+    extraOpts?: any,
+    private readonly localDocument?: LocalDocumentIsolation
+  ) {
     // Both regular and overlay views use this constructor. Dedicated sessions
     // are created by their own managers and must not be reachable here.
     assertOrdinarySessionPartition(opts.partition)
@@ -75,7 +93,7 @@ export class WCView {
     log.log('[main] webcontentsview-create: creating new WebContentsView with options', opts)
 
     const parition = opts.partition || 'persist:horizon'
-    const wcvSession = session.fromPartition(parition)
+    const wcvSession = localDocument?.session ?? session.fromPartition(parition)
 
     // Get user theme to set initial background color and prevent white flash
     const userConfig = getUserConfig()
@@ -88,25 +106,31 @@ export class WCView {
         session: wcvSession,
         nodeIntegration: false,
         contextIsolation: true,
-        sandbox: opts.sandbox ?? true,
+        sandbox: localDocument ? true : (opts.sandbox ?? true),
         webSecurity: true,
         scrollBounce: true,
         defaultFontSize: 16,
-        spellcheck: userConfig.settings?.spellcheck_enabled !== false,
+        spellcheck: !localDocument && userConfig.settings?.spellcheck_enabled !== false,
         autoplayPolicy: 'document-user-activation-required',
-        preload: opts.preload || webPagePreload(),
-        additionalArguments: opts.additionalArguments || [],
+        preload: localDocument
+          ? localDocument.mode === 'html'
+            ? undefined
+            : path.resolve(__dirname, '../preload/localDocument.js')
+          : opts.preload || webPagePreload(),
+        additionalArguments: localDocument ? [] : opts.additionalArguments || [],
         transparent: opts.transparent,
-        webviewTag: opts.sandbox === false
+        webviewTag: !localDocument && opts.sandbox === false
       }
     })
 
     this.wcv = view
+    if (localDocument) guardLocalDocumentContents(view.webContents, localDocument)
     this.wcv.setBackgroundColor(backgroundColor)
     this.id = opts.id || view.webContents.id + ''
     this.isOverlay = opts.isOverlay ?? Boolean(opts.overlayId)
     this.attached = false
     if (
+      !this.isLocalDocument &&
       !this.isOverlay &&
       opts.sandbox !== false &&
       (!opts.preload || opts.preload === webPagePreload())
@@ -145,6 +169,7 @@ export class WCView {
   }
 
   recreateWCVWithDifferentWebPreferences(webPreferences: Electron.WebPreferences) {
+    if (this.isLocalDocument) throw new Error('Cannot recreate an isolated document as a web tab')
     if (perfLog) console.log(`[perf] view ${this.id.slice(0, 6)} re-created for a preload change`)
     const currentBounds = this.wcv.getBounds()
     const currentNavigationHistory = this.wcv.webContents.navigationHistory.getAllEntries()
@@ -208,6 +233,7 @@ export class WCView {
     this.manager.recreatedWCV(this, wasAttached)
   }
   loadRightPreload(newUrl: string, oldUrl: string) {
+    if (this.isLocalDocument) return
     log.log('[main] webcontentsview: check if we need to re-create WCV', newUrl, oldUrl)
 
     if (!oldUrl) {
@@ -240,6 +266,8 @@ export class WCView {
   }
 
   async loadURL(url: string) {
+    // Renderer navigations may not turn a document into an ordinary/privileged tab.
+    if (this.isLocalDocument || isStoredLocalDocumentViewUrl(url)) return
     try {
       const oldUrl = this.wcv.webContents.getURL()
 
@@ -252,6 +280,7 @@ export class WCView {
   }
 
   async loadOverlay() {
+    if (this.isLocalDocument) return
     const qs = this.opts.overlayId ? `?overlayId=${encodeURIComponent(this.opts.overlayId)}` : ''
     void this.wcv.webContents.loadURL(`surf-internal://Core/Overlay/overlay.html${qs}`)
   }
@@ -270,11 +299,11 @@ export class WCView {
   }
 
   canGoBack() {
-    return this.wcv.webContents.navigationHistory.canGoBack()
+    return !this.isLocalDocument && this.wcv.webContents.navigationHistory.canGoBack()
   }
 
   canGoForward() {
-    return this.wcv.webContents.navigationHistory.canGoForward()
+    return !this.isLocalDocument && this.wcv.webContents.navigationHistory.canGoForward()
   }
 
   goBack() {
@@ -355,6 +384,7 @@ export class WCView {
   }
 
   downloadURL(url: string, options?: Electron.DownloadURLOptions) {
+    if (this.isLocalDocument) return
     this.wcv.webContents.downloadURL(url, options)
   }
 
@@ -367,6 +397,7 @@ export class WCView {
   }
 
   getNavigationHistory() {
+    if (this.isLocalDocument) return { entries: [], index: -1 }
     const entries = this.wcv.webContents.navigationHistory.getAllEntries()
     const index = this.wcv.webContents.navigationHistory.getActiveIndex()
 
@@ -420,6 +451,10 @@ export class WCView {
   private releaseNativeContents() {
     this.eventListeners.clear((error) => log.warn('[main] Failed to remove view listener', error))
     const owner = this.wcv.webContents
+    if (this.localDocument) {
+      releaseLocalDocument(owner)
+      this.localDocument.dispose()
+    }
     if (owner.isDestroyed()) return
     owner.removeAllListeners()
     owner.close()
@@ -536,6 +571,8 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
   }
 
   async createView(opts: WebContentsViewCreateOptions) {
+    let documentIsolation: LocalDocumentIsolation | undefined
+    let documentView: WCView | undefined
     try {
       // A duplicate logical ID must never orphan the existing native view.
       if (opts.id && this.views.has(opts.id)) {
@@ -545,11 +582,16 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
 
       const { navigationHistory, ...logOptions } = opts
 
-      const { url, history } = planNavigationRestore(
+      let { url, history } = planNavigationRestore(
         opts.url,
         navigationHistory,
         opts.navigationHistoryIndex
       )
+
+      if (history?.entries.some((entry) => isStoredLocalDocumentViewUrl(entry.url))) {
+        history = null
+      }
+      if (url && isStoredLocalDocumentViewUrl(url)) url = 'about:blank'
 
       const localDocumentRequest = Boolean(url && isLocalDocumentRequest(url))
 
@@ -560,6 +602,11 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
       }
 
       const localHtml = Boolean(localDocumentPath && /\.html?$/i.test(localDocumentPath))
+
+      if (localDocumentPath) {
+        if (opts.isOverlay || opts.overlayId) throw new Error('Documents cannot be overlays')
+        documentIsolation = createLocalDocumentIsolation(localHtml ? 'html' : 'viewer')
+      }
 
       const newIsSurfUrl = !localDocumentRequest && url ? checkIfSurfProtocolUrl(url) : false
 
@@ -583,16 +630,15 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
           ],
           // Remote tabs must never start with the privileged resource renderer.
           sandbox: !newIsSurfUrl,
-          preload: localHtml
-            ? undefined
-            : localDocumentRequest
-              ? path.resolve(__dirname, '../preload/localDocument.js')
-              : newIsSurfUrl
-                ? path.resolve(__dirname, '../preload/resource.js')
-                : webPagePreload()
+          preload: newIsSurfUrl
+            ? path.resolve(__dirname, '../preload/resource.js')
+            : webPagePreload()
         },
-        this
+        this,
+        undefined,
+        documentIsolation
       )
+      if (documentIsolation) documentView = view
 
       log.log('[main] webcontentsview-create: registering id', view.id)
       this.views.set(view.id, view)
@@ -617,23 +663,21 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
 
       this.emit('create', view)
 
-      if (localHtml && localDocumentPath) {
-        await openIsolatedHtml(view.wcv.webContents, localDocumentPath)
-      } else if (localDocumentPath) {
+      if (localHtml && localDocumentPath && documentIsolation) {
+        await openIsolatedHtml(view.wcv.webContents, localDocumentPath, documentIsolation)
+      } else if (localDocumentPath && documentIsolation) {
         const markdown = new MarkdownIt({
           html: false,
           linkify: false
         })
 
-        await bindLocalDocument(view.wcv.webContents, localDocumentPath, (source) =>
-          markdown.render(source)
+        await bindLocalDocument(
+          view.wcv.webContents,
+          localDocumentPath,
+          documentIsolation,
+          (source) => markdown.render(source)
         )
-
-        const viewerUrl = pathToFileURL(
-          path.resolve(__dirname, '../renderer/LocalDocument/document.html')
-        ).href
-
-        await view.wcv.webContents.loadURL(viewerUrl)
+        await view.wcv.webContents.loadURL(documentIsolation.entryUrl)
       } else if (history) {
         // Restore before any loadURL, but after native event handlers are attached.
         // Do not delay CREATE IPC until a network page finishes loading.
@@ -652,6 +696,11 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
 
       return view
     } catch (e) {
+      if (documentView && this.views.get(documentView.id) === documentView) {
+        this.destroyView(documentView)
+      } else {
+        documentIsolation?.dispose()
+      }
       log.error('[main] webcontentsview-create: error creating view', e)
       return null
     }
@@ -756,6 +805,20 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
     view.setBounds(bounds)
   }
 
+  private openDocumentNavigation(view: WCView, url: string): boolean {
+    if (!view.isLocalDocument) return false
+    // Only explicit, trusted-core navigation requests reach this method.
+    // Document-initiated navigation is denied before the normal tab handlers.
+    if (isSafeExternalOpenUrl(url)) {
+      IPC_EVENTS_MAIN.newWindowRequest.sendToWebContents(this.window.webContents, {
+        url,
+        disposition: 'foreground-tab',
+        webContentsId: view.wcv.webContents.id
+      })
+    }
+    return true
+  }
+
   async loadViewURL(id: string, url: string) {
     log.log('[main] webcontentsview-loadURL: loading URL', url, 'for view with id', id)
     const view = this.views.get(id)
@@ -763,6 +826,8 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
       log.warn('[main] webcontentsview-loadURL: no view found with id', id)
       return
     }
+
+    if (this.openDocumentNavigation(view, url)) return
 
     if (view.opts.lockedToSite && isCrossSiteNavigation(view.wcv.webContents.getURL(), url)) {
       IPC_EVENTS_MAIN.newWindowRequest.sendToWebContents(this.window.webContents, {
@@ -1030,7 +1095,7 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
           `[perf] did-finish-load after ${Date.now() - loadStartedAt} ms: ${view.wcv.webContents.getURL()}`
         )
       }
-      if (!view.isOverlay) {
+      if (!view.isOverlay && !view.isLocalDocument) {
         void restoreHighlightsOnWebContents(view.wcv.webContents)
       }
       IPC_EVENTS_MAIN.webContentsViewEvent.sendToWebContents(this.window.webContents, {
@@ -1060,7 +1125,7 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
     })
 
     view.attachEventListener('dom-ready', () => {
-      if (!view.isOverlay) {
+      if (!view.isOverlay && !view.isLocalDocument) {
         void syncForcedDark(view.wcv.webContents, getUserConfig().settings)
         void applySiteCustomization(view.wcv.webContents, getUserConfig().settings)
       }
@@ -1070,6 +1135,7 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
         payload: undefined
       })
 
+      if (view.isLocalDocument) return
       this.setupMessagePort(view)
 
       // Inject color scheme into newly created view (only for internal surf:// URLs)
@@ -1100,6 +1166,10 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
       checkIfSurfProtocolUrl(target) && !target.startsWith(PDFViewerEntryPoint)
 
     const guardBoundaryNavigation = (event: Electron.Event, targetUrl: string) => {
+      if (view.isLocalDocument || isStoredLocalDocumentViewUrl(targetUrl)) {
+        event.preventDefault()
+        return true
+      }
       const currentUrl = view.wcv.webContents.getURL()
       if (!crossesPrivilegedViewBoundary(currentUrl, targetUrl, isPrivilegedResourceUrl)) {
         return false
@@ -1114,6 +1184,10 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
     view.attachEventListener(
       'will-navigate',
       (event, url, isInPlace, isMainFrame, frameProcessId, frameRoutingId) => {
+        if (view.isLocalDocument || isStoredLocalDocumentViewUrl(url)) {
+          event.preventDefault()
+          return
+        }
         if (
           isMainFrame !== false &&
           !isInPlace &&
@@ -1345,6 +1419,7 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
     })
 
     view.attachEventListener('ipc-message', (_e, channel, ...args) => {
+      if (view.isLocalDocument) return
       if (channel === 'webview-page-event' && args[0] === 'glance_open') {
         const rawPayload = (args[1] && typeof args[1] === 'object' ? args[1] : null) as Record<
           string,
@@ -1495,6 +1570,7 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
             view.setBounds(payload)
             return true
           } else if (type === WebContentsViewActionType.LOAD_URL) {
+            if (this.openDocumentNavigation(view, payload.url)) return true
             if (
               view.opts.lockedToSite &&
               isCrossSiteNavigation(view.wcv.webContents.getURL(), payload.url)
