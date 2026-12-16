@@ -638,6 +638,7 @@ const IPC_EVENTS = ipcService.registerEvents({
   startDrag: ipcService.addEvent<StartDrag>('start-drag'),
   setAdblockerState: ipcService.addEvent<AdblockerStateChange>('set-adblocker-state'),
   appReady: ipcService.addEvent<void>('app-ready'),
+  localDocumentsReady: ipcService.addEvent<void>('local-documents-ready'),
   downloadRequest: ipcService.addEvent<DownloadRequestMessage>('download-request'),
   downloadUpdated: ipcService.addEvent<DownloadUpdatedMessage>('download-updated'),
   downloadDone: ipcService.addEvent<DownloadDoneMessage>('download-done'),

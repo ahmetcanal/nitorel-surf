@@ -41,6 +41,8 @@ const CONFIG = {
 
 let isAppLaunched = false
 let appOpenedWithURL: string | null = null
+let pendingLocalDocuments: string[] = []
+let localDocumentRendererReady = false
 let surfBackendManager: SurfBackendServerManager | null = null
 
 async function cleanupTempFiles() {
@@ -166,6 +168,27 @@ const handleOpenUrl = (url: string) => {
   }
 }
 
+const flushLocalDocuments = () => {
+  const window = getMainWindow()
+  if (!localDocumentRendererReady || !window || window.isDestroyed()) return
+
+  if (pendingLocalDocuments.length === 0) return
+  if (window.isMinimized()) window.restore()
+  window.focus()
+
+  for (const filePath of pendingLocalDocuments.splice(0)) {
+    try {
+      IPC_EVENTS_MAIN.newWindowRequest.sendToWebContents(window.webContents, {
+        url: registerDocument(filePath),
+        disposition: 'foreground-tab',
+        webContentsId: window.webContents.id
+      })
+    } catch (error) {
+      log.error('Failed to open local document', error)
+    }
+  }
+}
+
 const setupBackendServer = async (appPath: string, backendRootPath: string, userConfig: any) => {
   const backendServerPath = join(
     appPath,
@@ -242,6 +265,14 @@ const initializeApp = async () => {
   // Not awaited: the window must not wait for filter lists. Sessions created before the
   // engine is ready are queued and get blocking as soon as it loads.
   void setupAdblocker()
+
+  IPC_EVENTS_MAIN.localDocumentsReady.on((event) => {
+    const window = getMainWindow()
+    if (!window || window.isDestroyed()) return
+    if (event.sender !== window.webContents) return
+    localDocumentRendererReady = true
+    flushLocalDocuments()
+  })
 
   createWindow()
 
@@ -331,10 +362,7 @@ const setupApplication = () => {
   }
 
   appOpenedWithURL = extractLaunchUrl(process.argv)
-  if (!appOpenedWithURL) {
-    const [localPath] = extractLocalDocumentPaths(process.argv)
-    if (localPath) appOpenedWithURL = registerDocument(localPath)
-  }
+  pendingLocalDocuments = extractLocalDocumentPaths(process.argv)
 
   app
     .on('browser-window-blur', unregisterShortcuts)
@@ -345,9 +373,8 @@ const setupApplication = () => {
       const localPaths = extractLocalDocumentPaths(commandLine)
 
       if (localPaths.length) {
-        for (const localPath of localPaths) {
-          handleOpenUrl(registerDocument(localPath))
-        }
+        pendingLocalDocuments.push(...localPaths)
+        flushLocalDocuments()
         return
       }
 
