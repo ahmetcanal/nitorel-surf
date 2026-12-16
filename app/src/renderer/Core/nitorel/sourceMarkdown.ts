@@ -1,12 +1,12 @@
 /**
- * Pure helpers for the one-way Surf -> vault export of notebook sources (saved pages and videos).
+ * Pure helpers for the one-way Surf -> vault export of notebook sources (saved pages, videos and documents).
  * No imports; tested by scripts/test-nitorel-sync.mjs.
  *
- * A source file carries `surf: sayfa` or `surf: video` in its frontmatter. The notes sync uses that
- * marker to tell source files apart from notes, so they are never imported back into Surf as notes.
+ * A source file carries `surf: sayfa`, `surf: video` or `surf: belge` in its frontmatter. The notes sync
+ * uses that marker to tell source files apart from notes, so they are never imported back into Surf as notes.
  */
 
-export type SourceKind = 'sayfa' | 'video'
+export type SourceKind = 'sayfa' | 'video' | 'belge'
 
 export type SourceDoc = {
   kind: SourceKind
@@ -56,7 +56,7 @@ export function buildSourceMarkdown(doc: SourceDoc): string {
   if (doc.saved) lines.push(`created: ${yaml(doc.saved)}`)
   lines.push('tags:', `  - ${yaml('surf/' + doc.kind)}`, '---', '')
 
-  const what = doc.kind === 'video' ? 'video' : 'sayfa'
+  const what = doc.kind === 'video' ? 'video' : doc.kind === 'belge' ? 'belge' : 'sayfa'
   const parts = [
     lines.join('\n'),
     `# ${title}\n`,
@@ -73,7 +73,7 @@ export function buildSourceMarkdown(doc: SourceDoc): string {
 export function isSourceMarkdown(markdown: string): boolean {
   const m = /^---\r?\n([\s\S]*?)\r?\n---/.exec(markdown)
   if (!m) return false
-  return /^surf:\s*["']?(sayfa|video)["']?\s*$/m.test(m[1])
+  return /^surf:\s*["']?(sayfa|video|belge)["']?\s*$/m.test(m[1])
 }
 
 /** The `source:` URL of a source file, or null. */

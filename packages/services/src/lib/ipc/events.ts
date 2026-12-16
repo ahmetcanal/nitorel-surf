@@ -179,7 +179,7 @@ export interface NitorelClipOpenFolder extends IPCEvent {
 export type NitorelCaptureTarget = 'dump' | 'marks' | 'day'
 
 export type NitorelCaptureResult =
-  | { ok: true; status: 'saved' | 'duplicate' }
+  | { ok: true; status: 'saved' | 'duplicate' | 'queued' }
   | { ok: false; reason: 'signed-out' | 'failed'; detail?: string }
 
 export interface NitorelCapture extends IPCEvent {
@@ -370,7 +370,7 @@ export type NitorelSelectionLocation = {
 export type NitorelSelectionSaveMarksResult =
   | {
       ok: true
-      status: 'saved' | 'duplicate'
+      status: 'saved' | 'duplicate' | 'queued'
       bookmarkId: string
       targetKind: 'collection' | 'inbox'
       collectionId: string | null

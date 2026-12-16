@@ -1,5 +1,7 @@
 import { session } from 'electron'
 import { assertOrdinarySessionPartition } from './workspaceSessionBoundary'
+import { isSpellcheckDictionaryDownloadUrl } from './spellcheckPolicy'
+import { getWebRequestManager } from './webRequestManager'
 import {
   clearAllPermissions,
   clearSessionPermissions,
@@ -27,12 +29,29 @@ export type StoredPermissionItem = {
 }
 
 const PREFERRED_SPELLCHECK_LANGS = ['tr', 'tr-TR', 'en-US', 'en-GB']
+const spellcheckGuardedSessions = new WeakSet<Electron.Session>()
+
+export function blockRemoteSpellcheckDownloads(targetSession: Electron.Session): void {
+  if (spellcheckGuardedSessions.has(targetSession)) return
+  spellcheckGuardedSessions.add(targetSession)
+  getWebRequestManager().addBeforeRequest(targetSession, (details, callback) => {
+    if (isSpellcheckDictionaryDownloadUrl(details.url)) {
+      callback({ cancel: true })
+      return
+    }
+    callback({})
+  })
+}
 
 export function applySpellcheckToSession(targetSession: Electron.Session, enabled?: boolean): void {
+  blockRemoteSpellcheckDownloads(targetSession)
   const isEnabled = enabled ?? getUserConfig().settings?.spellcheck_enabled !== false
   try {
     targetSession.setSpellCheckerEnabled(isEnabled)
-    if (!isEnabled) return
+    if (!isEnabled) {
+      targetSession.setSpellCheckerLanguages([])
+      return
+    }
     const available = targetSession.availableSpellCheckerLanguages ?? []
     const chosen: string[] = []
     for (const lang of PREFERRED_SPELLCHECK_LANGS) {

@@ -7,7 +7,7 @@ export async function openIsolatedHtml(
   contents: WebContents,
   filePath: string,
   isolation: LocalDocumentIsolation
-) {
+): Promise<void> {
   if (isolation.mode !== 'html' || contents.session !== isolation.session)
     throw new Error('Invalid HTML document session')
 

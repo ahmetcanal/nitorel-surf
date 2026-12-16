@@ -1,11 +1,18 @@
 import { open, realpath } from 'node:fs/promises'
 import { basename, isAbsolute } from 'node:path'
 import { constants } from 'node:fs'
-import { getDocumentKind } from './localDocumentFormats'
+import { getDocumentKind, type DocumentKind } from './localDocumentFormats'
 
 const MAX_DOCUMENT_BYTES = 100 * 1024 * 1024
 
-export async function readLocalDocument(filePath: string) {
+export type LocalDocumentFile = {
+  name: string
+  kind: DocumentKind
+  size: number
+  data: Buffer
+}
+
+export async function readLocalDocument(filePath: string): Promise<LocalDocumentFile> {
   if (!isAbsolute(filePath)) {
     throw new Error('Absolute file path required')
   }

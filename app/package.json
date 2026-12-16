@@ -1,7 +1,7 @@
 {
   "name": "desktop",
   "productName": "NitorelSurf",
-  "version": "0.0.1",
+  "version": "0.2.0",
   "main": "./out/main/index.js",
   "desktopName": "nitorel-surf.desktop",
   "author": "Nitorel",

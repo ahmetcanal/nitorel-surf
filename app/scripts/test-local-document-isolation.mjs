@@ -32,8 +32,12 @@ class FakeSession extends EventEmitter {
   setPermissionRequestHandler(handler) { this.permission = handler }
   setPermissionCheckHandler(handler) { this.check = handler }
   setDevicePermissionHandler(handler) { this.device = handler }
-  async clearStorageData() {}
-  async clearCache() {}
+  async clearStorageData() {
+    this.clearedStorage = true
+  }
+  async clearCache() {
+    this.clearedCache = true
+  }
 }
 class FakeContents extends EventEmitter {
   mainFrame = { url: '' }

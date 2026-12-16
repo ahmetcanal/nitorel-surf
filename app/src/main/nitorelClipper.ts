@@ -182,7 +182,11 @@ async function saveVault(base: string, markdown: string): Promise<string> {
 }
 
 function marksText(result: BridgeResult): string {
-  if (result.ok) return result.status === 'duplicate' ? 'Marks: zaten kayıtlı' : 'Marks: eklendi'
+  if (result.ok) {
+    if (result.status === 'duplicate') return 'Marks: zaten kayıtlı'
+    if (result.status === 'queued') return 'Marks: çevrimdışı kuyruğa alındı'
+    return 'Marks: eklendi'
+  }
   return result.reason === 'signed-out' ? 'Marks: nitorel.com oturumu yok' : 'Marks: eklenemedi'
 }
 

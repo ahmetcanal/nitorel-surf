@@ -159,6 +159,10 @@ function finish(code) {
   if (window && !window.isDestroyed()) window.destroy()
   if (compiled) fs.rmSync(compiled, { recursive: true, force: true })
   // Chromium may still have open handles in this private temp profile at exit.
-  try { fs.rmSync(scratch, { recursive: true, force: true }) } catch {}
+  try {
+    fs.rmSync(scratch, { recursive: true, force: true })
+  } catch {
+    // Ignore busy handles during private temp profile teardown.
+  }
   app.exit(code)
 }
