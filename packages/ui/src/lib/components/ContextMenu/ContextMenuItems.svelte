@@ -331,7 +331,7 @@
               </div>
             {/if}
           {/if}
-          <span class="truncate" style="flex: 1; width:100%; max-width: 20ch;">{item.text}</span>
+          <span class="truncate" style="flex: 1; width:100%; max-width: 38ch;">{item.text}</span>
           {#if item.tagText || item.tagIcon}
             <span class="truncate item-tag">
               {#if item.tagText}

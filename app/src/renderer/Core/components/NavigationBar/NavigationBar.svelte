@@ -543,8 +543,8 @@
         data-marks-writings-sidebar
         class:active={marksWritingsOpen}
         aria-pressed={marksWritingsOpen}
-        title="Marks Yazı — Yazı alanını kenar çubuğunda aç"
-        aria-label="Marks Yazı sağ panelini aç veya kapat"
+        title="Marks Yeni Yazı — Yeni yazı editörünü kenar çubuğunda aç"
+        aria-label="Marks Yeni Yazı sağ panelini aç veya kapat"
         onclick={handleOpenMarksWritings}
       >
         <svg

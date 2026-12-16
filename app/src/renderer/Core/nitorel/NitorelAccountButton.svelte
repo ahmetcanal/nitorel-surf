@@ -155,7 +155,7 @@
     openContextMenu({
       key: MENU_KEY,
       useOverlay: true,
-      x: rect.right - 230,
+      x: rect.right - 260,
       y: rect.bottom + 4,
       targetEl: avatar,
       items: menuItems()
@@ -218,18 +218,31 @@
     {/if}
     <button
       bind:this={avatar}
-      class="avatar"
+      class="avatar ignore-click-outside"
       class:open={$CONTEXT_MENU_KEY === MENU_KEY}
       title={account.name || account.email || 'Nitorel hesabı'}
       aria-label="Nitorel hesabı"
       onclick={toggleMenu}
     >
       {#if picture && picture !== failedPicture}
-        <img src={picture} alt="" referrerpolicy="no-referrer" onerror={() => (failedPicture = picture)} />
+        <img
+          src={picture}
+          alt=""
+          referrerpolicy="no-referrer"
+          onerror={() => (failedPicture = picture)}
+        />
       {:else if initials}
         {initials}
       {:else}
-        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+        <svg
+          viewBox="0 0 24 24"
+          width="15"
+          height="15"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          aria-hidden="true"
+        >
           <circle cx="12" cy="8" r="3.5" />
           <path d="M5 20v-2a7 7 0 0 1 14 0v2" />
         </svg>

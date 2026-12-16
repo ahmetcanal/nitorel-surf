@@ -11,12 +11,18 @@
 
   const overlayManager = useOverlayManager()
 
-  let overlay: Overlay
-  let instance: ReturnType<typeof mount> | null
+  let overlay: Overlay | null = null
+  let instance: ReturnType<typeof mount> | null = null
+  let destroyed = false
+  let focusTimers: ReturnType<typeof setTimeout>[] = []
 
   function unmountInstance() {
+    for (const timer of focusTimers) clearTimeout(timer)
+    focusTimers = []
+
     if (overlay) {
       overlayManager.destroy(overlay.id)
+      overlay = null
     }
 
     if (instance) {
@@ -32,7 +38,12 @@
   })
 
   onMount(async () => {
-    overlay = await overlayManager.create({ bounds })
+    const created = await overlayManager.create({ bounds })
+    if (destroyed) {
+      overlayManager.destroy(created.id)
+      return
+    }
+    overlay = created
 
     instance = mount(OverlayConsumer, {
       target: overlay.wrapperElement,
@@ -45,21 +56,18 @@
       overlay.focus()
 
       // sue me
-      setTimeout(() => {
-        overlay.focus()
-      }, 100)
-
-      setTimeout(() => {
-        overlay.focus()
-      }, 300)
-
-      setTimeout(() => {
-        overlay.focus()
-      }, 400)
+      for (const delay of [100, 300, 400]) {
+        focusTimers.push(
+          setTimeout(() => {
+            if (!destroyed) overlay?.focus()
+          }, delay)
+        )
+      }
     }
   })
 
   onDestroy(() => {
+    destroyed = true
     unsubs.forEach((unsub) => unsub())
 
     unmountInstance()

@@ -38,8 +38,9 @@ test('AppSidebar initializes appMode width to the maximum app width and clamps o
   assert.match(src, /isNitorelPage\(\$activeSidebarLocation\) \|\| feedcrumbMode/)
 })
 
-test('Marks writings sidebar button targets Marks folio view and matches only exact HTTPS origin', () => {
-  assert.equal(MARKS_WRITINGS_URL, 'https://marks.nitorel.com/app?view=folio')
+test('Marks writings sidebar button targets Marks new writing editor and matches only exact HTTPS origin', () => {
+  assert.equal(MARKS_WRITINGS_URL, 'https://marks.nitorel.com/app?view=folio&yaz=1')
+  assert.equal(isMarksWritingsUrl('https://marks.nitorel.com/app?view=folio&yaz=1'), true)
   assert.equal(isMarksWritingsUrl('https://marks.nitorel.com/app?view=folio'), true)
   assert.equal(isMarksWritingsUrl('https://marks.nitorel.com/app?view=folio&belge=abc'), true)
   for (const other of [

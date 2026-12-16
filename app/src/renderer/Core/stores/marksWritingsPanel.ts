@@ -1,4 +1,4 @@
-export const MARKS_WRITINGS_URL = 'https://marks.nitorel.com/app?view=folio'
+export const MARKS_WRITINGS_URL = 'https://marks.nitorel.com/app?view=folio&yaz=1'
 
 export function isMarksWritingsUrl(rawUrl: string | null | undefined): boolean {
   if (!rawUrl) return false
