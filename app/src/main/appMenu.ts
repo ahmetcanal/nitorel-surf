@@ -1,3 +1,10 @@
+import { ipcMain as documentIPC } from 'electron'
+import { isAbsolute as isDocumentAbsolute } from 'node:path'
+import { getDocumentKind as droppedDocumentKind } from './localDocumentFormats'
+
+import { IPC_EVENTS_MAIN } from '@deta/services/ipc'
+import { registerDocument } from './localDocumentRegistry'
+import { pickLocalDocuments } from './localDocumentPicker'
 import { toggleZenMode } from './zenMode'
 import {
   app,
@@ -309,6 +316,29 @@ class AppMenu {
           click: () => ipcSenders.startScreenshotPicker()
         },
         {
+          id: 'openLocalDocument',
+          label: 'Yerel Belge Aç…',
+          accelerator: 'CmdOrCtrl+O',
+          click: async () => {
+            const window = getMainWindow()
+            if (!window || window.isDestroyed()) return
+
+            const paths = await pickLocalDocuments(window)
+
+            if (paths.length) {
+              for (const filePath of paths) {
+                const url = registerDocument(filePath)
+
+                IPC_EVENTS_MAIN.newWindowRequest.sendToWebContents(window.webContents, {
+                  url,
+                  disposition: 'foreground-tab',
+                  webContentsId: window.webContents.id
+                })
+              }
+            }
+          }
+        },
+        {
           id: 'importFiles',
           label: 'Dosya İçe Aktar',
           click: () => importFiles()
@@ -375,7 +405,7 @@ class AppMenu {
           id: 'showTabsInSidebar',
           label: 'Sekmeleri Kenar Çubuğunda Göster',
           type: 'checkbox',
-          accelerator: 'CmdOrCtrl+O',
+          accelerator: 'CmdOrCtrl+Shift+O',
           click: () => ipcSenders.toggleTabsPosition()
         },
         {
@@ -678,3 +708,30 @@ export const changeMenuItemLabel = (id: string, newLabel: string): void => {
 export const updateTabOrientationMenuItem = (): void => {
   appMenu?.updateTabOrientationMenuItem()
 }
+
+documentIPC.on('local-document:drop', (event, paths: unknown) => {
+  const window = getMainWindow()
+  if (!window || window.isDestroyed()) return
+  if (event.senderFrame !== event.sender.mainFrame) return
+  if (!Array.isArray(paths) || paths.length > 32) return
+
+  const sender = event.sender
+  const trustedCore = sender.id === window.webContents.id
+  const trustedPage = sender.id === getActiveViewWebContents()?.id
+
+  if (!trustedCore && !trustedPage) return
+
+  for (const filePath of new Set(paths)) {
+    if (typeof filePath !== 'string') continue
+    if (!isDocumentAbsolute(filePath)) continue
+    if (!droppedDocumentKind(filePath)) continue
+
+    const url = registerDocument(filePath)
+
+    IPC_EVENTS_MAIN.newWindowRequest.sendToWebContents(window.webContents, {
+      url,
+      disposition: 'foreground-tab',
+      webContentsId: window.webContents.id
+    })
+  }
+})

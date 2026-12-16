@@ -1004,7 +1004,7 @@
         id: 'tab-orientation',
         title: 'Sekme Yönünü Değiştir (Dikey / Yatay)',
         subtitle: 'Sekme çubuğunu sol kenar veya üst çubuk olarak değiştir',
-        shortcut: 'Ctrl+O',
+        shortcut: 'Ctrl+Shift+O',
         keywords: ['dikey', 'yatay', 'vertical', 'horizontal', 'orientation'],
         category: 'Görünüm',
         run: () => void toggleTabOrientation()

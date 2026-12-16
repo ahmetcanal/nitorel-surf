@@ -1,0 +1,170 @@
+:root {
+  color-scheme: light dark;
+  font-family: system-ui, sans-serif;
+  background: Canvas;
+  color: CanvasText;
+  font-size: 14px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+.document-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 24px;
+  background: Canvas;
+  border-bottom: 1px solid GrayText;
+}
+
+.document-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.document-format {
+  font-size: 11px;
+  text-transform: uppercase;
+  color: GrayText;
+}
+
+.document-content {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 32px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+.document-content[data-kind="table"],
+.document-content[data-kind="spreadsheet"] {
+  max-width: none;
+}
+
+.document-content img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: auto;
+}
+
+.document-content pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: ui-monospace, monospace;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.table-scroll {
+  max-width: 100%;
+  overflow: auto;
+}
+
+table {
+  border-collapse: collapse;
+  width: max-content;
+  min-width: 100%;
+  font-size: 13px;
+}
+
+td, th {
+  border: 1px solid GrayText;
+  padding: 8px 12px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.document-error {
+  padding: 24px;
+  border: 1px solid GrayText;
+  border-radius: 8px;
+}
+
+iframe {
+  display: block;
+  width: 100%;
+  min-height: 75vh;
+  border: 0;
+}
+
+:focus-visible {
+  outline: 2px solid Highlight;
+  outline-offset: 3px;
+}
+
+@media (max-width: 600px) {
+  .document-header {
+    padding: 12px 16px;
+  }
+
+  .document-content {
+    padding: 20px 16px;
+  }
+}
+
+.pdf-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 12px;
+  flex-wrap: wrap;
+}
+
+.pdf-controls button {
+  font: inherit;
+  padding: 8px 16px;
+  cursor: pointer;
+}
+
+.pdf-controls button:disabled {
+  opacity: .4;
+  cursor: default;
+}
+
+.pdf-page {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 16px auto;
+  background: white;
+}
+
+
+body.html-document {
+  margin: 0;
+  overflow: hidden;
+}
+
+body.html-document .document-header {
+  display: none;
+}
+
+body.html-document .document-content {
+  width: 100%;
+  max-width: none;
+  height: 100vh;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.local-html-preview {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  border: 0;
+  background: white;
+}

@@ -1,3 +1,8 @@
+import { openIsolatedHtml } from './localHtmlRenderer'
+import { consumeDocument, isLocalDocumentRequest } from './localDocumentRegistry'
+import { bindLocalDocument } from './localDocumentSession'
+import { pathToFileURL } from 'node:url'
+import MarkdownIt from 'markdown-it'
 import { handleZenInput } from './zenMode'
 import { IPC_EVENTS_MAIN } from '@deta/services/ipc'
 import {
@@ -546,7 +551,17 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
         opts.navigationHistoryIndex
       )
 
-      const newIsSurfUrl = url ? checkIfSurfProtocolUrl(url) : false
+      const localDocumentRequest = Boolean(url && isLocalDocumentRequest(url))
+
+      const localDocumentPath = localDocumentRequest && url ? consumeDocument(url) : undefined
+
+      if (localDocumentRequest && !localDocumentPath) {
+        throw new Error('Invalid or expired local document request')
+      }
+
+      const localHtml = Boolean(localDocumentPath && /\.html?$/i.test(localDocumentPath))
+
+      const newIsSurfUrl = !localDocumentRequest && url ? checkIfSurfProtocolUrl(url) : false
 
       log.log('[main] webcontentsview-create: creating new view with options', logOptions, {
         url,
@@ -568,9 +583,13 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
           ],
           // Remote tabs must never start with the privileged resource renderer.
           sandbox: !newIsSurfUrl,
-          preload: newIsSurfUrl
-            ? path.resolve(__dirname, '../preload/resource.js')
-            : webPagePreload()
+          preload: localHtml
+            ? undefined
+            : localDocumentRequest
+              ? path.resolve(__dirname, '../preload/localDocument.js')
+              : newIsSurfUrl
+                ? path.resolve(__dirname, '../preload/resource.js')
+                : webPagePreload()
         },
         this
       )
@@ -598,7 +617,24 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
 
       this.emit('create', view)
 
-      if (history) {
+      if (localHtml && localDocumentPath) {
+        await openIsolatedHtml(view.wcv.webContents, localDocumentPath)
+      } else if (localDocumentPath) {
+        const markdown = new MarkdownIt({
+          html: false,
+          linkify: false
+        })
+
+        await bindLocalDocument(view.wcv.webContents, localDocumentPath, (source) =>
+          markdown.render(source)
+        )
+
+        const viewerUrl = pathToFileURL(
+          path.resolve(__dirname, '../renderer/LocalDocument/document.html')
+        ).href
+
+        await view.wcv.webContents.loadURL(viewerUrl)
+      } else if (history) {
         // Restore before any loadURL, but after native event handlers are attached.
         // Do not delay CREATE IPC until a network page finishes loading.
         try {
