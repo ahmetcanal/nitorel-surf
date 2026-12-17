@@ -1,11 +1,11 @@
 {
-  "version": "0.2.0-35",
+  "version": "0.2.0-36",
   "url": "https://nitorel.surf/#kurulum",
-  "notes": "Windows NSIS C++ kurulum düzeltmesi, yatay sekme görünümü ve + ikonu iyileştirmeleri, Linux ve Windows için güncelleme belirteci eklendi.",
+  "notes": "Google ile Nitorel girişinde sistem tarayıcısı loopback aktarımı (RFC 8252), tek tip temiz Chrome User-Agent, HTTPS-Only loopback muafiyeti ve görünür giriş hata bildirimi eklendi.",
   "windows": {
-    "version": "0.2.0-35",
-    "url": "https://github.com/chaoticbrainst-stack/nitorel-surf/releases/tag/0.2.0-35",
-    "sha256": "43af05f666ea3ad9d20e5536240b18f07112e8dd02c968b0cbb397feb1a49bdc",
-    "notes": "Windows NSIS VC++ Redistributable kurulumu düzeltildi; yatay sekmeler, + ikonları ve güncelleme belirteci iyileştirildi."
+    "version": "0.2.0-36",
+    "url": "https://github.com/chaoticbrainst-stack/nitorel-surf/releases/tag/0.2.0-36",
+    "sha256": "b3969dd582e232a36e1e34d0c24c1570ae1836a649b1123a09e5174597de8854",
+    "notes": "Windows'ta Google ile Nitorel girişi sistem tarayıcısı loopback (127.0.0.1:47824) akışıyla düzeltildi; User-Agent birleştirildi ve Ayarlar IPC Windows dosya yolu eşlemesi iyileştirildi."
   }
 }
