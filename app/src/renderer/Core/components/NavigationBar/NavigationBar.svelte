@@ -157,31 +157,77 @@
     window.dispatchEvent(new CustomEvent('surf:open-password-autofill'))
   }
 
-  let updateBanner = $state<{ latest: string; url: string; installHint?: string } | null>(null)
-  let updateDismissed = $state(false)
+  type UpdateBannerState = {
+    current: string
+    latest: string
+    url: string
+    notes?: string
+    channel?: 'pacman' | 'windows-installer' | 'manual'
+    installHint?: string
+  }
+
+  const INITIAL_UPDATE_CHECK_DELAY_MS = 6000
+  const UPDATE_RECHECK_INTERVAL_MS = 4 * 60 * 60 * 1000
+
+  let updateBanner = $state<UpdateBannerState | null>(null)
+  let updateCompact = $state(false)
+
+  function formatUpdateTooltip(banner: UpdateBannerState): string {
+    const versionNote = banner.current
+      ? `${banner.latest} (mevcut: ${banner.current})`
+      : banner.latest
+    const actionHint =
+      banner.channel === 'windows-installer'
+        ? 'Windows kurucusunu (.exe) indir'
+        : banner.channel === 'pacman'
+          ? 'pacman -Syu ile güncelle — yönergeleri aç'
+          : banner.installHint
+            ? `${banner.installHint} — yönergeleri aç`
+            : 'güncelleme yönergelerini aç'
+    const base = `Yeni Nitorel Surf sürümü hazır: ${versionNote} · ${actionHint}`
+    return banner.notes ? `${base}\n${banner.notes}` : base
+  }
+
+  async function runUpdateCheck(force = false) {
+    try {
+      const res = await window.api.checkForSurfUpdate?.(force)
+      if (res?.available && res.latest) {
+        if (updateBanner?.latest !== res.latest) {
+          updateCompact = false
+        }
+        updateBanner = {
+          current: res.current || '',
+          latest: res.latest,
+          url: res.url || 'https://nitorel.surf/#kurulum',
+          notes: res.notes || '',
+          channel: res.channel,
+          installHint: res.installHint
+        }
+      } else if (res && !res.available) {
+        updateBanner = null
+      }
+    } catch {
+      // quiet best-effort check
+    }
+  }
 
   onMount(() => {
-    const timer = setTimeout(async () => {
-      try {
-        const res = await window.api.checkForSurfUpdate?.()
-        if (res?.available && res.latest) {
-          updateBanner = {
-            latest: res.latest,
-            url: res.url || 'https://nitorel.surf/#kurulum',
-            installHint: res.installHint
-          }
-        }
-      } catch {
-        // quiet best-effort check
-      }
-    }, 20000)
-    return () => clearTimeout(timer)
+    const initialTimer = setTimeout(() => {
+      void runUpdateCheck(false)
+    }, INITIAL_UPDATE_CHECK_DELAY_MS)
+    const periodicTimer = setInterval(() => {
+      void runUpdateCheck(true)
+    }, UPDATE_RECHECK_INTERVAL_MS)
+    return () => {
+      clearTimeout(initialTimer)
+      clearInterval(periodicTimer)
+    }
   })
 
   function openUpdatePage() {
     if (!updateBanner) return
     browser.openURLInNewTab(updateBanner.url, true)
-    updateDismissed = true
+    updateCompact = true
   }
 
   const canGoBack = $derived($navigationHistoryIndex > 0)
@@ -455,27 +501,71 @@
         </svg>
       </button>
     {/if}
-    {#if updateBanner && !updateDismissed}
+    {#if updateBanner && !updateCompact}
       <div class="update-pill" data-update-pill>
         <button
           type="button"
           class="update-pill-link"
-          title={updateBanner.installHint
-            ? `Yeni Nitorel Surf sürümü hazır (${updateBanner.installHint}) — güncelleme yönergelerini aç`
-            : 'Yeni Nitorel Surf sürümü hazır — güncelleme yönergelerini aç'}
+          title={formatUpdateTooltip(updateBanner)}
+          aria-label={formatUpdateTooltip(updateBanner)}
           onclick={openUpdatePage}
         >
-          {updateBanner.latest} hazır
+          <span class="update-dot" aria-hidden="true"></span>
+          <svg
+            class="update-icon"
+            width="13"
+            height="13"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.1"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="9.5" />
+            <path d="M12 16V8.5" />
+            <path d="M8.5 11.5 12 8l3.5 3.5" />
+          </svg>
+          <span class="update-pill-label">Güncelle · {updateBanner.latest}</span>
         </button>
         <button
           type="button"
           class="update-pill-close"
-          aria-label="Güncelleme bildirimini gizle"
-          onclick={() => (updateDismissed = true)}
+          title="Simgeye küçült"
+          aria-label="Güncelleme bildirimini simgeye küçült"
+          onclick={() => (updateCompact = true)}
         >
           ×
         </button>
       </div>
+    {:else if updateBanner}
+      <button
+        type="button"
+        class="update-dot-btn"
+        data-update-pill
+        data-update-compact
+        title={formatUpdateTooltip(updateBanner)}
+        aria-label={formatUpdateTooltip(updateBanner)}
+        onclick={openUpdatePage}
+      >
+        <svg
+          width="15"
+          height="15"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.1"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <circle cx="12" cy="12" r="9.5" />
+          <path d="M12 16V8.5" />
+          <path d="M8.5 11.5 12 8l3.5 3.5" />
+        </svg>
+        <span class="update-dot-badge" aria-hidden="true"></span>
+      </button>
     {/if}
     <DownloadsIndicator />
 
@@ -860,20 +950,40 @@
       }
     }
 
+    @container navbar (max-width: 680px) {
+      .update-pill {
+        padding: 0 6px;
+      }
+
+      .update-pill-label,
+      .update-pill-close {
+        display: none;
+      }
+    }
+
     .update-pill {
       flex-shrink: 0;
       display: inline-flex;
       align-items: center;
-      gap: 2px;
-      height: 24px;
-      padding: 0 4px 0 8px;
+      gap: 3px;
+      height: 25px;
+      padding: 0 5px 0 8px;
       border-radius: 999px;
-      background: light-dark(#f2c48d, rgba(201, 133, 62, 0.28));
-      border: 1px solid light-dark(rgba(27, 23, 18, 0.22), rgba(242, 196, 141, 0.45));
-      color: light-dark(#1b1712, #f4c892);
-      font-size: 11px;
+      background: light-dark(#f6d3a4, rgba(224, 138, 62, 0.24));
+      border: 1px solid light-dark(rgba(162, 86, 20, 0.36), rgba(246, 193, 128, 0.48));
+      color: light-dark(#5b2d07, #fbd5a5);
+      font-size: 11.5px;
       font-weight: 650;
+      box-shadow: 0 1px 2px light-dark(rgba(91, 45, 7, 0.1), rgba(0, 0, 0, 0.28));
       app-region: no-drag;
+      transition:
+        background-color 120ms ease,
+        border-color 120ms ease;
+
+      &:hover {
+        background: light-dark(#f2c48d, rgba(224, 138, 62, 0.34));
+        border-color: light-dark(rgba(162, 86, 20, 0.55), rgba(246, 193, 128, 0.72));
+      }
     }
 
     .update-pill-link,
@@ -886,6 +996,28 @@
       cursor: pointer;
     }
 
+    .update-pill-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+
+    .update-icon {
+      flex-shrink: 0;
+      display: block;
+    }
+
+    .update-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      flex-shrink: 0;
+      background: light-dark(#d95d1e, #ffb464);
+      box-shadow: 0 0 0 2px light-dark(rgba(217, 93, 30, 0.22), rgba(255, 180, 100, 0.24));
+      animation: surfUpdatePulse 2.4s ease-in-out infinite;
+    }
+
     .update-pill-close {
       font-size: 13px;
       line-height: 1;
@@ -893,6 +1025,62 @@
 
       &:hover {
         opacity: 1;
+      }
+    }
+
+    .update-dot-btn {
+      position: relative;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 26px;
+      height: 26px;
+      padding: 0;
+      border-radius: 8px;
+      border: 1px solid light-dark(rgba(162, 86, 20, 0.34), rgba(246, 193, 128, 0.44));
+      background: light-dark(rgba(246, 211, 164, 0.7), rgba(224, 138, 62, 0.2));
+      color: light-dark(#7a3c09, #fbd5a5);
+      cursor: pointer;
+      app-region: no-drag;
+      transition:
+        background-color 120ms ease,
+        border-color 120ms ease;
+
+      &:hover {
+        background: light-dark(#f2c48d, rgba(224, 138, 62, 0.32));
+        border-color: light-dark(rgba(162, 86, 20, 0.56), rgba(246, 193, 128, 0.7));
+      }
+    }
+
+    .update-dot-badge {
+      position: absolute;
+      top: 2px;
+      right: 2px;
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: light-dark(#d95d1e, #ffb464);
+      border: 1.5px solid light-dark(#fffdf9, #25201a);
+      animation: surfUpdatePulse 2.4s ease-in-out infinite;
+    }
+
+    @keyframes surfUpdatePulse {
+      0%,
+      100% {
+        transform: scale(1);
+        opacity: 1;
+      }
+      50% {
+        transform: scale(1.18);
+        opacity: 0.76;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .update-dot,
+      .update-dot-badge {
+        animation: none;
       }
     }
   }
