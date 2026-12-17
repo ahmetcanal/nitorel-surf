@@ -1,14 +1,12 @@
 import { app } from 'electron'
 import { getPackageRelease } from './utils'
-import { isNewerPackageVersion } from './updateVersionPolicy'
+import {
+  defaultPlatformUpdateStatus,
+  resolvePlatformUpdateStatus,
+  type ResolvedSurfUpdateStatus
+} from './updateVersionPolicy'
 
-export interface SurfUpdateStatus {
-  available: boolean
-  current: string
-  latest: string
-  url: string
-  notes: string
-}
+export type SurfUpdateStatus = ResolvedSurfUpdateStatus
 
 const VERSION_ENDPOINT = 'https://nitorel.surf/version.json'
 const CHECK_TIMEOUT_MS = 5000
@@ -16,7 +14,7 @@ const CHECK_TIMEOUT_MS = 5000
 let cachedStatus: SurfUpdateStatus | null = null
 
 export function getCurrentSurfVersion(): string {
-  const pkgrel = getPackageRelease()
+  const pkgrel = process.platform === 'linux' ? getPackageRelease() : ''
   return pkgrel ? `${app.getVersion()}-${pkgrel}` : app.getVersion()
 }
 
@@ -24,13 +22,7 @@ export async function checkForSurfUpdate(force = false): Promise<SurfUpdateStatu
   const current = getCurrentSurfVersion()
   if (cachedStatus && !force) return cachedStatus
 
-  const fallback: SurfUpdateStatus = {
-    available: false,
-    current,
-    latest: current,
-    url: 'https://nitorel.surf/#kurulum',
-    notes: ''
-  }
+  const fallback = defaultPlatformUpdateStatus(current, process.platform)
 
   try {
     const controller = new AbortController()
@@ -43,20 +35,7 @@ export async function checkForSurfUpdate(force = false): Promise<SurfUpdateStatu
       })
       if (!res.ok) return fallback
       const data = (await res.json()) as Record<string, unknown>
-      const latest = typeof data.version === 'string' ? data.version.trim() : ''
-      const url =
-        typeof data.url === 'string' && /^https:\/\/nitorel\.surf\b/i.test(data.url)
-          ? data.url
-          : 'https://nitorel.surf/#kurulum'
-      const notes = typeof data.notes === 'string' ? data.notes.trim().slice(0, 240) : ''
-
-      const status: SurfUpdateStatus = {
-        available: isNewerPackageVersion(current, latest),
-        current,
-        latest: latest || current,
-        url,
-        notes
-      }
+      const status = resolvePlatformUpdateStatus(current, data, process.platform)
       cachedStatus = status
       return status
     } finally {

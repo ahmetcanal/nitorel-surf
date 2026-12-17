@@ -96,6 +96,13 @@ function electronBuilderConfig() {
         role: 'Editor',
         rank: 'Default',
         ext: 'html'
+      },
+      {
+        name: 'Portable Document Format',
+        role: 'Viewer',
+        rank: 'Alternate',
+        ext: 'pdf',
+        mimeType: 'application/pdf'
       }
     ]
   }

@@ -157,7 +157,7 @@
     window.dispatchEvent(new CustomEvent('surf:open-password-autofill'))
   }
 
-  let updateBanner = $state<{ latest: string; url: string } | null>(null)
+  let updateBanner = $state<{ latest: string; url: string; installHint?: string } | null>(null)
   let updateDismissed = $state(false)
 
   onMount(() => {
@@ -165,7 +165,11 @@
       try {
         const res = await window.api.checkForSurfUpdate?.()
         if (res?.available && res.latest) {
-          updateBanner = { latest: res.latest, url: res.url || 'https://nitorel.surf/#kurulum' }
+          updateBanner = {
+            latest: res.latest,
+            url: res.url || 'https://nitorel.surf/#kurulum',
+            installHint: res.installHint
+          }
         }
       } catch {
         // quiet best-effort check
@@ -456,7 +460,9 @@
         <button
           type="button"
           class="update-pill-link"
-          title="Yeni Nitorel Surf sürümü hazır — güncelleme yönergelerini aç"
+          title={updateBanner.installHint
+            ? `Yeni Nitorel Surf sürümü hazır (${updateBanner.installHint}) — güncelleme yönergelerini aç`
+            : 'Yeni Nitorel Surf sürümü hazır — güncelleme yönergelerini aç'}
           onclick={openUpdatePage}
         >
           {updateBanner.latest} hazır

@@ -372,6 +372,9 @@ const setupApplication = () => {
     event.preventDefault()
     callback(false)
   })
+  if (process.platform === 'win32') {
+    app.setAppUserModelId('com.nitorel.surf')
+  }
   // Chromium arayüz dili (yerleşik diyaloglar, tarih seçiciler, PDF görüntüleyici) Türkçe olsun.
   if (!app.commandLine.hasSwitch('lang')) app.commandLine.appendSwitch('lang', 'tr')
   // On tiling Wayland/X11 desktops (e.g. Hyprland/Omarchy, Sway), Chromium defaults to
