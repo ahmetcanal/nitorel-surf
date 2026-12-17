@@ -21,11 +21,6 @@ import { httpsNavigationDecision } from './httpsPolicy'
 import { applyCSPToSession } from './csp'
 import { safeRequestHost, isAuthDiagnosticHost, safeNetworkError } from './authDiagnostics'
 import {
-  buildGoogleSignInUserAgent,
-  isGoogleAccountsUrl,
-  stripClientHintHeaders
-} from './userAgent'
-import {
   isAppSetup,
   normalizeElectronUserAgent,
   PDFViewerEntryPoint,
@@ -33,7 +28,6 @@ import {
 } from './utils'
 
 import { getWebRequestManager } from './webRequestManager'
-import { registerGoogleSignInPreload } from './googleSignInPreload'
 // import electronDragClick from 'electron-drag-click'
 import { mkdir, writeFile } from 'fs/promises'
 import {
@@ -147,11 +141,8 @@ export function createWindow() {
 
   const webviewSession = session.fromPartition('persist:horizon')
   const webviewSessionUserAgent = normalizeElectronUserAgent(webviewSession.getUserAgent(), false)
-  const webviewSessionUserAgentGoogle = buildGoogleSignInUserAgent()
-  // Pages read navigator.userAgent too: keep it identical to the request header across sites,
-  // while accounts.google.com switches cleanly to Firefox UA without Chromium Client Hints.
+  // Keep navigator.userAgent aligned with the request header across all sites.
   webviewSession.setUserAgent(webviewSessionUserAgent)
-  registerGoogleSignInPreload(webviewSession)
   const webRequestManager = getWebRequestManager()
 
   const requestHeaderMap = (() => {
@@ -274,11 +265,10 @@ export function createWindow() {
   webRequestManager.addBeforeSendHeaders(webviewSession, (details, callback) => {
     const { requestHeaders, url, id, resourceType } = details
     const isMainFrame = resourceType === 'mainFrame'
-    const isGoogleAccounts = isGoogleAccountsUrl(url)
 
-    // The session user agent already covers everything else; touching headers on
+    // The session user agent already covers subresources; touching headers on
     // every subresource only costs main-process time on heavy pages.
-    if (!isMainFrame && !isGoogleAccounts) {
+    if (!isMainFrame) {
       callback({})
       return
     }
@@ -287,21 +277,16 @@ export function createWindow() {
     const isTwitch = hostname === 'twitch.tv' || hostname.endsWith('.twitch.tv')
 
     let nextHeaders: Record<string, string | string[]> = requestHeaders
-    if (isGoogleAccounts) {
-      nextHeaders = stripClientHintHeaders(requestHeaders)
-      nextHeaders['User-Agent'] = webviewSessionUserAgentGoogle
-    } else if (!isTwitch) {
+    if (!isTwitch) {
       nextHeaders = { ...requestHeaders, 'User-Agent': webviewSessionUserAgent }
     }
 
     // Only main frames are read back (PDF handling). Recording every subresource
     // evicted them from the 50-entry map on busy pages.
-    if (isMainFrame) {
-      const normalizedRecord = Object.fromEntries(
-        Object.entries(nextHeaders).map(([k, v]) => [k, Array.isArray(v) ? v.join(' ') : v])
-      )
-      requestHeaderMap.set(id, url, normalizedRecord)
-    }
+    const normalizedRecord = Object.fromEntries(
+      Object.entries(nextHeaders).map(([k, v]) => [k, Array.isArray(v) ? v.join(' ') : v])
+    )
+    requestHeaderMap.set(id, url, normalizedRecord)
     callback({ requestHeaders: nextHeaders })
   })
 
@@ -510,12 +495,7 @@ export function createWindow() {
     if (!view.isLocalDocument) setupWebContentsViewWebContentsHandlers(view.wcv.webContents)
   })
 
-  setupMainWindowWebContentsHandlers(
-    mainWindow.webContents,
-    viewManager,
-    webviewSessionUserAgent,
-    webviewSessionUserAgentGoogle
-  )
+  setupMainWindowWebContentsHandlers(mainWindow.webContents, viewManager)
 
   // if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
   //   mainWindow.loadURL(`${process.env['ELECTRON_RENDERER_URL']}/Core/core.html`)
@@ -563,33 +543,9 @@ export function getWebContentsViews() {
   return viewManager?.getWebContentsViews() ?? []
 }
 
-function attachGoogleSignInUserAgent(
-  contents: Electron.WebContents,
-  defaultUA: string,
-  googleUA: string
-) {
-  const applyForUrl = (targetUrl: string) => {
-    if (contents.isDestroyed()) return
-    const wanted = isGoogleAccountsUrl(targetUrl) ? googleUA : defaultUA
-    if (contents.getUserAgent() !== wanted) {
-      contents.setUserAgent(wanted)
-    }
-  }
-  contents.on('will-navigate', (_e, target) => applyForUrl(target))
-  contents.on('will-redirect', (_e, target) => applyForUrl(target))
-  contents.on('did-start-navigation', (_e, target, _inPlace, isMainFrame) => {
-    if (isMainFrame) applyForUrl(target)
-  })
-  contents.on('did-create-window', (childWindow) => {
-    attachGoogleSignInUserAgent(childWindow.webContents, defaultUA, googleUA)
-  })
-}
-
 function setupMainWindowWebContentsHandlers(
   contents: Electron.WebContents,
-  viewManager: WCViewManager,
-  defaultUA: string,
-  googleUA: string
+  viewManager: WCViewManager
 ) {
   // Prevent direct navigation in the main window by handling the `will-navigate`
   // event and the `setWindowOpenHandler`. The main window should only host the SPA
@@ -713,15 +669,11 @@ function setupMainWindowWebContentsHandlers(
       return { action: 'deny' }
     })
 
-    attachGoogleSignInUserAgent(contents, defaultUA, googleUA)
     attachContextMenu(contents)
   })
 }
 
 function setupWebContentsViewWebContentsHandlers(contents: Electron.WebContents) {
-  const defaultUA = normalizeElectronUserAgent(contents.session.getUserAgent(), false)
-  const googleUA = buildGoogleSignInUserAgent()
-  attachGoogleSignInUserAgent(contents, defaultUA, googleUA)
   contents.setWindowOpenHandler((details: Electron.HandlerDetails) => {
     try {
       log.log('WebContentsView Window open handler called with details:', details)

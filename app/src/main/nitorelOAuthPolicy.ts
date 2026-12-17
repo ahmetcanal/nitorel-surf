@@ -10,6 +10,17 @@ export const OAUTH2_ENDPOINTS = {
   revoke: `${NITOREL_AUTH_BASE}/api/auth/oauth2/revoke`
 } as const
 
+export const LOOPBACK_RESPONSE_HEADERS = {
+  'content-type': 'text/html; charset=utf-8',
+  'cache-control': 'no-store',
+  pragma: 'no-cache',
+  'x-content-type-options': 'nosniff',
+  'x-frame-options': 'DENY',
+  'referrer-policy': 'no-referrer',
+  'content-security-policy':
+    "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+} as const
+
 export function buildAuthorizeUrl(params: {
   clientId: string
   state: string
@@ -70,6 +81,22 @@ export function buildRevokePayloads(input: {
     })
   }
   return payloads
+}
+
+export function parseLoopbackEndpoint(redirectUri: string = NITOREL_SURF_REDIRECT_URI): {
+  host: string
+  port: number
+  pathname: string
+} {
+  const parsed = new URL(redirectUri)
+  if (parsed.protocol !== 'http:' || parsed.hostname !== '127.0.0.1') {
+    throw new Error('OAuth loopback redirect must bind strictly to http://127.0.0.1')
+  }
+  const port = Number(parsed.port)
+  if (!Number.isInteger(port) || port < 1024 || port > 65535) {
+    throw new Error('Invalid OAuth loopback port')
+  }
+  return { host: parsed.hostname, port, pathname: parsed.pathname }
 }
 
 export function parseCallbackRedirect(
@@ -146,7 +173,7 @@ export function isSafeAuthorizeReturnUrl(targetUrl: string): boolean {
   }
 }
 
-function escapeHtmlAttr(value: string): string {
+function escapeHtml(value: string): string {
   return value.replace(
     /[&<>"']/g,
     (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch] ?? ch
@@ -164,14 +191,42 @@ function renderStaticAuthPage(title: string, body: string): string {
   return `<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} · Nitorel Surf</title><style>${AUTH_PAGE_STYLE}</style></head><body><main>${body}</main></body></html>`
 }
 
+export function renderExternalBrowserWaitingHtml(
+  authorizeUrl: string,
+  browserLabel = 'sistem tarayıcısı'
+): string {
+  const safeLabel = escapeHtml(browserLabel)
+  const fallbackLink = isSafeAuthorizeReturnUrl(authorizeUrl)
+    ? `<a class="btn" href="${escapeHtml(authorizeUrl)}">E-posta ile 6 haneli kodla devam et</a>`
+    : ''
+  return renderStaticAuthPage(
+    'Tarayıcıda giriş bekleniyor',
+    `<h1>Google girişi harici tarayıcıda açıldı</h1>
+<p>Google, gömülü uygulamalardan doğrudan oturum açmaya izin vermediği için giriş sayfası <strong>${safeLabel}</strong> ile açıldı.</p>
+<p>Orada oturum açıp izni onayladığında Nitorel Surf kendiliğinden bağlanacak. İstersen aşağıdan e-posta koduyla doğrudan Surf içinden de giriş yapabilirsin.</p>
+${fallbackLink}`
+  )
+}
+
+export function renderLoopbackCallbackHtml(ok: boolean): string {
+  return renderStaticAuthPage(
+    ok ? 'Giriş tamamlandı' : 'Giriş tamamlanamadı',
+    ok
+      ? `<h1>Nitorel Surf hesabına bağlandı</h1>
+<p>Bu sekmeyi kapatıp Nitorel Surf penceresine dönebilirsin.</p>`
+      : `<h1>Oturum doğrulaması tamamlanamadı</h1>
+<p>Bu sekmeyi kapatıp Nitorel Surf içinden tekrar giriş deneyebilirsin.</p>`
+  )
+}
+
 export function renderGoogleBlockedFallbackHtml(authorizeUrl: string): string {
   const retryLink = isSafeAuthorizeReturnUrl(authorizeUrl)
-    ? `<a class="btn" href="${escapeHtmlAttr(authorizeUrl)}">E-posta ile kod gönder seçeneğine dön</a>`
+    ? `<a class="btn" href="${escapeHtml(authorizeUrl)}">E-posta ile kod gönder seçeneğine dön</a>`
     : ''
   return renderStaticAuthPage(
     'Google girişi engellendi',
     `<h1>Google bu oturumu güvenlik nedeniyle reddetti</h1>
-<p>Google bu oturumda doğrudan girişe izin vermedi.</p>
+<p>Google gömülü tarayıcı pencerelerinde doğrudan oturum açmaya izin vermiyor.</p>
 <p>Giriş ekranındaki <strong>E-posta ile kod gönder</strong> seçeneğiyle aynı Nitorel hesabınıza 6 haneli kodla doğrudan Surf içinden hemen giriş yapabilirsiniz.</p>
 ${retryLink}`
   )
