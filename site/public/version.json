@@ -1,11 +1,11 @@
 {
-  "version": "0.2.0-36",
+  "version": "0.2.0-37",
   "url": "https://nitorel.surf/#kurulum",
-  "notes": "Google ile Nitorel girişinde sistem tarayıcısı loopback aktarımı (RFC 8252), tek tip temiz Chrome User-Agent, HTTPS-Only loopback muafiyeti ve görünür giriş hata bildirimi eklendi.",
+  "notes": "Google ile giriş dış tarayıcı açmadan doğrudan Surf içinde çalışacak şekilde güncellendi: accounts.google.com için OS uyumlu Firefox User-Agent ve Sec-CH-UA başlık temizliği eklendi.",
   "windows": {
-    "version": "0.2.0-36",
-    "url": "https://github.com/chaoticbrainst-stack/nitorel-surf/releases/tag/0.2.0-36",
-    "sha256": "b3969dd582e232a36e1e34d0c24c1570ae1836a649b1123a09e5174597de8854",
-    "notes": "Windows'ta Google ile Nitorel girişi sistem tarayıcısı loopback (127.0.0.1:47824) akışıyla düzeltildi; User-Agent birleştirildi ve Ayarlar IPC Windows dosya yolu eşlemesi iyileştirildi."
+    "version": "0.2.0-37",
+    "url": "https://github.com/chaoticbrainst-stack/nitorel-surf/releases/tag/0.2.0-37",
+    "sha256": "e8c9cbc84230a3eac317a947d3dd9e9b8b8ba29e323fa699e4a54f4327be3951",
+    "notes": "Windows'ta Google girişi başka tarayıcı açmadan doğrudan Surf içinde Firefox UA + Sec-CH-UA başlık temizliği ile çalışacak şekilde güncellendi."
   }
 }
