@@ -1,11 +1,11 @@
 {
-  "version": "0.2.0-37",
+  "version": "0.2.0-38",
   "url": "https://nitorel.surf/#kurulum",
-  "notes": "Google ile giriş dış tarayıcı açmadan doğrudan Surf içinde çalışacak şekilde güncellendi: accounts.google.com için OS uyumlu Firefox User-Agent ve Sec-CH-UA başlık temizliği eklendi.",
+  "notes": "Linux ve Windows'ta Surf kapatıldıktan sonra tekrar açılmama sorunu giderildi; linkle açılış ve güncelleme notları yeniden çalışıyor; Google girişinde sayfa içi tarayıcı kimliği Firefox ile eşleştirildi.",
   "windows": {
-    "version": "0.2.0-37",
-    "url": "https://github.com/chaoticbrainst-stack/nitorel-surf/releases/tag/0.2.0-37",
-    "sha256": "e8c9cbc84230a3eac317a947d3dd9e9b8b8ba29e323fa699e4a54f4327be3951",
-    "notes": "Windows'ta Google girişi başka tarayıcı açmadan doğrudan Surf içinde Firefox UA + Sec-CH-UA başlık temizliği ile çalışacak şekilde güncellendi."
+    "version": "0.2.0-38",
+    "url": "https://github.com/chaoticbrainst-stack/nitorel-surf/releases/tag/0.2.0-38",
+    "sha256": "ceb354a903807df5d60c385493eebdaac3e1d22163a03a2151492bd51a273711",
+    "notes": "Windows'ta kapattıktan sonra arka planda kalan görünmez süreç düzeltildi; Google girişinde (popup pencereleri dahil) navigator.userAgentData ve vendor Firefox kimliğiyle eşleştirildi."
   }
 }
