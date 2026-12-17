@@ -8,6 +8,11 @@ import { detachAdblockerFromPartition, setAdblockerState } from './adblocker'
 import { httpsNavigationDecision } from './httpsPolicy'
 import { setupPermissionHandlers } from './permissionHandler'
 import { applySpellcheckToSession } from './privacyTools'
+import {
+  buildGoogleSignInUserAgent,
+  isGoogleAccountsUrl,
+  stripClientHintHeaders
+} from './userAgent'
 import { normalizeElectronUserAgent } from './utils'
 import { getWebRequestManager } from './webRequestManager'
 import { resolveIncognitoAddress } from './incognitoAddress'
@@ -307,8 +312,28 @@ function pushState(inst: IncognitoInstance) {
   })
 }
 
+function attachIncognitoGoogleUserAgent(
+  contents: Electron.WebContents,
+  defaultUA: string,
+  googleUA: string
+) {
+  const applyForUrl = (targetUrl: string) => {
+    if (contents.isDestroyed()) return
+    const wanted = isGoogleAccountsUrl(targetUrl) ? googleUA : defaultUA
+    if (contents.getUserAgent() !== wanted) contents.setUserAgent(wanted)
+  }
+  contents.on('will-navigate', (_e, target) => applyForUrl(target))
+  contents.on('will-redirect', (_e, target) => applyForUrl(target))
+  contents.on('did-start-navigation', (_e, target, _inPlace, isMainFrame) => {
+    if (isMainFrame) applyForUrl(target)
+  })
+}
+
 function bindInstanceView(inst: IncognitoInstance, view: WebContentsView) {
   const { workspace, win } = inst
+  const defaultUA = normalizeElectronUserAgent(view.webContents.session.getUserAgent(), false)
+  const googleUA = buildGoogleSignInUserAgent()
+  attachIncognitoGoogleUserAgent(view.webContents, defaultUA, googleUA)
   if (workspace) {
     const guard = (event: Electron.Event, url?: string) => {
       const target =
@@ -393,6 +418,7 @@ export function createIncognitoWindow(
     : `incognito-${randomUUID()}`
   const incSession = session.fromPartition(partition)
   const ua = normalizeElectronUserAgent(incSession.getUserAgent(), false)
+  const googleUA = buildGoogleSignInUserAgent()
   incSession.setUserAgent(ua)
   setupPermissionHandlers(incSession)
   applySpellcheckToSession(incSession)
@@ -401,6 +427,19 @@ export function createIncognitoWindow(
   if (config.settings?.adblockerEnabled !== false) {
     setAdblockerState(partition, true, { persist: false })
   }
+
+  const removeGoogleHeadersHook = getWebRequestManager().addBeforeSendHeaders(
+    incSession,
+    (details, callback) => {
+      if (!isGoogleAccountsUrl(details.url)) {
+        callback({})
+        return
+      }
+      const nextHeaders = stripClientHintHeaders(details.requestHeaders)
+      nextHeaders['User-Agent'] = googleUA
+      callback({ requestHeaders: nextHeaders })
+    }
+  )
 
   const removeHttpsHook = getWebRequestManager().addBeforeRequest(
     incSession,
@@ -472,6 +511,7 @@ export function createIncognitoWindow(
   win.on('closed', () => {
     instances.delete(win.id)
     removeHttpsHook?.()
+    removeGoogleHeadersHook?.()
     detachAdblockerFromPartition(partition)
     const ownedViews = inst.workspaceTabs ? [...inst.workspaceTabs.tabs.values()] : [view]
     for (const owned of ownedViews) {

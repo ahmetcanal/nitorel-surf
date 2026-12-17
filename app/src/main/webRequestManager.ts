@@ -38,7 +38,9 @@ class WebRequestManager {
       const handlers = this.beforeRequest.get(session)!
       if (handlers.length === 0) return callback({})
 
-      void runBeforeRequestPolicy(details, handlers.slice()).then(callback, () => callback({ cancel: true }))
+      void runBeforeRequestPolicy(details, handlers.slice()).then(callback, () =>
+        callback({ cancel: true })
+      )
     })
 
     session.webRequest.onBeforeSendHeaders((details, callback) => {
@@ -53,7 +55,7 @@ class WebRequestManager {
       for (const handler of handlers) {
         handler(currentDetails, (res) => {
           if (res.requestHeaders) {
-            response.requestHeaders = { ...response.requestHeaders, ...res.requestHeaders }
+            response.requestHeaders = { ...res.requestHeaders }
           }
           response.cancel = res.cancel || response.cancel
           if (currentDetails.requestHeaders && response.requestHeaders) {
