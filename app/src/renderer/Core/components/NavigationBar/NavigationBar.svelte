@@ -153,6 +153,10 @@
     window.dispatchEvent(new CustomEvent('surf:open-screenshot'))
   }
 
+  function openPasswordAutofillModal() {
+    window.dispatchEvent(new CustomEvent('surf:open-password-autofill'))
+  }
+
   let updateBanner = $state<{ latest: string; url: string } | null>(null)
   let updateDismissed = $state(false)
 
@@ -385,6 +389,32 @@
           size="15"
         />
       </button>
+      {#if isHttpsPage}
+        <button
+          type="button"
+          class="nav-tool-btn"
+          data-password-vault-btn
+          title="Şifre Kasası ve Otomatik Doldurma (Ctrl+Shift+L)"
+          aria-label="Şifre Kasası ve Otomatik Doldurma"
+          onclick={openPasswordAutofillModal}
+        >
+          <svg
+            width="15"
+            height="15"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="7.5" cy="15.5" r="5.5" />
+            <path d="m21 2-9.6 9.6" />
+            <path d="m15.5 7.5 3 3L22 7l-3-3" />
+          </svg>
+        </button>
+      {/if}
       <button
         type="button"
         class="nav-tool-btn"

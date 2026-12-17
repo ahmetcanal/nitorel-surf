@@ -208,6 +208,7 @@ export class TabsService extends EventEmitterBase<TabsServiceEmitterEvents> {
   private tabSleepMinutes = 30
 
   ready: Promise<void>
+  hydrated = $state<boolean>(false)
 
   tabs = $state<TabItem[]>([])
   activeTabId = $state<string | null>(null)
@@ -252,8 +253,6 @@ export class TabsService extends EventEmitterBase<TabsServiceEmitterEvents> {
     this.kv = useKVTable<KVTabItem>('tabs')
     this.closedTabs = new ClosedTabs()
 
-    this.ready = this.kv.ready
-
     this.activeTab = $derived.by(() => {
       const activeId = this.activeTabId
       if (!activeId) {
@@ -273,7 +272,7 @@ export class TabsService extends EventEmitterBase<TabsServiceEmitterEvents> {
       return tab
     })
 
-    this.init()
+    this.ready = this.init()
     this.initCollectionSiteLocks()
     this.initTabSleepScheduler()
 
@@ -340,14 +339,32 @@ export class TabsService extends EventEmitterBase<TabsServiceEmitterEvents> {
   }
 
   private async init() {
-    const initialTabs = await this.list()
-    this.log.debug('Initializing TabsService with tabs:', initialTabs)
-    this.tabs = initialTabs
+    try {
+      await this.kv.ready
+      const initialTabs = await this.list()
+      this.log.debug('Initializing TabsService with tabs:', initialTabs)
+      this.tabs = initialTabs
 
-    if (initialTabs.length > 0) {
-      this.setActiveTab(initialTabs[initialTabs.length - 1].id)
-    } else {
-      this.activeTabId = null
+      if (initialTabs.length > 0) {
+        let savedActiveId: string | null = null
+        try {
+          savedActiveId =
+            typeof window !== 'undefined'
+              ? window.localStorage.getItem('nitorel-active-tab-v1')
+              : null
+        } catch {
+          savedActiveId = null
+        }
+        const preferred =
+          savedActiveId && initialTabs.some((t) => t.id === savedActiveId)
+            ? savedActiveId
+            : initialTabs[initialTabs.length - 1].id
+        this.setActiveTab(preferred)
+      } else {
+        this.activeTabId = null
+      }
+    } finally {
+      this.hydrated = true
     }
   }
 
@@ -841,6 +858,14 @@ export class TabsService extends EventEmitterBase<TabsServiceEmitterEvents> {
       this.log.debug('Setting active tab to id:', id)
 
       this.activeTabId = id
+      try {
+        if (typeof window !== 'undefined') {
+          if (id) window.localStorage.setItem('nitorel-active-tab-v1', id)
+          else window.localStorage.removeItem('nitorel-active-tab-v1')
+        }
+      } catch {
+        // ignore storage errors
+      }
       this.lifecycle.select(
         id && this.tabs.some((tab) => tab.id === id) ? id : null,
         performance.now()

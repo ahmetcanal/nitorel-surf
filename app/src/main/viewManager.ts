@@ -42,6 +42,7 @@ import { restoreHighlightsOnWebContents } from './webHighlightsStore'
 import { syncForcedDark } from './forcedDarkMode'
 import { applySiteCustomization, markSiteCustomizationEligible } from './siteCustomization'
 import { matchEditableShortcut } from '../shared/shortcutPolicy'
+import { triggerAutofillForActiveTab } from './passwordAutofillController'
 
 /*
  * Diagnostics (Linux perf hunt):
@@ -1389,6 +1390,9 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
           case 'OPEN_TAB_SEARCH':
             core.focus()
             IPC_EVENTS_MAIN.openTabSearch.sendToWebContents(core)
+            break
+          case 'AUTOFILL_PASSWORD':
+            void triggerAutofillForActiveTab(view.wcv.webContents)
             break
         }
         return

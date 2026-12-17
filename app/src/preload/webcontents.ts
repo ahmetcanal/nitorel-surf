@@ -34,6 +34,7 @@ import { htmlToMarkdown } from '@deta/utils/formatting'
 import { indexCitationTexts } from './helpers/citationIndex'
 import { observeFormActivity } from './helpers/formActivity'
 import { highlightVerifiedWebQuote, observeWebSelection } from './helpers/selectionCapture'
+import { initPasswordAutofillPreload } from './helpers/passwordAutofill'
 
 const PDFViewerEntryPoint =
   process.argv.find((arg) => arg.startsWith('--pdf-viewer-entry-point='))?.split('=')[1] || ''
@@ -819,6 +820,7 @@ window.addEventListener('fullscreenchange', () => {
 })
 
 if (window.top === window) {
+  initPasswordAutofillPreload()
   observeWebSelection({
     isPdfViewer: () => isInternalViewerURL(window.location.href, PDFViewerEntryPoint),
     onShow: (payload) => sendPageEvent(WebViewEventSendNames.SelectionCaptureShow, payload),

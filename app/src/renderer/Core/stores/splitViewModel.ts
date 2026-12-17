@@ -1,4 +1,5 @@
 export const SPLIT_RATIO_STORAGE_KEY = 'nitorel-split-ratio-v1'
+export const SPLIT_LAYOUT_STORAGE_KEY = 'nitorel-split-layout-v1'
 export const MIN_SPLIT_RATIO = 25
 export const MAX_SPLIT_RATIO = 75
 export const DEFAULT_SPLIT_RATIO = 50
@@ -28,6 +29,53 @@ export function saveSplitRatio(ratio: number, storage?: Pick<Storage, 'setItem'>
   if (!storage) return
   try {
     storage.setItem(SPLIT_RATIO_STORAGE_KEY, String(clampSplitRatio(ratio)))
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function loadSplitViewState(storage?: Pick<Storage, 'getItem'> | null): SplitViewState {
+  const fallbackRatio = loadSplitRatio(storage)
+  if (!storage) return { secondaryTabId: null, ratio: fallbackRatio }
+  try {
+    const raw = storage.getItem(SPLIT_LAYOUT_STORAGE_KEY)
+    if (!raw) return { secondaryTabId: null, ratio: fallbackRatio }
+    const parsed = JSON.parse(raw) as Partial<SplitViewState>
+    const ratio =
+      typeof parsed.ratio === 'number' && Number.isFinite(parsed.ratio)
+        ? clampSplitRatio(parsed.ratio)
+        : fallbackRatio
+    const ids = [
+      typeof parsed.secondaryTabId === 'string' ? parsed.secondaryTabId : null,
+      ...(Array.isArray(parsed.extraTabIds)
+        ? parsed.extraTabIds.filter((id): id is string => typeof id === 'string')
+        : [])
+    ].filter((id): id is string => Boolean(id))
+    const unique = [...new Set(ids)].slice(0, 3)
+    return {
+      secondaryTabId: unique[0] ?? null,
+      ...(unique.length > 1 ? { extraTabIds: unique.slice(1) } : {}),
+      ratio
+    }
+  } catch {
+    return { secondaryTabId: null, ratio: fallbackRatio }
+  }
+}
+
+export function saveSplitViewState(
+  state: SplitViewState,
+  storage?: Pick<Storage, 'setItem'> | null
+): void {
+  if (!storage) return
+  try {
+    const ids = getSplitTabIds(state)
+    const payload: SplitViewState = {
+      secondaryTabId: ids[0] ?? null,
+      ...(ids.length > 1 ? { extraTabIds: ids.slice(1) } : {}),
+      ratio: clampSplitRatio(state.ratio)
+    }
+    storage.setItem(SPLIT_LAYOUT_STORAGE_KEY, JSON.stringify(payload))
+    storage.setItem(SPLIT_RATIO_STORAGE_KEY, String(payload.ratio))
   } catch {
     // ignore storage errors
   }

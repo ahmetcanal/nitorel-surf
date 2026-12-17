@@ -43,7 +43,8 @@ export enum ShortcutActions {
   SWITCH_WORKSPACE_1 = 'SWITCH_WORKSPACE_1',
   SWITCH_WORKSPACE_2 = 'SWITCH_WORKSPACE_2',
   SWITCH_WORKSPACE_3 = 'SWITCH_WORKSPACE_3',
-  SWITCH_WORKSPACE_4 = 'SWITCH_WORKSPACE_4'
+  SWITCH_WORKSPACE_4 = 'SWITCH_WORKSPACE_4',
+  AUTOFILL_PASSWORD = 'AUTOFILL_PASSWORD'
 }
 
 // Default shortcut definitions
@@ -299,5 +300,11 @@ export const defaultShortcuts: Record<ShortcutActions, ShortcutDefinition<Shortc
     defaultCombo: 'CmdOrCtrl+Alt+4',
     description: '4. Çalışma Alanına Geç',
     priority: ShortcutPriority.Normal
+  },
+  [ShortcutActions.AUTOFILL_PASSWORD]: {
+    action: ShortcutActions.AUTOFILL_PASSWORD,
+    defaultCombo: 'CmdOrCtrl+Shift+L',
+    description: 'Şifre Doldur (Yerleşik Kasa)',
+    priority: ShortcutPriority.High
   }
 } as const

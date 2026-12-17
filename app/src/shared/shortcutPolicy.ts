@@ -11,7 +11,8 @@ export const editableShortcuts = {
   NEW_INCOGNITO_WINDOW: { combo: 'CmdOrCtrl+Shift+P', label: 'Gizli Pencere' },
   OPEN_HISTORY: { combo: 'CmdOrCtrl+Y', label: 'Geçmiş' },
   OPEN_DOWNLOADS: { combo: 'CmdOrCtrl+J', label: 'İndirilenler' },
-  OPEN_TAB_SEARCH: { combo: 'CmdOrCtrl+K', label: 'Sekme Arama' }
+  OPEN_TAB_SEARCH: { combo: 'CmdOrCtrl+K', label: 'Sekme Arama' },
+  AUTOFILL_PASSWORD: { combo: 'CmdOrCtrl+Shift+L', label: 'Şifre Doldur (Kasa)' }
 } as const
 
 export type EditableShortcut = keyof typeof editableShortcuts

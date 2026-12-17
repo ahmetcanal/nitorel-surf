@@ -374,6 +374,16 @@ const setupApplication = () => {
   })
   // Chromium arayüz dili (yerleşik diyaloglar, tarih seçiciler, PDF görüntüleyici) Türkçe olsun.
   if (!app.commandLine.hasSwitch('lang')) app.commandLine.appendSwitch('lang', 'tr')
+  // On tiling Wayland/X11 desktops (e.g. Hyprland/Omarchy, Sway), Chromium defaults to
+  // basic_text unless libsecret is selected; prefer gnome-libsecret when D-Bus is active.
+  if (
+    process.platform === 'linux' &&
+    !app.commandLine.hasSwitch('password-store') &&
+    process.env.DBUS_SESSION_BUS_ADDRESS &&
+    !/\b(kde|plasma|gnome|xfce|mate|cinnamon)\b/i.test(process.env.XDG_CURRENT_DESKTOP ?? '')
+  ) {
+    app.commandLine.appendSwitch('password-store', 'gnome-libsecret')
+  }
   configureProxy()
   // Diagnostic mode must configure its own paths before the normal profile is touched.
   if (runBareModeIfRequested()) return

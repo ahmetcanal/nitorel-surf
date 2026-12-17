@@ -39,6 +39,7 @@ import { exportBookmarksHtmlFromStore, importBookmarksHtmlToStore } from './surf
 import { createIncognitoWindow } from './incognitoWindow'
 import { toggleReaderModeOnWebContents } from './readerMode'
 import { openExtensionLab, installLabExtension, manageLabExtensions } from './extensionLab'
+import { triggerAutofillForActiveTab } from './passwordAutofillController'
 import { Notification } from 'electron'
 import { menuShortcutCombo } from '../shared/shortcutPolicy'
 
@@ -354,6 +355,11 @@ class AppMenu {
           click: () => void importBookmarksHtmlDialog()
         },
         {
+          id: 'openBrowserMigration',
+          label: 'Başka Tarayıcıdan Aktar ve Şifre Kasası…',
+          click: () => createSettingsWindow('passwords')
+        },
+        {
           id: 'exportBookmarksHtml',
           label: 'Yer İmlerini Dışa Aktar (HTML)…',
           click: () => void exportBookmarksHtmlDialog()
@@ -627,6 +633,18 @@ class AppMenu {
     return {
       label: 'Araçlar',
       submenu: [
+        {
+          id: 'autofillPassword',
+          label: 'Şifre Doldur (Kasa)',
+          accelerator: 'CmdOrCtrl+Shift+L',
+          click: () => void triggerAutofillForActiveTab()
+        },
+        {
+          id: 'managePasswords',
+          label: 'Şifre Kasası ve Tarayıcı Geçişi…',
+          click: () => createSettingsWindow('passwords')
+        },
+        { type: 'separator' },
         {
           label: 'Eklentiler (Deneysel)',
           submenu: [
