@@ -83,8 +83,7 @@ export default defineConfig({
           overlay: resolve(__dirname, 'src/preload/overlay.ts'),
           resource: resolve(__dirname, 'src/preload/resource.ts'),
           localDocument: resolve(__dirname, 'src/preload/localDocument.ts'),
-          incognito: resolve(__dirname, 'src/preload/incognito.ts'),
-          googleSignIn: resolve(__dirname, 'src/preload/googleSignIn.ts')
+          incognito: resolve(__dirname, 'src/preload/incognito.ts')
         }
       },
       sourcemap: false,
