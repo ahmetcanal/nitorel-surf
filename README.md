@@ -16,7 +16,7 @@ An open-source, local-first browser for personal knowledge management (PKM).
 
 The web is full of valuable information. Nitorel Surf helps you collect what matters, organize your research and return to it later, rather than leaving everything scattered across tabs.
 
-Designed for Linux, with Arch Linux / Omarchy / Hyprland as the supported desktop environment. Built with Electron and Chromium.
+Designed for **Arch Linux / Omarchy (Wayland / Hyprland)** and **Windows 10/11 (x64)**. Built with Electron, Chromium, and Rust.
 
 ## Browse, capture, organize
 
@@ -54,11 +54,20 @@ Update with:
 sudo pacman -Syu
 ```
 
-See the [Omarchy guide](./docs/OMARCHY.md) for the package repository, release signing key, manual installation and troubleshooting. Other operating systems are not currently advertised as supported desktop releases.
+See the [Omarchy guide](./docs/OMARCHY.md) for the package repository, release signing key, manual installation and troubleshooting.
+
+## Install on Windows (x64)
+
+Download the latest NSIS installer (`Nitorel.Surf-<version>-setup.exe`) and verify `SHA256SUMS.txt` from [GitHub Releases](https://github.com/chaoticbrainst-stack/nitorel-surf/releases/latest).
+
+## Code signing
+
+See [CODE_SIGNING.md](./CODE_SIGNING.md) for our Windows and Linux code signing policy, build provenance rules, and privacy disclosures. Free Windows code signing is requested/provided via [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
 
 ## Documentation
 
 - [Installation](./docs/INSTALL.md)
+- [Code signing policy](./CODE_SIGNING.md)
 - [Local library and collections](./docs/LIBRARY.md)
 - [Nitorel integration (TR)](./docs/NITOREL.md)
 - [Keyboard shortcuts](./docs/SHORTCUTS.md)
