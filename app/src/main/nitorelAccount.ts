@@ -1,4 +1,5 @@
 import { BrowserWindow, app, safeStorage, session, shell } from 'electron'
+import { registerGoogleSignInPreload } from './googleSignInPreload'
 import { createHash, randomBytes } from 'crypto'
 import { promises as fs } from 'fs'
 import path from 'path'
@@ -247,6 +248,7 @@ function attachInWindowGoogleUserAgent(
 function authorizeInWindow(url: string, state: string, parent?: BrowserWindow): Promise<string> {
   signInWindow?.destroy()
   const horizonSession = session.fromPartition('persist:horizon')
+  registerGoogleSignInPreload(horizonSession)
   const defaultUA = normalizeElectronUserAgent(horizonSession.getUserAgent(), false)
   const googleUA = buildGoogleSignInUserAgent()
   const win = new BrowserWindow({

@@ -27,6 +27,12 @@ import { startNitorelCaptureQueueFlusher, stopNitorelCaptureQueueFlusher } from 
 
 const log = useLogScope('Main')
 
+// NITOREL_SURF_PERF_LOG=1 prints startup milestones, counted from process start.
+const perfLog = process.env.NITOREL_SURF_PERF_LOG === '1'
+const perfMark = (label: string) => {
+  if (perfLog) console.log(`[perf] startup ${label} +${Math.round(performance.now())} ms`)
+}
+
 const CONFIG = {
   appName: import.meta.env.M_VITE_PRODUCT_NAME || 'Nitorel Surf',
   appVersion: import.meta.env.M_VITE_APP_VERSION,
@@ -53,6 +59,22 @@ const sendSurfBackendHealth = (isHealthy: boolean) => {
   const window = getMainWindow()
   if (!window || window.isDestroyed() || window.webContents.isDestroyed()) return
   IPC_EVENTS_MAIN.setSurfBackendHealth.sendToWebContents(window.webContents, isHealthy)
+}
+
+/*
+ * Hidden helper windows (e.g. the Nitorel bridge) count as open windows, so once the user
+ * closed every visible one, `window-all-closed` never fired and the process lived on with
+ * no UI. On Linux the next launch then handed off to that invisible instance through the
+ * single-instance lock and nothing appeared until a reboot. When no visible window is
+ * left (and the main window is gone), destroy the hidden ones so the app quits normally.
+ */
+const destroyOrphanedHiddenWindows = () => {
+  if (isMac() || quitCleanupInFlight) return
+  const main = getMainWindow()
+  if (main && !main.isDestroyed()) return
+  const remaining = BrowserWindow.getAllWindows().filter((w) => !w.isDestroyed())
+  if (remaining.some((w) => w.isVisible())) return
+  for (const w of remaining) w.destroy()
 }
 
 const openMainWindow = () => {
@@ -266,6 +288,7 @@ const setupBackendServer = async (appPath: string, backendRootPath: string, user
 }
 
 const initializeApp = async () => {
+  perfMark('electron-ready')
   log.log('initilizing app', is.dev ? 'in development mode' : 'in production mode')
 
   isAppLaunched = true
@@ -302,15 +325,10 @@ const initializeApp = async () => {
     flushLocalDocuments()
   })
 
-  openMainWindow()
-
-  try {
-    await setupBackendServer(appPath, backendRootPath, userConfig)
-  } catch (err) {
-    log.error(`failed to start the surf backend process: ${err}`)
-  }
-
+  // Registered before the backend wait: the renderer can report ready first, and ipcMain.once
+  // drops an event that arrives before its listener (launch URL, changelog were lost).
   IPC_EVENTS_MAIN.appReady.once(async () => {
+    perfMark('renderer-app-ready')
     const appIsDefaultBrowser = await isDefaultBrowser()
     if (userConfig.defaultBrowser !== appIsDefaultBrowser) {
       updateUserConfig({ defaultBrowser: appIsDefaultBrowser })
@@ -329,6 +347,17 @@ const initializeApp = async () => {
       updateUserConfig({ show_changelog: false })
     }
   })
+
+  perfMark('before-create-window')
+  openMainWindow()
+  perfMark('window-created')
+
+  try {
+    await setupBackendServer(appPath, backendRootPath, userConfig)
+    perfMark('backend-ready')
+  } catch (err) {
+    log.error(`failed to start the surf backend process: ${err}`)
+  }
 
   const mainWindow = getMainWindow()
   if (mainWindow) {
@@ -424,11 +453,19 @@ const setupApplication = () => {
         const mainWindow = getMainWindow()
         if (mainWindow && !mainWindow.isDestroyed()) {
           if (mainWindow.isMinimized()) mainWindow.restore()
+          if (!mainWindow.isVisible()) mainWindow.show()
           mainWindow.focus()
+        } else if (isAppLaunched && !quitCleanupInFlight) {
+          // A launch must never silently do nothing: reopen the UI if this instance has none.
+          log.warn('second instance launched while no main window exists, reopening it')
+          openMainWindow()
         }
       }
     })
-    .on('browser-window-created', (_, window) => optimizer.watchWindowShortcuts(window))
+    .on('browser-window-created', (_, window) => {
+      optimizer.watchWindowShortcuts(window)
+      window.once('closed', () => setImmediate(destroyOrphanedHiddenWindows))
+    })
     .on('window-all-closed', () => {
       unregisterShortcuts()
       if (!isMac()) app.quit()
@@ -458,6 +495,9 @@ const setupApplication = () => {
         if (quitCleanupDone) return
         quitCleanupDone = true
         app.quit()
+        // A quit that stalls (a stuck window or native handle) would keep the single-instance
+        // lock and block every later launch. Force the exit if it has not happened by now.
+        setTimeout(() => app.exit(0), 3000).unref()
       }
       const deadline = setTimeout(finishQuit, 2000)
       deadline.unref()

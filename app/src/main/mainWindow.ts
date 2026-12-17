@@ -33,6 +33,7 @@ import {
 } from './utils'
 
 import { getWebRequestManager } from './webRequestManager'
+import { registerGoogleSignInPreload } from './googleSignInPreload'
 // import electronDragClick from 'electron-drag-click'
 import { mkdir, writeFile } from 'fs/promises'
 import {
@@ -150,6 +151,7 @@ export function createWindow() {
   // Pages read navigator.userAgent too: keep it identical to the request header across sites,
   // while accounts.google.com switches cleanly to Firefox UA without Chromium Client Hints.
   webviewSession.setUserAgent(webviewSessionUserAgent)
+  registerGoogleSignInPreload(webviewSession)
   const webRequestManager = getWebRequestManager()
 
   const requestHeaderMap = (() => {
