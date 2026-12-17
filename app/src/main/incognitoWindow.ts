@@ -15,6 +15,7 @@ import {
 } from './userAgent'
 import { normalizeElectronUserAgent } from './utils'
 import { getWebRequestManager } from './webRequestManager'
+import { registerGoogleSignInPreload } from './googleSignInPreload'
 import { resolveIncognitoAddress } from './incognitoAddress'
 import {
   isWorkspaceWebUrl,
@@ -420,6 +421,7 @@ export function createIncognitoWindow(
   const ua = normalizeElectronUserAgent(incSession.getUserAgent(), false)
   const googleUA = buildGoogleSignInUserAgent()
   incSession.setUserAgent(ua)
+  registerGoogleSignInPreload(incSession)
   setupPermissionHandlers(incSession)
   applySpellcheckToSession(incSession)
 

@@ -17,6 +17,10 @@ export const setupTabViewEvents = (events: PreloadEvents): void => {
   })
 
   window.api.localDocumentsReady()
+  // Main waits for this before it opens a launch URL (link clicked while Surf was closed),
+  // shows the changelog and refreshes the default-browser state. The onOpenURL handler is
+  // registered above, so the URL main sends in response is not lost.
+  window.api.appIsReady()
 
   // Ctrl/Cmd+Shift+A: kenar çubuğunu ana sayfada açar, AppSidebar orada ajandayı gösterir.
   events.onOpenAgenda(() => {
