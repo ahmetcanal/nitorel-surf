@@ -1,5 +1,11 @@
 {
-  "version": "0.2.0-34",
+  "version": "0.2.0-35",
   "url": "https://nitorel.surf/#kurulum",
-  "notes": "Yerleşik şifreli şifre kasası (Ctrl+Shift+L, CSV içe aktarma, AES-256-GCM yedek, salt-okunur bw/op CLI köprüsü), birleşik Başka tarayıcıdan aktar kartı, yerel iletişim profili, Split View ve sekme oturum dayanıklılığı eklendi."
+  "notes": "Windows NSIS C++ kurulum düzeltmesi, yatay sekme görünümü ve + ikonu iyileştirmeleri, Linux ve Windows için güncelleme belirteci eklendi.",
+  "windows": {
+    "version": "0.2.0-35",
+    "url": "https://github.com/chaoticbrainst-stack/nitorel-surf/releases/tag/0.2.0-35",
+    "sha256": "43af05f666ea3ad9d20e5536240b18f07112e8dd02c968b0cbb397feb1a49bdc",
+    "notes": "Windows NSIS VC++ Redistributable kurulumu düzeltildi; yatay sekmeler, + ikonları ve güncelleme belirteci iyileştirildi."
+  }
 }
