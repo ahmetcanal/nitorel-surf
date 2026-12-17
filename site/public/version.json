@@ -1,5 +1,5 @@
 {
-  "version": "0.2.0-33",
+  "version": "0.2.0-34",
   "url": "https://nitorel.surf/#kurulum",
-  "notes": "Tek tıkla çalışan + kaydetme menüsü, genişletilmiş 3 nokta bağlam menüsü, canlı açılıp kapanan Zorla Koyu Mod, Marks Yeni Yazı kısayolu ve sürükleyerek bölünmüş ekran eklendi."
+  "notes": "Yerleşik şifreli şifre kasası (Ctrl+Shift+L, CSV içe aktarma, AES-256-GCM yedek, salt-okunur bw/op CLI köprüsü), birleşik Başka tarayıcıdan aktar kartı, yerel iletişim profili, Split View ve sekme oturum dayanıklılığı eklendi."
 }
