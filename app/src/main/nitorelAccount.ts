@@ -1,13 +1,15 @@
 import { BrowserWindow, app, safeStorage, session, shell } from 'electron'
 import { createHash, randomBytes } from 'crypto'
 import { promises as fs } from 'fs'
-import http from 'http'
 import path from 'path'
 import { useLogScope } from '@deta/utils'
 import { isMarksVaultPath, isSurfVaultPath } from './nitorelVaultPath'
-import { isDefaultBrowser } from './utils'
 import {
-  LOOPBACK_RESPONSE_HEADERS,
+  buildGoogleSignInUserAgent,
+  isGoogleAccountsUrl,
+  normalizeElectronUserAgent
+} from './userAgent'
+import {
   NITOREL_AUTH_BASE,
   NITOREL_SURF_REDIRECT_URI,
   NITOREL_SURF_SCOPE,
@@ -16,12 +18,8 @@ import {
   buildRevokePayloads,
   buildTokenForm,
   isGoogleRejectedUrl,
-  isGoogleSignInUrl,
   parseCallbackRedirect,
-  parseLoopbackEndpoint,
-  renderExternalBrowserWaitingHtml,
-  renderGoogleBlockedFallbackHtml,
-  renderLoopbackCallbackHtml
+  renderGoogleBlockedFallbackHtml
 } from './nitorelOAuthPolicy'
 
 /*
@@ -222,109 +220,35 @@ async function register(): Promise<string> {
   return client_id
 }
 
-const LOOPBACK_TIMEOUT_MS = 10 * 60_000
-
-async function canHandoffToExternalBrowser(): Promise<boolean> {
-  try {
-    if (app.isDefaultProtocolClient('https')) return false
-    return !(await isDefaultBrowser())
-  } catch {
-    return true
-  }
-}
-
-function startLoopbackCallbackServer(
-  state: string,
-  onCode: (code: string) => void,
-  onFatalError: (err: Error) => void
-): Promise<{ close: () => void }> {
-  const { host, port, pathname } = parseLoopbackEndpoint(REDIRECT_URI)
-  return new Promise((resolve, reject) => {
-    let closed = false
-    const server = http.createServer((req, res) => {
-      if (req.method !== 'GET') {
-        res.writeHead(405, { ...LOOPBACK_RESPONSE_HEADERS, allow: 'GET' })
-        res.end(renderLoopbackCallbackHtml(false))
-        return
-      }
-      if (!req.url || req.url.length > 8192) {
-        res.writeHead(414, LOOPBACK_RESPONSE_HEADERS)
-        res.end(renderLoopbackCallbackHtml(false))
-        return
-      }
-      const canonicalUrl = new URL(req.url, `http://${host}:${port}`).toString()
-      let reqPath = ''
-      try {
-        reqPath = new URL(canonicalUrl).pathname
-      } catch {
-        res.writeHead(400, LOOPBACK_RESPONSE_HEADERS)
-        res.end(renderLoopbackCallbackHtml(false))
-        return
-      }
-      if (reqPath !== pathname) {
-        res.writeHead(404, LOOPBACK_RESPONSE_HEADERS)
-        res.end('')
-        return
-      }
-      const parsed = parseCallbackRedirect(canonicalUrl, state, REDIRECT_URI)
-      if (!parsed.matched) {
-        res.writeHead(404, LOOPBACK_RESPONSE_HEADERS)
-        res.end('')
-        return
-      }
-      if (!parsed.ok) {
-        res.writeHead(400, LOOPBACK_RESPONSE_HEADERS)
-        res.end(renderLoopbackCallbackHtml(false))
-        // Only abort the pending sign-in on an explicit denial carrying our exact state.
-        if (
-          parsed.error !== 'state mismatch' &&
-          parsed.error !== 'issuer mismatch' &&
-          parsed.error !== 'unexpected fragment in oauth callback'
-        ) {
-          onFatalError(new Error(parsed.error))
-        }
-        return
-      }
-      res.writeHead(200, LOOPBACK_RESPONSE_HEADERS)
-      res.end(renderLoopbackCallbackHtml(true))
-      onCode(parsed.code)
-    })
-
-    const close = () => {
-      if (closed) return
-      closed = true
-      app.off('will-quit', close)
-      try {
-        server.closeAllConnections?.()
-      } catch {
-        // ignore
-      }
-      try {
-        server.close()
-      } catch {
-        // ignore
-      }
+/** Keeps webContents UA aligned with Firefox on accounts.google.com and Chrome elsewhere. */
+function attachInWindowGoogleUserAgent(
+  contents: Electron.WebContents,
+  defaultUA: string,
+  googleUA: string
+): void {
+  const applyForUrl = (targetUrl: string) => {
+    if (contents.isDestroyed()) return
+    const wanted = isGoogleAccountsUrl(targetUrl) ? googleUA : defaultUA
+    if (contents.getUserAgent() !== wanted) {
+      contents.setUserAgent(wanted)
     }
-
-    server.once('error', (err) => {
-      close()
-      reject(err)
-    })
-    server.listen(port, host, () => {
-      app.once('will-quit', close)
-      resolve({ close })
-    })
+  }
+  contents.on('will-navigate', (_e, target) => applyForUrl(target))
+  contents.on('will-redirect', (_e, target) => applyForUrl(target))
+  contents.on('did-start-navigation', (_e, target, _inPlace, isMainFrame) => {
+    if (isMainFrame) applyForUrl(target)
+  })
+  contents.on('did-create-window', (childWindow) => {
+    attachInWindowGoogleUserAgent(childWindow.webContents, defaultUA, googleUA)
   })
 }
 
-/** Opens the consent flow in a Surf window; hands Google sign-in off to the system browser via loopback. */
-async function authorizeInWindow(
-  url: string,
-  state: string,
-  parent?: BrowserWindow
-): Promise<string> {
-  const canUseExternalBrowser = await canHandoffToExternalBrowser()
+/** Opens the consent flow directly inside Surf; resolves with the code once the server redirects. */
+function authorizeInWindow(url: string, state: string, parent?: BrowserWindow): Promise<string> {
   signInWindow?.destroy()
+  const horizonSession = session.fromPartition('persist:horizon')
+  const defaultUA = normalizeElectronUserAgent(horizonSession.getUserAgent(), false)
+  const googleUA = buildGoogleSignInUserAgent()
   const win = new BrowserWindow({
     width: 520,
     height: 760,
@@ -333,29 +257,21 @@ async function authorizeInWindow(
     autoHideMenuBar: true,
     backgroundColor: '#fbf6ec',
     webPreferences: {
-      session: session.fromPartition('persist:horizon'),
+      session: horizonSession,
       sandbox: true,
       contextIsolation: true,
       nodeIntegration: false
     }
   })
   signInWindow = win
+  attachInWindowGoogleUserAgent(win.webContents, defaultUA, googleUA)
 
   return new Promise((resolve, reject) => {
     let done = false
-    let loopback: { close: () => void } | null = null
-    let loopbackTimer: ReturnType<typeof setTimeout> | null = null
-    let handoffInFlight = false
 
     const finish = (err: Error | null, code?: string) => {
       if (done) return
       done = true
-      if (loopbackTimer) {
-        clearTimeout(loopbackTimer)
-        loopbackTimer = null
-      }
-      loopback?.close()
-      loopback = null
       if (!win.isDestroyed()) win.destroy()
       if (signInWindow === win) signInWindow = null
       if (!err && parent && !parent.isDestroyed()) {
@@ -370,38 +286,6 @@ async function authorizeInWindow(
       void win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`).catch(() => {})
     }
 
-    const handoffToExternalBrowser = () => {
-      if (done || handoffInFlight) return
-      handoffInFlight = true
-      const ensureLoopback = loopback
-        ? Promise.resolve(loopback)
-        : startLoopbackCallbackServer(
-            state,
-            (code) => finish(null, code),
-            (err) => finish(err)
-          )
-      void ensureLoopback
-        .then(async (srv) => {
-          if (done) {
-            srv.close()
-            return
-          }
-          loopback = srv
-          if (!loopbackTimer) {
-            loopbackTimer = setTimeout(() => finish(new Error('timeout')), LOOPBACK_TIMEOUT_MS)
-          }
-          showLocalHtml(renderExternalBrowserWaitingHtml(url))
-          await shell.openExternal(url)
-        })
-        .catch((err) => {
-          log.warn('external browser OAuth handoff failed, showing fallback', err)
-          showLocalHtml(renderGoogleBlockedFallbackHtml(url))
-        })
-        .finally(() => {
-          handoffInFlight = false
-        })
-    }
-
     const catchRedirect = (event: Electron.Event, target: string) => {
       const parsed = parseCallbackRedirect(target, state, REDIRECT_URI)
       if (parsed.matched) {
@@ -410,14 +294,7 @@ async function authorizeInWindow(
         finish(null, parsed.code)
         return
       }
-      if (canUseExternalBrowser && isGoogleSignInUrl(target)) {
-        // Google blocks OAuth in embedded Electron windows (RFC 8252); hand off the
-        // authorize URL to the system browser so the whole Google round-trip stays there.
-        event.preventDefault()
-        handoffToExternalBrowser()
-        return
-      }
-      if (!canUseExternalBrowser && isGoogleRejectedUrl(target)) {
+      if (isGoogleRejectedUrl(target)) {
         event.preventDefault()
         showLocalHtml(renderGoogleBlockedFallbackHtml(url))
       }
@@ -430,16 +307,17 @@ async function authorizeInWindow(
         showLocalHtml(renderGoogleBlockedFallbackHtml(url))
       }
     })
-    // Google's account chooser may open a popup; anything else goes to a real Surf tab.
+    win.webContents.on('did-navigate-in-page', (_e, navUrl) => {
+      if (isGoogleRejectedUrl(navUrl)) {
+        showLocalHtml(renderGoogleBlockedFallbackHtml(url))
+      }
+    })
+    // Google's account chooser may open a popup; keep OAuth popups inside Surf.
     win.webContents.setWindowOpenHandler(({ url: target }) => {
       let parsed: URL
       try {
         parsed = new URL(target)
       } catch {
-        return { action: 'deny' }
-      }
-      if (canUseExternalBrowser && isGoogleSignInUrl(target)) {
-        handoffToExternalBrowser()
         return { action: 'deny' }
       }
       if (
