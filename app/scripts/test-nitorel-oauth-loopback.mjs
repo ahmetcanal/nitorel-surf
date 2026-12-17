@@ -66,7 +66,7 @@ test('external browser waiting and fallback pages only embed validated authorize
   // Untrusted URLs are never rendered as links
   const unsafeWaiting = renderExternalBrowserWaitingHtml('https://evil.example/phish?x="><script>')
   assert.doesNotMatch(unsafeWaiting, /evil\.example/)
-  assert.doesNotMatch(unsafeWaiting, /<script>/)
+  assert.equal(unsafeWaiting.toLowerCase().includes('<script'), false)
 
   const blocked = renderGoogleBlockedFallbackHtml(validAuthUrl)
   assert.match(blocked, /E-posta ile kod gönder/)
