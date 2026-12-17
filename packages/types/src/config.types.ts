@@ -26,6 +26,8 @@ export type UserSettings = {
   shortcut_overrides?: Record<string, string>
   spellcheck_enabled?: boolean
   https_only_mode?: boolean
+  password_autofill_enabled?: boolean
+  external_password_cli?: 'off' | 'bw' | 'op'
   custom_search_bangs?: { shortcut: string; name: string; template: string }[]
   memory_saver?: boolean
   tab_sleep_minutes?: number

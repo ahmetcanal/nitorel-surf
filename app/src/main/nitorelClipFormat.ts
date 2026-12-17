@@ -69,15 +69,23 @@ export function buildClipMarkdown(clip: ClipData, opts: ClipFormatOptions): stri
   return parts.join('\n')
 }
 
-/** A file name that works on every OS and in the vault: no separators, no control characters. */
+const WINDOWS_RESERVED_DEVICE_RE = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i
+
+/** A file name that works on every OS (including Windows NTFS) and in the vault. */
 export function clipFileName(title: string, fallback = 'Web kırpıntısı'): string {
-  const clean = (title || '')
-    .replace(/[\u0000-\u001f\\/:*?"<>|#^[\]]/g, '-')
+  const withoutControls = Array.from(title || '', (ch) => {
+    const code = ch.charCodeAt(0)
+    return code < 32 || code === 127 ? '-' : ch
+  }).join('')
+  const clean = withoutControls
+    .replace(/[\\/:*?"<>|#^[\]]/g, '-')
     .replace(/\s+/g, ' ')
     .replace(/^[.\s-]+|[.\s-]+$/g, '')
     .slice(0, 100)
+    .replace(/[.\s-]+$/g, '')
     .trim()
-  return clean || fallback
+  if (!clean) return fallback
+  return WINDOWS_RESERVED_DEVICE_RE.test(clean) ? `${clean}-not` : clean
 }
 
 /** `Ad.md`, then `Ad (2).md`, `Ad (3).md`... */

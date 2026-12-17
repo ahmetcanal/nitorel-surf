@@ -133,6 +133,7 @@ import {
   updateClipperSettings
 } from './nitorelClipper'
 import { updateCachedSpaces } from './spaces'
+import { registerPasswordAndMigrationIpc } from './passwordAutofillController'
 import { useLogScope } from '@deta/utils'
 import {
   isTopFrame,
@@ -1565,6 +1566,24 @@ function setupIpcHandlers(backendRootPath: string) {
     const ws = parseWorkspaceSession(input)
     return ws ? workspaceLockStatus(ws.id) : 'error'
   })
+
+  // Password vault, contact profile, and migration IPC: strictly Core or Settings windows only.
+  registerPasswordAndMigrationIpc(
+    (event) => {
+      if (!validateIPCSender(event)) return false
+      const mainWindow = getMainWindow()
+      const settingsWindow = getSettingsWindow()
+      return Boolean(
+        (mainWindow &&
+          !mainWindow.isDestroyed() &&
+          event.sender.id === mainWindow.webContents.id) ||
+          (settingsWindow &&
+            !settingsWindow.isDestroyed() &&
+            event.sender.id === settingsWindow.webContents.id)
+      )
+    },
+    (snapshot) => ipcSenders.surfCollectionsChanged(snapshot)
+  )
   ipcMain.handle('workspace-lock:action', async (event, input: unknown) => {
     if (!validateIPCSender(event) || !isCoreDocument(event.senderFrame?.url ?? '')) return false
     const ws = parseWorkspaceSession(input)

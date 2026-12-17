@@ -62,6 +62,10 @@
   import ReadingListModal from './components/NavigationBar/ReadingListModal.svelte'
   import GlanceModal from './components/NavigationBar/GlanceModal.svelte'
   import SiteCustomizationModal from './components/NavigationBar/SiteCustomizationModal.svelte'
+  import PasswordAutofillModal from './components/NavigationBar/PasswordAutofillModal.svelte'
+  import PasswordSaveBanner, {
+    type PasswordSavePrompt
+  } from './components/NavigationBar/PasswordSaveBanner.svelte'
   import type { PaletteCommand } from './components/NavigationBar/commandPalette'
   import WorkspaceLockModal from './components/NavigationBar/WorkspaceLockModal.svelte'
   import {
@@ -260,6 +264,8 @@
   let siteCustomizationUrl = $state('')
   let workspaceLockRequest = $state<WorkspaceLockRequest | null>(null)
   let readingListModalOpen = $state(false)
+  let passwordAutofillModalOpen = $state(false)
+  let passwordSavePrompt = $state<PasswordSavePrompt | null>(null)
   let glanceUrl = $state<string | null>(null)
   let zenMode = $state(false)
 
@@ -321,6 +327,7 @@
     shortcutsModalOpen = false
     workspaceLockRequest = null
     readingListModalOpen = false
+    passwordAutofillModalOpen = false
     siteCustomizationOpen = false
     glanceUrl = null
   }
@@ -344,6 +351,7 @@
 
   // Keep workspace tab membership & active-tab memory synchronized
   $effect(() => {
+    if (!tabsService.hydrated) return
     const currentTabs = tabsService.tabs
     const currentIds = currentTabs.map((t) => t.id)
     for (const tab of currentTabs) {
@@ -362,6 +370,7 @@
   })
 
   $effect(() => {
+    if (!tabsService.hydrated) return
     const active = tabsService.activeTab
     if (active && !active.pinned) {
       const state = $workspacesStore
@@ -377,6 +386,7 @@
   })
 
   $effect(() => {
+    if (!tabsService.hydrated) return
     const active = tabsService.activeTab
     if (!active) return
     const ws = active.pinned
@@ -1276,6 +1286,32 @@
         run: () => toggleShortcutsModal()
       },
       {
+        id: 'password-autofill',
+        title: 'Şifre Doldur / Kasa',
+        subtitle:
+          'Aktif HTTPS sayfa için şifre doldur, güçlü şifre üret veya iletişim profili uygula',
+        shortcut: 'Ctrl+Shift+L',
+        keywords: ['şifre', 'parola', 'password', 'autofill', 'kasa', 'doldur'],
+        category: 'Araçlar',
+        run: () => openPasswordAutofillModal()
+      },
+      {
+        id: 'contact-profile-fill',
+        title: 'İletişim Profilini Doldur',
+        subtitle: 'Yerel ad, e-posta ve adres bilgilerini aktif HTTPS forma uygula',
+        keywords: ['iletişim', 'profil', 'adres', 'form', 'autofill', 'contact'],
+        category: 'Araçlar',
+        run: () => void window.api.contactProfileFillActive()
+      },
+      {
+        id: 'browser-migration-settings',
+        title: 'Başka Tarayıcıdan Aktar & Şifre Kasası',
+        subtitle: 'HTML yer imleri, CSV şifreler, şifreli yedek ve yerel iletişim profili',
+        keywords: ['aktar', 'import', 'göç', 'chrome', 'brave', 'firefox', 'bitwarden', 'şifre'],
+        category: 'Araçlar',
+        run: () => void window.api.openSettings('passwords')
+      },
+      {
         id: 'settings',
         title: 'Ayarları Aç',
         subtitle: 'Nitorel, gizlilik, bellek tasarrufu ve görünüm ayarları',
@@ -1449,6 +1485,13 @@
     const next = !readingListModalOpen
     closeOverlayModals()
     readingListModalOpen = next
+  }
+
+  const openPasswordAutofillModal = () => {
+    window.api.focusMainRenderer()
+    const next = !passwordAutofillModalOpen
+    closeOverlayModals()
+    passwordAutofillModalOpen = next
   }
 
   const applyPageZoom = async (direction: 'in' | 'out' | 'reset') => {
@@ -1689,6 +1732,17 @@
       return true
     })
 
+    shortcutsManager.registerHandler(ShortcutActions.AUTOFILL_PASSWORD, () => {
+      void window.api.passwordVaultTriggerAutofill()
+      return true
+    })
+
+    const onOpenPasswordAutofillEvent = () => openPasswordAutofillModal()
+    window.addEventListener('surf:open-password-autofill', onOpenPasswordAutofillEvent)
+    unsubs.push(() =>
+      window.removeEventListener('surf:open-password-autofill', onOpenPasswordAutofillEvent)
+    )
+
     const onOpenDownloadsEvent = () => toggleDownloadsModal()
     window.addEventListener('surf:open-downloads', onOpenDownloadsEvent)
     unsubs.push(() => window.removeEventListener('surf:open-downloads', onOpenDownloadsEvent))
@@ -1722,6 +1776,7 @@
           siteCustomizationOpen ||
           workspaceLockRequest !== null ||
           readingListModalOpen ||
+          passwordAutofillModalOpen ||
           glanceUrl !== null
         ) {
           closeOverlayModals()
@@ -1795,6 +1850,22 @@
     }
     if (window.preloadEvents?.onOpenReadingList) {
       unsubs.push(window.preloadEvents.onOpenReadingList(() => toggleReadingListModal()))
+    }
+    if (window.preloadEvents?.onPasswordSavePrompt) {
+      unsubs.push(
+        window.preloadEvents.onPasswordSavePrompt((prompt) => {
+          passwordSavePrompt = prompt
+        })
+      )
+    }
+    if (window.preloadEvents?.onPasswordOpenPopover) {
+      unsubs.push(
+        window.preloadEvents.onPasswordOpenPopover(() => {
+          window.api.focusMainRenderer()
+          closeOverlayModals()
+          passwordAutofillModalOpen = true
+        })
+      )
     }
 
     const tabSwitchActions = [
@@ -2325,6 +2396,20 @@
       readingListModalOpen = false
     }}
   />
+  <PasswordAutofillModal
+    open={passwordAutofillModalOpen}
+    onClose={() => {
+      passwordAutofillModalOpen = false
+    }}
+  />
+  {#if passwordSavePrompt}
+    <PasswordSaveBanner
+      prompt={passwordSavePrompt}
+      onDone={() => {
+        passwordSavePrompt = null
+      }}
+    />
+  {/if}
 </div>
 
 <style lang="scss">

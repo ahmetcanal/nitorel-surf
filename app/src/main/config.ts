@@ -92,6 +92,8 @@ export const getUserConfig = (path?: string) => {
       shortcut_overrides: {},
       spellcheck_enabled: true,
       https_only_mode: false,
+      password_autofill_enabled: true,
+      external_password_cli: 'off',
       custom_search_bangs: [],
       memory_saver: false,
       tab_sleep_minutes: 30,

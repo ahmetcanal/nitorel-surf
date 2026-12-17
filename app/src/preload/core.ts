@@ -133,6 +133,42 @@ const eventHandlers = {
     })
   },
 
+  onPasswordSavePrompt: (
+    callback: (prompt: {
+      promptId: string
+      origin: string
+      hostname: string
+      username: string
+      isUpdate: boolean
+    }) => void
+  ) => {
+    const handler = (
+      _event: Electron.IpcRendererEvent,
+      prompt: {
+        promptId: string
+        origin: string
+        hostname: string
+        username: string
+        isUpdate: boolean
+      }
+    ) => callback(prompt)
+    ipcRenderer.on('password-vault:save-prompt', handler)
+    return () => ipcRenderer.removeListener('password-vault:save-prompt', handler)
+  },
+
+  onPasswordOpenPopover: (callback: () => void) => {
+    const handler = () => callback()
+    ipcRenderer.on('password-vault:open-popover', handler)
+    return () => ipcRenderer.removeListener('password-vault:open-popover', handler)
+  },
+
+  onPasswordAutofillFeedback: (callback: (payload: { message: string }) => void) => {
+    const handler = (_event: Electron.IpcRendererEvent, payload: { message: string }) =>
+      callback(payload)
+    ipcRenderer.on('password-vault:feedback', handler)
+    return () => ipcRenderer.removeListener('password-vault:feedback', handler)
+  },
+
   onSwitchWorkspaceIndex: (callback: (index: number) => void) => {
     return IPC_EVENTS_RENDERER.switchWorkspaceIndex.on((_, index) => {
       callback(index)
@@ -858,6 +894,188 @@ const api = {
     password?: string
     newPassword?: string
   }): Promise<boolean> => ipcRenderer.invoke('workspace-lock:action', input),
+
+  passwordVaultStatus: (): Promise<{
+    encryptionAvailable: boolean
+    backendLabel: string
+    count: number
+    clis: { bw: boolean; op: boolean }
+  } | null> => ipcRenderer.invoke('password-vault:status'),
+
+  passwordVaultList: (): Promise<
+    Array<{
+      id: string
+      origin: string
+      username: string
+      title: string
+      note: string
+      createdAt: string
+      updatedAt: string
+      lastUsedAt?: string
+      source?: 'local' | 'bw' | 'op'
+    }>
+  > => ipcRenderer.invoke('password-vault:list'),
+
+  passwordVaultSave: (input: {
+    id?: string
+    origin: string
+    username: string
+    password: string
+    title?: string
+    note?: string
+  }): Promise<
+    | {
+        ok: true
+        entry: {
+          id: string
+          origin: string
+          username: string
+          title: string
+          note: string
+          createdAt: string
+          updatedAt: string
+        }
+        status: 'added' | 'updated'
+      }
+    | { ok: false; error: string }
+  > => ipcRenderer.invoke('password-vault:save', input),
+
+  passwordVaultDelete: (id: string): Promise<boolean> =>
+    ipcRenderer.invoke('password-vault:delete', id),
+
+  passwordVaultReveal: (id: string): Promise<string | null> =>
+    ipcRenderer.invoke('password-vault:reveal', id),
+
+  passwordVaultCopy: (id: string): Promise<boolean> =>
+    ipcRenderer.invoke('password-vault:copy', id),
+
+  passwordVaultGenerate: (opts?: { length?: number; symbols?: boolean }): Promise<string | null> =>
+    ipcRenderer.invoke('password-vault:generate', opts),
+
+  passwordVaultConfirmPrompt: (
+    promptId: string,
+    username?: string
+  ): Promise<{ ok: boolean; status?: 'added' | 'updated'; error?: string }> =>
+    ipcRenderer.invoke('password-vault:confirm-prompt', { promptId, username }),
+
+  passwordVaultDismissPrompt: (promptId: string): Promise<void> =>
+    ipcRenderer.invoke('password-vault:dismiss-prompt', promptId),
+
+  passwordVaultForActivePage: (): Promise<{
+    origin: string | null
+    hostname: string | null
+    entries: Array<{
+      id: string
+      origin: string
+      username: string
+      title: string
+      note: string
+      createdAt: string
+      updatedAt: string
+      lastUsedAt?: string
+      source?: 'local' | 'bw' | 'op'
+    }>
+    hasContactProfile: boolean
+    encryptionAvailable: boolean
+  }> => ipcRenderer.invoke('password-vault:for-active-page'),
+
+  passwordVaultTriggerAutofill: (): Promise<{
+    action: 'filled' | 'popover' | 'unsupported'
+    origin?: string
+    username?: string
+  }> => ipcRenderer.invoke('password-vault:trigger-autofill'),
+
+  passwordVaultFillEntry: (
+    entryId: string,
+    source: 'local' | 'bw' | 'op' = 'local'
+  ): Promise<{ ok: boolean; error?: string }> =>
+    ipcRenderer.invoke('password-vault:fill-entry', { entryId, source }),
+
+  passwordVaultFillGenerated: (opts?: {
+    length?: number
+    symbols?: boolean
+  }): Promise<{ ok: boolean; copied?: boolean; error?: string }> =>
+    ipcRenderer.invoke('password-vault:fill-generated', opts),
+
+  passwordVaultImportCsv: (): Promise<{
+    canceled: boolean
+    summary?: {
+      added: number
+      updated: number
+      duplicatesSkipped: number
+      skippedInvalid: number
+      format?: string
+    }
+    error?: string
+  }> => ipcRenderer.invoke('password-vault:import-csv'),
+
+  passwordVaultExportEncrypted: (
+    passphrase: string
+  ): Promise<{ canceled: boolean; count?: number; error?: string }> =>
+    ipcRenderer.invoke('password-vault:export-encrypted', passphrase),
+
+  passwordVaultImportEncrypted: (
+    passphrase: string
+  ): Promise<{
+    canceled: boolean
+    summary?: {
+      added: number
+      updated: number
+      duplicatesSkipped: number
+      skippedInvalid: number
+      format?: string
+    }
+    error?: string
+  }> => ipcRenderer.invoke('password-vault:import-encrypted', passphrase),
+
+  contactProfileGet: (): Promise<{
+    fullName: string
+    email: string
+    phone: string
+    address: string
+    city: string
+    postalCode: string
+    country: string
+  } | null> => ipcRenderer.invoke('contact-profile:get'),
+
+  contactProfileSave: (profile: {
+    fullName: string
+    email: string
+    phone: string
+    address: string
+    city: string
+    postalCode: string
+    country: string
+  }): Promise<{
+    fullName: string
+    email: string
+    phone: string
+    address: string
+    city: string
+    postalCode: string
+    country: string
+  } | null> => ipcRenderer.invoke('contact-profile:save', profile),
+
+  contactProfileClear: (): Promise<{
+    fullName: string
+    email: string
+    phone: string
+    address: string
+    city: string
+    postalCode: string
+    country: string
+  } | null> => ipcRenderer.invoke('contact-profile:clear'),
+
+  contactProfileFillActive: (): Promise<{ ok: boolean; error?: string }> =>
+    ipcRenderer.invoke('contact-profile:fill-active'),
+
+  browserMigrationImportBookmarksHtml: (): Promise<{
+    canceled: boolean
+    foldersCreated?: number
+    linksAdded?: number
+    duplicatesSkipped?: number
+    error?: string
+  }> => ipcRenderer.invoke('browser-migration:import-bookmarks-html'),
   openWorkspaceSession: (workspace: { id: string; name: string; url?: string }) =>
     IPC_EVENTS_RENDERER.openWorkspaceSession.invoke(workspace),
   resetWorkspaceSession: (workspace: { id: string; name: string }) =>

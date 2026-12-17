@@ -153,7 +153,11 @@
     window.dispatchEvent(new CustomEvent('surf:open-screenshot'))
   }
 
-  let updateBanner = $state<{ latest: string; url: string } | null>(null)
+  function openPasswordAutofillModal() {
+    window.dispatchEvent(new CustomEvent('surf:open-password-autofill'))
+  }
+
+  let updateBanner = $state<{ latest: string; url: string; installHint?: string } | null>(null)
   let updateDismissed = $state(false)
 
   onMount(() => {
@@ -161,7 +165,11 @@
       try {
         const res = await window.api.checkForSurfUpdate?.()
         if (res?.available && res.latest) {
-          updateBanner = { latest: res.latest, url: res.url || 'https://nitorel.surf/#kurulum' }
+          updateBanner = {
+            latest: res.latest,
+            url: res.url || 'https://nitorel.surf/#kurulum',
+            installHint: res.installHint
+          }
         }
       } catch {
         // quiet best-effort check
@@ -385,6 +393,32 @@
           size="15"
         />
       </button>
+      {#if isHttpsPage}
+        <button
+          type="button"
+          class="nav-tool-btn"
+          data-password-vault-btn
+          title="Şifre Kasası ve Otomatik Doldurma (Ctrl+Shift+L)"
+          aria-label="Şifre Kasası ve Otomatik Doldurma"
+          onclick={openPasswordAutofillModal}
+        >
+          <svg
+            width="15"
+            height="15"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="7.5" cy="15.5" r="5.5" />
+            <path d="m21 2-9.6 9.6" />
+            <path d="m15.5 7.5 3 3L22 7l-3-3" />
+          </svg>
+        </button>
+      {/if}
       <button
         type="button"
         class="nav-tool-btn"
@@ -426,7 +460,9 @@
         <button
           type="button"
           class="update-pill-link"
-          title="Yeni Nitorel Surf sürümü hazır — güncelleme yönergelerini aç"
+          title={updateBanner.installHint
+            ? `Yeni Nitorel Surf sürümü hazır (${updateBanner.installHint}) — güncelleme yönergelerini aç`
+            : 'Yeni Nitorel Surf sürümü hazır — güncelleme yönergelerini aç'}
           onclick={openUpdatePage}
         >
           {updateBanner.latest} hazır

@@ -9,6 +9,7 @@
 
   import appIcon from '../assets/icon.png'
   import NitorelSettings from './components/NitorelSettings.svelte'
+  import PasswordsAndMigrationSettings from './components/PasswordsAndMigrationSettings.svelte'
 
   type License = { name: string; version: string; license: string; text: string }
 
@@ -34,13 +35,20 @@
   const tabParam = new URLSearchParams(window.location.search).get(
     'tab'
   ) as SettingsWindowTab | null
-  const activeTab = writable<'nitorel' | 'general' | 'privacy'>(
-    tabParam === 'general' ? 'general' : tabParam === 'privacy' ? 'privacy' : 'nitorel'
+  const activeTab = writable<'nitorel' | 'general' | 'passwords' | 'privacy'>(
+    tabParam === 'general'
+      ? 'general'
+      : tabParam === 'passwords'
+        ? 'passwords'
+        : tabParam === 'privacy'
+          ? 'privacy'
+          : 'nitorel'
   )
 
   const tabs = [
     { id: 'nitorel', label: 'Nitorel', icon: 'bookmark' },
     { id: 'general', label: 'Genel', icon: 'settings' },
+    { id: 'passwords', label: 'Şifreler ve Geçiş', icon: 'user' },
     { id: 'privacy', label: 'Gizlilik', icon: 'adblockon' }
   ] as const
 
@@ -179,7 +187,10 @@
   const handleAddCustomBang = () => {
     if (!settings) return
     bangError = ''
-    const shortcut = newBangShortcut.trim().toLowerCase().replace(/^[@!]+/, '')
+    const shortcut = newBangShortcut
+      .trim()
+      .toLowerCase()
+      .replace(/^[@!]+/, '')
     const name = newBangName.trim() || shortcut.toUpperCase()
     const template = newBangTemplate.trim()
     if (!shortcut || !/^[a-z0-9_-]{1,20}$/.test(shortcut)) {
@@ -211,6 +222,12 @@
 
   const save = () => {
     if (settings) window.api.updateUserConfigSettings(settings)
+  }
+
+  const updateSettingsPatch = (patch: Partial<UserSettings>) => {
+    if (!settings) return
+    settings = { ...settings, ...patch }
+    save()
   }
 
   const applyColorScheme = (scheme: string) => {
@@ -366,6 +383,14 @@
         </header>
         <NitorelSettings />
       </article>
+    {:else if $activeTab === 'passwords'}
+      <article class="page">
+        <header class="page-head">
+          <h2>Şifreler ve Geçiş</h2>
+          <p>Başka tarayıcıdan aktarım, şifreli yerel şifre kasası ve yerel iletişim profili.</p>
+        </header>
+        <PasswordsAndMigrationSettings {settings} onUpdateSettings={updateSettingsPatch} />
+      </article>
     {:else if $activeTab === 'privacy'}
       <article class="page">
         <header class="page-head">
@@ -400,7 +425,9 @@
           <label class="row">
             <span class="row-text">
               <strong>Önbellek</strong>
-              <small>Önbelleğe alınmış görsel ve sayfa dosyalarını siler. Oturumların korunur.</small>
+              <small
+                >Önbelleğe alınmış görsel ve sayfa dosyalarını siler. Oturumların korunur.</small
+              >
             </span>
             <input type="checkbox" class="switch" bind:checked={clearCacheOpt} />
           </label>
@@ -430,11 +457,7 @@
           </label>
 
           <div class="privacy-actions">
-            <button
-              class="btn primary"
-              disabled={clearingData}
-              on:click={handleClearBrowsingData}
-            >
+            <button class="btn primary" disabled={clearingData} on:click={handleClearBrowsingData}>
               {clearingData ? 'Temizleniyor…' : 'Seçilenleri Temizle'}
             </button>
             {#if clearStatus}
@@ -455,8 +478,8 @@
             <p class="muted">İzinler yükleniyor…</p>
           {:else if storedPermissions.length === 0}
             <p class="muted">
-              Henüz hatırlanan site izni yok. Kamera, mikrofon, konum veya bildirim sorulduğunda
-              "Bu kararı hatırla" dersen burada listelenir.
+              Henüz hatırlanan site izni yok. Kamera, mikrofon, konum veya bildirim sorulduğunda "Bu
+              kararı hatırla" dersen burada listelenir.
             </p>
           {:else}
             <ul class="privacy-list">
@@ -612,7 +635,8 @@
               <span class="row-text">
                 <strong>Otomatik Picture-in-Picture (PiP)</strong>
                 <small>
-                  Video oynatan sekmeden ayrıldığında videoyu küçük yüzen pencerede sürdürmeyi dener.
+                  Video oynatan sekmeden ayrıldığında videoyu küçük yüzen pencerede sürdürmeyi
+                  dener.
                 </small>
               </span>
               <input
@@ -662,8 +686,8 @@
               <strong>Arama kısayolları (Bang’ler)</strong>
               <small class="muted">
                 Adres çubuğuna <code>@gh electron</code>, <code>@yt lo-fi</code>,
-                <code>@mdn fetch</code>, <code>@w osmanlı</code>, <code>@arch hyprland</code> gibi
-                yazarak doğrudan o sitede arayabilirsin.
+                <code>@mdn fetch</code>, <code>@w osmanlı</code>, <code>@arch hyprland</code> gibi yazarak
+                doğrudan o sitede arayabilirsin.
               </small>
               <div class="bang-chips">
                 {#each BUILT_IN_SEARCH_BANGS.slice(0, 9) as b (b.shortcut)}
@@ -678,12 +702,7 @@
                   placeholder="@kisa"
                   bind:value={newBangShortcut}
                 />
-                <input
-                  type="text"
-                  class="search short"
-                  placeholder="Ad"
-                  bind:value={newBangName}
-                />
+                <input type="text" class="search short" placeholder="Ad" bind:value={newBangName} />
                 <input
                   type="text"
                   class="search"

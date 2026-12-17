@@ -4,26 +4,27 @@ import {
   removeSplitState,
   clampSplitRatio,
   closeSplitState,
-  loadSplitRatio,
+  loadSplitViewState,
   openSplitState,
   reconcileSplitState,
   saveSplitRatio,
+  saveSplitViewState,
   type SplitViewState
 } from './splitViewModel'
 
 const storage =
   typeof globalThis !== 'undefined' && 'localStorage' in globalThis ? globalThis.localStorage : null
 
-export const splitViewStore = writable<SplitViewState>({
-  secondaryTabId: null,
-  ratio: loadSplitRatio(storage)
-})
+export const splitViewStore = writable<SplitViewState>(loadSplitViewState(storage))
 
 // Same-object updates still notify subscribers; skip them (see workspaces.ts).
 function updateSplit(fn: (curr: SplitViewState) => SplitViewState): void {
   const curr = get(splitViewStore)
   const next = fn(curr)
-  if (next !== curr) splitViewStore.set(next)
+  if (next !== curr) {
+    saveSplitViewState(next, storage)
+    splitViewStore.set(next)
+  }
 }
 
 export function openSplitWithTab(primaryTabId: string | null, secondaryTabId: string): void {

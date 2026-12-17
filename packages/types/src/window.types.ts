@@ -3,6 +3,7 @@ import type { NavigationEntry, Rectangle, Result } from 'electron'
 export type SettingsWindowTab =
   | 'general'
   | 'privacy'
+  | 'passwords'
   | 'nitorel'
   | 'ai'
   | 'appearance'

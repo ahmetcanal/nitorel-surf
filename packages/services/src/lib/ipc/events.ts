@@ -579,6 +579,9 @@ export type SurfUpdateStatusOutput = {
   latest: string
   url: string
   notes: string
+  channel?: 'pacman' | 'windows-installer' | 'manual'
+  installHint?: string
+  sha256?: string
 }
 
 export interface WebHighlightsList extends IPCEvent {

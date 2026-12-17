@@ -111,7 +111,7 @@ jobs:
         id: cache-cargo-about
         uses: actions/cache@v4
         with:
-          path: ~/.cargo/bin/cargo-about
+          path: ~/.cargo/bin/cargo-about*
           key: ${{ runner.os }}-${{ matrix.architecture }}-cargo-about-0.8.2
 
       - name: Install cargo-about
@@ -159,6 +159,13 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: build/
+      - name: Generate SHA256 checksums
+        run: |
+          cd build
+          find . -type f \( -name '*.exe' -o -name '*.dmg' -o -name '*.AppImage' -o -name '*.tar.gz' \) -print0 \
+            | sort -z \
+            | xargs -0 -r sha256sum > SHA256SUMS.txt
+          cat SHA256SUMS.txt || true
       - name: create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
@@ -171,5 +178,6 @@ jobs:
             build/**/*.AppImage
             build/**/*.tar.gz
             build/**/surf-*.yml
+            build/SHA256SUMS.txt
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
