@@ -141,12 +141,8 @@ export function createWindow() {
 
   const webviewSession = session.fromPartition('persist:horizon')
   const webviewSessionUserAgent = normalizeElectronUserAgent(webviewSession.getUserAgent(), false)
-  const webviewSessionUserAgentGoogle = normalizeElectronUserAgent(
-    webviewSession.getUserAgent(),
-    true
-  )
-  // Pages read navigator.userAgent too: keep it identical to the request header, or bot
-  // protection (ChatGPT, Cloudflare) sees two different browsers and refuses the session.
+  // Pages read navigator.userAgent too: keep it identical to the request header across all sites
+  // (including accounts.google.com), or bot/OAuth protection sees two different browsers.
   webviewSession.setUserAgent(webviewSessionUserAgent)
   const webRequestManager = getWebRequestManager()
 
@@ -283,9 +279,7 @@ export function createWindow() {
     const isTwitch = hostname === 'twitch.tv' || hostname.endsWith('.twitch.tv')
 
     if (!isTwitch) {
-      requestHeaders['User-Agent'] = isGoogleAccounts
-        ? webviewSessionUserAgentGoogle
-        : webviewSessionUserAgent
+      requestHeaders['User-Agent'] = webviewSessionUserAgent
     }
 
     // Only main frames are read back (PDF handling). Recording every subresource

@@ -15,9 +15,10 @@ test('app and Electron tokens are removed, whatever the app name', () => {
   }
 })
 
-test('Google sign-in keeps the app version at the end', () => {
-  assert.equal(
-    normalizeElectronUserAgent(base('Nitorel Surf/0.0.1'), true),
-    `${expected} NitorelSurf/0.0.1`
-  )
+test('Google sign-in receives the exact same clean Chrome UA without custom app tokens', () => {
+  assert.equal(normalizeElectronUserAgent(base('Nitorel Surf/0.0.1'), true), expected)
+  const winBase = `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Nitorel Surf/0.2.0 Chrome/${chrome} Electron/42.11.16 Safari/537.36`
+  const winExpected = `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${major}.0.0.0 Safari/537.36`
+  assert.equal(normalizeElectronUserAgent(winBase, false), winExpected)
+  assert.equal(normalizeElectronUserAgent(winBase, true), winExpected)
 })
