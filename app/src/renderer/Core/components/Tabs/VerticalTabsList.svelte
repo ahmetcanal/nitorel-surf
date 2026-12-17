@@ -961,7 +961,19 @@
 
       <div class="add-tab-btn-container">
         <button type="button" class="new-tab-btn" onclick={handleNewTab}>
-          <span class="new-tab-plus" aria-hidden="true">+</span>
+          <span class="new-tab-plus" aria-hidden="true">
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.9"
+              stroke-linecap="round"
+            >
+              <path d="M8 3.25v9.5M3.25 8h9.5" />
+            </svg>
+          </span>
           <span class="new-tab-label">Yeni Sekme</span>
           <span class="kbd-hint" aria-hidden="true">{isMac() ? '⌘T' : 'Ctrl + T'}</span>
         </button>
@@ -1606,9 +1618,15 @@
     }
 
     .new-tab-plus {
-      font-size: 17px;
-      line-height: 1;
-      color: light-dark(#5b544a, #c7bfb2);
+      width: 18px;
+      height: 18px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 6px;
+      background: light-dark(rgba(27, 23, 18, 0.06), rgba(239, 228, 207, 0.08));
+      color: light-dark(#4a4238, #d8cfc1);
+      flex-shrink: 0;
     }
 
     .new-tab-label {

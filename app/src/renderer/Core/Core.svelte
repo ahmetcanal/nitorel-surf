@@ -2440,12 +2440,16 @@
   }
 
   .app-bar {
+    flex-shrink: 0;
+    min-height: 40px;
+    display: flex;
+    align-items: center;
+
     :global(body.os_mac) & {
       padding-left: 5rem;
     }
 
     &.vertical-layout {
-      //height: 40px;
       min-height: 32px;
       display: flex;
       align-items: center;
@@ -2461,23 +2465,26 @@
 
   .tabs {
     width: 100%;
+    min-width: 0;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 0 5px;
+    padding: 0 6px;
     app-region: drag;
-    gap: 10px;
+    gap: 8px;
   }
 
   main {
-    height: 100%;
+    flex: 1;
+    min-height: 0;
     display: flex;
-    justify-content: end;
+    justify-content: unset;
+    overflow: hidden;
 
     &.vertical-layout {
       flex: 1;
       display: flex;
-      height: calc(100% - 32px);
+      min-height: 0;
       justify-content: unset;
       overflow: hidden;
     }

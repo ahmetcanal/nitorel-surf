@@ -34,8 +34,8 @@ const DEFAULT_CONFIG: TabLayoutConfig = {
   collapsedThreshold: 64,
   squishedThreshold: 40, // Even more compressed than collapsed
   tabGap: 6,
-  containerPadding: 0,
-  addButtonWidth: 52,
+  containerPadding: 4,
+  addButtonWidth: 38,
   iconWidth: 16,
   tabHorizontalPadding: 24
 }

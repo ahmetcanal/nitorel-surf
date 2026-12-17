@@ -27,6 +27,38 @@
   let settings: UserSettings | undefined
   let isDarkMode = false
 
+  type UpdateInfo = {
+    available: boolean
+    current: string
+    latest: string
+    url: string
+    notes: string
+    channel?: 'pacman' | 'windows-installer' | 'manual'
+    installHint?: string
+    sha256?: string
+  }
+
+  let updateStatus: UpdateInfo | null = null
+  let checkingUpdate = false
+  let updateChecked = false
+
+  const checkUpdates = async (force = false) => {
+    if (checkingUpdate) return
+    checkingUpdate = true
+    try {
+      const res = await window.api.checkForSurfUpdate?.(force)
+      if (res) {
+        updateStatus = res
+        if (res.current) version = res.current
+        updateChecked = true
+      }
+    } catch {
+      // keep existing status on transient network error
+    } finally {
+      checkingUpdate = false
+    }
+  }
+
   let showLicenses = false
   let licenses: License[] | null = null
   let licenseState: 'idle' | 'loading' | 'ready' | 'failed' = 'idle'
@@ -341,6 +373,7 @@
     const info = await window.api.getAppInfo()
     version = info?.version ?? ''
     void refreshPermissions()
+    void checkUpdates(false)
   })
 </script>
 
@@ -365,12 +398,33 @@
         >
           <Icon name={tab.icon} size="18" />
           <span>{tab.label}</span>
+          {#if tab.id === 'general' && updateStatus?.available}
+            <span
+              class="rail-update-dot"
+              title={`Yeni sürüm hazır: ${updateStatus.latest}`}
+              aria-label={`Yeni sürüm hazır: ${updateStatus.latest}`}
+            ></span>
+          {/if}
         </button>
       {/each}
     </div>
 
-    {#if version}
-      <div class="rail-foot">Sürüm {version}</div>
+    {#if version || updateStatus?.available}
+      <div class="rail-foot">
+        {#if version}<span>Sürüm {version}</span>{/if}
+        {#if updateStatus?.available}
+          <button
+            type="button"
+            class="rail-update-pill"
+            data-settings-update-indicator
+            title={`Yeni sürüm hazır: ${updateStatus.latest}`}
+            on:click={() => activeTab.set('general')}
+          >
+            <span class="rail-update-dot" aria-hidden="true"></span>
+            <span>Yeni: {updateStatus.latest}</span>
+          </button>
+        {/if}
+      </div>
     {/if}
   </nav>
 
@@ -748,7 +802,54 @@
               <small>Okuyan, vurgulayan ve Nitorel'e gönderen PKM tarayıcısı.</small>
             </div>
           </div>
+
+          {#if updateStatus?.available}
+            <div class="update-banner" data-settings-update-banner>
+              <div class="update-banner-head">
+                <span class="rail-update-dot" aria-hidden="true"></span>
+                <strong>Yeni sürüm hazır: {updateStatus.latest}</strong>
+              </div>
+              <p class="update-banner-hint">
+                {#if updateStatus.channel === 'windows-installer'}
+                  Yeni Windows kurucusunu (.exe) GitHub Releases üzerinden indirip kurabilirsiniz.
+                {:else if updateStatus.channel === 'pacman'}
+                  Arch / Omarchy üzerinde güncellemek için terminalde <code>pacman -Syu</code>
+                  çalıştırabilirsiniz.
+                {:else}
+                  Güncelleme yönergeleri için indirme sayfasını açabilirsiniz.
+                {/if}
+              </p>
+              {#if updateStatus.notes}
+                <p class="update-banner-notes">{updateStatus.notes}</p>
+              {/if}
+              <div class="update-banner-actions">
+                <button
+                  type="button"
+                  class="btn primary small"
+                  on:click={() =>
+                    openExternal(updateStatus?.url || 'https://nitorel.surf/#kurulum')}
+                >
+                  {updateStatus.channel === 'windows-installer'
+                    ? 'Windows kurucusunu indir (.exe)'
+                    : 'Güncelleme yönergelerini aç'}
+                </button>
+              </div>
+            </div>
+          {:else if updateChecked && updateStatus}
+            <p class="update-uptodate" data-settings-update-uptodate>
+              Güncel — en son sürümü kullanıyorsunuz ({updateStatus.current || version}).
+            </p>
+          {/if}
+
           <div class="links">
+            <button
+              type="button"
+              class="btn"
+              disabled={checkingUpdate}
+              on:click={() => void checkUpdates(true)}
+            >
+              {checkingUpdate ? 'Kontrol ediliyor…' : 'Güncellemeleri kontrol et'}
+            </button>
             <button class="btn" on:click={() => openExternal(SITE_URL)}>Web sitesi</button>
             <button class="btn" on:click={() => openExternal(REPO_URL)}>Kaynak kodu</button>
           </div>
@@ -925,7 +1026,96 @@
   .rail-foot {
     margin-top: auto;
     padding: 0 8px;
+    display: grid;
+    gap: 8px;
     font-size: 0.75rem;
+    color: var(--sub);
+  }
+
+  .rail-update-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    flex-shrink: 0;
+    margin-left: auto;
+    background: #d95d1e;
+    box-shadow: 0 0 0 2px rgba(217, 93, 30, 0.22);
+  }
+
+  .rail-update-pill {
+    -webkit-app-region: no-drag;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    width: fit-content;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--accent) 52%, transparent);
+    background: color-mix(in srgb, var(--nt-peach, #f2c48d) 34%, transparent);
+    color: var(--nt-ink, #1b1712);
+    font: inherit;
+    font-size: 0.74rem;
+    font-weight: 650;
+    cursor: pointer;
+
+    .rail-update-dot {
+      margin-left: 0;
+    }
+
+    &:hover {
+      background: color-mix(in srgb, var(--nt-peach, #f2c48d) 54%, transparent);
+    }
+  }
+
+  .update-banner {
+    display: grid;
+    gap: 8px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    border: 1px solid rgba(162, 86, 20, 0.34);
+    background: color-mix(in srgb, var(--nt-peach, #f2c48d) 24%, transparent);
+  }
+
+  .update-banner-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    .rail-update-dot {
+      margin-left: 0;
+    }
+
+    strong {
+      font-size: 0.92rem;
+    }
+  }
+
+  .update-banner-hint,
+  .update-banner-notes {
+    margin: 0;
+    font-size: 0.82rem;
+    line-height: 1.45;
+    color: var(--sub);
+  }
+
+  .update-banner-hint code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.78rem;
+    padding: 1px 5px;
+    border-radius: 5px;
+    background: color-mix(in srgb, currentColor 10%, transparent);
+  }
+
+  .update-banner-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding-top: 2px;
+  }
+
+  .update-uptodate {
+    margin: 0;
+    font-size: 0.82rem;
     color: var(--sub);
   }
 
@@ -1115,6 +1305,7 @@
 
   .links {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
   }
 

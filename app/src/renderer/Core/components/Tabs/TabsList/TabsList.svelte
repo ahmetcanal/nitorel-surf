@@ -1,7 +1,6 @@
 <script lang="ts">
   import { useTabs } from '@deta/services/tabs'
   import TabItem from '../TabItem.svelte'
-  import { Icon } from '@deta/icons'
   import {
     calculateTabLayout,
     measureContainerWidth,
@@ -10,7 +9,6 @@
   import { onMount, tick } from 'svelte'
 
   import { useDebounce } from '@deta/utils'
-  import { Button } from '@deta/ui'
   import { HTMLAxisDragZone } from '@deta/dragcula'
   import { createTabsDragAndDrop } from './dnd.svelte'
   import { workspacesStore, isTabInActiveWorkspace } from '../../../stores/workspaces'
@@ -67,13 +65,21 @@
     // Initial measurement
     tick().then(() => updateWidth())
 
-    // Listen to window resize
+    // Listen to window resize and container box changes (e.g. toggling layout)
     window.addEventListener('resize', handleResize)
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined' && containerElement
+        ? new ResizeObserver(() => updateWidth())
+        : null
+    if (resizeObserver && containerElement) {
+      resizeObserver.observe(containerElement)
+    }
 
     handleResize()
 
     return () => {
       window.removeEventListener('resize', handleResize)
+      resizeObserver?.disconnect()
     }
   })
 </script>
@@ -112,9 +118,27 @@
   {/each}
 
   <div class="add-tab-btn-container">
-    <Button onclick={handleNewTab} size="md">
-      <Icon name="add" size="1.1rem" />
-    </Button>
+    <button
+      type="button"
+      class="horizontal-add-tab-btn"
+      data-horizontal-add-tab
+      aria-label="Yeni sekme aç"
+      title="Yeni sekme (Ctrl+T)"
+      onclick={handleNewTab}
+    >
+      <svg
+        width="15"
+        height="15"
+        viewBox="0 0 16 16"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.8"
+        stroke-linecap="round"
+        aria-hidden="true"
+      >
+        <path d="M8 3.25v9.5M3.25 8h9.5" />
+      </svg>
+    </button>
   </div>
 </div>
 
@@ -122,29 +146,55 @@
   .tabs-list {
     position: relative;
     flex-grow: 1;
+    min-width: 0;
     width: 100%;
     width: -webkit-fill-available;
     flex-shrink: 1;
     overflow: hidden;
     display: flex;
+    align-items: center;
     gap: 0.375rem;
-    padding-top: 0.33rem;
-    padding-bottom: 0.33rem;
+    padding: 4px 2px;
   }
 
   .add-tab-btn-container {
     flex-shrink: 0;
+    display: flex;
+    align-items: center;
     app-region: no-drag;
+  }
 
-    :global(button) {
-      background: light-dark(rgba(255, 255, 255, 0.5), rgba(45, 41, 35, 0.4));
-      color: light-dark(var(--on-surface), var(--on-surface-dark));
-      border: 0.5px solid light-dark(rgba(255, 255, 255, 0.3), rgba(94, 90, 83, 0.3));
+  .horizontal-add-tab-btn {
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border-radius: 9px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid light-dark(rgba(27, 23, 18, 0.14), rgba(239, 228, 207, 0.16));
+    background: light-dark(rgba(255, 253, 248, 0.72), rgba(45, 41, 35, 0.52));
+    color: light-dark(#3b342b, #e7dfd3);
+    cursor: pointer;
+    transition:
+      background-color 110ms ease,
+      border-color 110ms ease,
+      color 110ms ease,
+      transform 90ms ease;
 
-      &:hover {
-        background: light-dark(rgba(255, 255, 255, 0.7), rgba(45, 41, 35, 0.6));
-        border-color: light-dark(rgba(255, 255, 255, 0.5), rgba(94, 90, 83, 0.5));
-      }
+    &:hover {
+      background: light-dark(#fffdf9, rgba(64, 58, 49, 0.85));
+      border-color: light-dark(rgba(27, 23, 18, 0.28), rgba(239, 228, 207, 0.3));
+      color: light-dark(#1b1712, #ffffff);
+    }
+
+    &:active {
+      transform: scale(0.95);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--accent, #c9853e);
+      outline-offset: 1px;
     }
   }
 

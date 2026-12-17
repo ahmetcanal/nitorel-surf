@@ -66,31 +66,40 @@ html[data-nitorel] .tab-view > nav .nitorel-ask:hover {
 }
 
 html[data-nitorel] .nitorel-save {
-  width: 22px;
-  height: 22px;
-  display: grid;
-  place-items: center;
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border-radius: 7px;
-  color: var(--nt-ink);
+  color: #1b1712;
   background: var(--nt-peach);
-  border: 1.5px solid #1b1712;
-  box-shadow: 0 1.5px 0 #1b1712;
+  border: 1px solid light-dark(rgba(27, 23, 18, 0.35), rgba(242, 196, 141, 0.5));
+  box-shadow: 0 1px 2px light-dark(rgba(27, 23, 18, 0.14), rgba(0, 0, 0, 0.35));
+  transition:
+    background-color 110ms ease,
+    transform 90ms ease;
+}
+html[data-nitorel] .nitorel-save:hover {
+  background: #f5ce9e;
 }
 html[data-nitorel] .nitorel-save.saved {
   background: #1b1712;
   color: #fbf6ec;
+  border-color: light-dark(#1b1712, rgba(239, 228, 207, 0.25));
 }
 
 /* "+" new-tab buttons (horizontal strip and the vertical list's bottom button). */
 html[data-nitorel] .main .add-tab-btn-container button {
-  background: var(--nt-paper);
+  background: light-dark(rgba(255, 253, 248, 0.88), rgba(45, 41, 35, 0.62));
   color: var(--nt-ink);
-  border: 1.5px solid var(--nt-line);
-  border-radius: 10px;
-  box-shadow: 0 2px 0 var(--nt-shadow);
+  border: 1px solid light-dark(rgba(27, 23, 18, 0.16), rgba(239, 228, 207, 0.18));
+  border-radius: 9px;
+  box-shadow: 0 1px 2px light-dark(rgba(27, 23, 18, 0.06), rgba(0, 0, 0, 0.26));
 }
 html[data-nitorel] .main .add-tab-btn-container button:hover {
   background: var(--nt-peach);
+  border-color: light-dark(rgba(27, 23, 18, 0.34), rgba(242, 196, 141, 0.55));
   color: #1b1712;
 }
 

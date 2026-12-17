@@ -160,19 +160,21 @@
 <style lang="scss">
   .tab-item {
     position: relative;
-    padding: 0.5rem 0.55rem;
-    border-radius: 11px;
+    height: 32px;
+    padding: 0 0.55rem;
+    border-radius: 10px;
     user-select: none;
     overflow: hidden;
     display: flex;
     flex-shrink: 0;
     gap: var(--t-2);
     align-items: center;
-    width: var(--width, 0px);
+    width: var(--width, 140px);
     opacity: 1;
-    border: 0.5px solid transparent;
+    border: 1px solid transparent;
     transition:
-      background-color 90ms ease-out,
+      background-color 110ms ease-out,
+      border-color 110ms ease-out,
       width 190ms cubic-bezier(0.165, 0.84, 0.44, 1),
       opacity 150ms ease-out;
     app-region: no-drag;
@@ -197,32 +199,14 @@
     }
 
     &.active {
-      border: 0.5px solid light-dark(#fff, var(--border-subtle-dark));
-      background: radial-gradient(
-        290.88% 100% at 50% 0%,
-        light-dark(
-            rgba(253, 250, 244, 0.96),
-            color-mix(in srgb, var(--surface-elevated-dark) 90%, transparent)
-          )
-          0%,
-        light-dark(
-            rgba(253, 250, 244, 0.93),
-            color-mix(in srgb, var(--app-background-dark) 85%, transparent)
-          )
-          100%
+      border: 1px solid light-dark(rgba(27, 23, 18, 0.14), rgba(239, 228, 207, 0.16));
+      background: light-dark(
+        rgba(255, 253, 248, 0.96),
+        color-mix(in srgb, var(--surface-elevated-dark) 92%, transparent)
       );
       box-shadow:
-        0 -0.5px 1px 0 light-dark(rgba(73, 130, 165, 0.15), transparent) inset,
-        0 1px 1px 0 light-dark(#fff, transparent) inset,
-        0 12px 5px 0 light-dark(#4c4842, transparent),
-        0 7px 4px 0 light-dark(rgba(76, 72, 66, 0.01), transparent),
-        0 3px 3px 0 light-dark(rgba(76, 72, 66, 0.01), transparent),
-        0 1px 2px 0 light-dark(rgba(76, 72, 66, 0.01), transparent),
-        0 1px 1px 0 light-dark(#1b1712, transparent),
-        0 1px 1px 0 light-dark(rgba(27, 23, 18, 0.01), transparent),
-        0 1px 1px 0 light-dark(rgba(27, 23, 18, 0.02), transparent),
-        0 0 1px 0 light-dark(rgba(27, 23, 18, 0.04), transparent),
-        0 8px 18px light-dark(transparent, var(--shadow-soft-dark));
+        0 1px 0 light-dark(rgba(255, 255, 255, 0.75), rgba(255, 255, 255, 0.04)) inset,
+        0 1px 3px light-dark(rgba(27, 23, 18, 0.08), rgba(0, 0, 0, 0.32));
       .tab-title {
         color: light-dark(var(--on-surface-accent), var(--on-surface-accent-dark));
       }
@@ -312,33 +296,13 @@
     }
 
     &:hover:not(.active) {
-      border-radius: 18px;
-      border: 0.5px solid light-dark(#fff, var(--border-subtle-dark));
-      background: radial-gradient(
-        290.88% 100% at 50% 0%,
-        light-dark(
-            rgba(253, 250, 244, 0.77),
-            color-mix(in srgb, var(--surface-elevated-dark) 85%, transparent)
-          )
-          0%,
-        light-dark(
-            rgba(253, 250, 244, 0.74),
-            color-mix(in srgb, var(--app-background-dark) 70%, transparent)
-          )
-          100%
+      border-radius: 10px;
+      border: 1px solid light-dark(rgba(27, 23, 18, 0.08), rgba(239, 228, 207, 0.1));
+      background: light-dark(
+        rgba(255, 253, 248, 0.62),
+        color-mix(in srgb, var(--surface-elevated-dark) 62%, transparent)
       );
-      box-shadow:
-        0 -0.5px 1px 0 light-dark(rgba(73, 130, 165, 0.15), transparent) inset,
-        0 1px 1px 0 light-dark(#fff, transparent) inset,
-        0 12px 5px 0 light-dark(#4c4842, transparent),
-        0 7px 4px 0 light-dark(rgba(76, 72, 66, 0.01), transparent),
-        0 3px 3px 0 light-dark(rgba(76, 72, 66, 0.01), transparent),
-        0 1px 2px 0 light-dark(rgba(76, 72, 66, 0.01), transparent),
-        0 1px 1px 0 light-dark(#1b1712, transparent),
-        0 1px 1px 0 light-dark(rgba(27, 23, 18, 0.01), transparent),
-        0 1px 1px 0 light-dark(rgba(27, 23, 18, 0.02), transparent),
-        0 0 1px 0 light-dark(rgba(27, 23, 18, 0.04), transparent),
-        0 6px 14px light-dark(transparent, var(--shadow-soft-dark));
+      box-shadow: 0 1px 2px light-dark(rgba(27, 23, 18, 0.04), rgba(0, 0, 0, 0.2));
       transition: none;
     }
 

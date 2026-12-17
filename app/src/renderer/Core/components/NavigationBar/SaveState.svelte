@@ -141,7 +141,22 @@
         title={$isSaved ? 'Kaydedildi — defterlere ekle' : 'Deftere kaydet'}
         aria-label={$isSaved ? 'Kaydedildi' : 'Kaydet'}
       >
-        <Icon name={$isSaved ? 'check' : 'add'} size="13px" />
+        {#if $isSaved}
+          <Icon name="check" size="13px" />
+        {:else}
+          <svg
+            width="13"
+            height="13"
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <path d="M8 3.25v9.5M3.25 8h9.5" />
+          </svg>
+        {/if}
       </span>
     </span>
   {/snippet}

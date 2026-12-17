@@ -19,8 +19,12 @@ const { extractLocalDocumentPaths } = await import('../src/main/localDocumentLau
 hooks.deregister()
 
 const { clipFileName } = await import('../src/main/nitorelClipFormat.ts')
-const { LINUX_UPDATE_FALLBACK_URL, WINDOWS_UPDATE_FALLBACK_URL, resolvePlatformUpdateStatus } =
-  await import('../src/main/updateVersionPolicy.ts')
+const {
+  LINUX_UPDATE_FALLBACK_URL,
+  WINDOWS_UPDATE_FALLBACK_URL,
+  resolvePlatformUpdateStatus,
+  resolveWindowsGitHubReleaseStatus
+} = await import('../src/main/updateVersionPolicy.ts')
 
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8')
 const require = createRequire(import.meta.url)
@@ -157,4 +161,107 @@ test('Windows packaging config, AppUserModelId, safe build script, and release w
   assert.match(releaseYml, /windows-latest/)
   assert.match(releaseYml, /cargo-about\*/)
   assert.match(releaseYml, /SHA256SUMS\.txt/)
+
+  const installerNsh = read('../build/installer.nsh')
+  assert.doesNotMatch(
+    installerNsh,
+    /NSISdl::download/,
+    'installer.nsh must not use HTTP-only NSISdl::download for HTTPS vc_redist URL'
+  )
+  assert.doesNotMatch(
+    installerNsh,
+    /VisualStudio\\14\.40\\/,
+    'installer.nsh must query the real 14.0 VC runtime registry key, not 14.40'
+  )
+  assert.match(installerNsh, /SetRegView 64/)
+  assert.match(installerNsh, /SOFTWARE\\Microsoft\\VisualStudio\\14\.0\\VC\\Runtimes\\x64/)
+  assert.match(installerNsh, /curl\.exe/)
+  assert.match(installerNsh, /\$R1 == 1638/)
+})
+
+test('horizontal tabs and + buttons avoid opaque shadow artifacts and use crisp SVG icons', () => {
+  const baseTab = read('../src/renderer/Core/components/Tabs/TabItem/BaseTabItem.svelte')
+  const legacyTab = read('../src/renderer/Core/components/Tabs/TabItem/TabItem.svelte')
+  assert.doesNotMatch(baseTab, /0 12px 5px 0 light-dark\(#4c4842/)
+  assert.doesNotMatch(baseTab, /0 1px 1px 0 light-dark\(#1b1712/)
+  assert.doesNotMatch(legacyTab, /var\(--tab-shadow-base,\s*#4c4842\)/)
+
+  const tabsList = read('../src/renderer/Core/components/Tabs/TabsList/TabsList.svelte')
+  assert.match(tabsList, /class="horizontal-add-tab-btn"/)
+  assert.match(tabsList, /ResizeObserver/)
+  assert.match(tabsList, /viewBox="0 0 16 16"/)
+
+  const verticalList = read('../src/renderer/Core/components/Tabs/VerticalTabsList.svelte')
+  assert.match(verticalList, /class="new-tab-plus"[\s\S]*?<svg/)
+
+  const saveState = read('../src/renderer/Core/components/NavigationBar/SaveState.svelte')
+  assert.match(saveState, /class="nitorel-save"[\s\S]*?<svg/)
+})
+
+test('cross-platform update indicator covers Windows GitHub fallback, NavigationBar, and Settings', () => {
+  const validRelease = {
+    tag_name: '0.2.0-35',
+    name: 'Nitorel Surf 0.2.0-35',
+    draft: false,
+    prerelease: false,
+    html_url: 'https://github.com/chaoticbrainst-stack/nitorel-surf/releases/tag/0.2.0-35',
+    assets: [
+      {
+        browser_download_url:
+          'https://github.com/chaoticbrainst-stack/nitorel-surf/releases/download/0.2.0-35/Nitorel.Surf-0.2.0-35-setup.exe'
+      }
+    ]
+  }
+
+  const winAvailable = resolveWindowsGitHubReleaseStatus('0.2.0-34', validRelease)
+  assert.equal(winAvailable.available, true)
+  assert.equal(winAvailable.latest, '0.2.0-35')
+  assert.equal(winAvailable.channel, 'windows-installer')
+  assert.equal(winAvailable.installHint, 'GitHub Releases (.exe)')
+  assert.equal(winAvailable.url, validRelease.html_url)
+
+  // Already up to date
+  assert.equal(resolveWindowsGitHubReleaseStatus('0.2.0-35', validRelease).available, false)
+
+  // Prerelease / draft / no-.exe releases must NOT trigger stable update indicators
+  assert.equal(
+    resolveWindowsGitHubReleaseStatus('0.2.0-34', { ...validRelease, prerelease: true }).available,
+    false
+  )
+  assert.equal(
+    resolveWindowsGitHubReleaseStatus('0.2.0-34', { ...validRelease, draft: true }).available,
+    false
+  )
+  assert.equal(
+    resolveWindowsGitHubReleaseStatus('0.2.0-34', {
+      ...validRelease,
+      assets: [
+        {
+          browser_download_url:
+            'https://github.com/chaoticbrainst-stack/nitorel-surf/releases/download/0.2.0-35/SHA256SUMS.txt'
+        }
+      ]
+    }).available,
+    false
+  )
+
+  const checkerSrc = read('../src/main/updateChecker.ts')
+  assert.match(checkerSrc, /CACHE_TTL_MS/)
+  assert.match(checkerSrc, /cache:\s*['"]no-store['"]/)
+  assert.match(checkerSrc, /resolveWindowsGitHubReleaseStatus/)
+
+  const navSrc = read('../src/renderer/Core/components/NavigationBar/NavigationBar.svelte')
+  assert.match(navSrc, /data-update-pill/)
+  assert.match(navSrc, /data-update-compact/)
+  assert.match(navSrc, /update-dot/)
+  assert.match(navSrc, /UPDATE_RECHECK_INTERVAL_MS/)
+  assert.match(navSrc, /Windows kurucusunu/)
+  assert.match(navSrc, /pacman -Syu/)
+
+  const settingsSrc = read('../src/renderer/Settings/Settings.svelte')
+  assert.match(settingsSrc, /data-settings-update-indicator/)
+  assert.match(settingsSrc, /data-settings-update-banner/)
+  assert.match(settingsSrc, /Güncellemeleri kontrol et/)
+  assert.match(settingsSrc, /Windows kurucusunu indir/)
+  assert.match(settingsSrc, /pacman -Syu/)
 })
