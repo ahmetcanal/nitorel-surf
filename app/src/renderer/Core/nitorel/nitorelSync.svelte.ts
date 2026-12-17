@@ -166,12 +166,14 @@ export class NitorelSync {
   }
 
   async signIn() {
+    this.lastError = null
     const result = await api().nitorelSignIn()
     if ('error' in result) {
       if (result.error !== 'cancelled') this.lastError = result.error
       return false
     }
     this.account = result
+    this.lastError = null
     this.status = 'idle'
     this.sync()
     return true

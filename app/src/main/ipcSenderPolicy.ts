@@ -29,13 +29,24 @@ export function isResourceDocument(url: string): boolean {
   }
 }
 
+function normalizeFileUrlForComparison(url: URL): string {
+  if (url.protocol === 'file:' && /^\/[a-z]:\//i.test(url.pathname)) {
+    url.pathname = `/${url.pathname[1].toUpperCase()}${url.pathname.slice(2)}`
+  }
+  return url.href
+}
+
 export function isExpectedDocument(url: string, expected: string): boolean {
   try {
     const actual = new URL(url)
     const target = new URL(expected)
     actual.search = actual.hash = ''
     target.search = target.hash = ''
-    return !actual.username && !actual.password && actual.href === target.href
+    return (
+      !actual.username &&
+      !actual.password &&
+      normalizeFileUrlForComparison(actual) === normalizeFileUrlForComparison(target)
+    )
   } catch {
     return false
   }

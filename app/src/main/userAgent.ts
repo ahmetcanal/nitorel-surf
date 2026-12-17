@@ -1,12 +1,11 @@
 /** Pure helpers for the web views' User-Agent (no Electron imports, so tests can load it). */
 
-export const normalizeElectronUserAgent = (current: string, isGoogleAccounts: boolean): string => {
+export const normalizeElectronUserAgent = (current: string, _isGoogleAccounts = false): string => {
+  void _isGoogleAccounts
   // Electron puts "<app name>/<version>" between "(KHTML, like Gecko)" and "Chrome/", plus an
-  // "Electron/<version>" token. Bot protection (Cloudflare, OpenAI, …) treats unknown tokens as
-  // automation, so the UA is reduced to what Chrome itself sends, with the minor version zeroed
-  // like Chrome's reduced UA. For Google sign-in pages the app version is kept at the end to
-  // avoid "secure browser" warnings.
-  const appVersion = current.match(/\(KHTML, like Gecko\)\s+.*?\/([\d.]+)\s+Chrome\//)?.[1] ?? ''
+  // "Electron/<version>" token. Bot protection (Cloudflare, OpenAI, Google) treats unknown app
+  // tokens or HTTP-header/navigator.userAgent mismatches as automation or an embedded WebView,
+  // so every site receives the exact same reduced Chrome UA.
   const chrome = process.versions?.chrome || ''
   const reducedChrome = chrome
     ? chrome
@@ -21,10 +20,6 @@ export const normalizeElectronUserAgent = (current: string, isGoogleAccounts: bo
     .replace(/\s{2,}/g, ' ')
     .trim()
   if (chrome) result = result.replace(chrome, reducedChrome)
-
-  if (isGoogleAccounts && appVersion) {
-    result += ` NitorelSurf/${appVersion}`
-  }
 
   return result
 }

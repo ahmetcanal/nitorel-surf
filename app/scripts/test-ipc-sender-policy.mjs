@@ -37,6 +37,13 @@ test('settings IPC binds to the exact document and allows tab query parameters',
   assert.equal(isExpectedDocument(expected + '?tab=privacy', expected), true)
   assert.equal(isExpectedDocument('https://example.com/Settings/settings.html', expected), false)
   assert.equal(isExpectedDocument(expected + '.evil', expected), false)
+  assert.equal(
+    isExpectedDocument(
+      'file:///c:/Users/Ahmet/AppData/Local/Programs/Nitorel%20Surf/resources/app.asar/out/renderer/Settings/settings.html?tab=nitorel',
+      'file:///C:/Users/Ahmet/AppData/Local/Programs/Nitorel%20Surf/resources/app.asar/out/renderer/Settings/settings.html'
+    ),
+    true
+  )
 })
 
 test('core IPC only accepts the actual application document', () => {

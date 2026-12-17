@@ -249,10 +249,16 @@
       {/if}
     </button>
   {:else}
-    <button class="sign-in" disabled={busy} onclick={handleSignIn}>
-      {#if busy}Giriş bekleniyor…{:else}<span class="long">Nitorel ile giriş</span><span
-          class="short">Giriş</span
-        >{/if}
+    <button
+      class="sign-in"
+      data-error={sync.lastError ? 'true' : undefined}
+      disabled={busy}
+      title={sync.lastError ? `Giriş yapılamadı: ${sync.lastError}` : 'Nitorel hesabınla giriş yap'}
+      onclick={handleSignIn}
+    >
+      {#if busy}Giriş bekleniyor…{:else}<span class="long"
+          >{sync.lastError ? 'Tekrar giriş dene' : 'Nitorel ile giriş'}</span
+        ><span class="short">Giriş</span>{/if}
     </button>
   {/if}
 </div>
@@ -379,6 +385,12 @@
     background: var(--nt-peach, #f2c48d);
     border: 1.5px solid var(--nt-ink, #1b1712);
     white-space: nowrap;
+
+    &[data-error='true'] {
+      background: #f5d4cf;
+      border-color: #8c2d1f;
+      color: #5c1910;
+    }
 
     &:disabled {
       opacity: 0.6;

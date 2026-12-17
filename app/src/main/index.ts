@@ -18,7 +18,7 @@ import { registerShortcuts, unregisterShortcuts } from './shortcuts'
 import { setupAdblocker } from './adblocker'
 import { ipcSenders, setupIpc } from './ipcHandlers'
 import { getUserConfig, updateUserConfig } from './config'
-import { isAppSetup, isDefaultBrowser, markAppAsSetup } from './utils'
+import { isAppSetup, isDefaultBrowser, markAppAsSetup, normalizeElectronUserAgent } from './utils'
 import { SurfBackendServerManager } from './surfBackend'
 import { CrashHandler } from './crashHandler'
 import { useLogScope } from '@deta/utils'
@@ -270,6 +270,9 @@ const initializeApp = async () => {
 
   isAppLaunched = true
   tempCleanupInterval = setInterval(cleanupTempFiles, 60 * 60 * 1000)
+  if (app.userAgentFallback) {
+    app.userAgentFallback = normalizeElectronUserAgent(app.userAgentFallback, false)
+  }
   electronApp.setAppUserModelId('com.nitorel.surf')
 
   const appPath = app.getAppPath() + (isDev ? '' : '.unpacked')
