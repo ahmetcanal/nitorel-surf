@@ -1,11 +1,11 @@
 {
-  "version": "0.2.0-38",
+  "version": "0.2.0-39",
   "url": "https://nitorel.surf/#kurulum",
-  "notes": "Linux ve Windows'ta Surf kapatıldıktan sonra tekrar açılmama sorunu giderildi; linkle açılış ve güncelleme notları yeniden çalışıyor; Google girişinde sayfa içi tarayıcı kimliği Firefox ile eşleştirildi.",
+  "notes": "Google ile Nitorel hesabına giriş, varsayılan tarayıcı Nitorel Surf olsa bile yerel döngü (RFC 8252) üzerinden bağımsız bir tarayıcıya (Chromium, Chrome, Firefox, Brave vb.) yönlendiriliyor; eski Firefox kimlik taklidi kaldırıldı.",
   "windows": {
-    "version": "0.2.0-38",
-    "url": "https://github.com/chaoticbrainst-stack/nitorel-surf/releases/tag/0.2.0-38",
-    "sha256": "ceb354a903807df5d60c385493eebdaac3e1d22163a03a2151492bd51a273711",
-    "notes": "Windows'ta kapattıktan sonra arka planda kalan görünmez süreç düzeltildi; Google girişinde (popup pencereleri dahil) navigator.userAgentData ve vendor Firefox kimliğiyle eşleştirildi."
+    "version": "0.2.0-39",
+    "url": "https://github.com/chaoticbrainst-stack/nitorel-surf/releases/tag/0.2.0-39",
+    "sha256": "b8297fb1df66e562815523fc3a7ff005e8f8d3b9f9cb9c65ce86ceae4d555ad5",
+    "notes": "Google ile Nitorel hesabına giriş RFC 8252 yerel döngü akışıyla bağımsız tarayıcıya (Edge, Chrome, Brave, Firefox vb.) yönlendiriliyor; eski Firefox kimlik taklidi kaldırıldı."
   }
 }
