@@ -1,11 +1,11 @@
 {
-  "version": "0.2.0-40",
+  "version": "0.2.0-41",
   "url": "https://nitorel.surf/#kurulum",
-  "notes": "Otomatik preview sekme çoğalması ve kapatınca beliren sekme hataları düzeltildi; normal çalışma alanlarına yalıtılmış açık (unpacked) eklenti yükleme desteği eklendi.",
+  "notes": "Lovable auth-bridge ve siteler arası OAuth yönlendirmelerinin site kilidiyle sekme döngüsü açması düzeltildi.",
   "windows": {
-    "version": "0.2.0-40",
-    "url": "https://github.com/chaoticbrainst-stack/nitorel-surf/releases/tag/0.2.0-40",
-    "sha256": "142b6e90c4f643e574d28a7d4acd924e45f483d13c989f62c3592dedeacdeeb3",
-    "notes": "Otomatik preview sekme çoğalması ve kapatınca beliren sekme hataları düzeltildi; normal çalışma alanlarına yalıtılmış açık (unpacked) eklenti yükleme desteği eklendi."
+    "version": "0.2.0-41",
+    "url": "https://github.com/chaoticbrainst-stack/nitorel-surf/releases/tag/0.2.0-41",
+    "sha256": "5ee7914d2b4dd547c6ce0021a3e1f04cf7509353a53821eaffc2d2a6c0f4f7a1",
+    "notes": "Lovable auth-bridge ve siteler arası OAuth yönlendirmelerinin site kilidiyle sekme döngüsü açması düzeltildi."
   }
 }
