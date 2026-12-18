@@ -1,11 +1,11 @@
 {
-  "version": "0.2.0-43",
+  "version": "0.2.0-44",
   "url": "https://nitorel.surf/#kurulum",
-  "notes": "Seçili metin çevirisinin (Nitorel Çeviri) 429 hız sınırı nedeniyle hata vermesi giderildi; izole, çerezsiz Chromium oturumu üzerinden POST ve yedek uç nokta eklendi.",
+  "notes": "Canlı Google arama önerileri, sağ tıkla Gemini AI sayfa özeti, Dump/Marks/Day yeni sekme düğmesi ve tema senkronu, yer imi dili, çalışma alanı/üst çubuk özelleştirmesi (⚙ + i), sağ panel kapatma düğmesi ve Windows Google OAuth uyumluluğu.",
   "windows": {
-    "version": "0.2.0-43",
-    "url": "https://github.com/chaoticbrainst-stack/nitorel-surf/releases/tag/0.2.0-43",
-    "sha256": "466bc7f18bfcb3394b2ccaff9b38bc3d07c3f8b88c08fd5caad3fc90ef44b659",
-    "notes": "Seçili metin çevirisinin (Nitorel Çeviri) 429 hız sınırı nedeniyle hata vermesi giderildi; izole, çerezsiz Chromium oturumu üzerinden POST ve yedek uç nokta eklendi."
+    "version": "0.2.0-44",
+    "url": "https://github.com/chaoticbrainst-stack/nitorel-surf/releases/tag/0.2.0-44",
+    "sha256": "49170405bc9c4228abe6b8047c5fa28a5cd0fad85266fae10865852ee8d5c783",
+    "notes": "Canlı Google arama önerileri, sağ tıkla Gemini AI sayfa özeti, Dump/Marks/Day yeni sekme düğmesi ve tema senkronu, yer imi dili, çalışma alanı/üst çubuk özelleştirmesi (⚙ + i), sağ panel kapatma düğmesi ve Windows Google OAuth uyumluluğu."
   }
 }
