@@ -1,11 +1,11 @@
 {
-  "version": "0.2.0-44",
+  "version": "0.2.0-45",
   "url": "https://nitorel.surf/#kurulum",
-  "notes": "Canlı Google arama önerileri, sağ tıkla Gemini AI sayfa özeti, Dump/Marks/Day yeni sekme düğmesi ve tema senkronu, yer imi dili, çalışma alanı/üst çubuk özelleştirmesi (⚙ + i), sağ panel kapatma düğmesi ve Windows Google OAuth uyumluluğu.",
+  "notes": "Adres çubuğu öneri listesinde odak koruma ve Bellek Tasarrufu uyumu, üst çubuk araç ayarları IPC düzeltmesi ve nitorel.surf yeni özellik güncellemeleri.",
   "windows": {
-    "version": "0.2.0-44",
-    "url": "https://github.com/chaoticbrainst-stack/nitorel-surf/releases/tag/0.2.0-44",
-    "sha256": "49170405bc9c4228abe6b8047c5fa28a5cd0fad85266fae10865852ee8d5c783",
-    "notes": "Canlı Google arama önerileri, sağ tıkla Gemini AI sayfa özeti, Dump/Marks/Day yeni sekme düğmesi ve tema senkronu, yer imi dili, çalışma alanı/üst çubuk özelleştirmesi (⚙ + i), sağ panel kapatma düğmesi ve Windows Google OAuth uyumluluğu."
+    "version": "0.2.0-45",
+    "url": "https://github.com/chaoticbrainst-stack/nitorel-surf/releases/tag/0.2.0-45",
+    "sha256": "5a68b34e0ac9e19d1e7955766837ad41f37165d730e82085c23940057350f17e",
+    "notes": "Adres çubuğu öneri listesinde odak koruma ve Bellek Tasarrufu uyumu, üst çubuk araç ayarları IPC düzeltmesi ve nitorel.surf yeni özellik güncellemeleri."
   }
 }
