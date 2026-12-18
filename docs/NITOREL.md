@@ -41,6 +41,22 @@ notlar `Surf/Taslaklar/`. Nitorel web ve Linux uygulamasında `Surf` klasörü o
 Sınırlar: not başına 2 MB (aşan notlar atlanır ve uyarı gösterir); resim gömmeleri Markdown'a çevrilen kadarıyla gider; sekme,
 geçmiş, yer imi ve şifre senkronu yok. Defterlerdeki desteklenen web kaynakları, YouTube videoları ve PDF/belge kaynakları ayrıca tek yönlü (Surf → kasa) Markdown olarak dışa aktarılır; video transkripti yalnız erişilebildiğinde eklenir, ikili PDF dosyalarının kendisi yerelde kalırken metin/meta veri kaydı kasaya yazılır.
 
+## Nito’ya sor
+
+Tarayıcı araç çubuğundaki **Sor** düğmesi Nito’yu mevcut sağ panelde açar veya gizler.
+Araştırma Masası özelleştirmesinden düğme kapatılabilir. Sağ panelde yenileme ve yeni sekmede
+açma kontrolleri aynen çalışır.
+
+Nito, Nitorel.com’daki herkese açık kaynakları arar. Kullanıcı isterse aynı sunucudaki ücretsiz
+Gemma 4 özeti seçeneğini açabilir. API anahtarı Surf’e gelmez; ücretli model geri dönüşü yoktur.
+Kota dolarsa veya AI erişimi yoksa kaynak araması kullanılabilir. Kesin kota Google projesine bağlıdır.
+
+Bu entegrasyon aktif sekmenin URL’sini, içeriğini, çerezlerini, hesap verisini veya seçimini Nito’ya
+otomatik aktarmak üzere yeni bir IPC ya da veri toplama işlemi eklemez. Panel yüklemesi normal
+Nitorel.com web gezintisidir. Nito’nun yerel hafıza ve dosya özellikleri mevcut web sayfasına aittir.
+Serbest web sohbeti ve aktif sayfa özetleme bu ilk sürümün kapsamında değildir. Ücretsiz Gemma
+özetlerinin sunulması için Nitorel.com’un ilgili model değişikliği yayınlanmış olmalıdır.
+
 ## Görünüm
 
 `app/src/renderer/assets/nitorel-theme.css`: kâğıt zemin, mürekkep çerçeve, şeftali vurgu,
