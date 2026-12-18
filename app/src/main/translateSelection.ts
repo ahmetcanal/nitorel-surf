@@ -1,13 +1,43 @@
-import type { WebContents } from 'electron'
-import { parseGtxTranslation } from './translateParser'
+import { session, type WebContents } from 'electron'
+import {
+  buildTranslateRequests,
+  formatTranslationHttpError,
+  parseTranslationForEndpoint,
+  type ParsedTranslation
+} from './translateParser'
+import { normalizeElectronUserAgent } from './userAgent'
 
 const TRANSLATE_WORLD_ID = 1102
 const MAX_TRANSLATE_CHARS = 3500
 const TRANSLATE_TIMEOUT_MS = 6000
 
+let translateSession: Electron.Session | null = null
+
+/**
+ * Isolated in-memory session using Chromium's network stack and normalized
+ * Chrome User-Agent (bare Node/undici fetch receives HTTP 429 from Google
+ * Translate), with no user cookies, cache, or disk persistence.
+ */
+function getTranslateSession(): Electron.Session {
+  if (!translateSession) {
+    translateSession = session.fromPartition('nitorel-translate', { cache: false })
+    translateSession.setUserAgent(
+      normalizeElectronUserAgent(translateSession.getUserAgent(), false)
+    )
+    translateSession.setPermissionRequestHandler((_wc, _perm, cb) => cb(false))
+  }
+  return translateSession
+}
+
 async function showTranslationOverlay(
   contents: WebContents,
-  payload: { source: string; translated: string; sourceLang: string; error?: string }
+  payload: {
+    source: string
+    translated: string
+    sourceLang: string
+    targetLang: string
+    error?: string
+  }
 ): Promise<void> {
   if (!contents || contents.isDestroyed()) return
   const dataJson = JSON.stringify(payload)
@@ -92,7 +122,10 @@ async function showTranslationOverlay(
 
     const head = document.createElement('div');
     head.className = 'head';
-    const langLabel = data.sourceLang ? data.sourceLang.toUpperCase() + ' → TR' : 'Çeviri → TR';
+    const targetLabel = (data.targetLang || 'tr').toUpperCase();
+    const langLabel = data.sourceLang
+      ? data.sourceLang.toUpperCase() + ' → ' + targetLabel
+      : 'Çeviri → ' + targetLabel;
     head.textContent = 'Nitorel Çeviri · ' + langLabel;
 
     const body = document.createElement('p');
@@ -152,6 +185,54 @@ async function showTranslationOverlay(
   }
 }
 
+type TranslationAttemptResult =
+  | { ok: true; parsed: ParsedTranslation }
+  | { ok: false; kind: 'http'; status: number }
+  | { ok: false; kind: 'parse' }
+  | { ok: false; kind: 'network' }
+
+async function requestTranslation(
+  source: string,
+  targetLang: string
+): Promise<TranslationAttemptResult> {
+  const requests = buildTranslateRequests(source, targetLang)
+  const translateSess = getTranslateSession()
+  let lastFailure: Exclude<TranslationAttemptResult, { ok: true }> = { ok: false, kind: 'network' }
+
+  for (const req of requests) {
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), TRANSLATE_TIMEOUT_MS)
+    try {
+      const res = await translateSess.fetch(req.url, {
+        method: req.method,
+        credentials: 'omit',
+        redirect: 'follow',
+        headers: req.headers,
+        body: req.body,
+        signal: controller.signal
+      })
+      if (!res.ok) {
+        await res.body?.cancel().catch(() => {})
+        lastFailure = { ok: false, kind: 'http', status: res.status }
+        continue
+      }
+      const json: unknown = await res.json()
+      const parsed = parseTranslationForEndpoint(req.id, json)
+      if (!parsed) {
+        lastFailure = { ok: false, kind: 'parse' }
+        continue
+      }
+      return { ok: true, parsed }
+    } catch {
+      lastFailure = { ok: false, kind: 'network' }
+    } finally {
+      clearTimeout(timer)
+    }
+  }
+
+  return lastFailure
+}
+
 export async function translateSelectionOnWebContents(
   contents: WebContents,
   rawText: string,
@@ -160,50 +241,32 @@ export async function translateSelectionOnWebContents(
   const source = rawText.trim().slice(0, MAX_TRANSLATE_CHARS)
   if (!source || !contents || contents.isDestroyed()) return false
 
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), TRANSLATE_TIMEOUT_MS)
-  try {
-    const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${encodeURIComponent(targetLang)}&dt=t&q=${encodeURIComponent(source)}`
-    const res = await fetch(url, {
-      method: 'GET',
-      headers: { Accept: 'application/json' },
-      signal: controller.signal
-    })
-    if (!res.ok) {
-      await showTranslationOverlay(contents, {
-        source,
-        translated: '',
-        sourceLang: '',
-        error: 'Çeviri servisine şu an ulaşılamadı.'
-      })
-      return false
-    }
-    const json = await res.json()
-    const parsed = parseGtxTranslation(json)
-    if (!parsed) {
-      await showTranslationOverlay(contents, {
-        source,
-        translated: '',
-        sourceLang: '',
-        error: 'Çeviri sonucu okunamadı.'
-      })
-      return false
-    }
+  const result = await requestTranslation(source, targetLang)
+  if (contents.isDestroyed()) return false
+
+  if (result.ok) {
     await showTranslationOverlay(contents, {
       source,
-      translated: parsed.translatedText,
-      sourceLang: parsed.detectedSourceLang
+      translated: result.parsed.translatedText,
+      sourceLang: result.parsed.detectedSourceLang,
+      targetLang
     })
     return true
-  } catch {
-    await showTranslationOverlay(contents, {
-      source,
-      translated: '',
-      sourceLang: '',
-      error: 'Çeviri yapılamadı (bağlantı veya zaman aşımı).'
-    })
-    return false
-  } finally {
-    clearTimeout(timer)
   }
+
+  const error =
+    result.kind === 'http'
+      ? formatTranslationHttpError(result.status)
+      : result.kind === 'parse'
+        ? 'Çeviri sonucu okunamadı.'
+        : 'Çeviri yapılamadı (bağlantı veya zaman aşımı).'
+
+  await showTranslationOverlay(contents, {
+    source,
+    translated: '',
+    sourceLang: '',
+    targetLang,
+    error
+  })
+  return false
 }

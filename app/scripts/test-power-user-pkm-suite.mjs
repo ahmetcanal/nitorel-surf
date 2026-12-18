@@ -7,7 +7,13 @@ import {
 } from '../../packages/utils/src/browser/searchEngines.ts'
 import { resolveIncognitoAddress } from '../src/main/incognitoAddress.ts'
 import { isNewerPackageVersion, parsePackageVersion } from '../src/main/updateVersionPolicy.ts'
-import { parseGtxTranslation } from '../src/main/translateParser.ts'
+import {
+  buildTranslateRequests,
+  formatTranslationHttpError,
+  parseDictChromeExTranslation,
+  parseGtxTranslation,
+  parseTranslationForEndpoint
+} from '../src/main/translateParser.ts'
 import {
   formatHighlightsAsMarkdown,
   normalizeHighlightUrl,
@@ -48,7 +54,7 @@ test('package version comparator handles Arch pkgrel and semver bumps accurately
   assert.equal(isNewerPackageVersion('invalid', '0.2.0-21'), false)
 })
 
-test('translation parser joins multi-segment responses safely', () => {
+test('translation parser, request builder, and error formatter handle gtx and fallback payloads', () => {
   const sample = [
     [
       ['Merhaba ', 'Hello ', null, null, 1],
@@ -63,6 +69,50 @@ test('translation parser joins multi-segment responses safely', () => {
   })
   assert.equal(parseGtxTranslation(null), null)
   assert.equal(parseGtxTranslation([]), null)
+
+  assert.deepEqual(parseDictChromeExTranslation([['En çok neyi geliştirmek istiyorsunuz?', 'en']]), {
+    translatedText: 'En çok neyi geliştirmek istiyorsunuz?',
+    detectedSourceLang: 'en'
+  })
+  assert.deepEqual(
+    parseDictChromeExTranslation([
+      ['Birinci. ', 'DE'],
+      ['İkinci.', 'de']
+    ]),
+    {
+      translatedText: 'Birinci. İkinci.',
+      detectedSourceLang: 'de'
+    }
+  )
+  assert.deepEqual(parseDictChromeExTranslation(['Yalnızca metin']), {
+    translatedText: 'Yalnızca metin',
+    detectedSourceLang: ''
+  })
+  assert.equal(parseDictChromeExTranslation([]), null)
+  assert.equal(parseDictChromeExTranslation(null), null)
+
+  assert.deepEqual(parseTranslationForEndpoint('gtx', sample), {
+    translatedText: 'Merhaba dünya!',
+    detectedSourceLang: 'en'
+  })
+  assert.deepEqual(parseTranslationForEndpoint('dict-chrome-ex', [['Tamam', 'en']]), {
+    translatedText: 'Tamam',
+    detectedSourceLang: 'en'
+  })
+
+  const requests = buildTranslateRequests('What do you most want to improve?', 'tr')
+  assert.equal(requests.length, 2)
+  assert.equal(requests[0].id, 'gtx')
+  assert.equal(requests[1].id, 'dict-chrome-ex')
+  for (const req of requests) {
+    assert.equal(req.method, 'POST')
+    assert.equal(req.headers['Content-Type'], 'application/x-www-form-urlencoded;charset=UTF-8')
+    assert.doesNotMatch(req.url, /What|improve/)
+    assert.equal(new URLSearchParams(req.body).get('q'), 'What do you most want to improve?')
+  }
+
+  assert.match(formatTranslationHttpError(429), /hız sınırı/)
+  assert.match(formatTranslationHttpError(503), /ulaşılamadı/)
 })
 
 test('web highlights and offline reading list policies normalize URLs and format Markdown', () => {
@@ -146,4 +196,9 @@ test('version.json, IPC sender validation, and UI wiring invariants hold', () =>
   const translateSource = read('../src/main/translateSelection.ts')
   assert.doesNotMatch(translateSource, /\.onclick\s*=/)
   assert.match(translateSource, /addEventListener\('click'/)
+  assert.match(translateSource, /session\.fromPartition\('nitorel-translate', \{ cache: false \}\)/)
+  assert.match(translateSource, /credentials: 'omit'/)
+  assert.match(translateSource, /normalizeElectronUserAgent/)
+  assert.match(translateSource, /setPermissionRequestHandler/)
+  assert.doesNotMatch(translateSource, /\bawait fetch\(/)
 })
