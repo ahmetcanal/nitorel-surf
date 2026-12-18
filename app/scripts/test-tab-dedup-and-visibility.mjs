@@ -15,6 +15,11 @@ import {
   selectNextActiveTabAfterClose
 } from '../../packages/services/src/lib/tabs/tabCloseSelectionPolicy.ts'
 import {
+  buildCollectionSiteKeys,
+  isCrossSiteNavigation,
+  matchesCollectionSite
+} from '../../packages/services/src/lib/views/siteLock.ts'
+import {
   assignTabWorkspace,
   createDefaultWorkspacesState,
   getTabWorkspaceId
@@ -342,4 +347,25 @@ test('source wiring preserves OAuth popups, tags newWindowRequest sources, and a
   // Horizontal TabsList aligns archive filtering and allows horizontal scroll without clipping
   assert.match(tabsList, /tabArchiveStore/)
   assert.match(tabsList, /overflow-x:\s*auto/)
+})
+
+test('site-lock never intercepts Lovable auth-bridge or cross-site OAuth handoffs into duplicate tabs', () => {
+  const collectionKeys = buildCollectionSiteKeys(['https://lovable.dev/', 'https://x.com/'])
+  const bootstrapUrl =
+    'https://preview--demo.lovable.app/__l5e/auth/bootstrap?return_to=https%3A%2F%2Fpreview--demo.lovable.app%2Fdump%2F'
+  const authBridgeUrl =
+    'https://lovable.dev/auth-bridge?project_id=lovp_demo&return_url=' +
+    encodeURIComponent(bootstrapUrl)
+  const receiptUrl = 'https://preview--demo.lovable.app/dump/?__lovable_receipt=mat_demo'
+
+  assert.equal(matchesCollectionSite('https://lovable.dev/projects/demo', collectionKeys), true)
+  assert.equal(matchesCollectionSite(authBridgeUrl, collectionKeys), false)
+  assert.equal(isCrossSiteNavigation(bootstrapUrl, authBridgeUrl), false)
+  assert.equal(isCrossSiteNavigation(authBridgeUrl, bootstrapUrl), false)
+  assert.equal(isCrossSiteNavigation(authBridgeUrl, receiptUrl), false)
+  // Normal outbound navigation from the editor stays protected
+  assert.equal(
+    isCrossSiteNavigation('https://lovable.dev/projects/demo', 'https://preview--demo.lovable.app/dump/'),
+    true
+  )
 })
