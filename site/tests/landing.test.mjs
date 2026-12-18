@@ -1,35 +1,220 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
+import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
-const read = p => readFileSync(new URL('../public/' + p, import.meta.url), 'utf8')
+
+const read = (p) => readFileSync(new URL('../public/' + p, import.meta.url), 'utf8')
+const readRoot = (p) => readFileSync(new URL('../../' + p, import.meta.url), 'utf8')
+
 const html = read('index.html')
+const llms = read('llms.txt')
+const llmsFull = read('llms-full.txt')
+const versionJson = JSON.parse(read('version.json'))
+const readme = readRoot('README.md')
+
+const ldMatch = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)
+const ldGraph = ldMatch ? JSON.parse(ldMatch[1])['@graph'] : []
+const softwareApp = ldGraph.find((x) => x['@type'] === 'SoftwareApplication')
+const faqPage = ldGraph.find((x) => x['@type'] === 'FAQPage')
+
 test('structured data and local section anchors', () => {
-  const ld = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)
-  assert.ok(ld)
-  assert.ok(JSON.parse(ld[1])['@graph'].some(x => x['@type'] === 'SoftwareApplication'))
-  for (const id of ['kenar','bulut','araclar']) assert.equal((html.match(new RegExp('id="' + id + '"','g')) || []).length, 1)
-  for (const id of ['kenar','bulut']) assert.ok(html.includes('href="#'+id+'"'))
+  assert.ok(ldMatch)
+  assert.ok(softwareApp)
+  for (const id of ['kenar', 'bulut', 'araclar']) {
+    assert.equal((html.match(new RegExp('id="' + id + '"', 'g')) || []).length, 1)
+  }
+  for (const id of ['kenar', 'bulut']) assert.ok(html.includes('href="#' + id + '"'))
 })
+
 test('sidebar example supports selection and arrow keys', () => {
-  const script = html.match(/<script>\s*(\(\(\) => \{\s*const tabs = \[\.\.\.document\.querySelectorAll\('\.guide-tabs[\s\S]*?)<\/script>/)
+  const script = html.match(
+    /<script>\s*(\(\(\) => \{\s*const tabs = \[\.\.\.document\.querySelectorAll\('\.guide-tabs[\s\S]*?)<\/script>/
+  )
   assert.ok(script)
-  const tabs = Array.from({length:3}, (_,i) => ({
-    id:'guide-'+i, attrs:{}, events:{}, focus(){this.focused=true},
-    setAttribute(k,v){this.attrs[k]=v}, addEventListener(k,v){this.events[k]=v}
+  const tabs = Array.from({ length: 3 }, (_, i) => ({
+    id: 'guide-' + i,
+    attrs: {},
+    events: {},
+    focus() {
+      this.focused = true
+    },
+    setAttribute(k, v) {
+      this.attrs[k] = v
+    },
+    addEventListener(k, v) {
+      this.events[k] = v
+    }
   }))
-  const nodes = Object.fromEntries(['guide-panel','guide-title','guide-desc'].map(id=>[id,{setAttribute(k,v){this[k]=v}}]))
-  vm.runInNewContext(script[1], {document:{querySelectorAll:()=>tabs,getElementById:id=>nodes[id]}})
+  const nodes = Object.fromEntries(
+    ['guide-panel', 'guide-title', 'guide-desc'].map((id) => [
+      id,
+      {
+        setAttribute(k, v) {
+          this[k] = v
+        }
+      }
+    ])
+  )
+  vm.runInNewContext(script[1], {
+    document: { querySelectorAll: () => tabs, getElementById: (id) => nodes[id] }
+  })
   tabs[1].events.click()
-  assert.equal(nodes['guide-title'].textContent,'Profiller')
-  tabs[1].events.keydown({key:'ArrowRight',preventDefault(){}})
-  assert.equal(nodes['guide-title'].textContent,'Arşiv')
-  assert.equal(tabs[2].attrs['aria-selected'],'true')
-  assert.equal(tabs[2].focused,true)
+  assert.equal(nodes['guide-title'].textContent, 'Profiller')
+  tabs[1].events.keydown({ key: 'ArrowRight', preventDefault() {} })
+  assert.equal(nodes['guide-title'].textContent, 'Arşiv')
+  assert.equal(tabs[2].attrs['aria-selected'], 'true')
+  assert.equal(tabs[2].focused, true)
 })
+
 test('cloud descriptions and version agree', () => {
-  assert.match(JSON.parse(read('version.json')).version, /^\d+\.\d+\.\d+-\d+$/)
-  assert.match(read('llms-full.txt'), /Tam otomatik çakışma birleştirme desteklenmez/)
+  assert.match(versionJson.version, /^\d+\.\d+\.\d+-\d+$/)
+  assert.equal(softwareApp.softwareVersion, versionJson.version)
+  assert.equal(versionJson.windows.version, versionJson.version)
+  assert.match(llmsFull, /Tam otomatik çakışma birleştirme desteklenmez/)
   assert.match(read('gizlilik.html'), /R2 tarayıcı düzeni/)
   assert.doesNotMatch(html, /<span>Surflet|<span>Smart Notes/)
+})
+
+test('platform availability is consistent across menu, install, FAQ, JSON-LD, llms, README, and version.json', () => {
+  // Menu
+  const menuMatch = html.match(/<nav aria-label="Ana menü">([\s\S]*?)<\/nav>/)
+  assert.ok(menuMatch)
+  assert.match(menuMatch[1], /Arch\/Omarchy/i)
+  assert.match(menuMatch[1], /Windows 10\/11 x64/i)
+
+  // Install subtitle
+  const installMatch = html.match(/<section class="install-sec" id="kurulum">([\s\S]*?)<\/section>/)
+  assert.ok(installMatch)
+  assert.match(installMatch[1], /Arch Linux ve Omarchy[\s\S]*GPG imzalı Pacman/i)
+  assert.match(installMatch[1], /Windows 10\/11 x64[\s\S]*\.exe/i)
+
+  // Visible FAQ and JSON-LD FAQ must agree on OS support
+  const osFaq = faqPage.mainEntity.find((q) => q.name === 'Hangi işletim sistemleri destekleniyor?')
+  assert.ok(osFaq)
+  assert.match(osFaq.acceptedAnswer.text, /Arch Linux ve Omarchy[\s\S]*GPG imzalı Pacman/i)
+  assert.match(osFaq.acceptedAnswer.text, /Windows 10\/11 x64[\s\S]*\.exe/i)
+
+  const visibleOsFaq = html.match(
+    /<summary>Hangi işletim sistemleri destekleniyor\?<\/summary>\s*<p>([\s\S]*?)<\/p>/
+  )
+  assert.ok(visibleOsFaq)
+  const normalizedVisible = visibleOsFaq[1].replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim()
+  assert.equal(normalizedVisible, osFaq.acceptedAnswer.text)
+
+  // SoftwareApplication + README + llms files
+  assert.match(softwareApp.operatingSystem, /Arch Linux/i)
+  assert.match(softwareApp.operatingSystem, /Windows 10\/11/i)
+  assert.match(readme, /Arch Linux \/ Omarchy[\s\S]*Windows 10\/11 \(x64\)/i)
+  for (const [name, content] of [
+    ['llms.txt', llms],
+    ['llms-full.txt', llmsFull]
+  ]) {
+    assert.match(content, /Arch Linux ve Omarchy[\s\S]*GPG imzalı Pacman/i, name)
+    assert.match(content, /Windows 10\/11[\s\S]*\.exe/i, name)
+    assert.doesNotMatch(
+      content,
+      /Şu an resmi destek Arch Linux ve Omarchy.*Diğer platformlar hazır olmadan/i,
+      name
+    )
+  }
+
+  // No "Arch/Omarchy only" contradiction left in index.html
+  assert.doesNotMatch(
+    html,
+    /Şu an resmi destek Arch Linux ve Omarchy.*Diğer platformlar hazır olmadan/i
+  )
+  assert.doesNotMatch(html, /Surf'ü kur — Linux\s*</)
+})
+
+test('Windows .exe is never claimed to be Authenticode signed without verification', () => {
+  for (const [name, content] of [
+    ['index.html', html],
+    ['llms.txt', llms],
+    ['llms-full.txt', llmsFull]
+  ]) {
+    assert.doesNotMatch(content, /imzalı\s+(?:Windows\s+)?(?:\.exe|NSIS|kurucu)/i, name)
+    assert.doesNotMatch(content, /Windows[^.\n]{0,80}(?:Authenticode\s+imzalı|imzalı\s+\.exe)/i, name)
+    assert.match(content, /Authenticode[^.\n]{0,60}süreçte/i, name)
+  }
+})
+
+test('all six required features are visibly documented in index.html, JSON-LD, and llms files', () => {
+  const checks = [
+    ['password vault + CLI bridges + CSV/HTML import', /parola kasası[\s\S]*Bitwarden[\s\S]*1Password[\s\S]*CSV[\s\S]*HTML yer imi/i],
+    ['Ghostery adblock + site allowlist', /Ghostery[\s\S]*reklam[\s\S]*site bazlı izin listesi/i],
+    ['per-workspace isolated cookies/logins', /persist:nitorel-workspace-\*[\s\S]*çerez|çerez[\s\S]*persist:nitorel-workspace-\*/i],
+    ['domain-based workspace routing', /alan adına göre[\s\S]*yönlendirme|alan adı kurallarıyla[\s\S]*çalışma alanına/i],
+    ['auto_toggle_pip', /auto_toggle_pip/],
+    ['site-specific custom CSS', /Site bazlı özel CSS/i]
+  ]
+
+  for (const [label, regex] of checks) {
+    assert.match(html, regex, `index.html missing: ${label}`)
+    assert.match(llms, regex, `llms.txt missing: ${label}`)
+    assert.match(llmsFull, regex, `llms-full.txt missing: ${label}`)
+  }
+
+  const featureListText = softwareApp.featureList.join('\n')
+  assert.match(featureListText, /Bitwarden.*1Password.*CSV.*HTML/i)
+  assert.match(featureListText, /Ghostery.*izin listesi/i)
+  assert.match(featureListText, /yalıtılmış çerez ve giriş/i)
+  assert.match(featureListText, /Alan adına göre.*yönlendirme/i)
+  assert.match(featureListText, /auto_toggle_pip/)
+  assert.match(featureListText, /Site bazlı özel CSS/i)
+})
+
+test('technical line includes verified engine versions, license exceptions, Sentry condition, and docs/PRIVACY.md', () => {
+  const techMatch = html.match(/<p class="tech-strip[^"]*" id="teknik-bilgi">([\s\S]*?)<\/p>/)
+  assert.ok(techMatch, 'index.html must include technical strip')
+  const tech = techMatch[1]
+  for (const [name, content] of [
+    ['index.html#teknik-bilgi', tech],
+    ['llms.txt', llms],
+    ['llms-full.txt', llmsFull]
+  ]) {
+    assert.match(content, /Electron 42\.11\.16/, name)
+    assert.match(content, /Chromium 148\.0\.7778\.280/, name)
+    assert.match(content, /Apache(?:-|\s+License\s+)2\.0/i, name)
+    assert.match(content, /MPL-2\.0/, name)
+    assert.match(content, /Defuddle[\s\S]*MIT/i, name)
+    assert.match(content, /M_VITE_SENTRY_DSN/, name)
+    assert.match(content, /docs\/PRIVACY\.md/, name)
+  }
+})
+
+test('every feature card carries a Canlı or Planlanan badge and avoids unexposed AI claims', () => {
+  const featCards = [...html.matchAll(/<button type="button" class="feat-btn"[\s\S]*?<\/button>/g)]
+  const duoCards = [...html.matchAll(/<div class="duo-card[\s\S]*?(?=<div class="duo-card|<\/div>\s*<\/section>)/g)]
+  const bentoCards = [...html.matchAll(/<article class="bento-card[\s\S]*?<\/article>/g)]
+
+  assert.equal(featCards.length, 3)
+  assert.equal(duoCards.length, 2)
+  assert.ok(bentoCards.length >= 12, `expected >= 12 bento cards, got ${bentoCards.length}`)
+
+  for (const [group, cards] of [
+    ['feat-btn', featCards],
+    ['duo-card', duoCards],
+    ['bento-card', bentoCards]
+  ]) {
+    cards.forEach((m, idx) => {
+      assert.match(
+        m[0],
+        /<span class="status-badge status-(?:live|planned)">(Canlı|Planlanan)<\/span>/,
+        `${group}[${idx}] missing Canlı/Planlanan badge`
+      )
+    })
+  }
+
+  // Pro plan constraints explicitly stated for vault sync and R2 layout
+  assert.match(html, /Pro Kasa Senkronu[\s\S]*Nitorel Pro/i)
+  assert.match(html, /id="bulut"[\s\S]*Nitorel Pro/i)
+
+  // No unexposed AI feature claims
+  for (const [name, content] of [
+    ['index.html', html],
+    ['llms.txt', llms],
+    ['llms-full.txt', llmsFull]
+  ]) {
+    assert.doesNotMatch(content, /AI işlemi|Smart Notes|Surflet/i, name)
+  }
 })

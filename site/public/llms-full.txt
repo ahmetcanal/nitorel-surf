@@ -8,9 +8,11 @@ Nitorel Surf, sıradan tarayıcılardaki sekme yığını sorununu çözmek ve o
 
 - **Üretici / Tasarımcı:** Ahmet Canal · Nitorel (`https://nitorel.com`, `https://ahmetcanal.com`)
 - **Kaynak kodu:** `https://github.com/chaoticbrainst-stack/nitorel-surf`
-- **Lisans:** Apache License 2.0 (Deta Surf türev çalışması; ayrıntılar: `https://nitorel.surf/lisans`)
+- **Motor (v0.2.0-39 resmî paket):** Electron 42.11.16 · Chromium 148.0.7778.280
+- **Lisans:** Apache License 2.0 (Deta Surf türev çalışması; `@ghostery/adblocker-electron` yamaları MPL-2.0, gömülü Defuddle MIT; Nitorel adı ve logoları Apache-2.0 kapsamı dışındadır; ayrıntılar: `https://nitorel.surf/lisans`)
+- **Telemetri ve ağ şeffaflığı:** Resmî paketlerde `M_VITE_SENTRY_DSN` / `R_VITE_SENTRY_DSN` tanımlı değildir ve Sentry etkin değildir; dahili ürün telemetrisi gönderilmez. Ağ isteklerinin dökümü: `https://github.com/chaoticbrainst-stack/nitorel-surf/blob/main/docs/PRIVACY.md` ve `https://nitorel.surf/gizlilik`.
 - **Fiyatlandırma:** Ücretsiz ve açık kaynak. Hesap zorunluluğu yok. İsteğe bağlı Nitorel Pro aboneliği bulut Markdown kasa ve R2 tarayıcı düzeni senkronunu açar.
-- **Hedef platform:** Arch Linux ve Omarchy (Wayland / Hyprland, x86_64) — resmi GPG imzalı Pacman deposu (`https://packages.nitorel.com/arch/x86_64`).
+- **Desteklenen platformlar:** Arch Linux ve Omarchy (Wayland / Hyprland, x86_64) için resmî GPG imzalı Pacman deposu (`https://packages.nitorel.com/arch/x86_64`) ve Windows 10/11 (x64) için GitHub Releases üzerinden NSIS `.exe` kurucusu (`SHA256SUMS.txt` doğrulamalı; Authenticode yayıncı imzası henüz süreçte). macOS ve mobil platformlar desteklenmiyor.
 
 ## 2. Öne çıkan çalışan özellikler
 
@@ -18,7 +20,11 @@ Nitorel Surf, sıradan tarayıcılardaki sekme yığını sorununu çözmek ve o
 - **Sabit sekmeler (grid düzeni):** Sık kullanılan siteleri (4, 5 veya 6 sütunlu ızgarada) sabitle. Sabit sekmeler kendi alan adlarına kilitlenir; dış bağlantı açıldığında, adres çubuğuna başka site yazıldığında veya yerel defter açıldığında sabit sekme ezilmez, hedef yeni sekmede açılır.
 - **Yerel sekme koleksiyonları:** Renkli, hiyerarşik alt klasör destekli yerel koleksiyonlar; sekmeleri sürükle-bırak ile kaydetme. Koleksiyon siteleri de kendi alan adlarına kilitlenir ve başka sitelerle üzerine yazılmaz.
 - **Yerel Defterler:** Yan menünün altından yukarı açılan pop-up menü ile Taslaklar ve diğer yerel defterlere hızlı erişim (açık sekme varsa ona geçer, yoksa yeni sekmede açar).
-- **Bellek tasarrufu ve güvenli sekme uyutma:** `Ayarlar → Genel → Bellek tasarrufu` açıldığında ön-hazır sıcak sekme ve menü (overlay) havuzları ile arka plan önizlemeleri kapatılır; seçilen sürede (15, 30 veya 60 dk) dokunulmayan arka plan sekmeleri uyutulup RAM serbest bırakılır ve tıklayınca gezinme geçmişiyle uyanır. Sabit sekmeler, ses/medya çalanlar, form yazılanlar, aktif indirme veya AI işlemi olan sekmeler korunur; istenen sekme sağ tık menüsünden (`Sekmeyi Uyut`) elle de uyutulabilir.
+- **Bellek tasarrufu ve güvenli sekme uyutma:** `Ayarlar → Genel → Bellek tasarrufu` açıldığında ön-hazır sıcak sekme ve menü (overlay) havuzları ile arka plan önizlemeleri kapatılır; seçilen sürede (15, 30 veya 60 dk) dokunulmayan arka plan sekmeleri uyutulup RAM serbest bırakılır ve tıklayınca gezinme geçmişiyle uyanır. Sabit sekmeler, ses/medya çalanlar, form yazılanlar ve aktif indirme olan sekmeler korunur; istenen sekme sağ tık menüsünden (`Sekmeyi Uyut`) elle de uyutulabilir.
+- **Parola kasası, CLI köprüleri ve geçiş (Canlı):** `safeStorage` (Linux `libsecret` / Windows DPAPI) ile şifreli yerel parola kasası (`nitorel-passwords.vault`, buluta/R2'ye gönderilmez), birebir HTTPS origin otomatik doldurma (`Ctrl+Shift+L`), isteğe bağlı salt-okunur Bitwarden (`bw`) ve 1Password (`op`) CLI köprüleri, CSV parola içe aktarma ve HTML yer imi içe/dışa aktarma.
+- **Ghostery tabanlı reklam engelleme ve site bazlı izin listesi (Canlı):** `@ghostery/adblocker-electron` motoru ile reklam ve izleyici engelleme; Gizlilik Merkezi veya kalkan üzerinden site bazlı izin listesi.
+- **Otomatik resim içinde resim (`auto_toggle_pip`, Canlı):** Varsayılan kapalıdır (`Ayarlar → Genel` altından açılır); video oynayan sekmeden ayrılınca otomatik PiP tetikler.
+- **Site bazlı özel CSS (Canlı):** Sayfa yenilemeden canlı uygulanıp temizlenen (`SITE_STYLE_CHANNEL`) site bazlı özel CSS; güvenlik için siteye özel JavaScript çalıştırma kapalıdır.
 - **Sayfa içi arama (`Ctrl+F`):** Web sayfaları ve iç Surf görünümlerinde canlı eşleşme sayacı, büyük/küçük harf duyarlılığı (`Aa`) ve klavye kısayollarıyla yerel arama çubuğu.
 - **Gizlilik Merkezi (`Ayarlar → Gizlilik`):** Seçilebilir çerez/önbellek/site depolama/izin temizleme, hatırlanan site izinleri yönetimi, Yalnızca HTTPS (HTTPS-Only) modu ve site bazlı reklam engelleyici kalkanı.
 - **Gizli Pencere (`Ctrl+Shift+P`), Ekran Paylaşımı, İndirme Yöneticisi (`Ctrl+J`) ve Hızlı Arama (`Ctrl+K`):** Bellek-içi geçici oturum, Meet/Discord için açık onaylı ekran paylaşımı, canlı indirme yöneticisi ve açık sekmeler + koleksiyonlar + geçmiş arasında tek kutudan hızlı arama.
@@ -27,7 +33,7 @@ Nitorel Surf, sıradan tarayıcılardaki sekme yığını sorununu çözmek ve o
 
 ### Kenar çubuğu ve izole çalışma alanları
 - Yerel Defter, Profiller ve Arşiv düğmeleri dikey kenar çubuğunun altındadır. Her biri yukarı açılan paneli gösterir.
-- Profiller mevcut çalışma alanlarını yönetir. İzole oturumlar ayrı pencerelerde, çalışma alanına özel kalıcı Chromium bölümlerinde açılır. İsteğe bağlı parola kilidi ve oturum sıfırlama vardır. Her izole pencerede en çok 16 sekme açılabilir.
+- **Çalışma alanı başına yalıtılmış çerez/giriş oturumları ve alan adına göre bağlantı yönlendirme (Canlı):** Profiller çalışma alanlarını yönetir. İzole çalışma alanı pencereleri her alan için ayrı kalıcı Chromium bölümünde (`persist:nitorel-workspace-*`) açılır; çerezler ve girişler diğer alanlarla paylaşılmaz. İsteğe bağlı parola kilidi ve oturum sıfırlama vardır; her izole pencerede en çok 16 sekme açılabilir. Alan adına göre otomatik yönlendirme (`workspaceRouting`, en çok 100 kanonik alan adı kuralı) yeni sekmeleri belirlenen çalışma alanına yönlendirir.
 - Sekme klasörleri adlandırılıp katlanabilir. Arşiv süreye göre uygun sekmeleri listeden ayırır ve geri getirmeyi destekler. Çoklu Split View dört bölmeye kadar açılır; açık sekmeler, sabit sekmeler ve koleksiyon bağlantıları sayfa alanına sürüklenerek doğrudan Sol, Sağ veya 3./4. bölmeye bırakılabilir.
 - Glance, bölgesel ekran görüntüsü, yeniden yüklemesiz canlı Zorla Koyu Mod ve siteye özel CSS, düzenlenebilir kısayollar, GitHub ve Feedcrumb panelleri ile izole Extension Lab bulunur. Siteye özel JavaScript çalıştırma kapalıdır.
 
@@ -49,7 +55,9 @@ Nitorel Surf, sıradan tarayıcılardaki sekme yığını sorununu çözmek ve o
 - **Profil (`Ctrl+Shift+N`):** `https://nitorel.com/profil` sayfasını yeni sekmede açar.
 - **Pro kasa senkronu:** Surf defterleri (`Surf/<defter>/<not>.md`, deftersizler `Surf/Taslaklar/`), desteklenen web/YouTube kaynakları (transkript erişilebilir olduğunda transkriptiyle) ve PDF/yerel belge kayıtları (`surf: belge`) Nitorel kasasına ETag korumalı olarak eşitlenir; çakışmada veri kaybı olmaz. Sınırlar: Markdown notu başına 2 MB (aşan notlar kullanıcıya uyarı ile bildirilir). Ayrı R2 tarayıcı düzeni özelliği açık ve sabit sekmeleri, çalışma alanlarını, grupları, arşivi, koleksiyonları ve seçili kenar çubuğu tercihlerini kapsar. Çerez, parola ve erişim belirteçleri gönderilmez. Otomatik kayıt oturum boyunca isteğe bağlıdır ve ETag değişiminde duraklar. Tam otomatik çakışma birleştirme desteklenmez.
 
-## 3. Kurulum ve güncelleme (Arch Linux / Omarchy)
+## 3. Kurulum ve güncelleme (Arch Linux / Omarchy ve Windows 10/11 x64)
+
+### Arch Linux / Omarchy (GPG imzalı Pacman)
 
 ```bash
 # İmzalı paket deposunu ekleyip Nitorel Surf'ü kur
@@ -62,9 +70,14 @@ sudo pacman -Syu
 xdg-settings set default-web-browser nitorel-surf.desktop
 ```
 
-Resmi paket imzalama anahtarı:
+Resmi Linux paket imzalama anahtarı:
 - `Nitorel Release <hello@nitorel.com>`
 - Fingerprint: `EE580BE2D108B1D70D12A7C57F626B84181AA3E1`
+
+### Windows 10/11 (x64)
+
+- GitHub Releases (`https://github.com/chaoticbrainst-stack/nitorel-surf/releases/tag/0.2.0-39`) üzerinden `Nitorel.Surf-0.2.0-39-setup.exe` kurucusunu indir ve `SHA256SUMS.txt` ile bütünlüğünü doğrula.
+- Windows Authenticode yayıncı imzası henüz süreçtedir (SignPath Foundation başvurusu devam etmektedir); `.exe` kurucusu şu aşamada SHA-256 doğrulamalıdır.
 
 ## 4. Gizlilik ve güvenlik varsayılanları
 
@@ -82,6 +95,9 @@ Evet, Apache License 2.0 altında ücretsiz ve açık kaynaklıdır. İsteğe ba
 
 **Nitorel hesabı olmadan kullanılabilir mi?**
 Evet. Yerel defterler, sekme koleksiyonları, sabit sekmeler, Araştırma Masası ve bilgisayara `.md` kırpma için hesap gerekmez.
+
+**Hangi işletim sistemleri destekleniyor?**
+Arch Linux ve Omarchy (Wayland / Hyprland) için resmî GPG imzalı Pacman paketi ve Windows 10/11 x64 için GitHub Releases üzerinden `.exe` kurucusu (SHA-256 doğrulamalı; Authenticode yayıncı imzası henüz süreçte) sunuluyor. macOS ve mobil platformlar desteklenmiyor.
 
 **nitorel.surf takip çerezi kullanıyor mu?**
 Hayır. Tanıtım sitesi reklam veya analitik çerezi kullanmaz, yazı tiplerini kendi alan adından sunar.

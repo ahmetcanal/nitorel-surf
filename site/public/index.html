@@ -78,7 +78,7 @@
       "downloadUrl": "https://nitorel.surf/#kurulum",
       "applicationCategory": "BrowserApplication",
       "applicationSubCategory": "Personal Knowledge Management Browser",
-      "operatingSystem": "Arch Linux, Omarchy, Linux (Wayland/Hyprland), Windows 10/11 (x64)",
+      "operatingSystem": "Arch Linux, Omarchy (Wayland/Hyprland), Windows 10/11 (x64)",
       "softwareVersion": "0.2.0-39",
       "inLanguage": "tr-TR",
       "isAccessibleForFree": true,
@@ -94,18 +94,24 @@
         "priceCurrency": "TRY"
       },
       "featureList": [
+        "Dahili şifreli parola kasası, isteğe bağlı salt-okunur Bitwarden ve 1Password CLI köprüleri, CSV parola ve HTML yer imi içe aktarma",
+        "Ghostery tabanlı reklam engelleme ve site bazlı izin listesi",
+        "Çalışma alanı başına yalıtılmış çerez ve giriş oturumları",
+        "Alan adına göre bağlantıyı çalışma alanına otomatik yönlendirme",
+        "Otomatik resim içinde resim (auto_toggle_pip)",
+        "Site bazlı özel CSS (sayfa yenilemeden canlı uygulanır; özel JS kapalı)",
         "Sabit sekmeler ve koleksiyon siteleri için site kilidi",
         "Yerel sekme koleksiyonları, sekme klasörleri ve isteğe bağlı arşiv",
         "Kompakt kenar çubuğu, izole çalışma alanları ve sürükle-bırak destekli 4'lü Split View",
         "Yerel Defter, Profiller ve Arşiv için üç sütunlu açılır paneller",
-        "İsteğe bağlı R2 tarayıcı düzeni kaydı ve çakışma denetimli otomatik eşitleme",
+        "İsteğe bağlı R2 tarayıcı düzeni kaydı ve çakışma denetimli otomatik eşitleme (Nitorel Pro)",
         "GitHub ve Feedcrumb sağ panelleri, Glance önizleme ve bölgesel ekran görüntüsü",
-        "Yeniden yüklemesiz canlı Zorla Koyu Mod, siteye özel CSS, düzenlenebilir kısayollar ve Extension Lab",
+        "Yeniden yüklemesiz canlı Zorla Koyu Mod, düzenlenebilir kısayollar ve izole Extension Lab",
         "Bellek tasarrufu ve güvenli sekme uyutma (sabit, sesli veya form aktif sekmeler korunur)",
         "Gizlilik Merkezi (veri temizleme, site izinleri, HTTPS-Only modu, site bazlı reklam engelleyici kalkanı)",
         "Gizli Pencere (bellek-içi geçici oturum), Okuyucu Modu, yerleşik Görünür Alan / Tüm Sayfa ekran görüntüsü",
         "Kalıcı web vurguları, çevrimdışı okuma listesi, sağ tık Türkçe çeviri ve @gh/@yt/@mdn arama kısayolları",
-        "İndirme yöneticisi (Ctrl+J), hızlı sekme/koleksiyon arama (Ctrl+K), HTML yer imi içe/dışa aktarma",
+        "İndirme yöneticisi (Ctrl+J), hızlı sekme/koleksiyon arama (Ctrl+K)",
         "Araştırma Masası ve yerel defterler",
         "Defuddle tabanlı izole Markdown (.md) web kırpıcı",
         "Tek tuşla Nitorel Dump, Marks Yeni Yazı, Day, geniş yan panel ve çevrimdışı yakalama kuyruğu",
@@ -154,7 +160,7 @@
           "name": "Hangi işletim sistemleri destekleniyor?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Şu an resmi destek Arch Linux ve Omarchy (Wayland / Hyprland) için imzalı Pacman paketiyle sunuluyor. Diğer platformlar hazır olmadan duyurulmuyor."
+            "text": "Arch Linux ve Omarchy (Wayland / Hyprland) için resmî GPG imzalı Pacman paketi ve Windows 10/11 x64 için GitHub Releases üzerinden .exe kurucusu (SHA-256 doğrulamalı; Authenticode yayıncı imzası henüz süreçte) sunuluyor. macOS ve mobil platformlar desteklenmiyor."
           }
         }
       ]
@@ -1659,6 +1665,39 @@ html[data-theme="dark"] .hero::before {
   font: 600 0.7rem/1 var(--mono);
   color: var(--ink-faint);
 }
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1.2px solid var(--line);
+  font: 600 0.66rem/1 var(--mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.status-live { background: var(--sage-wash); color: var(--sage-deep); }
+.status-planned { background: var(--peach-wash); color: var(--peach-deep); }
+.card-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.tech-strip {
+  margin-top: 24px;
+  padding: 16px 20px;
+  border-radius: 16px;
+  border: 1.6px solid var(--line);
+  background: var(--card);
+  box-shadow: 0 3.5px 0 var(--shadow);
+  font: 500 0.82rem/1.6 var(--mono);
+  color: var(--ink-soft);
+}
+.tech-strip strong { color: var(--ink); }
+.tech-strip a { text-decoration: underline; text-underline-offset: 3px; color: var(--ink); }
 
 /* Mini visual chips inside bento cards */
 .bv-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: center; }
@@ -1918,8 +1957,8 @@ html[data-theme="dark"] .hero::before {
       <div class="hd-menu-inner">
         <nav aria-label="Ana menü">
           <a class="hd-feature" href="#kurulum" style="--i:0">
-            <span class="hd-badge">LINUX</span>
-            <span><strong>Surf'ü kur</strong><small>Linux & Windows · v0.2.0-39</small></span>
+            <span class="hd-badge">ARCH · WIN</span>
+            <span><strong>Surf'ü kur</strong><small>Arch/Omarchy (GPG Pacman) & Windows 10/11 x64 (.exe) · v0.2.0-39</small></span>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
           </a>
           <div class="hd-group" role="group" aria-label="Oku" style="--i:1">
@@ -1936,7 +1975,7 @@ html[data-theme="dark"] .hero::before {
             <div class="hd-grid">
               <a href="#araclar"><span>İnce işçilik</span><small>Split View, Glance, PDF</small></a>
               <a href="#nitorel"><span>Mektup</span><small>Neden Nitorel Surf?</small></a>
-              <a href="/#kurulum"><span>Kurulum</span><small>Arch / Omarchy + Hyprland</small></a>
+              <a href="/#kurulum"><span>Kurulum</span><small>Arch/Omarchy & Windows 10/11 x64</small></a>
               <a href="https://nitorel.com/profil" target="_blank" rel="noopener"><span>Profilim</span><small>nitorel.com/profil</small></a>
             </div>
           </div>
@@ -1977,7 +2016,7 @@ html[data-theme="dark"] .hero::before {
         </p>
         <div class="hero-ctas">
           <a class="btn-tactile btn-wave" href="#kurulum">
-            Surf'ü kur — Linux
+            Surf'ü kur — Linux & Windows
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
           </a>
           <a class="btn-tactile btn-paper" href="#canli-masa">
@@ -2196,23 +2235,23 @@ html[data-theme="dark"] .hero::before {
           <button type="button" class="feat-btn" role="tab" aria-selected="true" data-stage="0" style="--f-bg:var(--sky-wash)">
             <div class="feat-btn-top">
               <h3>Defuddle .md Web Kırpıcı</h3>
-              <span class="kbd">Ctrl+Shift+M</span>
+              <span class="status-badge status-live">Canlı</span>
             </div>
-            <p>Reklam, menü ve yan sütunları izole dünyada ayıklar; YAML özellikli, Obsidian uyumlu tertemiz bir Markdown dosyası yazar.</p>
+            <p>Reklam, menü ve yan sütunları izole dünyada ayıklar; YAML özellikli, Obsidian uyumlu tertemiz bir Markdown dosyası yazar (<code>Ctrl+Shift+M</code>). Yerel klasöre kayıt hesap gerektirmez; Nitorel kasası hedefi için Nitorel hesabı ve Pro gerekir.</p>
           </button>
           <button type="button" class="feat-btn" role="tab" aria-selected="false" data-stage="1" style="--f-bg:var(--peach-wash)">
             <div class="feat-btn-top">
               <h3>Nitorel Yan Paneli</h3>
-              <span class="kbd">Ctrl+Shift+A</span>
+              <span class="status-badge status-live">Canlı</span>
             </div>
-            <p>Geniş yan panelde Dump'a fikir at, tek tıkla Marks Yeni Yazı aç, Day'e göz at. Ağ kesilse bile yakalamalar yerel kuyrukta bekler ve otomatik iletilir.</p>
+            <p>Geniş yan panelde (<code>Ctrl+Shift+A</code>) Dump'a fikir at, tek tıkla Marks Yeni Yazı aç, Day'e göz at. Ağ kesilse bile yakalamalar yerel kuyrukta bekler ve otomatik iletilir. Çevrimiçi teslimat için isteğe bağlı Nitorel hesabı gerekir.</p>
           </button>
           <button type="button" class="feat-btn" role="tab" aria-selected="false" data-stage="2" style="--f-bg:var(--sage-wash)">
             <div class="feat-btn-top">
               <h3>Yerel Defter & Pro Kasa Senkronu</h3>
-              <span class="kbd">ETag korumalı</span>
+              <span class="status-badge status-live">Canlı</span>
             </div>
-            <p>Notların, kırptıkların ve PDF/belge özetlerin önce bilgisayarında yaşar. Nitorel Pro ile <code>Surf/</code> klasörüne ETag korumalı Markdown senkronu açılır.</p>
+            <p>Yerel defterler ve kırpılan dosyalar hesap olmadan bilgisayarında kalır. Bulut Markdown kasa senkronu (<code>Surf/</code>, ETag korumalı, not başına 2 MB sınırı) Nitorel hesabı ve <strong>Nitorel Pro</strong> aboneliği gerektirir.</p>
           </button>
         </div>
 
@@ -2297,7 +2336,10 @@ html[data-theme="dark"] .hero::before {
   <section class="duo-sec">
     <div class="shell duo-grid">
       <div class="duo-card reveal" id="kenar" aria-labelledby="kenar-title">
-        <span class="section-kicker" style="--k-tone:var(--sky)"><i></i>Kenar çubuğu</span>
+        <div class="card-head-row">
+          <span class="section-kicker" style="--k-tone:var(--sky)"><i></i>Kenar çubuğu</span>
+          <span class="status-badge status-live">Canlı</span>
+        </div>
         <h2 id="kenar-title">Daha sade.<br />Daha erişilebilir.</h2>
         <p>Yerel Defter, Profiller ve Arşiv dikey sekme çubuğunun altında üç eşit düğmede. Her biri yukarı açılan kendi panelini gösterir; ok tuşlarıyla gezilebilir.</p>
         <div class="guide-window" aria-label="Kenar çubuğu etkileşimli örneği">
@@ -2324,9 +2366,12 @@ html[data-theme="dark"] .hero::before {
       </div>
 
       <div class="duo-card reveal" id="bulut" aria-labelledby="bulut-title" style="--d:1">
-        <span class="section-kicker" style="--k-tone:var(--sage)"><i></i>Bulut düzeni</span>
+        <div class="card-head-row">
+          <span class="section-kicker" style="--k-tone:var(--sage)"><i></i>Bulut düzeni</span>
+          <span class="status-badge status-live">Canlı</span>
+        </div>
         <h2 id="bulut-title">Düzenin.<br />Cihazların.</h2>
-        <p>İstersen Nitorel hesabınla R2'ye tarayıcı düzenini kaydet; başka cihazda koleksiyonlarını, sabit sekmelerini ve çalışma alanlarını geri yükle.</p>
+        <p>İstersen Nitorel hesabın ve <strong>Nitorel Pro</strong> ile R2'ye tarayıcı düzenini kaydet; başka cihazda koleksiyonlarını, sabit sekmelerini ve çalışma alanlarını geri yükle.</p>
         <div class="cloud-steps">
           <div class="cloud-step">
             <strong>Elle kaydet · JSON yedeği</strong>
@@ -2378,6 +2423,12 @@ html[data-theme="dark"] .hero::before {
           <p>Arama önerileri varsayılan kapalı, Google arka plan sözlük istekleri engelli, favicon'lar doğrudan siteden ve HTTPS-Only öncelikli.</p>
         </article>
       </div>
+
+      <p class="tech-strip reveal" id="teknik-bilgi">
+        <strong>Teknik özet (v0.2.0-39 resmî paket):</strong> Electron 42.11.16 · Chromium 148.0.7778.280 ·
+        <strong>Lisans:</strong> Apache-2.0 (<code>@ghostery/adblocker-electron</code> yamaları MPL-2.0, gömülü Defuddle MIT; Nitorel adı ve logoları Apache-2.0 dışındadır) ·
+        <strong>Telemetri:</strong> Resmî paketlerde <code>M_VITE_SENTRY_DSN</code> / <code>R_VITE_SENTRY_DSN</code> tanımlı değildir ve Sentry etkin değildir; dahili ürün telemetrisi gönderilmez. Ağ isteklerinin tam dökümü: <a href="https://github.com/chaoticbrainst-stack/nitorel-surf/blob/main/docs/PRIVACY.md" target="_blank" rel="noopener">docs/PRIVACY.md</a> · <a href="/gizlilik">/gizlilik</a>.
+      </p>
     </div>
   </section>
 
@@ -2393,20 +2444,117 @@ html[data-theme="dark"] .hero::before {
         <article class="bento-card reveal">
           <div class="bento-vis" style="--b-bg:var(--peach-wash)">
             <div class="bv-row">
+              <span class="bv-pill on">Kasa</span>
+              <span class="bv-pill sky">bw / op CLI</span>
+              <span class="bv-pill">CSV · HTML</span>
+            </div>
+          </div>
+          <div class="card-head-row">
+            <h3>Parola Kasası, CLI & Geçiş</h3>
+            <span class="status-badge status-live">Canlı</span>
+          </div>
+          <p><code>safeStorage</code> (Linux <code>libsecret</code> / Windows DPAPI) ile yerel şifreli parola kasası, birebir HTTPS origin otomatik doldurma (<code>Ctrl+Shift+L</code>), isteğe bağlı salt-okunur Bitwarden (<code>bw</code>) ve 1Password (<code>op</code>) CLI köprüleri, CSV parola ve HTML yer imi içe aktarma.</p>
+          <span class="bento-meta">Yerel kasa · Buluta gönderilmez · CLI opt-in</span>
+        </article>
+
+        <article class="bento-card reveal" style="--d:1">
+          <div class="bento-vis" style="--b-bg:var(--sage-wash)">
+            <div class="bv-row">
+              <span class="bv-pill sage">Ghostery</span>
+              <span class="bv-pill">Site izin listesi</span>
+            </div>
+          </div>
+          <div class="card-head-row">
+            <h3>Reklam Engelleme & İzin Listesi</h3>
+            <span class="status-badge status-live">Canlı</span>
+          </div>
+          <p><code>@ghostery/adblocker-electron</code> tabanlı reklam ve izleyici engelleme; Gizlilik Merkezi veya kalkan üzerinden site bazlı izin listesiyle tek tıkla muafiyet.</p>
+          <span class="bento-meta">Ghostery motoru · Site bazlı kalkan</span>
+        </article>
+
+        <article class="bento-card reveal" style="--d:2">
+          <div class="bento-vis" style="--b-bg:var(--sky-wash)">
+            <div class="bv-row">
+              <span class="bv-pill sky">İş çerezleri</span>
+              <span class="bv-pill on">Kişisel oturum</span>
+            </div>
+          </div>
+          <div class="card-head-row">
+            <h3>Çalışma Alanı Başına Yalıtılmış Oturum</h3>
+            <span class="status-badge status-live">Canlı</span>
+          </div>
+          <p>İzole çalışma alanı pencereleri her alan için ayrı kalıcı Chromium bölümünde (<code>persist:nitorel-workspace-*</code>) açılır; çerezler ve giriş oturumları birbirine karışmaz. İsteğe bağlı parola kilidi ve oturum sıfırlama sunar.</p>
+          <span class="bento-meta">İzole pencere · En çok 16 sekme/pencere</span>
+        </article>
+
+        <article class="bento-card reveal">
+          <div class="bento-vis" style="--b-bg:var(--paper-2)">
+            <div class="bv-row">
+              <span class="bv-pill">github.com</span>
+              <span class="bv-pill sky">→ Kod alanı</span>
+            </div>
+          </div>
+          <div class="card-head-row">
+            <h3>Alan Adına Göre Yönlendirme</h3>
+            <span class="status-badge status-live">Canlı</span>
+          </div>
+          <p>Kanonik alan adı kurallarıyla yeni açılan bağlantıları belirlediğin çalışma alanına otomatik yönlendirir; açılıp kapatılabilir.</p>
+          <span class="bento-meta">En çok 100 alan adı kuralı · Komut paleti</span>
+        </article>
+
+        <article class="bento-card reveal" style="--d:1">
+          <div class="bento-vis" style="--b-bg:var(--blush-wash)">
+            <div class="bv-row">
+              <span class="bv-pill on">▶ Video</span>
+              <span class="bv-pill">Otomatik PiP</span>
+            </div>
+          </div>
+          <div class="card-head-row">
+            <h3>Otomatik Resim İçinde Resim</h3>
+            <span class="status-badge status-live">Canlı</span>
+          </div>
+          <p>Video oynayan sekmeden başka sekmeye geçtiğinde videoyu küçük pencerede oynatmaya devam eder (<code>auto_toggle_pip</code>). Varsayılan kapalıdır; <strong>Ayarlar → Genel</strong> altından açılır.</p>
+          <span class="bento-meta">auto_toggle_pip · İsteğe bağlı</span>
+        </article>
+
+        <article class="bento-card reveal" style="--d:2">
+          <div class="bento-vis" style="--b-bg:var(--peach-wash)">
+            <div class="bv-row">
+              <span class="bv-pill sky">*.site.css</span>
+              <span class="bv-pill sage">Canlı uygula</span>
+            </div>
+          </div>
+          <div class="card-head-row">
+            <h3>Site Bazlı Özel CSS</h3>
+            <span class="status-badge status-live">Canlı</span>
+          </div>
+          <p>İstediğin sitenin görünümünü kendi CSS kurallarınla sayfa yenilemeden canlı özelleştir ve tek tıkla temizle. Güvenlik nedeniyle siteye özel JavaScript çalıştırma kapalıdır.</p>
+          <span class="bento-meta">Canlı stil kanalı · Özel JS kapalı</span>
+        </article>
+
+        <article class="bento-card reveal">
+          <div class="bento-vis" style="--b-bg:var(--peach-wash)">
+            <div class="bv-row">
               <span class="bv-pill on">🔒 nitorel.com</span>
               <span class="bv-pill">↗ dış link → yeni sekme</span>
             </div>
           </div>
-          <h3>Site Kilidi & Koleksiyonlar</h3>
+          <div class="card-head-row">
+            <h3>Site Kilidi & Koleksiyonlar</h3>
+            <span class="status-badge status-live">Canlı</span>
+          </div>
           <p>Sabit ve koleksiyon sekmeleri kendi alan adına kilitlenir; dış bağlantılar düzenini bozmadan yeni sekmede açılır.</p>
-          <span class="bento-meta">Renkli yerel koleksiyonlar</span>
+          <span class="bento-meta">Renkli yerel koleksiyonlar · Hesap gerekmez</span>
         </article>
 
         <article class="bento-card reveal" style="--d:1">
           <div class="bento-vis" style="--b-bg:var(--sky-wash)">
             <div class="bv-split"><span>1</span><span>2</span><span>3</span><span>4</span></div>
           </div>
-          <h3>Glance & 4'lü Split View</h3>
+          <div class="card-head-row">
+            <h3>Glance & 4'lü Split View</h3>
+            <span class="status-badge status-live">Canlı</span>
+          </div>
           <p><code>Alt+Tık</code> ile bağlantıyı önizle. Sekme veya koleksiyon bağlantısını sayfa kenarına sürükleyip dört bölmeye kadar yan yana çalış.</p>
           <span class="bento-meta">Sürükle-bırak bölme · Ctrl+Alt+V</span>
         </article>
@@ -2418,7 +2566,10 @@ html[data-theme="dark"] .hero::before {
               <span class="bv-pill sage">♪ sesli korunur</span>
             </div>
           </div>
-          <h3>Güvenli Sekme Uyutma</h3>
+          <div class="card-head-row">
+            <h3>Güvenli Sekme Uyutma</h3>
+            <span class="status-badge status-live">Canlı</span>
+          </div>
           <p>Dokunulmayan arka plan sekmeleri bellekten çekilir; ses çalan, form doldurulan ve sabit sekmeler asla uyutulmaz.</p>
           <span class="bento-meta">Bellek tasarrufu · Anında uyanır</span>
         </article>
@@ -2430,7 +2581,10 @@ html[data-theme="dark"] .hero::before {
               <span class="bv-pill">Feedcrumb RSS</span>
             </div>
           </div>
-          <h3>GitHub & Feedcrumb Paneli</h3>
+          <div class="card-head-row">
+            <h3>GitHub & Feedcrumb Paneli</h3>
+            <span class="status-badge status-live">Canlı</span>
+          </div>
           <p>PR incelemelerini, bildirimlerini ve abonelik akışlarını ayrı sekmeye dağılmadan sağ panelden izle.</p>
           <span class="bento-meta">Sağ panel · Tam sekmeye taşı</span>
         </article>
@@ -2442,9 +2596,12 @@ html[data-theme="dark"] .hero::before {
               <span class="bv-pill">İzole oturum</span>
             </div>
           </div>
-          <h3>Yerel PDF & Belge Görüntüleyici</h3>
-          <p>Dosya yöneticisinden veya terminalden yerel PDF ve belgelerini izole oturumla Surf içinde aç; Pro ile Markdown özetini kasaya aktar.</p>
-          <span class="bento-meta">İzole oturum · Kasa aktarımı</span>
+          <div class="card-head-row">
+            <h3>Yerel PDF & Belge Görüntüleyici</h3>
+            <span class="status-badge status-live">Canlı</span>
+          </div>
+          <p>Dosya yöneticisinden veya terminalden yerel PDF ve belgelerini izole oturumla Surf içinde aç; Nitorel Pro ile Markdown özetini kasaya aktar.</p>
+          <span class="bento-meta">İzole oturum · Kasa aktarımı Pro</span>
         </article>
 
         <article class="bento-card reveal" style="--d:2">
@@ -2455,9 +2612,12 @@ html[data-theme="dark"] .hero::before {
               <span class="bv-pill">TR Çeviri</span>
             </div>
           </div>
-          <h3>Okuyucu, Vurgu & Çeviri</h3>
-          <p>Kâğıt okuyucu modu, sayfa üstünde kalıcı vurgular, bölgesel ekran görüntüsü ve sağ tıkla anında Türkçe çeviri.</p>
-          <span class="bento-meta">Canlı Zorla Koyu Mod & siteye özel CSS</span>
+          <div class="card-head-row">
+            <h3>Okuyucu, Vurgu & Çeviri</h3>
+            <span class="status-badge status-live">Canlı</span>
+          </div>
+          <p>Kâğıt okuyucu modu, sayfa üstünde kalıcı vurgular, bölgesel ekran görüntüsü, canlı Zorla Koyu Mod ve sağ tıkla Türkçe çeviri.</p>
+          <span class="bento-meta">Yerel okuyucu · Zorla Koyu Mod</span>
         </article>
       </div>
     </div>
@@ -2502,12 +2662,11 @@ html[data-theme="dark"] .hero::before {
       <div class="reveal">
         <span class="section-kicker" style="--k-tone:var(--sage)"><i></i>05 · Kurulum</span>
         <h2 class="sec-title">Tek satır.<br /><em style="--hl:var(--sage)">Masanda hazır.</em></h2>
-        <p class="sec-sub">Arch Linux ve Omarchy (Wayland / Hyprland) için resmi GPG imzalı Pacman paketi. Kurduktan sonra <code>pacman -Syu</code> ile kendiliğinden güncel kalır.</p>
+        <p class="sec-sub">Arch Linux ve Omarchy (Wayland / Hyprland) için resmî GPG imzalı Pacman paketi (<code>pacman -Syu</code> ile güncel kalır) ve Windows 10/11 x64 için GitHub Releases üzerinden NSIS <code>.exe</code> kurucusu (<code>SHA256SUMS.txt</code> ile doğrulanır; Windows Authenticode yayıncı imzası henüz süreçtedir).</p>
         <div class="install-pills">
-          <span class="install-pill"><i style="--p-c:var(--sky)"></i>Arch + Omarchy</span>
-          <span class="install-pill"><i style="--p-c:var(--sage)"></i>Windows 10/11 (.exe)</span>
+          <span class="install-pill"><i style="--p-c:var(--sky)"></i>Arch + Omarchy (GPG Pacman)</span>
+          <span class="install-pill"><i style="--p-c:var(--sage)"></i>Windows 10/11 x64 (.exe · SHA-256)</span>
           <span class="install-pill"><i style="--p-c:var(--peach)"></i>v0.2.0-39</span>
-          <span class="install-pill"><i style="--p-c:var(--blush)"></i>GPG imzalı paket</span>
         </div>
       </div>
 
@@ -2537,7 +2696,7 @@ html[data-theme="dark"] .hero::before {
           </div>
           <div class="cmd-row">
             <div class="cmd-row-main">
-              <small># Windows x64 kurucusu (GitHub Releases)</small>
+              <small># Windows 10/11 x64 kurucusu (GitHub Releases · SHA-256SUMS.txt, Authenticode imzası süreçte)</small>
               <code>https://github.com/chaoticbrainst-stack/nitorel-surf/releases/tag/0.2.0-39</code>
             </div>
             <a class="cmd-copy" href="https://github.com/chaoticbrainst-stack/nitorel-surf/releases/tag/0.2.0-39" target="_blank" rel="noopener">İndir (.exe)</a>
@@ -2574,7 +2733,7 @@ html[data-theme="dark"] .hero::before {
         </details>
         <details class="faq-item reveal">
           <summary>Hangi işletim sistemleri destekleniyor?</summary>
-          <p>Şu an resmi destek Arch Linux ve Omarchy (Wayland / Hyprland) için imzalı Pacman paketiyle sunuluyor. Diğer platformlar hazır olmadan duyurulmuyor.</p>
+          <p>Arch Linux ve Omarchy (Wayland / Hyprland) için resmî GPG imzalı Pacman paketi ve Windows 10/11 x64 için GitHub Releases üzerinden <code>.exe</code> kurucusu (SHA-256 doğrulamalı; Authenticode yayıncı imzası henüz süreçte) sunuluyor. macOS ve mobil platformlar desteklenmiyor.</p>
         </details>
       </div>
     </div>
@@ -3002,7 +3161,7 @@ html[data-theme="dark"] .hero::before {
     }, { threshold: 0.25 }).observe(termBody);
   }
 
-  document.querySelectorAll(".cmd-copy").forEach((btn) => {
+  document.querySelectorAll("button.cmd-copy[data-copy]").forEach((btn) => {
     btn.addEventListener("click", async () => {
       const txt = btn.dataset.copy;
       try { await navigator.clipboard.writeText(txt); } catch {}
