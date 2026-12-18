@@ -65,11 +65,68 @@ export function buildCollectionSiteKeys(urls: Iterable<string>): Set<string> {
   return keys
 }
 
+const AUTH_BRIDGE_PATH_RE =
+  /(^|\/)(auth-bridge|oauth2?|oidc|sso|saml2?)(\/|$)|(^|\/)__l5e\/auth(\/|$)|(^|\/)auth\/(callback|bootstrap|bridge|redirect|login|signin|authorize|session)(\/|$)|(^|\/)(login|signin)\/oauth(\/|$)/i
+
+const AUTH_RETURN_PARAMS = [
+  'return_url',
+  'return_to',
+  'redirect_uri',
+  'redirect_url',
+  'callback_url',
+  'post_login_redirect_uri'
+]
+
+function isHttpUrlValue(value: string): boolean {
+  const trimmed = value.trim().toLowerCase()
+  return trimmed.startsWith('http://') || trimmed.startsWith('https://')
+}
+
+/**
+ * Identifies cross-site authentication, SSO, OAuth, or preview auth-bridge handoff URLs
+ * (e.g. lovable.dev/auth-bridge?return_url=... or preview--*.lovable.app/__l5e/auth/bootstrap).
+ * Site-lock must never intercept or freeze these handoffs, or they drop POST/session state and
+ * spawn repeated duplicate "Authenticating..." tabs.
+ */
+export function isAuthOrRedirectUrl(rawUrl: string): boolean {
+  if (!rawUrl) return false
+  let parsed: URL
+  try {
+    parsed = new URL(rawUrl)
+  } catch {
+    return false
+  }
+  if (!isWebProtocol(parsed.protocol)) return false
+
+  if (AUTH_BRIDGE_PATH_RE.test(parsed.pathname)) return true
+
+  for (const param of AUTH_RETURN_PARAMS) {
+    const value = parsed.searchParams.get(param)
+    if (value && isHttpUrlValue(value)) return true
+  }
+
+  if (parsed.searchParams.has('SAMLRequest') || parsed.searchParams.has('SAMLResponse')) {
+    return true
+  }
+
+  const continueVal = parsed.searchParams.get('continue')
+  if (
+    continueVal &&
+    isHttpUrlValue(continueVal) &&
+    /(login|signin|auth|account|session)/i.test(`${parsed.hostname}${parsed.pathname}`)
+  ) {
+    return true
+  }
+
+  return false
+}
+
 export function matchesCollectionSite(
   url: string,
   collectionSiteKeys: ReadonlySet<string>
 ): boolean {
   if (collectionSiteKeys.size === 0) return false
+  if (isAuthOrRedirectUrl(url)) return false
   const key = siteKeyForUrl(url)
   return key !== null && collectionSiteKeys.has(key)
 }
@@ -132,6 +189,7 @@ export function isCrossSiteNavigation(currentUrl: string, targetUrl: string): bo
   if (!targetIsWeb && !targetIsSurf) return false
 
   if (currentIsWeb && targetIsWeb) {
+    if (isAuthOrRedirectUrl(currentUrl) || isAuthOrRedirectUrl(targetUrl)) return false
     return siteKeyForHostname(current.hostname) !== siteKeyForHostname(target.hostname)
   }
 

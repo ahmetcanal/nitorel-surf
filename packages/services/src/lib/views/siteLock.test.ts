@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   buildCollectionSiteKeys,
+  isAuthOrRedirectUrl,
   isCrossSiteNavigation,
   matchesCollectionLinkTab,
   matchesCollectionSite,
@@ -86,5 +87,46 @@ describe('isCrossSiteNavigation', () => {
     expect(isCrossSiteNavigation('https://x.com/', 'mailto:a@b.c')).toBe(false)
     expect(isCrossSiteNavigation('https://x.com/', 'javascript:void(0)')).toBe(false)
     expect(isCrossSiteNavigation('', 'https://x.com/')).toBe(false)
+  })
+
+  it('never intercepts cross-site auth-bridge or OAuth redirects (Lovable preview loop regression)', () => {
+    const keys = buildCollectionSiteKeys(['https://lovable.dev/', 'https://github.com/'])
+    const authBridge =
+      'https://lovable.dev/auth-bridge?project_id=lovp_test&return_url=https%3A%2F%2Fpreview--demo.lovable.app%2F__l5e%2Fauth%2Fbootstrap%3Freturn_to%3Dhttps%253A%252F%252Fpreview--demo.lovable.app%252Fdump%252F'
+    const bootstrap =
+      'https://preview--demo.lovable.app/__l5e/auth/bootstrap?return_to=https%3A%2F%2Fpreview--demo.lovable.app%2Fdump%2F'
+    const finalPreview = 'https://preview--demo.lovable.app/dump/?__lovable_receipt=mat_test'
+
+    expect(isAuthOrRedirectUrl(authBridge)).toBe(true)
+    expect(isAuthOrRedirectUrl(bootstrap)).toBe(true)
+    expect(isAuthOrRedirectUrl('https://lovable.dev/projects/abc')).toBe(false)
+
+    // Auth-bridge tabs on a saved collection domain must not become site-locked
+    expect(matchesCollectionSite(authBridge, keys)).toBe(false)
+    expect(matchesCollectionSite('https://lovable.dev/projects/abc', keys)).toBe(true)
+
+    // Both directions of the preview auth-bridge round-trip must stay in the same tab
+    expect(isCrossSiteNavigation(bootstrap, authBridge)).toBe(false)
+    expect(isCrossSiteNavigation(authBridge, bootstrap)).toBe(false)
+    expect(isCrossSiteNavigation(authBridge, finalPreview)).toBe(false)
+
+    // Standard OAuth / SSO redirects also stay in-place
+    expect(
+      isCrossSiteNavigation(
+        'https://github.com/login/oauth/authorize?redirect_uri=https%3A%2F%2Fapp.example.com%2Fcb',
+        'https://app.example.com/cb?code=123'
+      )
+    ).toBe(false)
+
+    // Normal outbound links from the Lovable editor remain protected by site-lock
+    expect(
+      isCrossSiteNavigation(
+        'https://lovable.dev/projects/abc',
+        'https://preview--demo.lovable.app/dump/'
+      )
+    ).toBe(true)
+    expect(
+      isCrossSiteNavigation('https://lovable.dev/projects/abc', 'https://example.com/docs')
+    ).toBe(true)
   })
 })
