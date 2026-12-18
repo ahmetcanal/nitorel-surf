@@ -71,6 +71,7 @@ export class WCView {
   id: string
   isOverlay: boolean
   attached: boolean
+  explicitlyFocused = false
   opts: WebContentsViewCreateOptions
   wcv: WebContentsView
   private readonly eventListeners = new ListenerScope()
@@ -756,7 +757,21 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
     const colorScheme = config?.settings?.app_style || 'light'
     this.applyColorSchemeToView(view, colorScheme)
 
-    if (opts.overlayId) {
+    if (opts.preserveMainFocus) {
+      const keepMainFocus = () => {
+        if (!view.explicitlyFocused) {
+          this.restoreMainWindowFocus()
+        }
+      }
+      view.attachEventListener('dom-ready', keepMainFocus)
+      view.attachEventListener('did-finish-load', keepMainFocus)
+      setImmediate(keepMainFocus)
+    }
+
+    // When created via window.open(surf-internal://Core/Overlay/overlay.html?overlayId=...),
+    // Chromium is already loading the overlay document; calling loadOverlay() again would
+    // trigger a second navigation that wipes out mounted overlay content.
+    if (opts.overlayId && !extraOpts) {
       log.log(
         '[main] webcontentsview-create: loading overlay for view with id',
         view.id,
@@ -889,7 +904,13 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
     }
   }
 
-  activateView(id: string) {
+  private restoreMainWindowFocus() {
+    if (!this.window.isDestroyed() && !this.window.webContents.isDestroyed()) {
+      this.window.webContents.focus()
+    }
+  }
+
+  activateView(id: string, opts?: { preserveMainFocus?: boolean }) {
     log.log('[main] webcontentsview-activate: activating view with id', id)
 
     const view = this.views.get(id)
@@ -898,11 +919,26 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
       return false
     }
 
+    const shouldPreserveMainFocus =
+      view.isOverlay && Boolean(opts?.preserveMainFocus || view.opts.preserveMainFocus)
+    if (shouldPreserveMainFocus) {
+      view.explicitlyFocused = false
+    }
+
     const success = this.bringViewToFront(view.id)
 
     this.positionOverlays()
 
-    view.focus()
+    if (shouldPreserveMainFocus && !view.explicitlyFocused) {
+      this.restoreMainWindowFocus()
+      setImmediate(() => {
+        if (!view.explicitlyFocused) {
+          this.restoreMainWindowFocus()
+        }
+      })
+    } else {
+      view.focus()
+    }
     return success
   }
 
@@ -1573,7 +1609,7 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
           }
 
           if (type === WebContentsViewActionType.ACTIVATE) {
-            return this.activateView(view.id)
+            return this.activateView(view.id, payload)
           } else if (type === WebContentsViewActionType.BRING_TO_FRONT) {
             return this.bringViewToFront(view.id)
           } else if (type === WebContentsViewActionType.RELOAD) {
@@ -1621,6 +1657,7 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
             view.setLockedToSite(payload === true)
             return true
           } else if (type === WebContentsViewActionType.FOCUS) {
+            view.explicitlyFocused = true
             if (view.isOverlay && this.activeOverlayViewId !== view.id) {
               this.bringViewToFront(view.id)
             } else if (this.activeViewId !== view.id) {

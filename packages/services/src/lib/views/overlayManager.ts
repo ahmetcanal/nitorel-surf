@@ -20,6 +20,7 @@ export class Overlay {
   window: Window
   bounds: Electron.Rectangle | null
   dismissOnWindowClick = true
+  preserveMainFocus = false
 
   private log: ScopedLogger
   private manager: OverlayManager
@@ -39,7 +40,56 @@ export class Overlay {
     this.bounds = data.bounds || null
   }
 
-  async init() {
+  async waitForWrapperElement(timeoutMs = 1500): Promise<HTMLElement | null> {
+    const getTarget = () => {
+      try {
+        if (this.window.closed) return null
+        const doc = this.window.document
+        if (!doc) return null
+        return doc.getElementById('wcv-overlay-content')
+      } catch {
+        return null
+      }
+    }
+
+    const existing = getTarget()
+    if (existing) return existing
+
+    return new Promise((resolve) => {
+      const deadline = Date.now() + timeoutMs
+      let settled = false
+      const finish = (el: HTMLElement | null) => {
+        if (settled) return
+        settled = true
+        clearInterval(interval)
+        resolve(el)
+      }
+      const check = () => {
+        if (this.window.closed) {
+          finish(null)
+          return
+        }
+        const el = getTarget()
+        if (el) {
+          finish(el)
+          return
+        }
+        if (Date.now() >= deadline) {
+          finish(this.wrapperElement)
+        }
+      }
+      const interval = setInterval(check, 16)
+      try {
+        this.window.addEventListener('DOMContentLoaded', check, { once: true })
+        this.window.addEventListener('load', check, { once: true })
+      } catch {
+        // Ignore cross-lifecycle listener errors; polling handles readiness.
+      }
+      check()
+    })
+  }
+
+  async init(opts?: { hidden?: boolean }) {
     this.log.debug(`Initializing overlay with ID: ${this.id}`, this)
 
     this.domReady = createDummyPromise()
@@ -49,9 +99,11 @@ export class Overlay {
       await this.saveBounds(this.bounds)
     }
 
-    await this.activate()
+    if (!opts?.hidden) {
+      await this.activate({ preserveMainFocus: this.preserveMainFocus })
+    }
 
-    // await this.domReady.promise
+    await this.waitForWrapperElement()
   }
 
   get wrapperElement(): HTMLElement | null {
@@ -93,11 +145,11 @@ export class Overlay {
     })) as Promise<WebContentsViewActionOutputs[WebContentsViewActionType.SET_BOUNDS]>
   }
 
-  async activate() {
+  async activate(opts?: { preserveMainFocus?: boolean }) {
     return (await window.api.webContentsViewAction(
       this.id,
       WebContentsViewActionType.ACTIVATE,
-      {}
+      opts?.preserveMainFocus ? { preserveMainFocus: true } : undefined
     )) as Promise<WebContentsViewActionOutputs[WebContentsViewActionType.ACTIVATE]>
   }
 
@@ -211,13 +263,17 @@ export class OverlayManager {
     bounds?: Electron.Rectangle
     hidden?: boolean
     dismissOnWindowClick?: boolean
+    preserveMainFocus?: boolean
   }) {
-    const overlayId = `overlay-${Date.now()}`
+    const overlayId = `overlay-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+    const features = opts?.preserveMainFocus
+      ? `componentId=${overlayId},preserveFocus=1`
+      : `componentId=${overlayId}`
 
     const overlayWindow = window.open(
-      'surf-internal://Core/Overlay/overlay.html',
+      `surf-internal://Core/Overlay/overlay.html?overlayId=${encodeURIComponent(overlayId)}`,
       `portal_${overlayId}`,
-      `componentId=${overlayId}`
+      features
     ) as Window | null
 
     if (!overlayWindow) {
@@ -233,16 +289,17 @@ export class OverlayManager {
     })
 
     overlay.dismissOnWindowClick = opts?.dismissOnWindowClick ?? true
-    await overlay.init()
-
-    if (!opts?.hidden) {
-      await overlay.activate()
-    }
+    overlay.preserveMainFocus = Boolean(opts?.preserveMainFocus)
+    await overlay.init({ hidden: opts?.hidden })
 
     return overlay
   }
 
-  async create(opts?: { bounds?: Electron.Rectangle; dismissOnWindowClick?: boolean }) {
+  async create(opts?: {
+    bounds?: Electron.Rectangle
+    dismissOnWindowClick?: boolean
+    preserveMainFocus?: boolean
+  }) {
     // Try to get an overlay from the pool
     const pooledOverlay = this.overlayPool.pop()
     if (pooledOverlay) {
@@ -253,7 +310,8 @@ export class OverlayManager {
       }
 
       pooledOverlay.dismissOnWindowClick = opts?.dismissOnWindowClick ?? true
-      await pooledOverlay.activate()
+      pooledOverlay.preserveMainFocus = Boolean(opts?.preserveMainFocus)
+      await pooledOverlay.activate({ preserveMainFocus: pooledOverlay.preserveMainFocus })
       this.overlays.set(pooledOverlay.id, pooledOverlay)
 
       // Refill the pool asynchronously

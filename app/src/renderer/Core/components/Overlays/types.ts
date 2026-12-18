@@ -25,6 +25,18 @@ export type OverlayProps = {
    * @defaultValue false
    */
   autofocus?: boolean
+
+  /**
+   * Whether clicking anywhere in the main window should automatically destroy the overlay.
+   *
+   * @defaultValue true
+   */
+  dismissOnWindowClick?: boolean
+
+  /**
+   * Called once the overlay document is mounted and ready.
+   */
+  onReady?: () => void
 }
 
 export type OverlayPopoverProps = {

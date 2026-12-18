@@ -24,6 +24,7 @@ export type WebContentsViewCreateOptions = {
   /** Pinned tabs: cross-site page navigations open in a new tab instead. */
   lockedToSite?: boolean
   isOverlay?: boolean
+  preserveMainFocus?: boolean
   parentViewID?: string
   additionalArguments?: string[]
   navigationHistory?: NavigationEntry[]
@@ -81,7 +82,7 @@ export enum WebContentsViewActionType {
 }
 
 export interface WebContentsViewActionPayloads {
-  [WebContentsViewActionType.ACTIVATE]: undefined
+  [WebContentsViewActionType.ACTIVATE]: { preserveMainFocus?: boolean } | undefined
   [WebContentsViewActionType.BRING_TO_FRONT]: undefined
   [WebContentsViewActionType.DESTROY]: undefined
   [WebContentsViewActionType.HIDE]: undefined

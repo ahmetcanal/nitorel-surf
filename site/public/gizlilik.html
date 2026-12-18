@@ -40,7 +40,7 @@
       "name": "Gizlilik Politikası · Nitorel Surf",
       "description": "Nitorel Surf masaüstü tarayıcısı ve nitorel.surf web sitesinde veri işleme ve ağ şeffaflığı politikası.",
       "inLanguage": "tr-TR",
-      "dateModified": "2026-12-14",
+      "dateModified": "2026-12-18",
       "isPartOf": { "@id": "https://nitorel.surf/#website" }
     },
     {
@@ -86,7 +86,7 @@
     <div class="sp-meta">
       <span>Veri Sorumlusu: Ahmet Canal (Nitorel)</span>
       <span>İletişim: hello@ahmetcanal.com</span>
-      <span>Son güncelleme: 14 Aralık 2026</span>
+      <span>Son güncelleme: 18 Aralık 2026</span>
     </div>
   </header>
 
@@ -165,7 +165,12 @@
             <tr>
               <td><strong>Yazarken arama önerileri</strong></td>
               <td>Kapalı (opt-in)</td>
-              <td>Kapalıyken Enter'a basana kadar hiçbir şey gönderilmez. Açarsan yalnızca seçtiğin arama motoru (şu an Google önerileri destekler) yazdığın sorguyu alır; başka motorlarda Google'a geri dönüş yapılmaz.</td>
+              <td>Kapalıyken Enter'a basana kadar hiçbir şey gönderilmez. Açarsan yalnızca seçtiğin arama motoru (şu an Google çerezsiz öneri sunar) yazdığın sorguyu alır; başka motorlarda Google'a geri dönüş yapılmaz.</td>
+            </tr>
+            <tr>
+              <td><strong>Sağ tık sayfa ve seçim özeti</strong></td>
+              <td>Yalnızca kullanıcı tetiklediğinde (varsayılan yerel)</td>
+              <td>API anahtarı girilmeden özetleme tamamen bilgisayarda yerel olarak çalışır ve dışarı veri göndermez. İsteğe bağlı ücretsiz Google AI Studio Gemini API anahtarı eklersen anahtar <code>safeStorage</code> ile şifreli saklanır ve yalnızca sen özet istediğinde ilgili metin <code>generativelanguage.googleapis.com</code> adresine gönderilir.</td>
             </tr>
             <tr>
               <td><strong>Site simgeleri (favicon)</strong></td>
