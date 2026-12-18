@@ -487,7 +487,11 @@ export function createIncognitoWindow(
 
   const config = getUserConfig()
   if (config.settings?.adblockerEnabled !== false) {
-    setAdblockerState(partition, true, { persist: false })
+    try {
+      setAdblockerState(partition, true, { persist: false })
+    } catch (error) {
+      console.error('[Incognito] Failed to attach adblocker to partition:', partition, error)
+    }
   }
 
   const removeHttpsHook = getWebRequestManager().addBeforeRequest(
