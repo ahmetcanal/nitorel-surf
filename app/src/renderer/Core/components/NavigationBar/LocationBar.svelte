@@ -160,6 +160,17 @@
     }
   })
 
+  function restoreInputFocusPreservingSelection() {
+    if (!isEditingUrl || !inputEl) return
+    const start = inputEl.selectionStart
+    const end = inputEl.selectionEnd
+    window.focus()
+    inputEl.focus({ preventScroll: true })
+    if (start !== null && end !== null) {
+      inputEl.setSelectionRange(start, end)
+    }
+  }
+
   function applyInlineCompletion(prefix: string, candidate: AddressCompletionCandidate | null) {
     if (!inputEl || !isEditingUrl) return
     if (!candidate) {
@@ -730,7 +741,12 @@
 </Breadcrumb>
 
 {#if showSuggestionsOverlay}
-  <Overlay bounds={suggestBounds} autofocus={false}>
+  <Overlay
+    bounds={suggestBounds}
+    autofocus={false}
+    dismissOnWindowClick={false}
+    onReady={restoreInputFocusPreservingSelection}
+  >
     <div class="suggest-dropdown" role="listbox" aria-label="Arama ve adres önerileri" data-search-suggestions>
       {#each dropdownItems as item, idx (`${item.kind}:${item.label}`)}
         <button

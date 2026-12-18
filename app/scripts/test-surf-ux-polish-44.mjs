@@ -53,8 +53,20 @@ test('1. Search suggestions policy is opt-in, Google-only, and excludes URLs and
   const loc = read('../src/renderer/Core/components/NavigationBar/LocationBar.svelte')
   assert.match(loc, /data-search-suggestions/)
   assert.match(loc, /getSearchSuggestions/)
+  assert.match(loc, /dismissOnWindowClick=\{false\}/)
+  assert.match(loc, /onReady=\{restoreInputFocusPreservingSelection\}/)
   const cap = read('../src/renderer/Resource/components/NitorelCapture.svelte')
   assert.match(cap, /data-capture-suggestions/)
+
+  const overlayMgr = read('../../packages/services/src/lib/views/overlayManager.ts')
+  assert.match(overlayMgr, /preserveFocus=1/)
+  assert.match(overlayMgr, /waitForWrapperElement/)
+  assert.match(overlayMgr, /preserveMainFocus/)
+
+  const viewMgr = read('../src/main/viewManager.ts')
+  assert.match(viewMgr, /restoreMainWindowFocus/)
+  assert.match(viewMgr, /if \(opts\.overlayId && !extraOpts\)/)
+  assert.match(viewMgr, /shouldPreserveMainFocus/)
 })
 
 test('2. Nitorel apps have open-in-new-tab buttons and sync theme with Nitorel Surf', () => {
@@ -167,6 +179,26 @@ test('5. Workspace customization normalizes toggles, validates custom shortcuts,
   const reset = resetDeskCustomization()
   assert.equal(reset.toolbar_github, true)
   assert.equal(reset.custom_shortcuts.length, 0)
+
+  // Regression: Svelte 5 $state wraps nested objects/arrays in Proxy; normalizing & JSON-cloning
+  // before Electron IPC must always produce a structuredClone-safe payload without DataCloneError.
+  const proxied = new Proxy(
+    {
+      ...defaults,
+      toolbar_github: false,
+      visible_nitorel_apps: new Proxy({ ...defaults.visible_nitorel_apps }, {}),
+      custom_shortcuts: new Proxy([], {})
+    },
+    {}
+  )
+  const plain = JSON.parse(JSON.stringify(normalizeDeskCustomization(proxied)))
+  assert.deepEqual(structuredClone(plain), plain)
+  assert.equal(plain.toolbar_github, false)
+
+  const configSvc = read('../../packages/services/src/lib/config.ts')
+  assert.match(configSvc, /JSON\.parse\(\s*JSON\.stringify\(/)
+  const indexRoute = read('../src/renderer/Resource/routes/IndexRoute.svelte')
+  assert.match(indexRoute, /JSON\.parse\(JSON\.stringify\(normalizeDeskCustomization\(next\)\)\)/)
 
   const strip = read('../src/renderer/Resource/components/NitorelStrip.svelte')
   assert.match(strip, /data-desk-intro-btn/)

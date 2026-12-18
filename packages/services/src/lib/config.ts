@@ -49,10 +49,13 @@ export class ConfigService {
   async updateSettings(settings: Partial<UserSettings>) {
     this.log.debug('update settings', settings)
 
-    const updatedSettings = {
-      ...get(this.settings),
-      ...settings
-    }
+    // Strip any Svelte 5 $state proxies so Electron IPC structured clone never throws DataCloneError.
+    const updatedSettings = JSON.parse(
+      JSON.stringify({
+        ...get(this.settings),
+        ...settings
+      })
+    ) as UserSettings
 
     this.settings.set(updatedSettings)
 

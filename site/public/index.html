@@ -114,9 +114,11 @@
         "İndirme yöneticisi (Ctrl+J), hızlı sekme/koleksiyon arama (Ctrl+K)",
         "Araştırma Masası ve yerel defterler",
         "Defuddle tabanlı izole Markdown (.md) web kırpıcı",
-        "Tek tuşla Nitorel Dump, Marks Yeni Yazı, Day, geniş yan panel ve çevrimdışı yakalama kuyruğu",
+        "Tek tuşla Nitorel Dump, Marks Yeni Yazı, Day, geniş yan panel, yeni sekmede açma, otomatik tarayıcı tema senkronu ve çevrimdışı yakalama kuyruğu",
+        "Sağ tıkla sayfa ve seçili metin özeti (isteğe bağlı şifreli ücretsiz Gemini API anahtarı + anahtarsız anında yerel özet)",
+        "Özelleştirilebilir Araştırma Masası (çark ayarı, hızlı tanıtım, özel kısayollar, üst çubuk araçlarını aç/kapa) ve Yer İmlerin klasör dili",
         "Nitorel Pro ile Surf defterleri, PDF/belge kayıtları ve Marks için Markdown kasa senkronu",
-        "Varsayılan kapalı arama önerileri, engellenmiş arka plan Google sözlük istekleri, doğrudan siteden favicon ve HTTPS-önce gizlilik"
+        "Varsayılan kapalı çerezsiz canlı arama önerileri, engellenmiş arka plan Google sözlük istekleri, doğrudan siteden favicon ve HTTPS-önce gizlilik"
       ]
     },
     {
@@ -153,6 +155,14 @@
           "acceptedAnswer": {
             "@type": "Answer",
             "text": "Defterlerin, koleksiyonların, geçmişin ve kırptığın Markdown dosyaları kendi bilgisayarında saklanır. İsteğe bağlı R2 tarayıcı düzeni kaydında parola, çerez ve erişim belirteçleri yer almaz. Ayrıntılar Gizlilik Politikası sayfasındadır."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Sayfa özetleme özelliği verilerimi paylaşır mı?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Hayır, varsayılan olarak hiçbir veri dışarı gönderilmez. Sağ tık özetleme API anahtarı olmadan tamamen yerelde hızlı özet üretir. İstersen Ayarlar üzerinden kendi ücretsiz Google AI Studio Gemini API anahtarını safeStorage ile şifreli ekleyebilirsin; sayfa veya seçim metni yalnızca sen özet istediğinde Gemini'ye gönderilir."
           }
         },
         {
@@ -2244,7 +2254,7 @@ html[data-theme="dark"] .hero::before {
               <h3>Nitorel Yan Paneli</h3>
               <span class="status-badge status-live">Canlı</span>
             </div>
-            <p>Geniş yan panelde (<code>Ctrl+Shift+A</code>) Dump'a fikir at, tek tıkla Marks Yeni Yazı aç, Day'e göz at. Ağ kesilse bile yakalamalar yerel kuyrukta bekler ve otomatik iletilir. Çevrimiçi teslimat için isteğe bağlı Nitorel hesabı gerekir.</p>
+            <p>Geniş yan panelde (<code>Ctrl+Shift+A</code>) veya doğrudan yeni sekmede Dump'a fikir at, tek tıkla Marks Yeni Yazı aç, Day'e göz at; tümü tarayıcının açık/koyu temasını otomatik takip eder. Ağ kesilse bile yakalamalar yerel kuyrukta bekler. Çevrimiçi teslimat için isteğe bağlı Nitorel hesabı gerekir.</p>
           </button>
           <button type="button" class="feat-btn" role="tab" aria-selected="false" data-stage="2" style="--f-bg:var(--sage-wash)">
             <div class="feat-btn-top">
@@ -2619,6 +2629,54 @@ html[data-theme="dark"] .hero::before {
           <p>Kâğıt okuyucu modu, sayfa üstünde kalıcı vurgular, bölgesel ekran görüntüsü, canlı Zorla Koyu Mod ve sağ tıkla Türkçe çeviri.</p>
           <span class="bento-meta">Yerel okuyucu · Zorla Koyu Mod</span>
         </article>
+
+        <article class="bento-card reveal">
+          <div class="bento-vis" style="--b-bg:var(--sky-wash)">
+            <div class="bv-row">
+              <span class="bv-pill on">Sağ tık</span>
+              <span class="bv-pill sky">Gemini</span>
+              <span class="bv-pill sage">Yerel özet</span>
+            </div>
+          </div>
+          <div class="card-head-row">
+            <h3>Sayfa & Seçim Özeti</h3>
+            <span class="status-badge status-live">Canlı</span>
+          </div>
+          <p>Uzun makale veya tanıtım sayfalarında sağ tıkla anında özet çıkar. İsteğe bağlı ücretsiz Google AI Studio Gemini anahtarı <code>safeStorage</code> ile şifreli saklanır; anahtar olmadan da yerelde anında hızlı özet üretir.</p>
+          <span class="bento-meta">İsteğe bağlı Gemini · Anahtarsız yerel özet</span>
+        </article>
+
+        <article class="bento-card reveal" style="--d:1">
+          <div class="bento-vis" style="--b-bg:var(--peach-wash)">
+            <div class="bv-row">
+              <span class="bv-pill on">⚙ Özelleştir</span>
+              <span class="bv-pill sky">i Tanıtım</span>
+              <span class="bv-pill">Özel kısayol</span>
+            </div>
+          </div>
+          <div class="card-head-row">
+            <h3>Özelleştirilebilir Masa & Üst Çubuk</h3>
+            <span class="status-badge status-live">Canlı</span>
+          </div>
+          <p>Araştırma Masası'ndaki çark (<code>⚙</code>) menüsüyle bölümleri, özel kısayollarını ve üst çubuktaki GitHub, Feedcrumb, Marks Yazı ve Ajanda düğmelerini tek tıkla açıp kapat; <code>i</code> düğmesiyle hızlı ana sayfa tanıtımını gör.</p>
+          <span class="bento-meta">Tam çalışma alanı ayarı · Yerel kayıt</span>
+        </article>
+
+        <article class="bento-card reveal" style="--d:2">
+          <div class="bento-vis" style="--b-bg:var(--sage-wash)">
+            <div class="bv-row">
+              <span class="bv-pill sage">Açık/Koyu sync</span>
+              <span class="bv-pill sky">↗ Yeni sekme</span>
+              <span class="bv-pill">Canlı öneri</span>
+            </div>
+          </div>
+          <div class="card-head-row">
+            <h3>Tema Senkronu, Yeni Sekme & Öneriler</h3>
+            <span class="status-badge status-live">Canlı</span>
+          </div>
+          <p>Dump, Marks ve Day tarayıcının açık/koyu tema rengini takip eder ve yan panelin yanında yeni sekmede açılabilir. İsteyenler için çerezsiz canlı arama önerileri, <strong>Yer İmlerin</strong> dili ve Windows Google OAuth uyumu hazırdır.</p>
+          <span class="bento-meta">Otomatik tema · Opt-in arama önerileri</span>
+        </article>
       </div>
     </div>
   </section>
@@ -2730,6 +2788,10 @@ html[data-theme="dark"] .hero::before {
         <details class="faq-item reveal">
           <summary>Verilerim nerede tutulur?</summary>
           <p>Defterlerin, koleksiyonların, geçmişin ve kırptığın Markdown dosyaları kendi bilgisayarında saklanır. İsteğe bağlı R2 tarayıcı düzeni kaydında parola, çerez ve erişim belirteçleri yer almaz. Ayrıntılar <a href="/gizlilik" style="text-decoration:underline;text-underline-offset:3px">Gizlilik Politikası</a> sayfasındadır.</p>
+        </details>
+        <details class="faq-item reveal">
+          <summary>Sayfa özetleme özelliği verilerimi paylaşır mı?</summary>
+          <p>Hayır, varsayılan olarak hiçbir veri dışarı gönderilmez. Sağ tık özetleme API anahtarı olmadan tamamen yerelde hızlı özet üretir. İstersen Ayarlar üzerinden kendi ücretsiz Google AI Studio Gemini API anahtarını <code>safeStorage</code> ile şifreli ekleyebilirsin; sayfa veya seçim metni yalnızca sen özet istediğinde Gemini'ye gönderilir.</p>
         </details>
         <details class="faq-item reveal">
           <summary>Hangi işletim sistemleri destekleniyor?</summary>

@@ -28,8 +28,8 @@ Nitorel Surf, sıradan tarayıcılardaki sekme yığını sorununu çözmek ve o
 - **Sayfa içi arama (`Ctrl+F`):** Web sayfaları ve iç Surf görünümlerinde canlı eşleşme sayacı, büyük/küçük harf duyarlılığı (`Aa`) ve klavye kısayollarıyla yerel arama çubuğu.
 - **Gizlilik Merkezi (`Ayarlar → Gizlilik`):** Seçilebilir çerez/önbellek/site depolama/izin temizleme, hatırlanan site izinleri yönetimi, Yalnızca HTTPS (HTTPS-Only) modu ve site bazlı reklam engelleyici kalkanı.
 - **Gizli Pencere (`Ctrl+Shift+P`), Ekran Paylaşımı, İndirme Yöneticisi (`Ctrl+J`) ve Hızlı Arama (`Ctrl+K`):** Bellek-içi geçici oturum, Meet/Discord için açık onaylı ekran paylaşımı, canlı indirme yöneticisi ve açık sekmeler + koleksiyonlar + geçmiş arasında tek kutudan hızlı arama.
-- **Okuyucu Modu (`Alt+R`), Ekran Görüntüsü (`Ctrl+Shift+1`), Kalıcı Vurgular ve Çevrimdışı Okuma (`Ctrl+Shift+B`):** İzole dünyada Defuddle tabanlı reklamsız okuma, adres çubuğuna sabitli Görünür Alan / Tüm Sayfa ekran görüntüsü aracı, URL'ye bağlı kalıcı sarı vurgular, internetsiz okunabilen çevrimdışı makale kopyaları, sağ tık Türkçe çeviri, `@gh`/`@yt`/`@mdn`/`@w` arama bang'leri, PiP ve tüm açık sekmeleri tek tıkla koleksiyona kaydetme.
-- **Adres çubuğu satır içi otomatik tamamlama:** Yerel koleksiyonlar, açık sekmeler ve tarama geçmişinden yerel olarak öneri üretir.
+- **Okuyucu Modu (`Alt+R`), Ekran Görüntüsü (`Ctrl+Shift+1`), Kalıcı Vurgular, Sayfa Özeti ve Çevrimdışı Okuma (`Ctrl+Shift+B`):** İzole dünyada Defuddle tabanlı reklamsız okuma, adres çubuğuna sabitli Görünür Alan / Tüm Sayfa ekran görüntüsü aracı, URL'ye bağlı kalıcı sarı vurgular, internetsiz okunabilen çevrimdışı makale kopyaları, sağ tık Türkçe çeviri, sağ tıkla sayfa ve seçili metin özeti (isteğe bağlı `safeStorage` şifreli ücretsiz Google AI Studio Gemini anahtarı + anahtarsız anında yerel özet), `@gh`/`@yt`/`@mdn`/`@w` arama bang'leri, PiP ve tüm açık sekmeleri tek tıkla klasöre kaydetme.
+- **Adres çubuğu satır içi otomatik tamamlama ve canlı arama önerileri:** Yerel yer imi klasörleri (koleksiyonlar), açık sekmeler ve tarama geçmişinden yerel olarak öneri üretir; `Ayarlar → Genel → Arama → Yazarken arama önerileri` açıldığında çerezsiz canlı Google arama önerilerini de gösterir (varsayılan kapalı).
 
 ### Kenar çubuğu ve izole çalışma alanları
 - Yerel Defter, Profiller ve Arşiv düğmeleri dikey kenar çubuğunun altındadır. Her biri yukarı açılan paneli gösterir.
@@ -38,7 +38,9 @@ Nitorel Surf, sıradan tarayıcılardaki sekme yığını sorununu çözmek ve o
 - Glance, bölgesel ekran görüntüsü, yeniden yüklemesiz canlı Zorla Koyu Mod ve siteye özel CSS, düzenlenebilir kısayollar, GitHub ve Feedcrumb panelleri ile izole Extension Lab bulunur. Siteye özel JavaScript çalıştırma kapalıdır.
 
 ### Araştırma Masası ve yerel defterler
-- Yeni sekme sayfası bir **Araştırma Masası** olarak çalışır: kaldığın yer, yerel sekme koleksiyonları, kitaplığın (PDF, not, video, bağlantılar) ve tek tıkla Dump / Marks / Day yakalama kutusu tek ekrandadır.
+- Yeni sekme sayfası özelleştirilebilir bir **Araştırma Masası** olarak çalışır: kaldığın yer, **Yer İmlerin** / yer imi klasörleri (yerel sekme koleksiyonları), dosyaların ve tek tıkla Dump / Marks / Day kartları tek ekrandadır.
+- **Çark (`⚙`) ile tam özelleştirme ve `i` hızlı tanıtım:** Araştırma Masası bölümlerini açıp kapatabilir, özel kısayol bağlantıları ekleyebilir ve üst çubuktaki GitHub, Feedcrumb, Marks Yeni Yazı ve Haftalık Ajanda düğmelerini tek tıkla yönetebilirsin; `i` düğmesi ana sayfa rehberini gösterir.
+- **Yeni sekme düğmesi ve otomatik tema senkronu:** Dump, Marks ve Day kartları yan panelde açılabildiği gibi doğrudan yeni sekmede de açılabilir; bu üç uygulama tarayıcının açık/koyu tema rengini otomatik olarak takip eder. Windows'ta Feedcrumb ve üçüncü taraf web uygulamaları için Google ile giriş (OAuth) uyumluluğu desteklenir.
 
 ### Web kırpıcı (.md — Marks'a ekle)
 - **Defuddle** motoru ile sayfanın ana içeriğini reklam, menü ve yorumlardan ayırır; Obsidian Web Clipper uyumlu YAML frontmatter + Markdown (`.md`) üretir.
@@ -82,7 +84,8 @@ Resmi Linux paket imzalama anahtarı:
 ## 4. Gizlilik ve güvenlik varsayılanları
 
 - **Yerel öncelikli:** Defterler, koleksiyonlar, geçmiş ve kırpılmış `.md` dosyaları bilgisayarda tutulur. Hesap olmadan tüm yerel özellikler çalışır.
-- **Arama önerileri varsayılan olarak kapalı:** `Ayarlar → Genel → Arama → Yazarken arama önerileri` kapatılmış olarak gelir; Enter'a basana kadar yazılanlar dışarı gitmez.
+- **Arama önerileri varsayılan olarak kapalı:** `Ayarlar → Genel → Arama → Yazarken arama önerileri` kapatılmış olarak gelir; Enter'a basana kadar yazılanlar dışarı gitmez. Açıldığında yalnızca Google seçiliyken çerezsiz canlı öneri alınır.
+- **Sağ tık sayfa özeti gizliliği:** Özetleme aracı API anahtarı girilmeden tamamen yerelde hızlı özet üretir. İsteğe bağlı ücretsiz Google AI Studio Gemini anahtarı `safeStorage` ile şifreli saklanır ve metin yalnızca kullanıcı özet istediğinde gönderilir.
 - **Doğrudan siteden favicon ve sözlük engeli:** Üçüncü taraf favicon proxy servisi (ör. `google.com/s2/favicons`) kullanılmaz; simgeler doğrudan ziyaret edilen siteden yüklenir. Chromium'un arka planda Google sunucularından (`*.gvt1.com`, `dl.google.com`) sessizce `.bdic` yazım denetimi sözlüğü indirmesi engellenir.
 - **HTTPS-önce ve sessiz izin reddi:** Sensör, konum, boşta kalma ve ekran uyandırma istekleri sessizce reddedilir.
 - **Sandbox ayrımı:** Harici web sayfaları sandbox'lı görünümde çalışır; `surf://` iç görünümleriyle geçişte WebContentsView yeniden oluşturulur.

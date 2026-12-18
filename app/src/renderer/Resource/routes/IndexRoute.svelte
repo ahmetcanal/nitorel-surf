@@ -47,8 +47,9 @@
     normalizeDeskCustomization(config.settingsValue?.desk_customization)
   )
   const handleUpdateDeskCustomization = (next: NormalizedDeskCustomization) => {
-    deskConfig = next
-    void config.updateSettings({ desk_customization: next })
+    const plain = JSON.parse(JSON.stringify(normalizeDeskCustomization(next))) as NormalizedDeskCustomization
+    deskConfig = plain
+    void config.updateSettings({ desk_customization: plain })
   }
   const ai = provideAI(resourceManager, config, false)
   const teletype = useTeletypeService()

@@ -7,7 +7,14 @@
   import OverlayConsumer from './OverlayConsumer.svelte'
   import type { OverlayProps } from './types.js'
 
-  let { bounds, children, disabled, autofocus = false }: OverlayProps = $props()
+  let {
+    bounds,
+    children,
+    disabled,
+    autofocus = false,
+    dismissOnWindowClick = true,
+    onReady
+  }: OverlayProps = $props()
 
   const overlayManager = useOverlayManager()
 
@@ -38,15 +45,26 @@
   })
 
   onMount(async () => {
-    const created = await overlayManager.create({ bounds })
+    const created = await overlayManager.create({
+      bounds,
+      dismissOnWindowClick,
+      preserveMainFocus: !autofocus
+    })
     if (destroyed) {
       overlayManager.destroy(created.id)
       return
     }
     overlay = created
 
+    const target = overlay.wrapperElement
+    if (!target) {
+      overlayManager.destroy(created.id)
+      overlay = null
+      return
+    }
+
     instance = mount(OverlayConsumer, {
-      target: overlay.wrapperElement,
+      target,
       props: { children }
     })
 
@@ -63,6 +81,8 @@
           }, delay)
         )
       }
+    } else {
+      onReady?.()
     }
   })
 

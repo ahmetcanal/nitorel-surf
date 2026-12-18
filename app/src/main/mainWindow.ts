@@ -622,7 +622,8 @@ function setupMainWindowWebContentsHandlers(
       createWindow: ({ webPreferences, ...constructorOptions }) => {
         log.log('Window open handler called with details:', details, constructorOptions)
 
-        const componentId = details.features?.match(/componentId=([^;]+)/)?.[1]
+        const componentId = details.features?.match(/componentId=([^;,]+)/)?.[1]
+        const preserveMainFocus = /(?:^|[;,])preserveFocus=1(?:$|[;,])/.test(details.features || '')
 
         // IPC_EVENTS_MAIN.newWindowRequest.sendToWebContents(mainWindow.webContents, {
         //   url: details.url,
@@ -633,7 +634,8 @@ function setupMainWindowWebContentsHandlers(
         const view = viewManager.createOverlayView(
           {
             id: componentId,
-            overlayId: componentId
+            overlayId: componentId,
+            preserveMainFocus
           },
           { ...constructorOptions, webPreferences }
         )
