@@ -1,9 +1,11 @@
 // Loaded on demand: requiring these at startup cost ~50 ms on the main process before the
 // window could be created, although the blocker is only set up afterwards.
 import type { ElectronBlocker } from '@ghostery/adblocker-electron'
-import { app, session } from 'electron'
+import { app, ipcMain, session } from 'electron'
 import { readFile, rename, stat, writeFile } from 'fs/promises'
-import { join } from 'path'
+import { createRequire } from 'node:module'
+import { join, resolve } from 'path'
+import { AdblockerSessionController } from './adblockerSessions'
 import { Worker } from 'worker_threads'
 import { changeMenuItemLabel } from './appMenu'
 import { getUserConfig, updateUserConfigSettings } from './config'
@@ -22,11 +24,23 @@ import { useLogScope } from '@deta/utils'
 const log = useLogScope('Adblocker')
 
 let blocker: ElectronBlocker | null = null
+let cachedPreloadPath: string | null | undefined
 
-const sessionHooks = new Map<
-  string,
-  { removeBeforeRequest: () => void; removeHeadersReceived: () => void }
->()
+const sessionController = new AdblockerSessionController(ipcMain)
+
+function getAdblockerPreloadPath(): string | null {
+  if (cachedPreloadPath !== undefined) return cachedPreloadPath
+  try {
+    const requireFromAdblocker = createRequire(require.resolve('@ghostery/adblocker-electron'))
+    cachedPreloadPath = resolve(
+      requireFromAdblocker.resolve('@ghostery/adblocker-electron-preload')
+    )
+  } catch (err) {
+    log.warn('Could not resolve @ghostery/adblocker-electron-preload:', err)
+    cachedPreloadPath = null
+  }
+  return cachedPreloadPath
+}
 
 // Partitions that asked for the blocker before it finished loading.
 const pendingPartitions = new Set<string>()
@@ -176,8 +190,7 @@ export function setAdblockerState(
   const targetSession = session.fromPartition(partition)
 
   if (state) {
-    if (!blocker.isBlockingEnabled(targetSession)) {
-      blocker.enableBlockingInSession(targetSession, false)
+    if (!sessionController.isEnabled(partition)) {
       const active = blocker
       const exempt = (
         details: Electron.OnBeforeRequestListenerDetails | Electron.OnHeadersReceivedListenerDetails
@@ -191,28 +204,32 @@ export function setAdblockerState(
         const userAllowlist = sanitizeAllowlistHosts(getUserConfig().settings?.adblock_allowlist)
         return isAdblockExempt(details.url, pageUrl, userAllowlist)
       }
-      const removeBeforeRequest = webRequestManager.addBeforeRequest(
+      sessionController.enable(
+        partition,
         targetSession,
-        (details, callback) =>
-          exempt(details) ? callback({}) : active.onBeforeRequest(details, callback)
+        () => ({
+          removeBeforeRequest: webRequestManager.addBeforeRequest(
+            targetSession,
+            (details, callback) =>
+              exempt(details) ? callback({}) : active.onBeforeRequest(details, callback)
+          ),
+          removeHeadersReceived: webRequestManager.addHeadersReceived(
+            targetSession,
+            (details, callback) =>
+              exempt(details) ? callback({}) : active.onHeadersReceived(details, callback)
+          )
+        }),
+        {
+          loadCosmeticFilters: active.config.loadCosmeticFilters === true,
+          preloadPath: getAdblockerPreloadPath(),
+          onInjectCosmeticFilters: (event, url, msg) =>
+            active.onInjectCosmeticFilters(event, url, msg),
+          onIsMutationObserverEnabled: (event) => active.onIsMutationObserverEnabled(event)
+        }
       )
-      const removeHeadersReceived = webRequestManager.addHeadersReceived(
-        targetSession,
-        (details, callback) =>
-          exempt(details) ? callback({}) : active.onHeadersReceived(details, callback)
-      )
-      sessionHooks.set(partition, { removeBeforeRequest, removeHeadersReceived })
     }
   } else {
-    if (blocker.isBlockingEnabled(targetSession)) {
-      blocker.disableBlockingInSession(targetSession)
-      const hooks = sessionHooks.get(partition)
-      if (hooks) {
-        hooks.removeBeforeRequest()
-        hooks.removeHeadersReceived()
-        sessionHooks.delete(partition)
-      }
-    }
+    sessionController.disable(partition)
   }
 
   if (persist) {
@@ -232,25 +249,17 @@ export function setAdblockerState(
 
 export function detachAdblockerFromPartition(partition: string): void {
   pendingPartitions.delete(partition)
-  const hooks = sessionHooks.get(partition)
-  if (hooks) {
-    hooks.removeBeforeRequest()
-    hooks.removeHeadersReceived()
-    sessionHooks.delete(partition)
-  }
-  if (blocker) {
-    const targetSession = session.fromPartition(partition)
-    if (blocker.isBlockingEnabled(targetSession)) {
-      blocker.disableBlockingInSession(targetSession)
-    }
-  }
+  sessionController.disable(partition)
 }
 
 export function getAdblockUserAllowlist(): string[] {
   return sanitizeAllowlistHosts(getUserConfig().settings?.adblock_allowlist)
 }
 
-export function setAdblockSiteExempt(rawHost: string, exempt: boolean): {
+export function setAdblockSiteExempt(
+  rawHost: string,
+  exempt: boolean
+): {
   allowlist: string[]
   host: string | null
   exempt: boolean
@@ -273,12 +282,12 @@ export function setAdblockSiteExempt(rawHost: string, exempt: boolean): {
 export function getAdblockerState(partition: string): boolean {
   // While the engine loads, report the stored choice so the UI does not flip to "off".
   if (!blocker) return getUserConfig().settings.adblockerEnabled ?? false
-  const isEnabled = blocker.isBlockingEnabled(session.fromPartition(partition))
+  const isEnabled = sessionController.isEnabled(partition)
 
   const config = getUserConfig()
   const stored = config.settings.adblockerEnabled ?? false
 
-  if (stored !== isEnabled) {
+  if (partition === 'persist:horizon' && stored !== isEnabled) {
     setAdblockerState(partition, isEnabled)
   }
 
