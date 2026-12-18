@@ -1,11 +1,11 @@
 {
-  "version": "0.2.0-41",
+  "version": "0.2.0-42",
   "url": "https://nitorel.surf/#kurulum",
-  "notes": "Lovable auth-bridge ve siteler arası OAuth yönlendirmelerinin site kilidiyle sekme döngüsü açması düzeltildi.",
+  "notes": "Reklam engelleyici açıkken Gizli Pencere ve izole çalışma alanı pencerelerinin açılmasını engelleyen çoklu oturum IPC çakışması düzeltildi.",
   "windows": {
-    "version": "0.2.0-41",
-    "url": "https://github.com/chaoticbrainst-stack/nitorel-surf/releases/tag/0.2.0-41",
-    "sha256": "5ee7914d2b4dd547c6ce0021a3e1f04cf7509353a53821eaffc2d2a6c0f4f7a1",
-    "notes": "Lovable auth-bridge ve siteler arası OAuth yönlendirmelerinin site kilidiyle sekme döngüsü açması düzeltildi."
+    "version": "0.2.0-42",
+    "url": "https://github.com/chaoticbrainst-stack/nitorel-surf/releases/tag/0.2.0-42",
+    "sha256": "fa1549e5c61d5769df42aac73708256bf3eabbb6c0460e0cdb2e47e9fa689e19",
+    "notes": "Reklam engelleyici açıkken Gizli Pencere ve izole çalışma alanı pencerelerinin açılmasını engelleyen çoklu oturum IPC çakışması düzeltildi."
   }
 }
