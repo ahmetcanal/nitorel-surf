@@ -9,6 +9,8 @@
   import { spawnBoxSmoke } from '@deta/ui/src/lib/components/Effects/index'
   import { ViewType } from '@deta/services/views'
   import { endSplitDrag, startSplitDrag } from '../../stores/splitDrag'
+  import { get } from 'svelte/store'
+  import { workspacesStore, isTabInActiveWorkspace } from '../../stores/workspaces'
 
   let {
     tab,
@@ -94,7 +96,10 @@
   }
 
   function closeOtherTabs() {
-    const others = tabsService.tabs.filter((t) => t.id !== tab.id && !t.pinned)
+    const wsState = get(workspacesStore)
+    const others = tabsService.tabs.filter(
+      (t) => t.id !== tab.id && !t.pinned && isTabInActiveWorkspace(wsState, t.id, false)
+    )
     for (const other of others) {
       tabsService.delete(other.id, true)
     }
@@ -103,7 +108,10 @@
   function closeTabsBelow() {
     const idx = tabsService.tabs.findIndex((t) => t.id === tab.id)
     if (idx === -1) return
-    const below = tabsService.tabs.slice(idx + 1).filter((t) => !t.pinned)
+    const wsState = get(workspacesStore)
+    const below = tabsService.tabs
+      .slice(idx + 1)
+      .filter((t) => !t.pinned && isTabInActiveWorkspace(wsState, t.id, false))
     for (const other of below) {
       tabsService.delete(other.id, true)
     }

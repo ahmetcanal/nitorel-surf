@@ -169,7 +169,8 @@ export function setupContextMenu(window: Electron.WebContents, options: contextM
             ipcSenders.newWindowRequest({
               url: parameters.linkURL,
               disposition: 'new-window',
-              webContentsId: webContentsId
+              webContentsId: webContentsId,
+              source: 'context-menu'
             })
           }
         },

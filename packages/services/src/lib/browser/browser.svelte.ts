@@ -2,7 +2,14 @@ import { useLogScope } from '@deta/utils/io'
 
 import { Resource, ResourceNote, useResourceManager } from '../resources'
 import { useViewManager, WebContentsView } from '../views'
-import { type CreateTabOptions, type TabItem, TabsServiceEmitterNames, useTabs } from '../tabs'
+import {
+  type CreateTabOptions,
+  type TabItem,
+  TabsServiceEmitterNames,
+  TabAutoOpenTracker,
+  isAutomaticOpenSource,
+  useTabs
+} from '../tabs'
 import { formatAIQueryToTitle } from './utils'
 import { MentionItemType, type MentionItem } from '@deta/editor'
 import {
@@ -52,6 +59,7 @@ export class BrowserService {
 
   private _unsubs: Fn[] = []
   private newNoteView: WebContentsView | null = null
+  private readonly autoOpenTracker = new TabAutoOpenTracker<TabItem>()
 
   static self: BrowserService
 
@@ -77,6 +85,14 @@ export class BrowserService {
 
       this.tabsManager.on(TabsServiceEmitterNames.ACTIVATED, (tab) => {
         this.handleActiveTabChange(tab)
+      }),
+
+      this.tabsManager.on(TabsServiceEmitterNames.DELETED, (tabId) => {
+        this.autoOpenTracker.forgetTab(tabId)
+      }),
+
+      this.tabsManager.onManualNavigate((tabId) => {
+        this.autoOpenTracker.forgetTab(tabId)
       }),
 
       this.messagePort.openResource.on(
@@ -146,7 +162,70 @@ export class BrowserService {
     }
 
     const active = details.disposition !== 'background-tab'
-    this.tabsManager.create(details.url, {
+    if (isAutomaticOpenSource(details.source)) {
+      const provider = this.tabsManager.getWorkspaceVisibilityProvider()
+      const targetWorkspaceId =
+        provider?.resolveTargetWorkspaceForUrl?.(details.url) ??
+        provider?.getActiveWorkspaceId() ??
+        'default'
+      const tabSnapshots = this.tabsManager.tabs.map((tab) => ({
+        id: tab.id,
+        url: tab.view.urlValue ?? '',
+        workspaceId: provider ? provider.getTabWorkspaceId(tab.id) : 'default',
+        pinned: tab.pinned
+      }))
+
+      const existing = this.autoOpenTracker.findExisting({
+        url: details.url,
+        workspaceId: targetWorkspaceId,
+        source: details.source,
+        openerWebContentsId: details.webContentsId,
+        tabs: tabSnapshots
+      })
+
+      if (existing?.kind === 'existing' && existing.tabId) {
+        this.log.debug(
+          'Deduplicating repeated automatic window request to existing tab:',
+          existing.tabId,
+          existing.matchedBy,
+          details.url
+        )
+        provider?.restoreArchivedTab?.(existing.tabId)
+        if (active) {
+          void this.tabsManager.setActiveTab(existing.tabId, false)
+        } else {
+          this.tabsManager.activateTab(existing.tabId)
+        }
+        return
+      }
+
+      if (existing?.kind === 'in-flight' && existing.promise) {
+        this.log.debug('Coalescing rapid automatic window request onto in-flight tab:', details.url)
+        if (active) {
+          void existing.promise.then((tab) => {
+            if (tab) void this.tabsManager.setActiveTab(tab.id, false)
+          })
+        }
+        return
+      }
+
+      void this.autoOpenTracker.trackCreate(
+        {
+          url: details.url,
+          workspaceId: targetWorkspaceId,
+          source: details.source!,
+          openerWebContentsId: details.webContentsId
+        },
+        () =>
+          this.tabsManager.create(details.url, {
+            active,
+            activate: true
+          })
+      )
+      return
+    }
+
+    void this.tabsManager.create(details.url, {
       active,
       activate: true
     })

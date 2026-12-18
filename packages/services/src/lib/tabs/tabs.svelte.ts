@@ -37,6 +37,15 @@ import { hasPendingDownload } from './downloadProtection'
 import { useDownloadsManager } from '../downloads.svelte'
 import { aiWork } from '../ai/aiWork'
 import { getAIGenerationState } from '../ai/generationState'
+import { selectNextActiveTabAfterClose } from './tabCloseSelectionPolicy'
+
+export interface TabWorkspaceVisibilityProvider {
+  getActiveWorkspaceId: () => string
+  getTabWorkspaceId: (tabId: string) => string
+  getArchivedTabIds: () => ReadonlySet<string>
+  resolveTargetWorkspaceForUrl?: (url: string) => string
+  restoreArchivedTab?: (tabId: string) => void
+}
 
 /**
  * Represents a single tab in the browser window. Each TabItem is associated with a WebContentsView
@@ -206,6 +215,8 @@ export class TabsService extends EventEmitterBase<TabsServiceEmitterEvents> {
   private sleepSweepTimer: ReturnType<typeof setInterval> | null = null
   private memorySaverEnabled = false
   private tabSleepMinutes = 30
+  private workspaceVisibilityProvider: TabWorkspaceVisibilityProvider | null = null
+  private manualNavigateListeners = new Set<(tabId: string, url: string) => void>()
 
   ready: Promise<void>
   hydrated = $state<boolean>(false)
@@ -326,6 +337,21 @@ export class TabsService extends EventEmitterBase<TabsServiceEmitterEvents> {
   setCollectionUrls(urls: Iterable<string>) {
     this.collectionSiteKeys = buildCollectionSiteKeys(urls)
     this.syncTabSiteLocks()
+  }
+
+  setWorkspaceVisibilityProvider(provider: TabWorkspaceVisibilityProvider | null) {
+    this.workspaceVisibilityProvider = provider
+  }
+
+  getWorkspaceVisibilityProvider(): TabWorkspaceVisibilityProvider | null {
+    return this.workspaceVisibilityProvider
+  }
+
+  onManualNavigate(listener: (tabId: string, url: string) => void): Fn {
+    this.manualNavigateListeners.add(listener)
+    return () => {
+      this.manualNavigateListeners.delete(listener)
+    }
   }
 
   isCollectionSiteUrl(url: string): boolean {
@@ -449,8 +475,10 @@ export class TabsService extends EventEmitterBase<TabsServiceEmitterEvents> {
     if (options.cloudRestore || (activeTab && activeTab.pinned)) {
       // Place at the end of all tabs
       newIndex = this.tabs.length
+    } else if (this.activeTabIndex >= 0) {
+      newIndex = this.activeTabIndex + 1
     } else {
-      newIndex = this.activeTabIndex + 1 || (await this.getLastTabIndex()) + 1
+      newIndex = Math.max(this.tabs.length, (await this.getLastTabIndex()) + 1)
     }
 
     const hostname = getHostname(url) || 'unknown'
@@ -466,7 +494,9 @@ export class TabsService extends EventEmitterBase<TabsServiceEmitterEvents> {
 
     const tab = new TabItem(this, view, item)
     tab.restoredFromCloud = !!options.cloudRestore
-    this.tabs.splice(newIndex, 0, tab)
+    const insertAt = Math.max(0, Math.min(newIndex, this.tabs.length))
+    this.tabs = [...this.tabs.slice(0, insertAt), tab, ...this.tabs.slice(insertAt)]
+    this._lastTabIndex = Math.max(this._lastTabIndex, newIndex, this.tabs.length - 1)
 
     if (options.active) {
       this.setActiveTab(item.id)
@@ -657,6 +687,7 @@ export class TabsService extends EventEmitterBase<TabsServiceEmitterEvents> {
 
       const tab = this.tabs.find((t) => t.id === id)
       const tabIdx = this.tabs.findIndex((t) => t.id === id)
+      let shouldOpenNewTabInWorkspace = false
       if (tab) {
         this.tabs = this.tabs.filter((t) => t.id !== id)
         if (!opts.keepView) this.closedTabs.push(tab.dataValue)
@@ -664,8 +695,22 @@ export class TabsService extends EventEmitterBase<TabsServiceEmitterEvents> {
         this.lifecycle.forget(id)
 
         if (this.activeTabId === id) {
-          // Set first tab as active if available
-          if (this.tabs.length > 0) {
+          const provider = this.workspaceVisibilityProvider
+          if (provider) {
+            const decision = selectNextActiveTabAfterClose({
+              remainingTabs: this.tabs,
+              closedIndex: tabIdx,
+              activeWorkspaceId: provider.getActiveWorkspaceId(),
+              getTabWorkspaceId: provider.getTabWorkspaceId,
+              archivedTabIds: provider.getArchivedTabIds()
+            })
+            if (decision.nextTabId) {
+              this.setActiveTab(decision.nextTabId, userAction)
+            } else {
+              this.activeTabId = null
+              shouldOpenNewTabInWorkspace = decision.openNewTabInWorkspace
+            }
+          } else if (this.tabs.length > 0) {
             const nextTab = this.tabs.at(tabIdx)
             if (nextTab) this.setActiveTab(nextTab.id, userAction)
             else this.setActiveTab(this.tabs.at(-1)!.id, userAction)
@@ -696,7 +741,7 @@ export class TabsService extends EventEmitterBase<TabsServiceEmitterEvents> {
 
       this.emit(TabsServiceEmitterNames.DELETED, id)
 
-      if (this.tabs.length <= 0) {
+      if (this.tabs.length <= 0 || shouldOpenNewTabInWorkspace) {
         this.openNewTabPage()
       }
     } catch (error) {
@@ -1066,6 +1111,9 @@ export class TabsService extends EventEmitterBase<TabsServiceEmitterEvents> {
       }
 
       await activeTab.view.webContents.loadURL(url, true)
+      for (const listener of this.manualNavigateListeners) {
+        listener(activeTab.id, url)
+      }
 
       if (opts?.selectionHighlight) {
         activeTab.view.highlightSelection(opts.selectionHighlight)

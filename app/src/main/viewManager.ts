@@ -814,7 +814,8 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
       IPC_EVENTS_MAIN.newWindowRequest.sendToWebContents(this.window.webContents, {
         url,
         disposition: 'foreground-tab',
-        webContentsId: view.wcv.webContents.id
+        webContentsId: view.wcv.webContents.id,
+        source: 'local-document'
       })
     }
     return true
@@ -834,7 +835,8 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
       IPC_EVENTS_MAIN.newWindowRequest.sendToWebContents(this.window.webContents, {
         url,
         disposition: 'foreground-tab',
-        webContentsId: view.wcv.webContents.id
+        webContentsId: view.wcv.webContents.id,
+        source: 'site-lock-navigation'
       })
       return
     }
@@ -1204,7 +1206,8 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
           IPC_EVENTS_MAIN.newWindowRequest.sendToWebContents(this.window.webContents, {
             url,
             disposition: 'foreground-tab',
-            webContentsId: view.wcv.webContents.id
+            webContentsId: view.wcv.webContents.id,
+            source: 'site-lock-navigation'
           })
           return
         }
@@ -1586,7 +1589,8 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
               IPC_EVENTS_MAIN.newWindowRequest.sendToWebContents(this.window.webContents, {
                 url: payload.url,
                 disposition: 'foreground-tab',
-                webContentsId: view.wcv.webContents.id
+                webContentsId: view.wcv.webContents.id,
+                source: 'site-lock-navigation'
               })
               return true
             }

@@ -335,7 +335,8 @@ class AppMenu {
                   IPC_EVENTS_MAIN.newWindowRequest.sendToWebContents(window.webContents, {
                     url,
                     disposition: 'foreground-tab',
-                    webContentsId: window.webContents.id
+                    webContentsId: window.webContents.id,
+                    source: 'local-document'
                   })
                 } catch (error) {
                   log.error('Failed to register local document:', error)
@@ -755,7 +756,8 @@ documentIPC.on('local-document:drop', (event, paths: unknown) => {
       IPC_EVENTS_MAIN.newWindowRequest.sendToWebContents(window.webContents, {
         url,
         disposition: 'foreground-tab',
-        webContentsId: window.webContents.id
+        webContentsId: window.webContents.id,
+        source: 'local-document'
       })
     } catch (error) {
       log.error('Failed to register dropped local document:', error)

@@ -238,7 +238,8 @@ const flushLocalDocuments = () => {
       IPC_EVENTS_MAIN.newWindowRequest.sendToWebContents(window.webContents, {
         url: registerDocument(filePath),
         disposition: 'foreground-tab',
-        webContentsId: window.webContents.id
+        webContentsId: window.webContents.id,
+        source: 'local-document'
       })
     } catch (error) {
       log.error('Failed to open local document', error)

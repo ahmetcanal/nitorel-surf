@@ -185,6 +185,26 @@
   const emptyRoutingUrl = routingWritable('')
   const routingActiveUrlStore = $derived(activeTabView?.url ?? emptyRoutingUrl)
 
+  // Register workspace & archive visibility provider immediately so tab close selection
+  // and automatic open deduplication stay strictly inside the active workspace.
+  tabsService.setWorkspaceVisibilityProvider({
+    getActiveWorkspaceId: () => readStore(workspacesStore).activeWorkspaceId,
+    getTabWorkspaceId: (tabId: string) => getTabWorkspaceId(readStore(workspacesStore), tabId),
+    getArchivedTabIds: () => new Set(readStore(tabArchiveStore).ids),
+    resolveTargetWorkspaceForUrl: (url: string) => {
+      const wsState = readStore(workspacesStore)
+      const routed = resolveWorkspaceRoute(
+        readStore(workspaceRoutingStore),
+        url,
+        wsState.workspaces.map((w) => w.id)
+      )
+      return routed ?? wsState.activeWorkspaceId
+    },
+    restoreArchivedTab: (tabId: string) => {
+      restoreArchivedTabs([tabId])
+    }
+  })
+
   // Listen only to actual new-tab events, not restored tabs or later navigations.
   // Blank new tabs are eligible on their first HTTP(S) URL.
   onMount(() => {
@@ -198,8 +218,11 @@
       stop(tab.id)
       if (tab.pinned || tab.restoredFromCloud) return
       const initialState = readStore(workspacesStore)
+      if (!initialState.tabWorkspaceMap[tab.id]) {
+        assignTabToWorkspace(tab.id, initialState.activeWorkspaceId)
+      }
       const initialWorkspace =
-        initialState.tabWorkspaceMap[tab.id] ?? initialState.activeWorkspaceId
+        readStore(workspacesStore).tabWorkspaceMap[tab.id] ?? initialState.activeWorkspaceId
       let settled = false
       let unsubscribe: (() => void) | undefined
       const onUrl = (url: string) => {
@@ -349,17 +372,19 @@
     }, 350)
   }
 
-  // Keep workspace tab membership & active-tab memory synchronized
+  // Keep workspace tab membership & active-tab memory synchronized.
+  // Assign ANY currently unpinned tab missing a workspace mapping (including newly created
+  // or freshly unpinned tabs in non-default workspaces) so open tabs never fall back to
+  // workspaces[0] and disappear until another tab is closed.
   $effect(() => {
     if (!tabsService.hydrated) return
     const currentTabs = tabsService.tabs
     const currentIds = currentTabs.map((t) => t.id)
+    const wsState = $workspacesStore
     for (const tab of currentTabs) {
-      if (!knownTabIds.has(tab.id)) {
-        knownTabIds.add(tab.id)
-        if (!tab.pinned && !$workspacesStore.tabWorkspaceMap[tab.id]) {
-          assignTabToWorkspace(tab.id, $workspacesStore.activeWorkspaceId)
-        }
+      knownTabIds.add(tab.id)
+      if (!tab.pinned && !wsState.tabWorkspaceMap[tab.id]) {
+        assignTabToWorkspace(tab.id, wsState.activeWorkspaceId)
       }
     }
     for (const oldId of Array.from(knownTabIds)) {
@@ -369,15 +394,25 @@
     reconcileSplitView(currentIds, tabsService.activeTab?.id ?? null)
   })
 
+  let lastSyncedActiveTabId: string | null = null
   $effect(() => {
     if (!tabsService.hydrated) return
     const active = tabsService.activeTab
+    const activeId = active?.id ?? null
+    if (activeId === lastSyncedActiveTabId) return
+    lastSyncedActiveTabId = activeId
     if (active && !active.pinned) {
-      const state = $workspacesStore
-      // Only tabs with an explicit assignment can pull the sidebar to another
-      // workspace; a brand-new tab is assigned to the active one first.
+      // Read workspacesStore non-reactively so switching to an empty workspace
+      // (while openNewTabPage() is still awaiting kv.create) does not snap
+      // activeWorkspaceId back to the previous tab's workspace.
+      const state = readStore(workspacesStore)
       const assigned = state.tabWorkspaceMap[active.id]
-      if (assigned && assigned !== state.activeWorkspaceId) {
+      if (!assigned) {
+        assignTabToWorkspace(active.id, state.activeWorkspaceId)
+        recordWorkspaceActiveTab(state.activeWorkspaceId, active.id)
+        return
+      }
+      if (assigned !== state.activeWorkspaceId) {
         setActiveWorkspace(assigned)
       }
       const wsId = getTabWorkspaceId(state, active.id)

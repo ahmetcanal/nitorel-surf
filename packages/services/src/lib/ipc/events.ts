@@ -28,10 +28,20 @@ export interface BrowserFocusChange {
   state: 'focused' | 'unfocused'
 }
 
+export type NewWindowRequestSource =
+  | 'guest-window-open'
+  | 'site-lock-navigation'
+  | 'main-will-navigate'
+  | 'context-menu'
+  | 'app-menu'
+  | 'local-document'
+  | 'unknown'
+
 export interface NewWindowRequest {
   url: string
   disposition?: Electron.HandlerDetails['disposition']
   webContentsId?: number
+  source?: NewWindowRequestSource
 }
 
 export interface OpenURL {
