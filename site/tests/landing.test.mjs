@@ -98,7 +98,22 @@ test('platform availability is consistent across menu, install, FAQ, JSON-LD, ll
     /<summary>Hangi işletim sistemleri destekleniyor\?<\/summary>\s*<p>([\s\S]*?)<\/p>/
   )
   assert.ok(visibleOsFaq)
-  const normalizedVisible = visibleOsFaq[1].replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim()
+  const extractPlainText = (fragment) => {
+    let out = ''
+    let inTag = false
+    for (let i = 0; i < fragment.length; i += 1) {
+      const ch = fragment[i]
+      if (ch === '<') {
+        inTag = true
+      } else if (ch === '>') {
+        inTag = false
+      } else if (!inTag) {
+        out += ch
+      }
+    }
+    return out.replace(/\s+/g, ' ').trim()
+  }
+  const normalizedVisible = extractPlainText(visibleOsFaq[1])
   assert.equal(normalizedVisible, osFaq.acceptedAnswer.text)
 
   // SoftwareApplication + README + llms files

@@ -27,20 +27,20 @@ const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8')
 async function startLocalPreviewFixture() {
   const server = http.createServer((req, res) => {
     const url = new URL(req.url ?? '/', 'http://127.0.0.1')
+    const parsedBuild = Number.parseInt(url.searchParams.get('build') ?? '1', 10)
+    const safeBuild = Number.isInteger(parsedBuild) && parsedBuild >= 0 ? String(parsedBuild) : '1'
     if (url.pathname === '/launch') {
-      const build = url.searchParams.get('build') ?? '1'
-      res.writeHead(302, { Location: `/preview?build=${build}` })
+      res.writeHead(302, { Location: `/preview?build=${safeBuild}` })
       res.end()
       return
     }
     if (url.pathname === '/preview') {
-      const build = url.searchParams.get('build') ?? '1'
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
-      res.end(`<!doctype html><title>Preview ${build}</title><h1>Preview build ${build}</h1>`)
+      res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' })
+      res.end('preview-fixture-ok')
       return
     }
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
-    res.end('<!doctype html><title>Editor</title><h1>Editor</h1>')
+    res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' })
+    res.end('editor-fixture-ok')
   })
 
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
