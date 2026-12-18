@@ -1,11 +1,11 @@
 {
-  "version": "0.2.0-42",
+  "version": "0.2.0-43",
   "url": "https://nitorel.surf/#kurulum",
-  "notes": "Reklam engelleyici açıkken Gizli Pencere ve izole çalışma alanı pencerelerinin açılmasını engelleyen çoklu oturum IPC çakışması düzeltildi.",
+  "notes": "Seçili metin çevirisinin (Nitorel Çeviri) 429 hız sınırı nedeniyle hata vermesi giderildi; izole, çerezsiz Chromium oturumu üzerinden POST ve yedek uç nokta eklendi.",
   "windows": {
-    "version": "0.2.0-42",
-    "url": "https://github.com/chaoticbrainst-stack/nitorel-surf/releases/tag/0.2.0-42",
-    "sha256": "fa1549e5c61d5769df42aac73708256bf3eabbb6c0460e0cdb2e47e9fa689e19",
-    "notes": "Reklam engelleyici açıkken Gizli Pencere ve izole çalışma alanı pencerelerinin açılmasını engelleyen çoklu oturum IPC çakışması düzeltildi."
+    "version": "0.2.0-43",
+    "url": "https://github.com/chaoticbrainst-stack/nitorel-surf/releases/tag/0.2.0-43",
+    "sha256": "466bc7f18bfcb3394b2ccaff9b38bc3d07c3f8b88c08fd5caad3fc90ef44b659",
+    "notes": "Seçili metin çevirisinin (Nitorel Çeviri) 429 hız sınırı nedeniyle hata vermesi giderildi; izole, çerezsiz Chromium oturumu üzerinden POST ve yedek uç nokta eklendi."
   }
 }
