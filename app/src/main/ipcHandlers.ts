@@ -57,6 +57,12 @@ import {
   resetWorkspaceSession
 } from './incognitoWindow'
 import {
+  hydrateWorkspaceExtensions,
+  installWorkspaceExtension,
+  openWorkspaceExtensionPage,
+  removeWorkspaceExtension
+} from './workspaceExtensions'
+import {
   authenticateWorkspace,
   removeWorkspaceLock,
   setWorkspaceLock,
@@ -1642,6 +1648,76 @@ function setupIpcHandlers(backendRootPath: string) {
     if (!workspace) return false
     return resetWorkspaceSession(workspace)
   })
+
+  ipcMain.handle('workspace-extensions:list', async (event, input: unknown) => {
+    if (!validateIPCSender(event) || !isCoreDocument(event.senderFrame?.url ?? '')) return []
+    const workspace = parseWorkspaceSession(input)
+    if (
+      !workspace ||
+      isWorkspaceSessionResetting(workspace.id) ||
+      workspaceLockBlocks(workspace.id)
+    )
+      return []
+    return hydrateWorkspaceExtensions(workspace.id)
+  })
+
+  ipcMain.handle('workspace-extensions:install', async (event, input: unknown) => {
+    if (!validateIPCSender(event) || !isCoreDocument(event.senderFrame?.url ?? '')) {
+      return { ok: false, error: 'Yetkisiz istek.', extensions: [] }
+    }
+    const workspace = parseWorkspaceSession(input)
+    const parent = BrowserWindow.fromWebContents(event.sender) ?? getMainWindow()
+    if (
+      !workspace ||
+      !parent ||
+      parent.isDestroyed() ||
+      isWorkspaceSessionResetting(workspace.id) ||
+      workspaceLockBlocks(workspace.id)
+    ) {
+      return { ok: false, error: 'Çalışma alanı kullanılamıyor.', extensions: [] }
+    }
+    return installWorkspaceExtension(parent, workspace)
+  })
+
+  ipcMain.handle(
+    'workspace-extensions:remove',
+    async (event, input: { workspace?: unknown; extensionId?: unknown }) => {
+      if (!validateIPCSender(event) || !isCoreDocument(event.senderFrame?.url ?? '')) {
+        return { ok: false, extensions: [] }
+      }
+      const workspace = parseWorkspaceSession(input?.workspace)
+      if (
+        !workspace ||
+        typeof input?.extensionId !== 'string' ||
+        isWorkspaceSessionResetting(workspace.id) ||
+        workspaceLockBlocks(workspace.id)
+      ) {
+        return { ok: false, extensions: [] }
+      }
+      return removeWorkspaceExtension(workspace.id, input.extensionId)
+    }
+  )
+
+  ipcMain.handle(
+    'workspace-extensions:open-page',
+    async (event, input: { workspace?: unknown; extensionId?: unknown; path?: unknown }) => {
+      if (!validateIPCSender(event) || !isCoreDocument(event.senderFrame?.url ?? '')) return false
+      const workspace = parseWorkspaceSession(input?.workspace)
+      const parent = BrowserWindow.fromWebContents(event.sender) ?? getMainWindow()
+      if (
+        !workspace ||
+        !parent ||
+        parent.isDestroyed() ||
+        typeof input?.extensionId !== 'string' ||
+        isWorkspaceSessionResetting(workspace.id) ||
+        workspaceLockBlocks(workspace.id)
+      ) {
+        return false
+      }
+      await hydrateWorkspaceExtensions(workspace.id)
+      return openWorkspaceExtensionPage(parent, workspace.id, input.extensionId, input.path)
+    }
+  )
 
   IPC_EVENTS_MAIN.openIncognitoWindow.handle(async (event, initialUrl) => {
     if (!validateIPCSender(event)) return false

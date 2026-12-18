@@ -1,4 +1,4 @@
-import { BrowserWindow, WebContentsView, dialog, ipcMain, session } from 'electron'
+import { BrowserWindow, Menu, WebContentsView, dialog, ipcMain, session } from 'electron'
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { is } from '@electron-toolkit/utils'
@@ -18,6 +18,14 @@ import {
 } from './workspaceSessionPolicy'
 import { MAX_WORKSPACE_TABS, WorkspaceTabs } from './workspaceTabsModel'
 import { workspaceLockBlocks } from './workspaceLock'
+import {
+  clearWorkspaceExtensions,
+  hydrateWorkspaceExtensions,
+  installWorkspaceExtension,
+  listWorkspaceExtensions,
+  openWorkspaceExtensionPage,
+  removeWorkspaceExtension
+} from './workspaceExtensions'
 
 const TOOLBAR_HEIGHT = 50
 
@@ -82,6 +90,7 @@ export async function resetWorkspaceSession(
       throw new Error('Independent storage path unavailable')
     }
     await target.closeAllConnections()
+    await clearWorkspaceExtensions(workspace.id)
     await target.clearStorageData()
     await target.clearCache()
     await target.clearAuthCache()
@@ -363,6 +372,85 @@ function bindInstanceView(inst: IncognitoInstance, view: WebContentsView) {
   })
 }
 
+function refreshWorkspaceExtensionsMenu(inst: IncognitoInstance): void {
+  const { workspace, win } = inst
+  if (!workspace || win.isDestroyed()) return
+  void listWorkspaceExtensions(workspace.id)
+    .then((entries) => {
+      if (win.isDestroyed()) return
+      win.setMenu(
+        Menu.buildFromTemplate([
+          {
+            label: 'Eklentiler',
+            submenu: [
+              {
+                label: 'Klasörden eklenti yükle (unpacked)…',
+                click: () => {
+                  void installWorkspaceExtension(win, workspace).then((res) => {
+                    refreshWorkspaceExtensionsMenu(inst)
+                    if (res.ok && !inst.view.webContents.isDestroyed()) {
+                      inst.view.webContents.reload()
+                    } else if (res.error && !win.isDestroyed()) {
+                      void dialog.showMessageBox(win, {
+                        type: 'warning',
+                        title: 'Eklenti yüklenemedi',
+                        message: res.error
+                      })
+                    }
+                  })
+                }
+              },
+              { type: 'separator' },
+              ...(entries.length
+                ? entries.map((ext) => ({
+                    label: `${ext.name} (${ext.version})`,
+                    submenu: [
+                      {
+                        label: 'İzinleri görüntüle…',
+                        click: () => {
+                          if (win.isDestroyed()) return
+                          void dialog.showMessageBox(win, {
+                            type: 'info',
+                            title: `${ext.name} · İzinler`,
+                            message: `${ext.name} ${ext.version} (MV${ext.manifestVersion})`,
+                            detail: `Çalışma alanı: ${workspace.name}\n\nBildirilen izinler:\n${ext.permissions.join('\n') || 'Yok'}`
+                          })
+                        }
+                      },
+                      {
+                        label: 'Eklenti sayfası',
+                        enabled: Boolean(ext.popupPath && ext.loaded),
+                        click: () =>
+                          openWorkspaceExtensionPage(win, workspace.id, ext.id, ext.popupPath)
+                      },
+                      {
+                        label: 'Ayarlar',
+                        enabled: Boolean(ext.optionsPath && ext.loaded),
+                        click: () =>
+                          openWorkspaceExtensionPage(win, workspace.id, ext.id, ext.optionsPath)
+                      },
+                      { type: 'separator' as const },
+                      {
+                        label: 'Kaldır',
+                        click: () => {
+                          void removeWorkspaceExtension(workspace.id, ext.id).then(() => {
+                            refreshWorkspaceExtensionsMenu(inst)
+                            if (!inst.view.webContents.isDestroyed()) inst.view.webContents.reload()
+                          })
+                        }
+                      }
+                    ]
+                  }))
+                : [{ label: 'Bu çalışma alanında eklenti yok', enabled: false }])
+            ]
+          }
+        ])
+      )
+      win.setMenuBarVisibility(true)
+    })
+    .catch(() => {})
+}
+
 export function createIncognitoWindow(
   initialUrl?: string,
   workspace?: WorkspaceSession,
@@ -428,7 +516,7 @@ export function createIncognitoWindow(
     title: workspace
       ? `${workspace.name} · İzole Oturum — Nitorel Surf`
       : 'Gizli Pencere — Nitorel Surf',
-    autoHideMenuBar: true,
+    autoHideMenuBar: !workspace,
     ...(process.platform === 'linux' ? { icon: appIcon } : {}),
     webPreferences: {
       preload: join(__dirname, '../preload/incognito.js'),
@@ -466,6 +554,10 @@ export function createIncognitoWindow(
   win.webContents.on('will-redirect', (event) => event.preventDefault())
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   bindInstanceView(inst, view)
+  if (workspace) {
+    refreshWorkspaceExtensionsMenu(inst)
+    void hydrateWorkspaceExtensions(workspace.id).then(() => refreshWorkspaceExtensionsMenu(inst))
+  }
   win.webContents.on('did-finish-load', () => pushState(inst))
 
   win.on('resize', () => syncBounds(inst))

@@ -18,6 +18,106 @@
   let editingName = $state('')
   let editInput: HTMLInputElement | undefined = $state()
 
+  interface WorkspaceExtensionItem {
+    id: string
+    name: string
+    version: string
+    manifestVersion: 2 | 3
+    permissions: string[]
+    loaded: boolean
+    popupPath: string | null
+    optionsPath: string | null
+  }
+
+  let workspaceExtensions = $state<WorkspaceExtensionItem[]>([])
+  let extBusy = $state(false)
+  let extMessage = $state('')
+
+  const activeWorkspace = $derived(
+    $workspacesStore.workspaces.find((w) => w.id === $workspacesStore.activeWorkspaceId) ??
+      $workspacesStore.workspaces[0]
+  )
+
+  async function refreshWorkspaceExtensions() {
+    const ws = activeWorkspace
+    const api = window.api as unknown as {
+      workspaceExtensionsList?: (w: {
+        id: string
+        name: string
+      }) => Promise<WorkspaceExtensionItem[]>
+    }
+    if (!ws || !api?.workspaceExtensionsList) {
+      workspaceExtensions = []
+      return
+    }
+    try {
+      workspaceExtensions = await api.workspaceExtensionsList({ id: ws.id, name: ws.name })
+    } catch {
+      workspaceExtensions = []
+    }
+  }
+
+  $effect(() => {
+    const wsId = activeWorkspace?.id
+    if (!wsId) return
+    void refreshWorkspaceExtensions()
+  })
+
+  async function handleInstallWorkspaceExtension() {
+    const ws = activeWorkspace
+    const api = window.api as unknown as {
+      workspaceExtensionsInstall?: (w: { id: string; name: string }) => Promise<{
+        ok: boolean
+        cancelled?: boolean
+        error?: string
+        extensions: WorkspaceExtensionItem[]
+      }>
+    }
+    if (!ws || extBusy || !api?.workspaceExtensionsInstall) return
+    extBusy = true
+    extMessage = ''
+    try {
+      const res = await api.workspaceExtensionsInstall({ id: ws.id, name: ws.name })
+      workspaceExtensions = res.extensions ?? []
+      if (res.error) extMessage = res.error
+      else if (res.ok) extMessage = `${ws.name} oturumuna yüklendi.`
+    } finally {
+      extBusy = false
+    }
+  }
+
+  async function handleRemoveWorkspaceExtension(extensionId: string) {
+    const ws = activeWorkspace
+    const api = window.api as unknown as {
+      workspaceExtensionsRemove?: (
+        w: { id: string; name: string },
+        id: string
+      ) => Promise<{ ok: boolean; extensions: WorkspaceExtensionItem[] }>
+    }
+    if (!ws || extBusy || !api?.workspaceExtensionsRemove) return
+    extBusy = true
+    extMessage = ''
+    try {
+      const res = await api.workspaceExtensionsRemove({ id: ws.id, name: ws.name }, extensionId)
+      workspaceExtensions = res.extensions ?? []
+    } finally {
+      extBusy = false
+    }
+  }
+
+  async function handleOpenWorkspaceExtensionPage(extensionId: string, relPath: string) {
+    const ws = activeWorkspace
+    const api = window.api as unknown as {
+      workspaceExtensionsOpenPage?: (
+        w: { id: string; name: string },
+        id: string,
+        path: string
+      ) => Promise<boolean>
+    }
+    if (!ws || !api?.workspaceExtensionsOpenPage) return
+    await api.workspaceExtensionsOpenPage({ id: ws.id, name: ws.name }, extensionId, relPath)
+  }
+
   const tabCounts = $derived.by(() => {
     const counts: Record<string, number> = {}
     for (const tab of tabsService.tabs) {
@@ -137,6 +237,64 @@
   {/if}
 </div>
 
+{#if activeWorkspace}
+  <div class="ws-ext-panel" data-workspace-extensions>
+    <div class="ws-ext-head">
+      <span class="ws-ext-title">{activeWorkspace.name} · Eklentiler</span>
+      <button
+        type="button"
+        class="ws-ext-btn"
+        disabled={extBusy}
+        onclick={() => void handleInstallWorkspaceExtension()}
+      >
+        + Klasör yükle
+      </button>
+    </div>
+    {#if extMessage}
+      <small class="ws-ext-note" role="status">{extMessage}</small>
+    {/if}
+    {#each workspaceExtensions as ext (ext.id)}
+      <div class="ws-ext-row">
+        <div class="ws-ext-info">
+          <strong title={ext.permissions.join(', ') || 'İzin yok'}>
+            {ext.name} <small>v{ext.version} · MV{ext.manifestVersion}</small>
+          </strong>
+          <small class="ws-ext-perms">
+            {ext.permissions.length
+              ? `İzinler (${ext.permissions.length}): ${ext.permissions.slice(0, 3).join(', ')}${ext.permissions.length > 3 ? '…' : ''}`
+              : 'İzin bildirimi yok'}
+          </small>
+        </div>
+        <div class="ws-ext-actions">
+          {#if ext.popupPath && ext.loaded}
+            <button
+              type="button"
+              class="ws-ext-mini"
+              title="Eklenti sayfasını aç"
+              onclick={() => void handleOpenWorkspaceExtensionPage(ext.id, ext.popupPath!)}
+            >
+              Aç
+            </button>
+          {/if}
+          <button
+            type="button"
+            class="ws-ext-mini ws-ext-remove"
+            title="Eklentiyi bu çalışma alanından kaldır"
+            disabled={extBusy}
+            onclick={() => void handleRemoveWorkspaceExtension(ext.id)}
+          >
+            Kaldır
+          </button>
+        </div>
+      </div>
+    {:else}
+      <small class="ws-ext-note"
+        >Yalnız bu alanın yalıtılmış kalıcı oturumunda çalışır (.crx engelli; açık klasör).</small
+      >
+    {/each}
+  </div>
+{/if}
+
 <style lang="scss">
   .workspace-switcher {
     display: flex;
@@ -197,6 +355,67 @@
   .ws-count {
     font-size: 0.66rem;
     opacity: 0.6;
+  }
+
+  .ws-ext-panel {
+    margin: 6px 10px 6px;
+    padding: 8px;
+    border-radius: 10px;
+    border: 1px solid light-dark(rgba(27, 23, 18, 0.1), rgba(255, 255, 255, 0.12));
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    app-region: no-drag;
+  }
+
+  .ws-ext-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .ws-ext-title {
+    font-size: 0.72rem;
+    font-weight: 650;
+  }
+
+  .ws-ext-btn,
+  .ws-ext-mini {
+    border: 1px solid light-dark(rgba(27, 23, 18, 0.16), rgba(255, 255, 255, 0.18));
+    background: transparent;
+    color: inherit;
+    border-radius: 6px;
+    padding: 2px 7px;
+    font-size: 0.68rem;
+    cursor: pointer;
+  }
+
+  .ws-ext-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 0.72rem;
+  }
+
+  .ws-ext-info {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .ws-ext-perms,
+  .ws-ext-note {
+    font-size: 0.66rem;
+    opacity: 0.72;
+    line-height: 1.35;
+  }
+
+  .ws-ext-actions {
+    display: flex;
+    gap: 4px;
+    flex-shrink: 0;
   }
 
   .ws-add {
