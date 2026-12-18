@@ -1,0 +1,154 @@
+import type { DeskCustomShortcut, DeskCustomizationSettings } from '@deta/types'
+
+export type NormalizedDeskCustomization = {
+  show_greeting: boolean
+  show_nitorel_apps: boolean
+  visible_nitorel_apps: {
+    dump: boolean
+    marks: boolean
+    day: boolean
+  }
+  show_capture: boolean
+  show_bookmarks: boolean
+  show_media: boolean
+  toolbar_github: boolean
+  toolbar_feedcrumb: boolean
+  toolbar_marks_writings: boolean
+  toolbar_agenda: boolean
+  custom_shortcuts: DeskCustomShortcut[]
+}
+
+export const MAX_CUSTOM_SHORTCUTS = 12
+
+export const DEFAULT_DESK_CUSTOMIZATION: NormalizedDeskCustomization = {
+  show_greeting: true,
+  show_nitorel_apps: true,
+  visible_nitorel_apps: {
+    dump: true,
+    marks: true,
+    day: true
+  },
+  show_capture: true,
+  show_bookmarks: true,
+  show_media: true,
+  toolbar_github: true,
+  toolbar_feedcrumb: true,
+  toolbar_marks_writings: true,
+  toolbar_agenda: true,
+  custom_shortcuts: []
+}
+
+export function sanitizeCustomShortcutUrl(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null
+  const trimmed = raw.trim()
+  if (!trimmed || trimmed.length > 1000) return null
+  const withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`
+  try {
+    const parsed = new URL(withScheme)
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null
+    if (parsed.username || parsed.password) return null
+    if (!parsed.hostname || !parsed.hostname.includes('.')) return null
+    return parsed.href
+  } catch {
+    return null
+  }
+}
+
+export function sanitizeCustomShortcuts(raw: unknown): DeskCustomShortcut[] {
+  if (!Array.isArray(raw)) return []
+  const seenIds = new Set<string>()
+  const out: DeskCustomShortcut[] = []
+
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue
+    const rec = item as Record<string, unknown>
+    const url = sanitizeCustomShortcutUrl(rec.url)
+    if (!url) continue
+    const rawName = typeof rec.name === 'string' ? rec.name.trim().slice(0, 32) : ''
+    let fallbackName = 'Kısayol'
+    try {
+      fallbackName = new URL(url).hostname.replace(/^www\./, '').slice(0, 32) || 'Kısayol'
+    } catch {
+      fallbackName = 'Kısayol'
+    }
+    const name = rawName || fallbackName
+    const rawId = typeof rec.id === 'string' ? rec.id.trim().slice(0, 48) : ''
+    const id = rawId && !seenIds.has(rawId) ? rawId : `sc-${out.length + 1}-${name.toLowerCase().replace(/[^a-z0-9]+/g, '')}`
+    if (seenIds.has(id)) continue
+    seenIds.add(id)
+    const target: 'sidebar' | 'tab' = rec.target === 'tab' ? 'tab' : 'sidebar'
+    out.push({ id, name, url, target })
+    if (out.length >= MAX_CUSTOM_SHORTCUTS) break
+  }
+
+  return out
+}
+
+export function normalizeDeskCustomization(
+  raw: DeskCustomizationSettings | null | undefined
+): NormalizedDeskCustomization {
+  const src = raw && typeof raw === 'object' ? raw : {}
+  const apps =
+    src.visible_nitorel_apps && typeof src.visible_nitorel_apps === 'object'
+      ? src.visible_nitorel_apps
+      : {}
+  return {
+    show_greeting: src.show_greeting !== false,
+    show_nitorel_apps: src.show_nitorel_apps !== false,
+    visible_nitorel_apps: {
+      dump: apps.dump !== false,
+      marks: apps.marks !== false,
+      day: apps.day !== false
+    },
+    show_capture: src.show_capture !== false,
+    show_bookmarks: src.show_bookmarks !== false,
+    show_media: src.show_media !== false,
+    toolbar_github: src.toolbar_github !== false,
+    toolbar_feedcrumb: src.toolbar_feedcrumb !== false,
+    toolbar_marks_writings: src.toolbar_marks_writings !== false,
+    toolbar_agenda: src.toolbar_agenda !== false,
+    custom_shortcuts: sanitizeCustomShortcuts(src.custom_shortcuts)
+  }
+}
+
+export function addCustomShortcut(
+  current: NormalizedDeskCustomization,
+  input: { name: string; url: string; target?: 'sidebar' | 'tab' }
+): { ok: true; next: NormalizedDeskCustomization } | { ok: false; error: string } {
+  if (current.custom_shortcuts.length >= MAX_CUSTOM_SHORTCUTS) {
+    return { ok: false, error: `En fazla ${MAX_CUSTOM_SHORTCUTS} özel kısayol eklenebilir.` }
+  }
+  const url = sanitizeCustomShortcutUrl(input.url)
+  if (!url) {
+    return { ok: false, error: 'Geçerli bir web adresi girin (ör. linear.app veya https://...).' }
+  }
+  const hostname = new URL(url).hostname.replace(/^www\./, '')
+  const name = (input.name || '').trim().slice(0, 32) || hostname.slice(0, 32)
+  const target: 'sidebar' | 'tab' = input.target === 'tab' ? 'tab' : 'sidebar'
+  const id = `sc-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`
+  return {
+    ok: true,
+    next: {
+      ...current,
+      custom_shortcuts: [...current.custom_shortcuts, { id, name, url, target }]
+    }
+  }
+}
+
+export function removeCustomShortcut(
+  current: NormalizedDeskCustomization,
+  id: string
+): NormalizedDeskCustomization {
+  return {
+    ...current,
+    custom_shortcuts: current.custom_shortcuts.filter((s) => s.id !== id)
+  }
+}
+
+export function resetDeskCustomization(): NormalizedDeskCustomization {
+  return {
+    ...DEFAULT_DESK_CUSTOMIZATION,
+    visible_nitorel_apps: { ...DEFAULT_DESK_CUSTOMIZATION.visible_nitorel_apps },
+    custom_shortcuts: []
+  }
+}

@@ -10,6 +10,12 @@ import {
   getWebContentsViews
 } from './mainWindow'
 import { getUserConfig, updateUserConfig, updateUserConfigSettings } from './config'
+import { fetchSearchSuggestions } from './searchSuggestions'
+import {
+  clearGeminiApiKey,
+  getGeminiKeyStatus,
+  saveGeminiApiKey
+} from './pageSummarizer'
 import { handleDragStart } from './drag'
 import { BrowserType, ElectronAppInfo, RightSidebarTab, UserSettings } from '@deta/types'
 import { getPackageRelease, getPlatform, isDefaultBrowser } from './utils'
@@ -22,6 +28,7 @@ import { isSafeResourceId } from './dragPolicy'
 import { getWebRequestManager } from './webRequestManager'
 import { updateTabOrientationMenuItem, refreshShortcutMenu } from './appMenu'
 import { sanitizeShortcutOverrides } from '../shared/shortcutPolicy'
+import { normalizeDeskCustomization } from '../shared/deskCustomization'
 import { createSettingsWindow, getSettingsWindow } from './settingsWindow'
 
 import { IPC_EVENTS_MAIN, NewWindowRequest, type SurfCollectionsSnapshot } from '@deta/services/ipc'
@@ -438,6 +445,12 @@ function setupIpcHandlers(backendRootPath: string) {
     ) {
       delete settings.site_customizations_enabled
     }
+    if (settings.desk_customization !== undefined) {
+      settings = {
+        ...settings,
+        desk_customization: normalizeDeskCustomization(settings.desk_customization)
+      }
+    }
     const updatedSettings = updateUserConfigSettings(settings)
     if (settings.force_dark_enabled !== undefined || settings.force_dark_sites !== undefined) {
       for (const view of getWebContentsViews()) {
@@ -655,11 +668,40 @@ function setupIpcHandlers(backendRootPath: string) {
     return { ok: false, reason: 'failed', detail: 'bad_target' }
   })
 
-  IPC_EVENTS_MAIN.nitorelOpenApp.on((event, app) => {
-    if (!validateIPCSender(event) || !isNitorelApp(app)) return
-    openNitorelApp(app, (url) => ipcSenders.openInSidebar(url)).catch((error) => {
+  IPC_EVENTS_MAIN.nitorelOpenApp.on((event, payload) => {
+    if (!validateIPCSender(event)) return
+    const app = typeof payload === 'string' ? payload : payload?.app
+    const target = typeof payload === 'string' ? 'sidebar' : payload?.target ?? 'sidebar'
+    if (!isNitorelApp(app)) return
+    const opener =
+      target === 'tab'
+        ? (url: string) => ipcSenders.openURL(url, true)
+        : (url: string) => ipcSenders.openInSidebar(url)
+    openNitorelApp(app, opener).catch((error) => {
       log.error(`failed to open Nitorel app ${app}`, error)
     })
+  })
+
+  IPC_EVENTS_MAIN.getSearchSuggestions.handle(async (event, query) => {
+    if (!validateIPCSender(event) || typeof query !== 'string') return []
+    return fetchSearchSuggestions(query)
+  })
+
+  IPC_EVENTS_MAIN.aiSummarizeKeyStatus.handle(async (event) => {
+    if (!validateIPCSender(event)) return { configured: false, model: '' }
+    return getGeminiKeyStatus()
+  })
+
+  IPC_EVENTS_MAIN.aiSummarizeKeySave.handle(async (event, apiKey) => {
+    if (!validateIPCSender(event) || typeof apiKey !== 'string') {
+      return { ok: false, error: 'Geçersiz istek.' }
+    }
+    return saveGeminiApiKey(apiKey)
+  })
+
+  IPC_EVENTS_MAIN.aiSummarizeKeyClear.handle(async (event) => {
+    if (!validateIPCSender(event)) return { ok: false }
+    return clearGeminiApiKey()
   })
 
   // Sidebar agenda: the week's Marks tasks.

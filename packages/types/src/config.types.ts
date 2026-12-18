@@ -1,5 +1,30 @@
 import type { Model } from './ai.types'
 
+export type DeskCustomShortcut = {
+  id: string
+  name: string
+  url: string
+  target: 'sidebar' | 'tab'
+}
+
+export type DeskCustomizationSettings = {
+  show_greeting?: boolean
+  show_nitorel_apps?: boolean
+  visible_nitorel_apps?: {
+    dump?: boolean
+    marks?: boolean
+    day?: boolean
+  }
+  show_capture?: boolean
+  show_bookmarks?: boolean
+  show_media?: boolean
+  toolbar_github?: boolean
+  toolbar_feedcrumb?: boolean
+  toolbar_marks_writings?: boolean
+  toolbar_agenda?: boolean
+  custom_shortcuts?: DeskCustomShortcut[]
+}
+
 export type UserConfig = {
   defaultBrowser: boolean
   initialized_tabs: boolean
@@ -29,6 +54,7 @@ export type UserSettings = {
   password_autofill_enabled?: boolean
   external_password_cli?: 'off' | 'bw' | 'op'
   custom_search_bangs?: { shortcut: string; name: string; template: string }[]
+  desk_customization?: DeskCustomizationSettings
   memory_saver?: boolean
   tab_sleep_minutes?: number
   historySwipeGesture: boolean

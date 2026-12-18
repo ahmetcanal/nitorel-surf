@@ -1,9 +1,11 @@
 <script lang="ts">
   // https://www.electronjs.org/docs/latest/api/web-contents
   import { useBrowser } from '@deta/services/browser'
+  import { useConfig } from '@deta/services'
   import { useResourceManager } from '@deta/services/resources'
   import { useTabs } from '@deta/services/tabs'
   import type { SurfCollectionsSnapshot } from '@deta/services/ipc'
+  import Overlay from '../Overlays/Overlay.svelte'
   import {
     extractHostnamePrefixForHistory,
     rankAddressCompletions,
@@ -46,9 +48,11 @@
 
   const log = useLogScope('LocationBar')
   const browser = useBrowser()
+  const config = useConfig()
   const resourceManager = useResourceManager()
   const tabsService = useTabs()
   const viewManager = useViewManager()
+  let searchSuggestionsEnabled = $state(false)
 
   const viewTitle = $derived(view.title)
   const viewTypeData = $derived(view.typeData)
@@ -96,14 +100,65 @@
     return truncate($viewTitle, 69)
   })
 
-  // Input editing & inline web address autocomplete
+  // Input editing, inline web address autocomplete & live search suggestions
+  type DropdownEntry =
+    | { kind: 'url'; label: string; url: string }
+    | { kind: 'search'; label: string; query: string }
+
   let inputEl = $state() as HTMLInputElement
   let inputValue: string = $derived(sanitizeLocationInput($viewLocation))
   let typedPrefix = $state('')
   let completionCandidates = $state<AddressCompletionCandidate[]>([])
   let completionIndex = $state(0)
   let collectionUrls = $state<string[]>([])
+  let searchSuggestions = $state<string[]>([])
+  let selectedDropdownIndex = $state(-1)
+  let suggestBounds = $state({ x: 120, y: 48, width: 480, height: 280 })
   let autocompleteSeq = 0
+  let suggestSeq = 0
+  let suggestTimer: ReturnType<typeof setTimeout> | null = null
+
+  const dropdownItems = $derived.by<DropdownEntry[]>(() => {
+    const raw = typedPrefix.trim()
+    if (!isEditingUrl || !raw) return []
+    const out: DropdownEntry[] = []
+    const seenLabels: string[] = []
+    for (const c of completionCandidates.slice(0, 3)) {
+      const key = c.inlineText.toLowerCase()
+      if (seenLabels.includes(key)) continue
+      seenLabels.push(key)
+      out.push({ kind: 'url', label: c.inlineText, url: c.url })
+    }
+    for (const s of searchSuggestions.slice(0, 6)) {
+      const key = s.toLocaleLowerCase('tr')
+      if (seenLabels.includes(key)) continue
+      seenLabels.push(key)
+      out.push({ kind: 'search', label: s, query: s })
+    }
+    return out
+  })
+
+  const showSuggestionsOverlay = $derived(
+    isEditingUrl && !readonly && dropdownItems.length > 0
+  )
+
+  function syncSuggestBounds() {
+    if (!inputEl) return
+    const rect = inputEl.getBoundingClientRect()
+    const width = Math.max(300, Math.min(640, Math.round(rect.width + 24)))
+    const maxX = Math.max(8, window.innerWidth - width - 8)
+    const x = Math.max(8, Math.min(Math.round(rect.left - 8), maxX))
+    const y = Math.max(32, Math.round(rect.bottom + 6))
+    const rowCount = Math.max(1, dropdownItems.length)
+    const height = Math.min(340, rowCount * 38 + 20)
+    suggestBounds = { x, y, width, height }
+  }
+
+  $effect(() => {
+    if (showSuggestionsOverlay) {
+      syncSuggestBounds()
+    }
+  })
 
   function applyInlineCompletion(prefix: string, candidate: AddressCompletionCandidate | null) {
     if (!inputEl || !isEditingUrl) return
@@ -118,9 +173,63 @@
 
   function resetAutocomplete() {
     autocompleteSeq += 1
+    suggestSeq += 1
+    if (suggestTimer) {
+      clearTimeout(suggestTimer)
+      suggestTimer = null
+    }
     typedPrefix = ''
     completionCandidates = []
     completionIndex = 0
+    searchSuggestions = []
+    selectedDropdownIndex = -1
+  }
+
+  function scheduleSearchSuggestions(rawTyped: string) {
+    if (suggestTimer) {
+      clearTimeout(suggestTimer)
+      suggestTimer = null
+    }
+    const seq = ++suggestSeq
+    const trimmed = rawTyped.trim()
+    if (!trimmed || !searchSuggestionsEnabled) {
+      searchSuggestions = []
+      selectedDropdownIndex = -1
+      return
+    }
+    suggestTimer = setTimeout(() => {
+      suggestTimer = null
+      const api = window.api as unknown as {
+        getSearchSuggestions?: (q: string) => Promise<string[]>
+      }
+      const fetchFn =
+        typeof api?.getSearchSuggestions === 'function'
+          ? api.getSearchSuggestions(trimmed)
+          : browser.getSearchSuggestions(trimmed)
+      void fetchFn
+        .then((items) => {
+          if (seq !== suggestSeq || !isEditingUrl || typedPrefix.trim() !== trimmed) return
+          searchSuggestions = Array.isArray(items) ? items : []
+          selectedDropdownIndex = -1
+          syncSuggestBounds()
+        })
+        .catch(() => {
+          if (seq === suggestSeq) searchSuggestions = []
+        })
+    }, 130)
+  }
+
+  function selectDropdownEntry(entry: DropdownEntry) {
+    const targetUrl = entry.kind === 'url' ? entry.url : browser.getSearchUrl(entry.query)
+    resetAutocomplete()
+    isEditingUrl = false
+    if (view.leavesLockedSite(targetUrl)) {
+      inputValue = view.urlValue
+      if (inputEl) inputEl.value = view.urlValue
+      tabsService.create(targetUrl, { active: true, activate: true })
+      return
+    }
+    view.webContents.loadURL(targetUrl, true)
   }
 
   function getOpenTabUrls(): string[] {
@@ -132,6 +241,8 @@
   function updateAutocomplete(rawTyped: string, allowInlineApply: boolean) {
     const seq = ++autocompleteSeq
     typedPrefix = rawTyped
+    selectedDropdownIndex = -1
+    scheduleSearchSuggestions(rawTyped)
 
     if (!allowInlineApply || !rawTyped || /\s/.test(rawTyped)) {
       completionCandidates = []
@@ -237,6 +348,10 @@
     if (e.key === 'Enter') {
       e.preventDefault()
       e.stopPropagation()
+      if (selectedDropdownIndex >= 0 && selectedDropdownIndex < dropdownItems.length) {
+        selectDropdownEntry(dropdownItems[selectedDropdownIndex])
+        return
+      }
       handleSubmit()
       resetAutocomplete()
       isEditingUrl = false
@@ -270,18 +385,35 @@
       return
     }
 
-    if (
-      (e.key === 'ArrowDown' || e.key === 'ArrowUp') &&
-      completionCandidates.length > 1 &&
-      typedPrefix
-    ) {
-      e.preventDefault()
-      e.stopPropagation()
-      const delta = e.key === 'ArrowDown' ? 1 : -1
-      completionIndex =
-        (completionIndex + delta + completionCandidates.length) % completionCandidates.length
-      applyInlineCompletion(typedPrefix, completionCandidates[completionIndex])
-      return
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      if (dropdownItems.length > 0) {
+        e.preventDefault()
+        e.stopPropagation()
+        const delta = e.key === 'ArrowDown' ? 1 : -1
+        if (selectedDropdownIndex === -1) {
+          selectedDropdownIndex = delta > 0 ? 0 : dropdownItems.length - 1
+        } else {
+          selectedDropdownIndex =
+            (selectedDropdownIndex + delta + dropdownItems.length) % dropdownItems.length
+        }
+        const picked = dropdownItems[selectedDropdownIndex]
+        if (picked && inputEl) {
+          const nextText = picked.kind === 'url' ? picked.label : picked.query
+          inputValue = nextText
+          inputEl.value = nextText
+          inputEl.setSelectionRange(nextText.length, nextText.length)
+        }
+        return
+      }
+      if (completionCandidates.length > 1 && typedPrefix) {
+        e.preventDefault()
+        e.stopPropagation()
+        const delta = e.key === 'ArrowDown' ? 1 : -1
+        completionIndex =
+          (completionIndex + delta + completionCandidates.length) % completionCandidates.length
+        applyInlineCompletion(typedPrefix, completionCandidates[completionIndex])
+        return
+      }
     }
 
     e.stopPropagation()
@@ -497,6 +629,9 @@
           console.error('[LocationBar] loading collections for autocomplete failed', err)
         })
     }
+    const unsubSettings = config.settings.subscribe((next) => {
+      searchSuggestionsEnabled = next?.search_suggestions === true
+    })
     const unsubCollections = api?.onSurfCollectionsChanged?.(syncCollectionUrls)
 
     const unsubs = [
@@ -514,6 +649,11 @@
       })
     ]
     return () => {
+      if (suggestTimer) {
+        clearTimeout(suggestTimer)
+        suggestTimer = null
+      }
+      unsubSettings()
       unsubCollections?.()
       viewStates.values().forEach((state) => {
         state.unsubs.forEach((f) => f())
@@ -588,6 +728,44 @@
     {/if}
   {/if}
 </Breadcrumb>
+
+{#if showSuggestionsOverlay}
+  <Overlay bounds={suggestBounds} autofocus={false}>
+    <div class="suggest-dropdown" role="listbox" aria-label="Arama ve adres önerileri" data-search-suggestions>
+      {#each dropdownItems as item, idx (`${item.kind}:${item.label}`)}
+        <button
+          type="button"
+          role="option"
+          aria-selected={idx === selectedDropdownIndex}
+          class="suggest-row"
+          class:active={idx === selectedDropdownIndex}
+          onmousedown={(e) => {
+            e.preventDefault()
+            e.stopPropagation()
+            selectDropdownEntry(item)
+          }}
+          onmouseenter={() => (selectedDropdownIndex = idx)}
+        >
+          <span class="suggest-icon" aria-hidden="true">
+            {#if item.kind === 'url'}
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />
+              </svg>
+            {:else}
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="11" cy="11" r="7" />
+                <path d="m20 20-3.5-3.5" />
+              </svg>
+            {/if}
+          </span>
+          <span class="suggest-label">{item.label}</span>
+          <span class="suggest-kind">{item.kind === 'url' ? 'Adres' : 'Ara'}</span>
+        </button>
+      {/each}
+    </div>
+  </Overlay>
+{/if}
 
 <style lang="scss">
   :global(.location-bar) {
@@ -679,5 +857,63 @@
     width: 100%;
     outline: none !important;
     background: none;
+  }
+
+  .suggest-dropdown {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 6px;
+    border-radius: 12px;
+    border: 1px solid light-dark(rgba(27, 23, 18, 0.18), rgba(244, 238, 227, 0.18));
+    background: light-dark(#fffdf9, #221e1a);
+    color: light-dark(#1b1712, #f4eee3);
+    box-shadow: 0 10px 28px light-dark(rgba(27, 23, 18, 0.16), rgba(0, 0, 0, 0.45));
+    font-family: 'Inter', system-ui, sans-serif;
+    font-size: 13px;
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .suggest-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 7px 10px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover,
+    &.active {
+      background: light-dark(#f2e4ce, rgba(242, 196, 141, 0.16));
+    }
+  }
+
+  .suggest-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    opacity: 0.65;
+  }
+
+  .suggest-label {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .suggest-kind {
+    flex-shrink: 0;
+    font-size: 11px;
+    opacity: 0.55;
   }
 </style>
