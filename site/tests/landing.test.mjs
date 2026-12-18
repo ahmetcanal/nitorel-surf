@@ -69,7 +69,13 @@ test('sidebar example supports selection and arrow keys', () => {
 test('cloud descriptions and version agree', () => {
   assert.match(versionJson.version, /^\d+\.\d+\.\d+-\d+$/)
   assert.equal(softwareApp.softwareVersion, versionJson.version)
-  assert.equal(versionJson.windows.version, versionJson.version)
+  assert.match(versionJson.windows.version, /^\d+\.\d+\.\d+-\d+$/)
+  assert.ok(versionJson.windows.url.endsWith('/' + versionJson.windows.version))
+  assert.match(versionJson.windows.sha256, /^[a-f0-9]{64}$/)
+  for (const document of [html, llms, llmsFull]) {
+    assert.ok(document.includes(versionJson.windows.url))
+    assert.ok(document.includes('Linux v' + versionJson.version))
+  }
   assert.match(llmsFull, /Tam otomatik çakışma birleştirme desteklenmez/)
   assert.match(read('gizlilik.html'), /R2 tarayıcı düzeni/)
   assert.doesNotMatch(html, /<span>Surflet|<span>Smart Notes/)
