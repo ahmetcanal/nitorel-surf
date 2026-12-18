@@ -639,6 +639,30 @@ export interface TogglePipActive extends IPCEvent {
   output: boolean
 }
 
+export interface GetSearchSuggestions extends IPCEvent {
+  payload: string
+  output: string[]
+}
+
+export type NitorelOpenAppPayload =
+  | NitorelCaptureTarget
+  | { app: NitorelCaptureTarget; target?: 'sidebar' | 'tab' }
+
+export interface AiSummarizeKeyStatus extends IPCEvent {
+  payload: void
+  output: { configured: boolean; model: string }
+}
+
+export interface AiSummarizeKeySave extends IPCEvent {
+  payload: string
+  output: { ok: boolean; error?: string }
+}
+
+export interface AiSummarizeKeyClear extends IPCEvent {
+  payload: void
+  output: { ok: boolean }
+}
+
 export interface CheckSurfUpdate extends IPCEvent {
   payload: boolean | undefined
   output: SurfUpdateStatusOutput
@@ -748,7 +772,7 @@ const IPC_EVENTS = ipcService.registerEvents({
   nitorelSignOut: ipcService.addEventWithReturn<NitorelSignOut>('nitorel-sign-out'),
   nitorelSync: ipcService.addEventWithReturn<NitorelSync>('nitorel-sync'),
   nitorelCapture: ipcService.addEventWithReturn<NitorelCapture>('nitorel-capture'),
-  nitorelOpenApp: ipcService.addEvent<NitorelCaptureTarget>('nitorel-open-app'),
+  nitorelOpenApp: ipcService.addEvent<NitorelOpenAppPayload>('nitorel-open-app'),
   nitorelMarksAgenda: ipcService.addEventWithReturn<NitorelMarksAgenda>('nitorel-marks-agenda'),
   nitorelMarksTaskDone:
     ipcService.addEventWithReturn<NitorelMarksTaskDone>('nitorel-marks-task-done'),
@@ -846,6 +870,14 @@ const IPC_EVENTS = ipcService.registerEvents({
   saveTabsCollection: ipcService.addEventWithReturn<SaveTabsCollection>('save-tabs-collection'),
   togglePipActive: ipcService.addEventWithReturn<TogglePipActive>('toggle-pip-active'),
   checkSurfUpdate: ipcService.addEventWithReturn<CheckSurfUpdate>('check-surf-update'),
+  getSearchSuggestions: ipcService.addEventWithReturn<GetSearchSuggestions>(
+    'get-search-suggestions'
+  ),
+  aiSummarizeKeyStatus: ipcService.addEventWithReturn<AiSummarizeKeyStatus>(
+    'ai-summarize-key-status'
+  ),
+  aiSummarizeKeySave: ipcService.addEventWithReturn<AiSummarizeKeySave>('ai-summarize-key-save'),
+  aiSummarizeKeyClear: ipcService.addEventWithReturn<AiSummarizeKeyClear>('ai-summarize-key-clear'),
 
   // WebContentsView events
   webContentsViewManagerAction: ipcService.addEventWithReturn<WebContentsViewManagerActionEvent>(

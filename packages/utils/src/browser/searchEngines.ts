@@ -12,6 +12,13 @@ export const SEARCH_ENGINES: {
     shortcuts: ['gg', 'google'],
     getUrl: (query: string) => `https://www.google.com/search?q=${query}`,
     getCompletions: async (query: string) => {
+      // Prefer the main-process isolated suggestion fetcher (avoids renderer CSP blocks
+      // and never attaches user cookies).
+      const api = (globalThis as { window?: { api?: Record<string, any> } }).window?.api
+      if (typeof api?.getSearchSuggestions === 'function') {
+        const items = await api.getSearchSuggestions(query)
+        return Array.isArray(items) ? items : []
+      }
       // @ts-ignore
       const data = await window.api.fetchJSON(
         `https://suggestqueries.google.com/complete/search?client=firefox&q=${encodeURIComponent(

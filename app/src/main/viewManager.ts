@@ -41,6 +41,10 @@ import { createIncognitoWindow } from './incognitoWindow'
 import { restoreHighlightsOnWebContents } from './webHighlightsStore'
 import { syncForcedDark } from './forcedDarkMode'
 import { applySiteCustomization, markSiteCustomizationEligible } from './siteCustomization'
+import {
+  syncNitorelAppsThemeCookie,
+  syncNitorelAppsThemeOnWebContents
+} from './nitorelThemeSync'
 import { matchEditableShortcut } from '../shared/shortcutPolicy'
 import { triggerAutofillForActiveTab } from './passwordAutofillController'
 
@@ -487,9 +491,10 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
     this.views = new Map<string, WCView>()
 
     const config = getUserConfig()
-    const initialColorScheme = config.settings?.app_style || 'light'
+    const initialColorScheme = normalizeColorScheme(config.settings?.app_style)
     // Set nativeTheme to allow websites to detect dark mode preference via prefers-color-scheme
     nativeTheme.themeSource = initialColorScheme
+    void syncNitorelAppsThemeCookie(session.fromPartition('persist:horizon'), initialColorScheme)
 
     this.window.on('close', () => {
       log.log('[main] webcontentsview-destroy: main window closed, cleaning up')
@@ -542,8 +547,9 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
 
     // Set nativeTheme to allow websites to detect dark mode preference via prefers-color-scheme
     nativeTheme.themeSource = scheme
+    void syncNitorelAppsThemeCookie(session.fromPartition('persist:horizon'), scheme)
 
-    // Inject color scheme into all existing views (only for internal surf:// URLs)
+    // Inject color scheme into all existing views (internal surf:// URLs and *.nitorel.com apps)
     this.views.forEach((view) => {
       if (view.wcv && !view.wcv.webContents.isDestroyed()) {
         const url = view.wcv.webContents.getURL()
@@ -562,6 +568,8 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
             .catch((err) => {
               log.warn('[main] Failed to inject color scheme into view:', view.id, err)
             })
+        } else if (!view.isOverlay && !view.isLocalDocument) {
+          syncNitorelAppsThemeOnWebContents(view.wcv.webContents, scheme)
         }
       }
     })
@@ -1166,6 +1174,9 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
           .catch((err) => {
             log.warn('[main] Failed to inject color scheme into view:', view.id, err)
           })
+      } else if (!view.isOverlay && !view.isLocalDocument) {
+        const colorScheme = normalizeColorScheme(getUserConfig().settings?.app_style)
+        syncNitorelAppsThemeOnWebContents(view.wcv.webContents, colorScheme)
       }
     })
 

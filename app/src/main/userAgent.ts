@@ -14,6 +14,44 @@ export const isGoogleAccountsUrl = (targetUrl: string): boolean => {
   }
 }
 
+/**
+ * Aligns Chromium Client Hints (`Sec-CH-UA*`) on `accounts.google.com` with the
+ * normalized Chrome User-Agent so bare Electron/Chromium brand lists do not cause
+ * immediate OAuth rejections on Windows and Linux.
+ */
+export const applyChromeClientHintsForGoogle = (
+  headers: Record<string, string | string[]>,
+  chromeVersion: string = process.versions?.chrome || ''
+): Record<string, string | string[]> => {
+  const major = chromeVersion.split('.')[0] || '136'
+  const full = chromeVersion || `${major}.0.0.0`
+  const next: Record<string, string | string[]> = {}
+  let hadSecChUa = false
+  let hadFullVersionList = false
+
+  for (const [key, value] of Object.entries(headers)) {
+    const lower = key.toLowerCase()
+    if (lower === 'sec-ch-ua') {
+      hadSecChUa = true
+      next[key] = `"Chromium";v="${major}", "Google Chrome";v="${major}", "Not-A.Brand";v="99"`
+    } else if (lower === 'sec-ch-ua-full-version-list') {
+      hadFullVersionList = true
+      next[key] =
+        `"Chromium";v="${full}", "Google Chrome";v="${full}", "Not-A.Brand";v="99.0.0.0"`
+    } else {
+      next[key] = value
+    }
+  }
+
+  if (!hadSecChUa) {
+    next['Sec-CH-UA'] = `"Chromium";v="${major}", "Google Chrome";v="${major}", "Not-A.Brand";v="99"`
+  }
+  if (hadFullVersionList) {
+    // already updated in-place above
+  }
+  return next
+}
+
 export const normalizeElectronUserAgent = (
   current: string,
   _isGoogleAccounts = false

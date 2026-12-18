@@ -73,6 +73,10 @@
     !!url && /^https:\/\/([a-z0-9-]+\.)*nitorel\.com(\/|[?#]|$)/i.test(url)
   const feedcrumbMode = $derived(!showAgenda && isFeedcrumbUrl($activeSidebarLocation))
   const githubMode = $derived(!showAgenda && isGitHubUrl($activeSidebarLocation))
+  const nitorelAppMode = $derived(!showAgenda && isNitorelPage($activeSidebarLocation))
+  const isSidebarWebPage = $derived(
+    !showAgenda && /^https?:\/\//i.test($activeSidebarLocation ?? '')
+  )
   const appMode = $derived(!showAgenda && (isNitorelPage($activeSidebarLocation) || feedcrumbMode))
   let viewportWidth = $state(
     typeof window !== 'undefined' ? window.innerWidth : APP_SIDEBAR_WIDTH_MAX + 500
@@ -81,6 +85,7 @@
   const effectiveAppWidth = $derived(clampAppSidebarWidth(appWidth, viewportWidth))
   let openingFeedcrumbTab = $state(false)
   let feedcrumbTabError = $state('')
+  let openingSidebarTab = $state(false)
 
   async function openFeedcrumbInTab() {
     if (openingFeedcrumbTab) return
@@ -99,6 +104,21 @@
 
   function refreshFeedcrumb() {
     if (feedcrumbMode) viewManager.activeSidebarView?.webContents?.reload()
+  }
+
+  async function openSidebarPageInTab() {
+    const targetUrl = $activeSidebarLocation ?? ''
+    if (!/^https?:\/\//i.test(targetUrl) || openingSidebarTab) return
+    openingSidebarTab = true
+    try {
+      await tabsService.openOrCreate(targetUrl, { active: true, activate: true }, true)
+    } finally {
+      openingSidebarTab = false
+    }
+  }
+
+  function refreshSidebarPage() {
+    viewManager.activeSidebarView?.webContents?.reload()
   }
 
   let isResizing = $state(false)
@@ -216,13 +236,37 @@
       <div class="sidebar-content">
         {#if showAgenda}
           <div class="agenda-bar">
-            <Button size="md" onclick={() => (agendaOverride = false)}>
-              <Icon name="notebook" size="1.1em" />
-              <span>Sayfaya dön</span>
-            </Button>
-            <Button size="md" square onclick={() => viewManager.setSidebarState({ open: false })}>
-              <Icon name="close" size="1.2em" />
-            </Button>
+            <div class="agenda-bar-left">
+              <button
+                type="button"
+                class="sidebar-collapse-btn"
+                data-sidebar-close
+                title="Sağ paneli gizle"
+                aria-label="Sağ paneli gizle"
+                onclick={() => viewManager.setSidebarState({ open: false })}
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  width="16"
+                  height="16"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.9"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <rect x="3" y="4" width="18" height="16" rx="2" />
+                  <path d="M15 4v16" />
+                  <path d="m10 9 3 3-3 3" />
+                </svg>
+                <span>Gizle</span>
+              </button>
+              <Button size="md" onclick={() => (agendaOverride = false)}>
+                <Icon name="notebook" size="1.1em" />
+                <span>Sayfaya dön</span>
+              </Button>
+            </div>
           </div>
           <div class="agenda-wrap">
             <MarksAgenda />
@@ -237,11 +281,35 @@
           >
             {#snippet leftChildren()}
               <NavigationBarGroup slim>
+                <button
+                  type="button"
+                  class="feedcrumb-panel-action"
+                  data-sidebar-close
+                  title="Sağ paneli gizle"
+                  aria-label="Sağ paneli gizle"
+                  onclick={() => viewManager.setSidebarState({ open: false })}
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="16"
+                    height="16"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.9"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <rect x="3" y="4" width="18" height="16" rx="2" />
+                    <path d="M15 4v16" />
+                    <path d="m10 9 3 3-3 3" />
+                  </svg>
+                </button>
                 <!-- TODO: Implement sth like surf://new -->
-                <Button size="md" square onclick={handleNewNote}>
+                <Button size="md" square onclick={handleNewNote} title="Yeni not">
                   <Icon name="edit" size="1.2em" />
                 </Button>
-                <Button size="md" square onclick={() => (agendaOverride = true)}>
+                <Button size="md" square onclick={() => (agendaOverride = true)} title="Haftalık ajanda">
                   <Icon name="list-check" size="1.2em" />
                 </Button>
               </NavigationBarGroup>
@@ -291,14 +359,49 @@
                       aria-hidden="true"><path d="M13 5h6v6M19 5l-9 9M19 13v6H5V5h6" /></svg
                     >
                   </button>
+                {:else if nitorelAppMode || isSidebarWebPage}
+                  <button
+                    type="button"
+                    class="feedcrumb-panel-action"
+                    data-sidebar-app-refresh
+                    title="Paneli yenile"
+                    aria-label="Paneli yenile"
+                    onclick={refreshSidebarPage}
+                  >
+                    <svg
+                      viewBox="0 0 24 24"
+                      width="16"
+                      height="16"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.8"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7" /></svg
+                    >
+                  </button>
+                  <button
+                    type="button"
+                    class="feedcrumb-panel-action"
+                    data-sidebar-app-open-tab
+                    title="Yeni sekmede aç"
+                    aria-label="Yeni sekmede aç"
+                    disabled={openingSidebarTab}
+                    onclick={() => void openSidebarPageInTab()}
+                  >
+                    <svg
+                      viewBox="0 0 24 24"
+                      width="16"
+                      height="16"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.8"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"><path d="M13 5h6v6M19 5l-9 9M19 13v6H5V5h6" /></svg
+                    >
+                  </button>
                 {/if}
-                <Button
-                  size="md"
-                  square
-                  onclick={() => viewManager.setSidebarState({ open: false })}
-                >
-                  <Icon name="close" size="1.2em" />
-                </Button>
               </NavigationBarGroup>
             {/snippet}
           </NavigationBar>
@@ -454,6 +557,38 @@
 
     :global(button) {
       gap: 0.4rem;
+    }
+  }
+
+  .agenda-bar-left {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  .sidebar-collapse-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.32rem;
+    height: 28px;
+    padding: 0 0.55rem;
+    border-radius: 8px;
+    border: 1px solid light-dark(rgba(27, 23, 18, 0.14), rgba(244, 238, 227, 0.16));
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    app-region: no-drag;
+
+    &:hover {
+      background: light-dark(#1b171212, #ffffff17);
+    }
+
+    &:focus-visible {
+      outline: 2px solid #c9853e;
+      outline-offset: -2px;
     }
   }
 

@@ -113,7 +113,7 @@
     payload: SurfCollectionsMutation
   ): Promise<SurfCollectionsMutationResult> => {
     const fn = api().surfCollectionsMutate
-    if (!fn) return { ok: false, error: 'Yerel koleksiyon deposu hazır değil.' }
+    if (!fn) return { ok: false, error: 'Yer imi deposu hazır değil.' }
     const res = await fn(payload)
     if (res.ok) {
       applySnapshot(res.snapshot)
@@ -219,12 +219,12 @@
   const saveUrlToCollection = async (url: string, title: string, collectionId: string) => {
     if (inlineBusy) return
     if (!/^https?:\/\//i.test(url)) {
-      flashBanner('Yalnızca web sekmeleri koleksiyona eklenebilir.')
+      flashBanner('Yalnızca web sekmeleri yer imi klasörüne eklenebilir.')
       return
     }
     inlineBusy = true
     try {
-      const targetName = collections.find((c) => c.id === collectionId)?.name ?? 'Koleksiyon'
+      const targetName = collections.find((c) => c.id === collectionId)?.name ?? 'Klasör'
       const res = await mutate({
         type: 'add-links',
         collectionId,
@@ -329,7 +329,7 @@
         }
       } else if (inlineForm.mode === 'add-link') {
         const collectionId = inlineForm.targetId
-        const targetName = collections.find((c) => c.id === collectionId)?.name ?? 'Koleksiyon'
+        const targetName = collections.find((c) => c.id === collectionId)?.name ?? 'Klasör'
         const res = await mutate({
           type: 'add-links',
           collectionId,
@@ -378,7 +378,7 @@
   }
 </script>
 
-<section class="sidebar-collections" aria-label="Yerel sekme koleksiyonları">
+<section class="sidebar-collections" aria-label="Yer imi klasörleri">
   <header class="section-head">
     <button
       type="button"
@@ -402,15 +402,15 @@
         <path d="M4 12l8 4.5 8-4.5" />
         <path d="M4 16.5L12 21l8-4.5" />
       </svg>
-      <span class="sec-label">Koleksiyonlar</span>
+      <span class="sec-label">Yer İmleri</span>
     </button>
     <div class="sec-actions">
       <button
         type="button"
         class="sec-btn"
         data-sidebar-new-collection
-        title="Yeni koleksiyon oluştur"
-        aria-label="Yeni koleksiyon oluştur"
+        title="Yeni yer imi klasörü oluştur"
+        aria-label="Yeni yer imi klasörü oluştur"
         onclick={startCreateRoot}
       >
         +
@@ -430,9 +430,9 @@
             type="text"
             use:focusOnMount
             bind:value={rootName}
-            placeholder="Koleksiyon adı…"
+            placeholder="Klasör adı…"
             maxlength="80"
-            aria-label="Yeni koleksiyon adı"
+            aria-label="Yeni yer imi klasörü adı"
             onkeydown={(e) => {
               if (e.key === 'Escape') {
                 creatingRoot = false
@@ -452,7 +452,7 @@
             ×
           </button>
         </div>
-        <div class="color-row" role="radiogroup" aria-label="Koleksiyon rengi">
+        <div class="color-row" role="radiogroup" aria-label="Klasör rengi">
           {#each COLORS as c (c.id)}
             <button
               type="button"
@@ -477,12 +477,12 @@
       <div class="empty-block">
         <p class="state-note">
           {searchFilter.trim()
-            ? 'Eşleşen koleksiyon yok.'
-            : 'Sekmeleri gruplamak için koleksiyon oluştur.'}
+            ? 'Eşleşen yer imi klasörü yok.'
+            : 'Siteleri gruplamak için yer imi klasörü oluştur.'}
         </p>
         {#if !searchFilter.trim()}
           <button type="button" class="inline-cta" onclick={startCreateRoot}>
-            + Koleksiyon oluştur
+            + Klasör oluştur
           </button>
         {/if}
       </div>

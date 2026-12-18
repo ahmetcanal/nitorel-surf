@@ -25,6 +25,7 @@
   import ResourceMenu from './ResourceMenu.svelte'
   import { ResourceTypes } from '@deta/types'
   import type { TabItem } from '@deta/services/tabs'
+  import { normalizeDeskCustomization } from '../../../../shared/deskCustomization'
 
   let {
     view,
@@ -70,6 +71,7 @@
   const browser = useBrowser()
   const config = useConfig()
   const settingsStore = config.settings
+  const deskConfig = $derived(normalizeDeskCustomization($settingsStore?.desk_customization))
 
   const activeViewType = $derived(view.type ?? writable(''))
   const activeViewTypeData = $derived(view.typeData ?? writable({}))
@@ -341,6 +343,22 @@
   function handleOpenAgenda() {
     browser.navigateToUrl('surf://surf/notebook', { target: 'sidebar' })
   }
+
+  function handleOpenCustomShortcut(url: string, target: 'sidebar' | 'tab', forceTab = false) {
+    if (forceTab || target === 'tab') {
+      browser.openURLInNewTab(url, true)
+      return
+    }
+    if (viewManager.sidebarViewOpen && $githubSidebarUrl === url) {
+      viewManager.setSidebarState({ open: false })
+    } else {
+      void browser.navigateToUrl(url, { target: 'sidebar' })
+    }
+  }
+
+  function shortcutInitial(name: string): string {
+    return (name.trim().slice(0, 2) || '?').toUpperCase()
+  }
 </script>
 
 <nav
@@ -608,89 +626,111 @@
     {/if}
 
     {#if !readonlyLocation}
-      <button
-        type="button"
-        class="feedcrumb-tool"
-        data-github-sidebar
-        class:active={githubOpen}
-        aria-pressed={githubOpen}
-        title="GitHub — PR ve bildirimler"
-        aria-label="GitHub sağ panelini aç veya kapat"
-        onclick={handleOpenGitHub}
-      >
-        {#if !githubLogoFailed}
-          <img
-            class="github-brand-mark"
-            src="https://github.com/favicon.ico"
-            alt=""
-            width="18"
-            height="18"
-            referrerpolicy="no-referrer"
-            draggable="false"
-            onerror={() => (githubLogoFailed = true)}
-          />
-        {:else}
-          <span class="feedcrumb-brand-fallback" aria-hidden="true">GH</span>
-        {/if}
-      </button>
-      <button
-        type="button"
-        class="feedcrumb-tool"
-        data-feedcrumb-sidebar
-        class:active={feedcrumbOpen}
-        aria-pressed={feedcrumbOpen}
-        title={feedcrumbTooltip}
-        aria-label={`${feedcrumbTooltip} — sağ paneli aç veya kapat`}
-        onclick={handleOpenFeedcrumb}
-      >
-        {#if !feedcrumbBrandFailed}
-          <img
-            class="feedcrumb-brand-mark"
-            src={feedcrumbBrandUrl}
-            alt=""
-            width="18"
-            height="18"
-            referrerpolicy="no-referrer"
-            draggable="false"
-            onerror={() => (feedcrumbBrandFailed = true)}
-          />
-        {:else}
-          <span class="feedcrumb-brand-fallback" aria-hidden="true">F</span>
-        {/if}
-        {#if feedcrumbUnread !== null && feedcrumbUnread > 0}
-          <span class="feedcrumb-unread" class:stale={!feedcrumbOpen} aria-hidden="true">
-            {feedcrumbUnread > 999 ? '999+' : feedcrumbUnread}
-          </span>
-        {/if}
-      </button>
-      <button
-        type="button"
-        class="feedcrumb-tool"
-        data-marks-writings-sidebar
-        class:active={marksWritingsOpen}
-        aria-pressed={marksWritingsOpen}
-        title="Marks Yeni Yazı — Yeni yazı editörünü kenar çubuğunda aç"
-        aria-label="Marks Yeni Yazı sağ panelini aç veya kapat"
-        onclick={handleOpenMarksWritings}
-      >
-        <svg
-          viewBox="0 0 24 24"
-          width="17"
-          height="17"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.85"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
+      {#if deskConfig.toolbar_github}
+        <button
+          type="button"
+          class="feedcrumb-tool"
+          data-github-sidebar
+          class:active={githubOpen}
+          aria-pressed={githubOpen}
+          title="GitHub — PR ve bildirimler"
+          aria-label="GitHub sağ panelini aç veya kapat"
+          onclick={handleOpenGitHub}
         >
-          <path d="M20.24 12.24a6 6 0 0 0-8.49-8.49L5 10.5V19h8.5z" />
-          <line x1="16" y1="8" x2="2" y2="22" />
-          <line x1="17.5" y1="15" x2="9" y2="15" />
-        </svg>
-      </button>
+          {#if !githubLogoFailed}
+            <img
+              class="github-brand-mark"
+              src="https://github.com/favicon.ico"
+              alt=""
+              width="18"
+              height="18"
+              referrerpolicy="no-referrer"
+              draggable="false"
+              onerror={() => (githubLogoFailed = true)}
+            />
+          {:else}
+            <span class="feedcrumb-brand-fallback" aria-hidden="true">GH</span>
+          {/if}
+        </button>
+      {/if}
+      {#if deskConfig.toolbar_feedcrumb}
+        <button
+          type="button"
+          class="feedcrumb-tool"
+          data-feedcrumb-sidebar
+          class:active={feedcrumbOpen}
+          aria-pressed={feedcrumbOpen}
+          title={feedcrumbTooltip}
+          aria-label={`${feedcrumbTooltip} — sağ paneli aç veya kapat`}
+          onclick={handleOpenFeedcrumb}
+        >
+          {#if !feedcrumbBrandFailed}
+            <img
+              class="feedcrumb-brand-mark"
+              src={feedcrumbBrandUrl}
+              alt=""
+              width="18"
+              height="18"
+              referrerpolicy="no-referrer"
+              draggable="false"
+              onerror={() => (feedcrumbBrandFailed = true)}
+            />
+          {:else}
+            <span class="feedcrumb-brand-fallback" aria-hidden="true">F</span>
+          {/if}
+          {#if feedcrumbUnread !== null && feedcrumbUnread > 0}
+            <span class="feedcrumb-unread" class:stale={!feedcrumbOpen} aria-hidden="true">
+              {feedcrumbUnread > 999 ? '999+' : feedcrumbUnread}
+            </span>
+          {/if}
+        </button>
+      {/if}
+      {#if deskConfig.toolbar_marks_writings}
+        <button
+          type="button"
+          class="feedcrumb-tool"
+          data-marks-writings-sidebar
+          class:active={marksWritingsOpen}
+          aria-pressed={marksWritingsOpen}
+          title="Marks Yeni Yazı — Yeni yazı editörünü kenar çubuğunda aç"
+          aria-label="Marks Yeni Yazı sağ panelini aç veya kapat"
+          onclick={handleOpenMarksWritings}
+        >
+          <svg
+            viewBox="0 0 24 24"
+            width="17"
+            height="17"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.85"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M20.24 12.24a6 6 0 0 0-8.49-8.49L5 10.5V19h8.5z" />
+            <line x1="16" y1="8" x2="2" y2="22" />
+            <line x1="17.5" y1="15" x2="9" y2="15" />
+          </svg>
+        </button>
+      {/if}
+      {#each deskConfig.custom_shortcuts as sc (sc.id)}
+        <button
+          type="button"
+          class="feedcrumb-tool custom-toolbar-shortcut"
+          data-custom-shortcut-id={sc.id}
+          class:active={sc.target === 'sidebar' &&
+            viewManager.sidebarViewOpen &&
+            $githubSidebarUrl === sc.url}
+          title={`${sc.name} (${sc.target === 'sidebar' ? 'sağ panel' : 'yeni sekme'})`}
+          aria-label={`${sc.name} kısayolunu aç`}
+          onclick={(e) =>
+            handleOpenCustomShortcut(sc.url, sc.target, e.ctrlKey || e.metaKey)}
+        >
+          <span class="custom-shortcut-badge" aria-hidden="true">{shortcutInitial(sc.name)}</span>
+        </button>
+      {/each}
     {/if}
-    {#if !viewManager.sidebarViewOpen}
+    {#if !viewManager.sidebarViewOpen && deskConfig.toolbar_agenda}
       <Button
         size="md"
         class="nitorel-agenda"
@@ -734,6 +774,17 @@
     display: grid;
     place-items: center;
     font-weight: 700;
+  }
+  .custom-shortcut-badge {
+    min-width: 19px;
+    height: 19px;
+    padding: 0 3px;
+    border-radius: 5px;
+    display: inline-grid;
+    place-items: center;
+    font-size: 10px;
+    font-weight: 700;
+    background: light-dark(rgba(27, 23, 18, 0.1), rgba(244, 238, 227, 0.14));
   }
   .feedcrumb-unread {
     font-size: 10px;

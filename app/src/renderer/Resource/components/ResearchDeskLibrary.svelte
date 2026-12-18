@@ -28,10 +28,13 @@
   } from './researchDeskState'
 
   let {
-    onFocusCapture
+    onFocusCapture: _onFocusCapture,
+    showMedia = true
   }: {
     onFocusCapture?: () => void
+    showMedia?: boolean
   } = $props()
+  void _onFocusCapture
 
   const COLORS: { id: SurfCollectionColor; hex: string; label: string }[] = [
     { id: 'amber', hex: '#c68a3f', label: 'Kehribar' },
@@ -99,7 +102,7 @@
     payload: SurfCollectionsMutation
   ): Promise<SurfCollectionsMutationResult> => {
     const fn = api().surfCollectionsMutate
-    if (!fn) return { ok: false, error: 'Koleksiyon deposu hazır değil.' }
+    if (!fn) return { ok: false, error: 'Yer imi deposu hazır değil.' }
     const res = await fn(payload)
     if (res.ok) {
       applySnapshot(res.snapshot)
@@ -356,7 +359,7 @@
         createError = res.error
       }
     } catch {
-      createError = 'Koleksiyon oluşturulamadı.'
+      createError = 'Yer imi klasörü oluşturulamadı.'
     } finally {
       createBusy = false
     }
@@ -389,13 +392,13 @@
         addingLink = false
         linkFeedback =
           (res.addedCount ?? 0) > 0
-            ? `${selectedCollection.name} koleksiyonuna eklendi.`
-            : 'Bu bağlantı koleksiyonda zaten var.'
+            ? `${selectedCollection.name} klasörüne eklendi.`
+            : 'Bu yer imi klasörde zaten var.'
       } else {
         linkError = res.error
       }
     } catch {
-      linkError = 'Bağlantı eklenemedi.'
+      linkError = 'Yer imi eklenemedi.'
     } finally {
       linkBusy = false
     }
@@ -415,16 +418,16 @@
   }
 </script>
 
-<section class="desk-workspace" aria-label="Kitaplığın ve sekme koleksiyonları">
+<section class="desk-workspace" aria-label="Yer İmlerin ve yer imi klasörleri">
   <div class="desk-left">
     <div class="library-top">
-      <h2 class="library-heading">Kitaplığın</h2>
+      <h2 class="library-heading">Yer İmlerin</h2>
       <div class="library-search">
         <input
           type="search"
           bind:value={searchQuery}
-          placeholder="Koleksiyonlarda ara…"
-          aria-label="Koleksiyonlarda ara"
+          placeholder="Yer imlerinde ara…"
+          aria-label="Yer imlerinde ara"
           spellcheck="false"
         />
         {#if searchQuery}
@@ -441,13 +444,13 @@
     </div>
 
     <div class="section-row">
-      <span class="section-label">SEKME KOLEKSİYONLARI</span>
+      <span class="section-label">YER İMİ KLASÖRLERİ</span>
       <button
         type="button"
         class="icon-action"
         data-desk-new-collection
-        title="Yeni sekme koleksiyonu oluştur"
-        aria-label="Yeni sekme koleksiyonu oluştur"
+        title="Yeni yer imi klasörü oluştur"
+        aria-label="Yeni yer imi klasörü oluştur"
         onclick={startCreateCollection}
       >
         +
@@ -460,9 +463,9 @@
           bind:this={createInputEl}
           type="text"
           bind:value={newCollectionName}
-          placeholder="Yeni koleksiyon adı…"
+          placeholder="Yeni klasör adı…"
           maxlength="80"
-          aria-label="Yeni koleksiyon adı"
+          aria-label="Yeni yer imi klasörü adı"
           onkeydown={(e) => {
             if (e.key === 'Escape') {
               creatingCollection = false
@@ -504,21 +507,21 @@
 
     {#if !loaded}
       <div class="shelf-state" role="status">
-        <p>Koleksiyonlar hazırlanıyor…</p>
+        <p>Yer imleri hazırlanıyor…</p>
       </div>
     {:else if collections.length === 0}
       <div class="shelf-state">
-        <p>Sekme gruplarını ve sık kullandığın siteleri burada topla.</p>
+        <p>Sık kullandığın siteleri ve yer imlerini klasörlerde topla.</p>
         <button type="button" class="state-btn" onclick={startCreateCollection}>
-          + İlk koleksiyonu oluştur
+          + İlk klasörü oluştur
         </button>
       </div>
     {:else if filteredCollections.length === 0}
       <div class="shelf-state">
-        <p>“{searchQuery}” için koleksiyon bulunamadı.</p>
+        <p>“{searchQuery}” için yer imi klasörü bulunamadı.</p>
       </div>
     {:else}
-      <div class="notebook-shelf" role="list" aria-label="Yerel sekme koleksiyonları">
+      <div class="notebook-shelf" role="list" aria-label="Yerel yer imi klasörleri">
         {#each filteredCollections as collection, idx (collection.id)}
           {@const isSelected = workspace.selectedCollectionId === collection.id}
           {@const palette = resolveCoverPalette(collection.color, idx)}
@@ -539,7 +542,7 @@
             >
               <span class="book-spine" aria-hidden="true"></span>
               <span class="book-title">{collection.name}</span>
-              <span class="book-meta">{count > 0 ? `${count} sekme` : 'Boş'}</span>
+              <span class="book-meta">{count > 0 ? `${count} yer imi` : 'Boş'}</span>
             </button>
 
             {#if isSelected || lastLink}
@@ -549,11 +552,11 @@
                 class:visible={isSelected}
                 style:--ribbon-color={palette.ribbon}
                 title={lastLink
-                  ? `Son sekmeyi aç: ${lastLink.title}`
-                  : `${collection.name} koleksiyonunu seç`}
+                  ? `Son yer imini aç: ${lastLink.title}`
+                  : `${collection.name} klasörünü seç`}
                 aria-label={lastLink
-                  ? `${collection.name} — son sekmeyi aç: ${lastLink.title}`
-                  : `${collection.name} koleksiyonunu seç`}
+                  ? `${collection.name} — son yer imini aç: ${lastLink.title}`
+                  : `${collection.name} klasörünü seç`}
                 onclick={(e) => openBookmarkRibbon(collection, e)}
               >
                 <svg viewBox="0 0 16 24" aria-hidden="true">
@@ -566,6 +569,7 @@
       </div>
     {/if}
 
+    {#if showMedia}
     <div class="media-block">
       <div class="section-row">
         <button
@@ -574,7 +578,7 @@
           aria-expanded={mediaExpanded || searchQuery.length > 0}
           onclick={() => (mediaExpanded = !mediaExpanded)}
         >
-          <span class="section-label">MEDYA</span>
+          <span class="section-label">KAYITLI DOSYALAR</span>
           <span class="media-chevron" aria-hidden="true">
             {mediaExpanded || searchQuery.length > 0 ? '▾' : '▸'}
           </span>
@@ -589,7 +593,7 @@
           +
         </button>
       </div>
-      <p class="media-sub">Kaydedilen dosyalar ve bağlantılar</p>
+      <p class="media-sub">Kaydedilen yerel dosyalar ve belgeler</p>
 
       {#if mediaExpanded || searchQuery.length > 0}
         <div class="media-list">
@@ -638,9 +642,10 @@
         </div>
       {/if}
     </div>
+    {/if}
   </div>
 
-  <aside class="desk-right" aria-label="Açık sekme koleksiyonu">
+  <aside class="desk-right" aria-label="Açık yer imi klasörü">
     <div class="open-card">
       {#if selectedCollection}
         {@const lastLink = resolveLastLink(selectedCollection.id)}
@@ -656,7 +661,7 @@
               </button>
               /
             {/if}
-            AÇIK KOLEKSİYON
+            AÇIK KLASÖR
           </span>
           <div class="card-top-actions">
             {#if selectedAllItems.length > 0}
@@ -670,7 +675,7 @@
               </button>
             {/if}
             <button type="button" class="subtle-link" data-desk-add-link onclick={startAddLink}>
-              + Bağlantı ekle
+              + Yer imi ekle
             </button>
             <button
               type="button"
@@ -762,7 +767,7 @@
             <div class="resume-row">
               <div class="resume-copy">
                 <p class="resume-title">{lastLink.title}</p>
-                <p class="resume-meta">{formatSourceHost(lastLink.url)} · Son açılan sekme</p>
+                <p class="resume-meta">{formatSourceHost(lastLink.url)} · Son açılan yer imi</p>
               </div>
               <button
                 type="button"
@@ -778,16 +783,16 @@
                     e
                   )}
               >
-                Sekmeyi aç ↗
+                Yer imini aç ↗
               </button>
             </div>
           {:else}
             <div class="empty-block">
               <p class="empty-title">
-                Henüz sekme yok — sol kenar çubuğundan sürükleyip bırak veya bağlantı ekle.
+                Henüz yer imi yok — sol kenar çubuğundan sürükleyip bırak veya yer imi ekle.
               </p>
               <button type="button" class="open-source-btn" onclick={startAddLink}>
-                + Bağlantı ekle
+                + Yer imi ekle
               </button>
             </div>
           {/if}
@@ -796,7 +801,7 @@
         {#if selectedDirectItems.length > 0}
           <hr class="card-divider" />
           <div class="card-section">
-            <span class="card-kicker">KAYITLI SEKMELER ({selectedDirectItems.length})</span>
+            <span class="card-kicker">YER İMLERİ ({selectedDirectItems.length})</span>
             <ul class="links-list">
               {#each selectedDirectItems as item (item.id)}
                 <li class="source-row-item">
@@ -820,8 +825,8 @@
                   <button
                     type="button"
                     class="source-row-remove"
-                    title="Koleksiyondan çıkar"
-                    aria-label={`${item.title} bağlantısını çıkar`}
+                    title="Klasörden çıkar"
+                    aria-label={`${item.title} yer imini çıkar`}
                     onclick={() => handleRemoveLink(item.id)}
                   >
                     ×
@@ -840,7 +845,7 @@
           <div class="resume-copy">
             <h3 class="open-title open-title--sm">{workspace.lastGlobalSource.title}</h3>
             <p class="resume-meta">
-              {formatSourceHost(workspace.lastGlobalSource.url)} · Son çalışılan sekme
+              {formatSourceHost(workspace.lastGlobalSource.url)} · Son açılan yer imi
             </p>
           </div>
           <button
@@ -857,22 +862,22 @@
                 e
               )}
           >
-            Sekmeyi aç ↗
+            Yer imini aç ↗
           </button>
         </div>
       {:else}
         <div class="card-top">
-          <span class="card-kicker">SEKME ÇALIŞMA ALANI</span>
+          <span class="card-kicker">YER İMLERİ</span>
         </div>
-        <h3 class="open-title open-title--sm">Sekme koleksiyonların burada</h3>
+        <h3 class="open-title open-title--sm">Yer imi klasörlerin burada</h3>
         <p class="first-use-copy">
-          Sık kullandığın sekmeleri projelere veya konulara göre grupla. Sol kenar çubuğundan açık
-          sekmeleri doğrudan bir koleksiyonun üzerine sürükleyip bırakabilirsin.
+          Sık kullandığın siteleri projelere veya konulara göre klasörle. Sol kenar çubuğundan açık
+          sekmeleri doğrudan bir klasörün üzerine sürükleyip bırakabilirsin.
         </p>
         <div class="first-use-actions">
           {#if collections.length === 0}
             <button type="button" class="open-source-btn" onclick={startCreateCollection}>
-              + İlk koleksiyonu oluştur
+              + İlk klasörü oluştur
             </button>
           {:else}
             <button
@@ -881,7 +886,7 @@
               onclick={() =>
                 persistWorkspace({ ...workspace, selectedCollectionId: collections[0].id })}
             >
-              {collections[0].name} koleksiyonunu aç
+              {collections[0].name} klasörünü aç
             </button>
           {/if}
         </div>

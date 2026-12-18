@@ -69,7 +69,12 @@ export function createSettingsWindow(tab?: SettingsWindowTab) {
   })
 
   settingsWindow.webContents.setWindowOpenHandler((details) => {
-    const ALLOWED_DOMAINS = ['https://nitorel.com', 'https://nitorel.surf', 'https://github.com']
+    const ALLOWED_DOMAINS = [
+      'https://nitorel.com',
+      'https://nitorel.surf',
+      'https://github.com',
+      'https://aistudio.google.com'
+    ]
 
     const isAllowedUrl = isAllowedSettingsLink(details.url, ALLOWED_DOMAINS)
     if (isAllowedUrl) {

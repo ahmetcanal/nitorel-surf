@@ -20,6 +20,10 @@
   import NitorelStrip from '../components/NitorelStrip.svelte'
   import NitorelCapture from '../components/NitorelCapture.svelte'
   import ResearchDeskLibrary from '../components/ResearchDeskLibrary.svelte'
+  import {
+    normalizeDeskCustomization,
+    type NormalizedDeskCustomization
+  } from '../../../shared/deskCustomization'
 
   let {
     onopensidebar,
@@ -39,6 +43,13 @@
   const resourceManager = useResourceManager()
   const notebookManager = useNotebookManager()
   const config = useConfig()
+  let deskConfig = $state<NormalizedDeskCustomization>(
+    normalizeDeskCustomization(config.settingsValue?.desk_customization)
+  )
+  const handleUpdateDeskCustomization = (next: NormalizedDeskCustomization) => {
+    deskConfig = next
+    void config.updateSettings({ desk_customization: next })
+  }
   const ai = provideAI(resourceManager, config, false)
   const teletype = useTeletypeService()
   const messagePort = useMessagePortClient()
@@ -219,7 +230,12 @@
       })
     ]
 
+    const unsubSettings = config.settings.subscribe((next) => {
+      deskConfig = normalizeDeskCustomization(next?.desk_customization)
+    })
+
     return () => {
+      unsubSettings()
       unsubs.forEach((u) => u())
     }
   })
@@ -239,23 +255,29 @@
   <main class="research-desk">
     <div class="desk-top">
       {#if viewLocation !== ViewLocation.Sidebar && $ttyQuery.length <= 0}
-        <NitorelStrip />
-      {/if}
-      <div class="tty-wrapper">
-        <NitorelCapture
-          bind:this={captureBox}
-          {viewLocation}
-          onCaptured={(target) => {
-            if (target === 'marks') void deskLibrary?.refreshMarksLibrary()
-          }}
+        <NitorelStrip
+          customization={deskConfig}
+          onUpdateCustomization={handleUpdateDeskCustomization}
         />
-      </div>
+      {/if}
+      {#if deskConfig.show_capture}
+        <div class="tty-wrapper">
+          <NitorelCapture
+            bind:this={captureBox}
+            {viewLocation}
+            onCaptured={(target) => {
+              if (target === 'marks') void deskLibrary?.refreshMarksLibrary()
+            }}
+          />
+        </div>
+      {/if}
     </div>
 
-    {#if $ttyQuery.length <= 0}
+    {#if $ttyQuery.length <= 0 && deskConfig.show_bookmarks}
       <section class="desk-contents">
         <ResearchDeskLibrary
           bind:this={deskLibrary}
+          showMedia={deskConfig.show_media}
           onFocusCapture={() => captureBox?.focusInput()}
         />
       </section>

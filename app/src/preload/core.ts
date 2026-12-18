@@ -693,7 +693,12 @@ const api = {
   nitorelAccount: () => IPC_EVENTS_RENDERER.nitorelAccountGet.invoke(),
   nitorelCapture: (target: 'dump' | 'marks' | 'day', text: string) =>
     IPC_EVENTS_RENDERER.nitorelCapture.invoke({ target, text }),
-  nitorelOpenApp: (app: 'dump' | 'marks' | 'day') => IPC_EVENTS_RENDERER.nitorelOpenApp.send(app),
+  nitorelOpenApp: (app: 'dump' | 'marks' | 'day', target: 'sidebar' | 'tab' = 'sidebar') =>
+    IPC_EVENTS_RENDERER.nitorelOpenApp.send({ app, target }),
+  getSearchSuggestions: (query: string) => IPC_EVENTS_RENDERER.getSearchSuggestions.invoke(query),
+  aiSummarizeKeyStatus: () => IPC_EVENTS_RENDERER.aiSummarizeKeyStatus.invoke(),
+  aiSummarizeKeySave: (apiKey: string) => IPC_EVENTS_RENDERER.aiSummarizeKeySave.invoke(apiKey),
+  aiSummarizeKeyClear: () => IPC_EVENTS_RENDERER.aiSummarizeKeyClear.invoke(),
   nitorelMarksAgenda: () => IPC_EVENTS_RENDERER.nitorelMarksAgenda.invoke(),
   nitorelMarksTaskDone: (input: {
     version: number

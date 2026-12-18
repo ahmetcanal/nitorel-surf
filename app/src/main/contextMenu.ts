@@ -14,6 +14,7 @@ import {
 import { clipToMarks, notifyClip } from './nitorelClipper'
 import { captureAndSaveSelectionHighlight } from './webHighlightsStore'
 import { translateSelectionOnWebContents } from './translateSelection'
+import { summarizeWebContents } from './pageSummarizer'
 import { saveActivePageToReadingList } from './readingListStore'
 
 const openNitorelProfile = () => ipcSenders.openURL(NITOREL_PROFILE, true)
@@ -132,6 +133,20 @@ export function setupContextMenu(window: Electron.WebContents, options: contextM
           visible: selection.length > 0,
           click: async () => {
             await translateSelectionOnWebContents(window, selection, 'tr')
+          }
+        },
+        {
+          label: 'Seçimi Özetle (AI)',
+          visible: isWebPage && selection.length >= 60,
+          click: async () => {
+            await summarizeWebContents(window, selection)
+          }
+        },
+        {
+          label: 'Sayfayı Özetle (AI)',
+          visible: isWebPage && parameters.linkURL.length === 0,
+          click: async () => {
+            await summarizeWebContents(window)
           }
         },
         {

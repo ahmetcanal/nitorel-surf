@@ -216,6 +216,65 @@
   let newBangTemplate = ''
   let bangError = ''
 
+  let geminiConfigured = false
+  let geminiModel = 'gemini-2.5-flash'
+  let geminiKeyInput = ''
+  let geminiBusy = false
+  let geminiStatusMsg = ''
+  let geminiErrorMsg = ''
+
+  const refreshGeminiKeyStatus = async () => {
+    try {
+      const status = await window.api.aiSummarizeKeyStatus?.()
+      if (status) {
+        geminiConfigured = status.configured
+        if (status.model) geminiModel = status.model
+      }
+    } catch {
+      // quiet
+    }
+  }
+
+  const handleSaveGeminiKey = async () => {
+    if (geminiBusy) return
+    geminiErrorMsg = ''
+    geminiStatusMsg = ''
+    const raw = geminiKeyInput.trim()
+    if (!raw) {
+      geminiErrorMsg = 'Lütfen Google AI Studio anahtarınızı yapıştırın.'
+      return
+    }
+    geminiBusy = true
+    try {
+      const res = await window.api.aiSummarizeKeySave?.(raw)
+      if (res?.ok) {
+        geminiKeyInput = ''
+        geminiConfigured = true
+        geminiStatusMsg = 'Gemini API anahtarı cihazda şifreli olarak kaydedildi.'
+      } else {
+        geminiErrorMsg = res?.error || 'Anahtar kaydedilemedi.'
+      }
+    } catch {
+      geminiErrorMsg = 'Anahtar kaydedilemedi.'
+    } finally {
+      geminiBusy = false
+    }
+  }
+
+  const handleClearGeminiKey = async () => {
+    if (geminiBusy) return
+    geminiErrorMsg = ''
+    geminiStatusMsg = ''
+    geminiBusy = true
+    try {
+      await window.api.aiSummarizeKeyClear?.()
+      geminiConfigured = false
+      geminiStatusMsg = 'Gemini anahtarı kaldırıldı. Yerel hızlı özet kullanılmaya devam eder.'
+    } finally {
+      geminiBusy = false
+    }
+  }
+
   const handleAddCustomBang = () => {
     if (!settings) return
     bangError = ''
@@ -373,6 +432,7 @@
     const info = await window.api.getAppInfo()
     version = info?.version ?? ''
     void refreshPermissions()
+    void refreshGeminiKeyStatus()
     void checkUpdates(false)
   })
 </script>
@@ -789,6 +849,64 @@
                 </ul>
               {/if}
             </div>
+          </section>
+          <section class="card">
+            <h3>Sayfa Özeti (Gemini AI)</h3>
+            <p class="muted">
+              Herhangi bir web sayfasında sağ tıklayıp <strong>Sayfayı Özetle (AI)</strong> veya
+              seçili metinde <strong>Seçimi Özetle (AI)</strong> diyerek uzun makale ve landing
+              sayfalarını saniyeler içinde özetleyebilirsin. Google AI Studio üzerinden ücretsiz
+              Gemini anahtarı alabilirsin; anahtar cihazında şifreli saklanır ve buluta gönderilmez.
+            </p>
+            <div class="row">
+              <span class="row-text">
+                <strong>Durum</strong>
+                <small>
+                  {#if geminiConfigured}
+                    Gemini API anahtarı kayıtlı ({geminiModel})
+                  {:else}
+                    Anahtar eklenmedi — sağ tık özeti şimdilik yerel hızlı özetle çalışır
+                  {/if}
+                </small>
+              </span>
+              <button
+                type="button"
+                class="btn small"
+                on:click={() => openExternal('https://aistudio.google.com/apikey')}
+              >
+                Ücretsiz Gemini anahtarı al ↗
+              </button>
+            </div>
+            <form class="allowlist-form" on:submit|preventDefault={handleSaveGeminiKey}>
+              <input
+                type="password"
+                class="search"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder={geminiConfigured
+                  ? 'Yeni Gemini API anahtarıyla değiştir…'
+                  : 'AIza… (Google AI Studio API anahtarı)'}
+                bind:value={geminiKeyInput}
+              />
+              <button type="submit" class="btn primary" disabled={geminiBusy}>
+                {geminiBusy ? 'Kaydediliyor…' : 'Kaydet'}
+              </button>
+              {#if geminiConfigured}
+                <button
+                  type="button"
+                  class="btn"
+                  disabled={geminiBusy}
+                  on:click={handleClearGeminiKey}
+                >
+                  Kaldır
+                </button>
+              {/if}
+            </form>
+            {#if geminiErrorMsg}
+              <p class="error-note">{geminiErrorMsg}</p>
+            {:else if geminiStatusMsg}
+              <p class="status-note">{geminiStatusMsg}</p>
+            {/if}
           </section>
         {/if}
 

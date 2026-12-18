@@ -15,6 +15,9 @@ import { setupPermissionHandlers } from './permissionHandler'
 import { applySpellcheckToSession } from './privacyTools'
 import { getUserConfig } from './config'
 import { isBlockedGuestPopup } from './guestPopupPolicy'
+import { shouldOpenAuthPopupWindow } from './oauthPopupPolicy'
+import { isGoogleRejectedUrl } from './nitorelOAuthPolicy'
+import { applyChromeClientHintsForGoogle, isGoogleAccountsUrl } from './userAgent'
 import { isBlockedWebviewSrc } from './viewNavigationPolicy'
 import { isDedicatedSessionPartition } from './workspaceSessionBoundary'
 import { httpsNavigationDecision } from './httpsPolicy'
@@ -265,10 +268,12 @@ export function createWindow() {
   webRequestManager.addBeforeSendHeaders(webviewSession, (details, callback) => {
     const { requestHeaders, url, id, resourceType } = details
     const isMainFrame = resourceType === 'mainFrame'
+    const isGoogleAccounts = isGoogleAccountsUrl(url)
 
     // The session user agent already covers subresources; touching headers on
-    // every subresource only costs main-process time on heavy pages.
-    if (!isMainFrame) {
+    // every subresource only costs main-process time on heavy pages, except for
+    // accounts.google.com where Chrome Client Hints must stay aligned across XHR/fetch.
+    if (!isMainFrame && !isGoogleAccounts) {
       callback({})
       return
     }
@@ -277,16 +282,21 @@ export function createWindow() {
     const isTwitch = hostname === 'twitch.tv' || hostname.endsWith('.twitch.tv')
 
     let nextHeaders: Record<string, string | string[]> = requestHeaders
-    if (!isTwitch) {
+    if (isGoogleAccounts) {
+      nextHeaders = applyChromeClientHintsForGoogle(requestHeaders)
+      nextHeaders['User-Agent'] = webviewSessionUserAgent
+    } else if (!isTwitch) {
       nextHeaders = { ...requestHeaders, 'User-Agent': webviewSessionUserAgent }
     }
 
     // Only main frames are read back (PDF handling). Recording every subresource
     // evicted them from the 50-entry map on busy pages.
-    const normalizedRecord = Object.fromEntries(
-      Object.entries(nextHeaders).map(([k, v]) => [k, Array.isArray(v) ? v.join(' ') : v])
-    )
-    requestHeaderMap.set(id, url, normalizedRecord)
+    if (isMainFrame) {
+      const normalizedRecord = Object.fromEntries(
+        Object.entries(nextHeaders).map(([k, v]) => [k, Array.isArray(v) ? v.join(' ') : v])
+      )
+      requestHeaderMap.set(id, url, normalizedRecord)
+    }
     callback({ requestHeaders: nextHeaders })
   })
 
@@ -543,6 +553,40 @@ export function getWebContentsViews() {
   return viewManager?.getWebContentsViews() ?? []
 }
 
+const GOOGLE_REJECTED_HINT_WORLD_ID = 1104
+
+function attachGoogleRejectedHint(contents: Electron.WebContents) {
+  const showHintIfRejected = (navUrl: string) => {
+    if (!isGoogleRejectedUrl(navUrl) || contents.isDestroyed()) return
+    const script = `(() => {
+      const ID = 'nitorel-google-rejected-hint';
+      if (document.getElementById(ID)) return;
+      const host = document.createElement('div');
+      host.id = ID;
+      host.style.cssText = 'position:fixed;left:16px;right:16px;bottom:16px;z-index:2147483647;display:flex;justify-content:center;pointer-events:auto;';
+      const shadow = host.attachShadow({ mode: 'closed' });
+      const style = document.createElement('style');
+      style.textContent = '.box{max-width:520px;width:100%;font-family:Inter,system-ui,sans-serif;background:#fbf6ec;color:#1b1712;border:1.5px solid #1b1712;border-radius:12px;padding:12px 14px;box-shadow:0 12px 32px rgba(0,0,0,0.22);font-size:13px;line-height:1.5;display:flex;align-items:flex-start;justify-content:space-between;gap:12px}button{flex-shrink:0;border:1px solid #1b1712;background:#f2c48d;color:#1b1712;border-radius:8px;padding:4px 10px;font:inherit;font-size:12px;font-weight:600;cursor:pointer}';
+      const box = document.createElement('div');
+      box.className = 'box';
+      const txt = document.createElement('div');
+      txt.textContent = 'Google, Electron tabanlı tarayıcılarda bazı hesaplar için doğrudan girişi kısıtlayabiliyor. Bu sitede e-posta/kod veya şifre ile giriş seçeneği varsa onu kullanabilirsiniz.';
+      const closeBtn = document.createElement('button');
+      closeBtn.type = 'button';
+      closeBtn.textContent = 'Tamam';
+      closeBtn.addEventListener('click', () => host.remove());
+      box.append(txt, closeBtn);
+      shadow.append(style, box);
+      document.documentElement.appendChild(host);
+    })()`
+    void contents
+      .executeJavaScriptInIsolatedWorld(GOOGLE_REJECTED_HINT_WORLD_ID, [{ code: script }])
+      .catch(() => {})
+  }
+  contents.on('did-navigate', (_e, navUrl) => showHintIfRejected(navUrl))
+  contents.on('did-navigate-in-page', (_e, navUrl) => showHintIfRejected(navUrl))
+}
+
 function setupMainWindowWebContentsHandlers(
   contents: Electron.WebContents,
   viewManager: WCViewManager
@@ -631,24 +675,23 @@ function setupMainWindowWebContentsHandlers(
       // Validate before the authentication-window exception can allow the popup.
       if (isBlockedGuestPopup(details.url)) return { action: 'deny' }
 
-      // If there is a frame name or features provided we assume the request
-      // is part of a auth flow and we create a new isolated window for it
+      // If there is a frame name, features, or a known OAuth popup URL, keep window.opener
+      // alive in a child popup window sharing the exact same browser session.
       const shouldCreateWindow =
-        details.disposition === 'new-window' &&
-        (details.frameName !== '' || details.features !== '')
+        (details.disposition === 'new-window' &&
+          (details.frameName !== '' || details.features !== '')) ||
+        shouldOpenAuthPopupWindow(details)
 
       if (shouldCreateWindow) {
-        // IMPORTANT NOTE: DO NOT expose any sort of Node.js capabilities to the newly
-        // created window here. The creation of it is controlled from the renderer. Because
-        // of this, Nitorel Surf won't play well with websites that for some reason utilizes more
-        // than one window. In the future, Each new window we create should receive its own
-        // instance of Nitorel Surf.
         return {
           action: 'allow',
           createWindow: undefined,
           outlivesOpener: false,
           overrideBrowserWindowOptions: {
+            autoHideMenuBar: true,
+            backgroundColor: '#fbf6ec',
             webPreferences: {
+              session: contents.session,
               contextIsolation: true,
               nodeIntegration: false,
               sandbox: true,
@@ -671,7 +714,11 @@ function setupMainWindowWebContentsHandlers(
       return { action: 'deny' }
     })
 
-    attachContextMenu(contents)
+    contents.on('did-create-window', (childWindow) => {
+    attachGoogleRejectedHint(childWindow.webContents)
+  })
+  attachGoogleRejectedHint(contents)
+  attachContextMenu(contents)
   })
 }
 
@@ -682,24 +729,23 @@ function setupWebContentsViewWebContentsHandlers(contents: Electron.WebContents)
       // Validate before the authentication-window exception can allow the popup.
       if (isBlockedGuestPopup(details.url)) return { action: 'deny' }
 
-      // If there is a frame name or features provided we assume the request
-      // is part of a auth flow and we create a new isolated window for it
+      // If there is a frame name, features, or a known OAuth popup URL, keep window.opener
+      // alive in a child popup window sharing the exact same browser session.
       const shouldCreateWindow =
-        details.disposition === 'new-window' &&
-        (details.frameName !== '' || details.features !== '')
+        (details.disposition === 'new-window' &&
+          (details.frameName !== '' || details.features !== '')) ||
+        shouldOpenAuthPopupWindow(details)
 
       if (shouldCreateWindow) {
-        // IMPORTANT NOTE: DO NOT expose any sort of Node.js capabilities to the newly
-        // created window here. The creation of it is controlled from the renderer. Because
-        // of this, Nitorel Surf won't play well with websites that for some reason utilizes more
-        // than one window. In the future, Each new window we create should receive its own
-        // instance of Nitorel Surf.
         return {
           action: 'allow',
           createWindow: undefined,
           outlivesOpener: false,
           overrideBrowserWindowOptions: {
+            autoHideMenuBar: true,
+            backgroundColor: '#fbf6ec',
             webPreferences: {
+              session: contents.session,
               contextIsolation: true,
               nodeIntegration: false,
               sandbox: true,
@@ -734,6 +780,10 @@ function setupWebContentsViewWebContentsHandlers(contents: Electron.WebContents)
     }
   })
 
+  contents.on('did-create-window', (childWindow) => {
+    attachGoogleRejectedHint(childWindow.webContents)
+  })
+  attachGoogleRejectedHint(contents)
   attachContextMenu(contents)
 
   contents.on('will-attach-webview', (event, webPreferences, params) => {

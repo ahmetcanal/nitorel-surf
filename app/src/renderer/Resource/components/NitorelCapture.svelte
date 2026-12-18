@@ -41,15 +41,21 @@
 
   const config = useConfig()
   const messagePort = useMessagePortClient()
+  let searchSuggestionsEnabled = $state(false)
   const api = () =>
     window.api as unknown as {
       openURL: (url: string, active: boolean) => void
       nitorelCapture?: (target: Target, text: string) => Promise<Result>
-      nitorelOpenApp?: (app: Target) => void
+      nitorelOpenApp?: (app: Target, target?: 'sidebar' | 'tab') => void
+      getSearchSuggestions?: (query: string) => Promise<string[]>
     }
 
   let field = $state<HTMLTextAreaElement>()
   let text = $state(localStorage.getItem(DRAFT_KEY) ?? '')
+  let suggestions = $state<string[]>([])
+  let activeSuggestion = $state(-1)
+  let suggestSeq = 0
+  let suggestTimer: ReturnType<typeof setTimeout> | null = null
   let busy = $state<Target | null>(null)
   let notice = $state<{
     tone: 'ok' | 'warn'
@@ -75,10 +81,45 @@
     else localStorage.removeItem(DRAFT_KEY)
   })
 
+  $effect(() => {
+    const q = trimmed
+    const enabled = searchSuggestionsEnabled
+    const singleLine = !q.includes('\n')
+    if (suggestTimer) {
+      clearTimeout(suggestTimer)
+      suggestTimer = null
+    }
+    const seq = ++suggestSeq
+    if (!enabled || !q || !singleLine || hasLink || isOnlyLocation || q.length > 160) {
+      suggestions = []
+      activeSuggestion = -1
+      return
+    }
+    const fetchSuggestions = api().getSearchSuggestions
+    if (!fetchSuggestions) return
+    suggestTimer = setTimeout(() => {
+      suggestTimer = null
+      void fetchSuggestions(q)
+        .then((items) => {
+          if (seq !== suggestSeq) return
+          suggestions = Array.isArray(items) ? items.slice(0, 6) : []
+          activeSuggestion = -1
+        })
+        .catch(() => {
+          if (seq === suggestSeq) suggestions = []
+        })
+    }, 150)
+  })
+
   onMount(() => {
     field?.focus()
+    const unsubSettings = config.settings.subscribe((next) => {
+      searchSuggestionsEnabled = next?.search_suggestions === true
+    })
     return () => {
+      unsubSettings()
       if (noticeTimer) clearTimeout(noticeTimer)
+      if (suggestTimer) clearTimeout(suggestTimer)
     }
   })
 
@@ -95,8 +136,9 @@
     return engine ? engine.getUrl(encodeURIComponent(query)) : ''
   }
 
-  const go = (explicitNewTab = false) => {
-    const url = resolveNavigationInput(trimmed, parseStringIntoBrowserLocation, getSearchUrl)
+  const go = (explicitNewTab = false, overrideQuery?: string) => {
+    const raw = (overrideQuery ?? trimmed).trim()
+    const url = resolveNavigationInput(raw, parseStringIntoBrowserLocation, getSearchUrl)
     if (!url) return
     const target = resolveNewTabSubmitTarget(
       viewLocation === ViewLocation.Sidebar ? 'sidebar' : 'tab',
@@ -107,6 +149,8 @@
     } else {
       void messagePort.navigateURL.send({ url, target: 'active_tab' })
     }
+    suggestions = []
+    activeSuggestion = -1
     text = ''
   }
 
@@ -159,10 +203,29 @@
 
   const onKeydown = (e: KeyboardEvent) => {
     if (e.isComposing) return
+    if (suggestions.length > 0 && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+      e.preventDefault()
+      const delta = e.key === 'ArrowDown' ? 1 : -1
+      activeSuggestion =
+        activeSuggestion === -1
+          ? delta > 0
+            ? 0
+            : suggestions.length - 1
+          : (activeSuggestion + delta + suggestions.length) % suggestions.length
+      return
+    }
+    if (e.key === 'Escape' && suggestions.length > 0) {
+      e.preventDefault()
+      suggestions = []
+      activeSuggestion = -1
+      return
+    }
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault()
       if (e.ctrlKey || e.metaKey) save(smart)
-      else go(false)
+      else if (activeSuggestion >= 0 && suggestions[activeSuggestion]) {
+        go(false, suggestions[activeSuggestion])
+      } else go(false)
       return
     }
     if (e.altKey && !e.ctrlKey && !e.metaKey) {
@@ -187,6 +250,28 @@
     placeholder="Aklından geçeni yaz, link yapıştır ya da ara…"
     aria-label="Yaz, kaydet ya da ara"
   ></textarea>
+
+  {#if suggestions.length > 0}
+    <div class="capture-suggestions" role="listbox" aria-label="Arama önerileri" data-capture-suggestions>
+      {#each suggestions as item, idx (item)}
+        <button
+          type="button"
+          role="option"
+          aria-selected={idx === activeSuggestion}
+          class="capture-suggestion"
+          class:active={idx === activeSuggestion}
+          onmousedown={(e) => {
+            e.preventDefault()
+            go(e.ctrlKey || e.metaKey, item)
+          }}
+          onmouseenter={() => (activeSuggestion = idx)}
+        >
+          <span class="sg-icon" aria-hidden="true">⌕</span>
+          <span class="sg-text">{item}</span>
+        </button>
+      {/each}
+    </div>
+  {/if}
 
   <div class="bar">
     <div class="targets">
@@ -403,5 +488,45 @@
     color: var(--nt-ink, #1b1712);
     text-decoration: underline;
     text-underline-offset: 2px;
+  }
+
+  .capture-suggestions {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 0.3rem;
+    border-radius: 10px;
+    border: 1px solid light-dark(rgba(27, 23, 18, 0.14), rgba(239, 228, 207, 0.16));
+    background: light-dark(#faf4e9, #1f1c17);
+  }
+
+  .capture-suggestion {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+    padding: 0.38rem 0.55rem;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--nt-ink, #1b1712);
+    text-align: left;
+    font-size: 0.86rem;
+
+    &:hover,
+    &.active {
+      background: light-dark(#efe3cd, rgba(242, 196, 141, 0.15));
+    }
+  }
+
+  .sg-icon {
+    opacity: 0.55;
+    font-size: 0.9rem;
+  }
+
+  .sg-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 </style>
