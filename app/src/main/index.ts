@@ -1,7 +1,9 @@
 import { extractLocalDocumentPaths } from './localDocumentLaunch'
 import { registerDocument } from './localDocumentRegistry'
 import { LOCAL_HTML_SCHEME } from './localDocumentIsolationPolicy'
+import * as electronModule from 'electron'
 import { app, BrowserWindow, protocol } from 'electron'
+import { prepareWidevineCdm, type EcsComponentsApi } from './widevineCdm'
 import { runBareModeIfRequested } from './bareMode'
 import { UNSAFE_SECURITY_SWITCHES } from './httpsPolicy'
 import { extractLaunchUrl, isSafeExternalOpenUrl } from './viewNavigationPolicy'
@@ -238,7 +240,8 @@ const flushLocalDocuments = () => {
       IPC_EVENTS_MAIN.newWindowRequest.sendToWebContents(window.webContents, {
         url: registerDocument(filePath),
         disposition: 'foreground-tab',
-        webContentsId: window.webContents.id
+        webContentsId: window.webContents.id,
+        source: 'local-document'
       })
     } catch (error) {
       log.error('Failed to open local document', error)
@@ -510,7 +513,13 @@ const setupApplication = () => {
     })
 
   registerProtocols()
-  app.whenReady().then(initializeApp)
+  app.whenReady().then(() => {
+    const ecsComponents = (electronModule as unknown as { components?: EcsComponentsApi })
+      .components
+    // Non-blocking: network or CDM failures must never prevent normal browser startup.
+    void prepareWidevineCdm(ecsComponents, { logger: log })
+    return initializeApp()
+  })
 }
 
 setupApplication()

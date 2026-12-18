@@ -1080,6 +1080,22 @@ const api = {
     IPC_EVENTS_RENDERER.openWorkspaceSession.invoke(workspace),
   resetWorkspaceSession: (workspace: { id: string; name: string }) =>
     IPC_EVENTS_RENDERER.resetWorkspaceSession.invoke(workspace),
+  workspaceExtensionsList: (workspace: { id: string; name: string }) =>
+    ipcRenderer.invoke('workspace-extensions:list', workspace),
+  workspaceExtensionsInstall: (workspace: { id: string; name: string }) =>
+    ipcRenderer.invoke('workspace-extensions:install', workspace),
+  workspaceExtensionsRemove: (workspace: { id: string; name: string }, extensionId: string) =>
+    ipcRenderer.invoke('workspace-extensions:remove', { workspace, extensionId }),
+  workspaceExtensionsOpenPage: (
+    workspace: { id: string; name: string },
+    extensionId: string,
+    relPath: string
+  ) =>
+    ipcRenderer.invoke('workspace-extensions:open-page', {
+      workspace,
+      extensionId,
+      path: relPath
+    }),
 
   openIncognitoWindow: (url?: string) => IPC_EVENTS_RENDERER.openIncognitoWindow.invoke(url),
 

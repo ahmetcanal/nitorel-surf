@@ -120,14 +120,15 @@ export function calculateTabLayout(
     }
   }
 
-  // Not enough space for unpinned tabs — collapse all
+  // Not enough space for unpinned tabs — collapse to compact squished width rather than
+  // inflating to minTabWidth (92px) which would clip rightmost tabs off-screen.
   if (availableForUnpinned <= 0) {
     for (let i = 0; i < tabs.length; i++) {
       if (!tabs[i].pinned) {
         dimensions[i] = {
-          width: cfg.minTabWidth,
+          width: cfg.squishedThreshold,
           collapsed: true,
-          squished: false,
+          squished: true,
           showCloseButton: false,
           pinned: false
         }
@@ -137,7 +138,10 @@ export function calculateTabLayout(
     return {
       tabDimensions: dimensions,
       addButtonWidth,
-      totalWidth: containerWidth
+      totalWidth: Math.max(
+        containerWidth,
+        cfg.containerPadding + totalTabsWidth + totalGaps + addButtonWidth
+      )
     }
   }
 

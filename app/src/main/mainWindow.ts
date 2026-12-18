@@ -556,7 +556,8 @@ function setupMainWindowWebContentsHandlers(
     if (mainWindow) {
       IPC_EVENTS_MAIN.newWindowRequest.sendToWebContents(mainWindow.webContents, {
         url: event.url,
-        disposition: 'foreground-tab'
+        disposition: 'foreground-tab',
+        source: 'main-will-navigate'
         // we are explicitly not sending the webContentsId here
       })
     }
@@ -662,7 +663,8 @@ function setupMainWindowWebContentsHandlers(
         IPC_EVENTS_MAIN.newWindowRequest.sendToWebContents(mainWindow.webContents, {
           url: details.url,
           disposition: details.disposition,
-          webContentsId: contents.id
+          webContentsId: contents.id,
+          source: 'guest-window-open'
         })
       }
 
@@ -718,7 +720,8 @@ function setupWebContentsViewWebContentsHandlers(contents: Electron.WebContents)
         IPC_EVENTS_MAIN.newWindowRequest.sendToWebContents(mainWindow.webContents, {
           url: details.url,
           disposition: details.disposition,
-          webContentsId: contents.id
+          webContentsId: contents.id,
+          source: 'guest-window-open'
         })
       } else {
         log.warn('[main] No main window, cannot send new window request:', details)

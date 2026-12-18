@@ -12,12 +12,22 @@
   import { HTMLAxisDragZone } from '@deta/dragcula'
   import { createTabsDragAndDrop } from './dnd.svelte'
   import { workspacesStore, isTabInActiveWorkspace } from '../../../stores/workspaces'
+  import { tabArchiveStore } from '../../../stores/tabArchive'
+  import { fromStore } from 'svelte/store'
 
   const tabsService = useTabs()
+  const archivedState = fromStore(tabArchiveStore)
 
-  // Workspaces: pinned tabs are shared, unpinned tabs show only in their workspace.
+  // Workspaces: pinned tabs are shared, unpinned tabs show only in their workspace
+  // and exclude archived tabs (unless active), matching VerticalTabsList.
   const visibleTabs = $derived(
-    tabsService.tabs.filter((tab) => isTabInActiveWorkspace($workspacesStore, tab.id, tab.pinned))
+    tabsService.tabs.filter(
+      (tab) =>
+        isTabInActiveWorkspace($workspacesStore, tab.id, tab.pinned) &&
+        (tab.pinned ||
+          !archivedState.current.ids.includes(tab.id) ||
+          tab.id === tabsService.activeTab?.id)
+    )
   )
 
   let containerElement: HTMLDivElement
@@ -150,11 +160,17 @@
     width: 100%;
     width: -webkit-fill-available;
     flex-shrink: 1;
-    overflow: hidden;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
     display: flex;
     align-items: center;
     gap: 0.375rem;
     padding: 4px 2px;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
   }
 
   .add-tab-btn-container {

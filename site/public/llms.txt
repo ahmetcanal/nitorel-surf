@@ -2,7 +2,7 @@
 
 > Nitorel Surf, kişisel bilgi yönetimi (PKM) destekli, yerel öncelikli ve Apache 2.0 lisanslı açık kaynak masaüstü tarayıcıdır. Kırk açık sekme biriktirmek yerine okuduğun sayfaları, PDF'leri ve videoları yerel defterlere toplar; Defuddle ile temiz Markdown (.md) olarak kırpar ve tek tuşla Nitorel Dump, Marks ve Day'e gönderir.
 
-Nitorel Surf, Arch Linux ve Omarchy (Wayland / Hyprland) için resmi GPG imzalı Pacman paketi olarak dağıtılır. Tasarım ve geliştirme: Ahmet Canal (Nitorel). Deta Surf (Apache 2.0) üzerine kurulmuş bir türev çalışmadır.
+Nitorel Surf, Arch Linux ve Omarchy (Wayland / Hyprland) için resmî GPG imzalı Pacman paketi ve Windows 10/11 (x64) için GitHub Releases üzerinden .exe kurucusu (SHA-256 doğrulamalı; Authenticode yayıncı imzası henüz süreçte) olarak dağıtılır. Tasarım ve geliştirme: Ahmet Canal (Nitorel). Deta Surf (Apache 2.0) üzerine kurulmuş bir türev çalışmadır.
 
 ## Ana sayfalar
 
@@ -15,14 +15,18 @@ Nitorel Surf, Arch Linux ve Omarchy (Wayland / Hyprland) için resmi GPG imzalı
 
 ## Hızlı özet
 
-- **Kurulum (Arch / Omarchy):** `curl -fsSL https://nitorel.com/linux/install.sh | sh -s nitorel-surf`
-- **Güncelleme:** `sudo pacman -Syu` (veya `omarchy update`)
+- **Kurulum (Arch / Omarchy — GPG imzalı Pacman):** `curl -fsSL https://nitorel.com/linux/install.sh | sh -s nitorel-surf`
+- **Kurulum (Windows 10/11 x64 — .exe):** GitHub Releases (`https://github.com/chaoticbrainst-stack/nitorel-surf/releases/tag/0.2.0-39`, `SHA256SUMS.txt` doğrulamalı; Authenticode yayıncı imzası henüz süreçte)
+- **Güncelleme:** Linux'ta `sudo pacman -Syu` (veya `omarchy update`), Windows'ta GitHub Releases üzerinden güncel `.exe`
+- **Motor & Lisans (v0.2.0-39 resmî paket):** Electron 42.11.16 / Chromium 148.0.7778.280 · Apache License 2.0 (`@ghostery/adblocker-electron` yamaları MPL-2.0, gömülü Defuddle MIT; Nitorel adı ve logoları hariç). Resmî paketlerde `M_VITE_SENTRY_DSN` / `R_VITE_SENTRY_DSN` tanımlı değildir ve Sentry etkin değildir; ağ şeffaflığı için [docs/PRIVACY.md](https://github.com/chaoticbrainst-stack/nitorel-surf/blob/main/docs/PRIVACY.md).
+- **Parola, Geçiş & Gizlilik:** `safeStorage` (Linux `libsecret` / Windows DPAPI) şifreli yerel parola kasası, isteğe bağlı salt-okunur Bitwarden (`bw`) ve 1Password (`op`) CLI köprüleri, CSV parola ve HTML yer imi içe aktarma; `@ghostery/adblocker-electron` tabanlı reklam engelleme ve site bazlı izin listesi.
+- **Çalışma Alanları, Otomasyon & Özelleştirme:** Çalışma alanı başına yalıtılmış çerez/giriş oturumları (`persist:nitorel-workspace-*`, izole pencere, en çok 16 sekme), alan adına göre bağlantıyı çalışma alanına yönlendirme (en çok 100 kural), otomatik resim içinde resim (`auto_toggle_pip`, varsayılan kapalı) ve sayfa yenilemeden uygulanan site bazlı özel CSS (özel JS kapalı).
 - **Performans & Bellek:** İsteğe bağlı Bellek Tasarrufu sıcak sekme/menü havuzlarını kapatır ve boşta kalan arka plan sekmelerini (15/30/60 dk) güvenle uyutur; sabit, sesli veya form aktif sekmeler korunur.
-- **Günlük Tarayıcı & PKM Araçları:** Gizlilik Merkezi (çerez/önbellek temizleme, site izinleri, HTTPS-Only, site bazlı reklam engelleyici kalkanı), Gizli Pencere (`Ctrl+Shift+P`), Okuyucu Modu (`Alt+R`), yerleşik Görünür Alan / Tüm Sayfa ekran görüntüsü (`Ctrl+Shift+1`), İndirme Yöneticisi (`Ctrl+J`), Hızlı Sekme/Koleksiyon Arama (`Ctrl+K`), Kalıcı Web Vurguları, Çevrimdışı Okuma Listesi (`Ctrl+Shift+B`), sağ tık Türkçe çeviri, `@gh`/`@yt`/`@mdn` arama kısayolları (bang) ve HTML yer imi içe/dışa aktarma.
+- **Günlük Tarayıcı & PKM Araçları:** Gizlilik Merkezi (çerez/önbellek temizleme, site izinleri, HTTPS-Only, site bazlı reklam engelleyici kalkanı), Gizli Pencere (`Ctrl+Shift+P`), Okuyucu Modu (`Alt+R`), yerleşik Görünür Alan / Tüm Sayfa ekran görüntüsü (`Ctrl+Shift+1`), İndirme Yöneticisi (`Ctrl+J`), Hızlı Sekme/Koleksiyon Arama (`Ctrl+K`), Kalıcı Web Vurguları, Çevrimdışı Okuma Listesi (`Ctrl+Shift+B`), sağ tık Türkçe çeviri ve `@gh`/`@yt`/`@mdn` arama kısayolları (bang).
 - **Kenar çubuğu:** Yerel Defter, Profiller ve Arşiv için yukarı açılan üç panel, sekme klasörleri, izole çalışma alanları, sürükle-bırak destekli dört bölmeye kadar Split View, geniş Nitorel uygulama yan paneli (`600px`) ve üst çubukta tek tıkla Marks Yeni Yazı kısayolu.
-- **Çevrimdışı kuyruk ve gizlilik:** Dump/Marks/Day gönderimleri ağ kesintisinde yerel kuyruğa alınır ve bağlantı gelince otomatik iletilir. Arka plan Google yazım denetimi sözlük indirmeleri (`*.gvt1.com`) engellenir; Zorla Koyu Mod ve siteye özel CSS sayfa yenilemeden canlı açılıp kapatılır.
-- **R2 düzen kaydı:** İsteğe bağlı manuel ve oturumluk otomatik kayıt, JSON indirme, eklemeli geri yükleme ve ETag çakışma denetimi. Tam otomatik çakışma birleştirme yoktur.
-- **Lisans:** Apache License 2.0 (ücretsiz, açık kaynak, hesap şartı yok)
+- **Çevrimdışı kuyruk ve gizlilik:** Dump/Marks/Day gönderimleri ağ kesintisinde yerel kuyruğa alınır ve bağlantı gelince otomatik iletilir. Arka plan Google yazım denetimi sözlük indirmeleri (`*.gvt1.com`) engellenir; Zorla Koyu Mod ve site bazlı özel CSS sayfa yenilemeden canlı açılıp kapatılır.
+- **R2 düzen kaydı ve kasa senkronu (Nitorel Pro):** Nitorel hesabı ve Nitorel Pro ile ETag korumalı Markdown kasa senkronu (not başına 2 MB sınır) ile R2 tarayıcı düzeni kaydı/geri yükleme sunulur; parola, çerez ve erişim belirteçleri gönderilmez. Tam otomatik çakışma birleştirme yoktur.
+- **Lisans:** Apache License 2.0 (ücretsiz, açık kaynak, hesap şartı yok; MPL-2.0 / MIT dosya bazlı istisnalar)
 - **Kaynak kodu:** https://github.com/chaoticbrainst-stack/nitorel-surf
 - **Nitorel ekosistemi:** [nitorel.com](https://nitorel.com), [nitoreldump](https://dump.nitorel.com), [nitorelmarks](https://marks.nitorel.com), [nitorelhabit](https://habit.nitorel.com)
 
