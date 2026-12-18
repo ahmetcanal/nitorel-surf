@@ -1,11 +1,11 @@
 {
-  "version": "0.2.0-39",
+  "version": "0.2.0-40",
   "url": "https://nitorel.surf/#kurulum",
-  "notes": "Google ile Nitorel hesabına giriş, varsayılan tarayıcı Nitorel Surf olsa bile yerel döngü (RFC 8252) üzerinden bağımsız bir tarayıcıya (Chromium, Chrome, Firefox, Brave vb.) yönlendiriliyor; eski Firefox kimlik taklidi kaldırıldı.",
+  "notes": "Otomatik preview sekme çoğalması ve kapatınca beliren sekme hataları düzeltildi; normal çalışma alanlarına yalıtılmış açık (unpacked) eklenti yükleme desteği eklendi.",
   "windows": {
-    "version": "0.2.0-39",
-    "url": "https://github.com/chaoticbrainst-stack/nitorel-surf/releases/tag/0.2.0-39",
-    "sha256": "b8297fb1df66e562815523fc3a7ff005e8f8d3b9f9cb9c65ce86ceae4d555ad5",
-    "notes": "Google ile Nitorel hesabına giriş RFC 8252 yerel döngü akışıyla bağımsız tarayıcıya (Edge, Chrome, Brave, Firefox vb.) yönlendiriliyor; eski Firefox kimlik taklidi kaldırıldı."
+    "version": "0.2.0-40",
+    "url": "https://github.com/chaoticbrainst-stack/nitorel-surf/releases/tag/0.2.0-40",
+    "sha256": "142b6e90c4f643e574d28a7d4acd924e45f483d13c989f62c3592dedeacdeeb3",
+    "notes": "Otomatik preview sekme çoğalması ve kapatınca beliren sekme hataları düzeltildi; normal çalışma alanlarına yalıtılmış açık (unpacked) eklenti yükleme desteği eklendi."
   }
 }
