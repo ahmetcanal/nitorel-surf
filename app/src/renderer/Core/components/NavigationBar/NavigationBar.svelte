@@ -15,6 +15,7 @@
   import DownloadsIndicator from './DownloadsIndicator.svelte'
   import { useBrowser } from '@deta/services/browser'
   import { GITHUB_VIEWS, isGitHubUrl } from '../../stores/githubPanel'
+  import { NITO_PANEL_URL, isNitoPanelUrl } from '../../stores/nitoPanel'
   import { MARKS_WRITINGS_URL, isMarksWritingsUrl } from '../../stores/marksWritingsPanel'
   import {
     FEEDCRUMB_READER,
@@ -321,6 +322,9 @@
   const githubOpen = $derived(
     Boolean(viewManager.sidebarViewOpen && isGitHubUrl($githubSidebarUrl))
   )
+  const nitoOpen = $derived(
+    Boolean(viewManager.sidebarViewOpen && isNitoPanelUrl($githubSidebarUrl))
+  )
   const marksWritingsOpen = $derived(
     Boolean(viewManager.sidebarViewOpen && isMarksWritingsUrl($githubSidebarUrl))
   )
@@ -333,6 +337,11 @@
   function handleOpenFeedcrumb() {
     if (feedcrumbOpen) viewManager.setSidebarState({ open: false })
     else void browser.navigateToUrl(FEEDCRUMB_READER, { target: 'sidebar' })
+  }
+
+  function handleOpenNito() {
+    if (nitoOpen) viewManager.setSidebarState({ open: false })
+    else void browser.navigateToUrl(NITO_PANEL_URL, { target: 'sidebar' })
   }
 
   function handleOpenMarksWritings() {
@@ -626,6 +635,33 @@
     {/if}
 
     {#if !readonlyLocation}
+      {#if deskConfig.toolbar_nito}
+        <button
+          type="button"
+          class="feedcrumb-tool nito-tool"
+          data-nito-sidebar
+          class:active={nitoOpen}
+          aria-pressed={nitoOpen}
+          title="Nito’ya sor"
+          aria-label="Nito’ya sor — sağ paneli aç veya kapat"
+          onclick={handleOpenNito}
+        >
+          <svg
+            viewBox="0 0 24 24"
+            width="17"
+            height="17"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linejoin="round"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <path d="M12 3l2.6 6.4L21 12l-6.4 2.6L12 21l-2.6-6.4L3 12l6.4-2.6L12 3z" />
+          </svg>
+          <span>Sor</span>
+        </button>
+      {/if}
       {#if deskConfig.toolbar_github}
         <button
           type="button"
@@ -837,6 +873,13 @@
     }
   }
 
+  .nito-tool {
+    padding-inline: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
   nav {
     padding: 0.3rem 0.75rem;
     padding-left: 0.35rem;
@@ -918,6 +961,7 @@
     }
 
     @container navbar (max-width: 860px) {
+      .nito-tool span,
       :global(.nitorel-agenda span) {
         display: none;
       }

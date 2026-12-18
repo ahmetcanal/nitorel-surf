@@ -368,6 +368,16 @@
           <label class="cust-check">
             <input
               type="checkbox"
+              data-cust-toggle-nito
+              checked={customization.toolbar_nito}
+              onchange={(e) =>
+                patch((p) => ({ ...p, toolbar_nito: e.currentTarget.checked }))}
+            />
+            <span>Nito’ya sor düğmesi</span>
+          </label>
+          <label class="cust-check">
+            <input
+              type="checkbox"
               data-cust-toggle-github
               checked={customization.toolbar_github}
               onchange={(e) =>

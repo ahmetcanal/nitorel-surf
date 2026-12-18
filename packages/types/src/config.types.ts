@@ -18,6 +18,7 @@ export type DeskCustomizationSettings = {
   show_capture?: boolean
   show_bookmarks?: boolean
   show_media?: boolean
+  toolbar_nito?: boolean
   toolbar_github?: boolean
   toolbar_feedcrumb?: boolean
   toolbar_marks_writings?: boolean

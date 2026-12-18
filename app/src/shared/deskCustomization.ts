@@ -11,6 +11,7 @@ export type NormalizedDeskCustomization = {
   show_capture: boolean
   show_bookmarks: boolean
   show_media: boolean
+  toolbar_nito: boolean
   toolbar_github: boolean
   toolbar_feedcrumb: boolean
   toolbar_marks_writings: boolean
@@ -31,6 +32,7 @@ export const DEFAULT_DESK_CUSTOMIZATION: NormalizedDeskCustomization = {
   show_capture: true,
   show_bookmarks: true,
   show_media: true,
+  toolbar_nito: true,
   toolbar_github: true,
   toolbar_feedcrumb: true,
   toolbar_marks_writings: true,
@@ -103,6 +105,7 @@ export function normalizeDeskCustomization(
     show_capture: src.show_capture !== false,
     show_bookmarks: src.show_bookmarks !== false,
     show_media: src.show_media !== false,
+    toolbar_nito: src.toolbar_nito !== false,
     toolbar_github: src.toolbar_github !== false,
     toolbar_feedcrumb: src.toolbar_feedcrumb !== false,
     toolbar_marks_writings: src.toolbar_marks_writings !== false,
