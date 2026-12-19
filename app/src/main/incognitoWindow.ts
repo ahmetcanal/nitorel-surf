@@ -9,6 +9,7 @@ import { httpsNavigationDecision } from './httpsPolicy'
 import { setupPermissionHandlers } from './permissionHandler'
 import { applySpellcheckToSession } from './privacyTools'
 import { normalizeElectronUserAgent } from './utils'
+import { isGoogleAccountsUrl, withChromiumClientHints } from './userAgent'
 import { getWebRequestManager } from './webRequestManager'
 import { resolveIncognitoAddress } from './incognitoAddress'
 import {
@@ -511,6 +512,18 @@ export function createIncognitoWindow(
     }
   )
 
+  // Same Client Hints as navigator.userAgentData, as in the main window (see userAgent.ts).
+  const removeClientHintsHook = getWebRequestManager().addBeforeSendHeaders(
+    incSession,
+    (details, callback) => {
+      if (details.resourceType !== 'mainFrame' && !isGoogleAccountsUrl(details.url)) {
+        callback({})
+        return
+      }
+      callback({ requestHeaders: withChromiumClientHints(details.requestHeaders, details.url) })
+    }
+  )
+
   const win = new BrowserWindow({
     width: 1180,
     height: 800,
@@ -568,6 +581,7 @@ export function createIncognitoWindow(
   win.on('closed', () => {
     instances.delete(win.id)
     removeHttpsHook?.()
+    removeClientHintsHook()
     detachAdblockerFromPartition(partition)
     const ownedViews = inst.workspaceTabs ? [...inst.workspaceTabs.tabs.values()] : [view]
     for (const owned of ownedViews) {
