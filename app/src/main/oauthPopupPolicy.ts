@@ -38,3 +38,41 @@ export function shouldOpenAuthPopupWindow(details: {
   if ((details.frameName ?? '') !== '' || (details.features ?? '') !== '') return true
   return isOAuthPopupUrl(details.url)
 }
+
+/**
+ * How an isolated profile or private window handles a page's `window.open`:
+ * - `popup`: a sign-in style popup. It opens as a real child window in the same session so that
+ *   `window.opener` survives and "Sign in with Google/Apple" can report back to the page.
+ * - `tab`: anything else is loaded as a tab (isolated profile) or in place (private window).
+ * - `deny`: a blank window that is not a popup has nothing to load.
+ * Callers reject internal and malformed URLs with `isBlockedGuestPopup` first.
+ * `about:blank` may open as a popup because sign-in libraries open a blank window first and
+ * navigate it afterwards; the child window's own navigation guard still applies.
+ */
+export type IsolatedWindowOpen = 'popup' | 'tab' | 'deny'
+
+export function isolatedWindowOpenDecision(details: {
+  url: string
+  disposition: string
+  frameName?: string
+  features?: string
+}): IsolatedWindowOpen {
+  if (shouldOpenAuthPopupWindow(details)) return 'popup'
+  return details.url === 'about:blank' ? 'deny' : 'tab'
+}
+
+/** Child window options for an isolated sign-in popup: the opener's own session, no preload. */
+export function isolatedPopupWindowOptions<S>(session: S) {
+  return {
+    autoHideMenuBar: true,
+    backgroundColor: '#171513',
+    webPreferences: {
+      session,
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      webSecurity: true,
+      webviewTag: false
+    }
+  }
+}
