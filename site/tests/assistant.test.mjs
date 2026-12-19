@@ -81,11 +81,29 @@ test('falls back to the second free Gemma 4 model only when the first is down', 
     assert.deepEqual(await result.json(), { answer: 'Yedek', model: 'gemma-4-31b-it' })
   }
   const urls = []
-  const down = await fresh(req(), env, async (url) => { urls.push(url); return new Response('', { status: 500 }) }, time)
+  const waits = []
+  const down = await fresh(req(), env, async (url) => { urls.push(url); return new Response('', { status: 500 }) }, time, async (ms) => { waits.push(ms) })
   assert.equal(down.status, 503)
   assert.deepEqual(await down.json(), { error: 'unavailable' })
-  assert.equal(urls.length, 2)
-  assert.equal((await fresh(req(), env, never, time + 1)).status, 503)
+  // Both models, a short pause, then both models once more.
+  assert.equal(urls.length, 4)
+  assert.deepEqual(waits, [1500])
+})
+
+test('a second round recovers from a brief outage of both models; timeouts skip it', async () => {
+  const { handleSurfAssistant: fresh } = await import('../src/assistant.mjs?retry')
+  let calls = 0
+  const flaky = async () => ++calls <= 2
+    ? new Response('', { status: 503 })
+    : Response.json({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text: 'Döndü' }] } }] })
+  const recovered = await fresh(req(), env, flaky, time, async () => {})
+  assert.equal(recovered.status, 200)
+  assert.deepEqual(await recovered.json(), { answer: 'Döndü', model: 'gemma-4-26b-a4b-it' })
+  assert.equal(calls, 3)
+  let slow = 0
+  const timedOut = await fresh(req(), env, async () => { slow++; throw new DOMException('t', 'TimeoutError') }, time, () => assert.fail('No retry after a timeout'))
+  assert.equal(timedOut.status, 503)
+  assert.equal(slow, 2)
 })
 
 test('client errors do not try the fallback model', async () => {
@@ -113,7 +131,7 @@ test('isolated panel interface, consent, privacy and worker routing', () => {
   assert.match(worker, /'noindex, nofollow'/)
 })
 
-test('upstream unavailability backs off; isolate accepts at most five new requests per minute', async () => {
+test('an outage does not block the next request; isolate accepts at most five new requests per minute', async () => {
   const { handleSurfAssistant: fresh } = await import('../src/assistant.mjs?fresh')
   let calls = 0
   const provider = async () => {
@@ -122,10 +140,10 @@ test('upstream unavailability backs off; isolate accepts at most five new reques
   }
   for (let i = 0; i < 5; i++) assert.equal((await fresh(req(), env, provider, time)).status, 200)
   assert.equal((await fresh(req(), env, never, time + 1000)).status, 429)
-  const down = await fresh(req(), env, async () => new Response('', { status: 503 }), time + 61000)
+  const down = await fresh(req(), env, async () => new Response('', { status: 503 }), time + 61000, async () => {})
   assert.equal(down.status, 503)
-  assert.equal((await fresh(req(), env, never, time + 61001)).status, 503)
-  assert.equal(calls, 5)
+  assert.equal((await fresh(req(), env, provider, time + 61001)).status, 200)
+  assert.equal(calls, 6)
 })
 
 test('Worker serves assistant with strict CSP and routes its bounded API', async () => {
