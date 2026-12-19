@@ -17,6 +17,7 @@
   type ClipOutcome = {
     ok: boolean
     title: string
+    warning?: string
     results: { target: string; ok: boolean; text: string }[]
   }
   const clipApi = () =>
@@ -34,7 +35,8 @@
     try {
       const outcome = await clipApi().nitorelClip()
       clipState = outcome.ok ? 'ok' : 'fail'
-      clipNote = outcome.results.map((r) => `${r.ok ? '✓' : '✗'} ${r.text}`).join('\n')
+      const lines = outcome.results.map((r) => `${r.ok ? '✓' : '✗'} ${r.text}`)
+      clipNote = (outcome.warning ? [`⚠ ${outcome.warning}`, ...lines] : lines).join('\n')
     } catch (err) {
       clipState = 'fail'
       clipNote = String(err)

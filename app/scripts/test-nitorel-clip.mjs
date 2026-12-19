@@ -88,3 +88,81 @@ test('helpers', () => {
   assert.match(note, /Markdown: kasa\/Marks\/Yazı.md/)
   assert.ok(marksNote({ ...clip, description: 'x'.repeat(5000) }, []).length <= 2000)
 })
+
+const { readFileSync } = await import('node:fs')
+const vm = await import('node:vm')
+const {
+  CLIP_CONTENT_MISSING_TEXT,
+  CLIP_EXTRACT_SCRIPT,
+  defuddleLoaderScript,
+  normalizeClip,
+  runClipExtraction
+} = await import('../src/main/nitorelClipExtract.ts')
+
+/** Electron resolves a multi-source isolated-world call with the FIRST source's value. */
+function electronLikeRunner(evaluate) {
+  const calls = []
+  const run = async (worldId, scripts, userGesture) => {
+    calls.push({ worldId, count: scripts.length, userGesture })
+    const values = scripts.map((s) => evaluate(s.code))
+    return values[0]
+  }
+  return { run, calls }
+}
+
+const pageClip = { ...clip, wordCount: 3 }
+const fakeEvaluate = (code) =>
+  code === CLIP_EXTRACT_SCRIPT ? pageClip : code.includes("typeof Defuddle === 'function'")
+
+test('clipper loads Defuddle and extracts in separate calls (one script each)', async () => {
+  const { run, calls } = electronLikeRunner(fakeEvaluate)
+  const result = await runClipExtraction(run, 1099, 'var Defuddle = function () {}')
+  assert.equal(result.content, 'Bu bir **paragraf**.')
+  assert.equal(result.author, 'Ayşe')
+  assert.equal(calls.length, 2)
+  for (const call of calls) {
+    assert.equal(call.count, 1, 'a multi-source call returns only the first result in Electron')
+    assert.equal(call.worldId, 1099)
+  }
+})
+
+test('clipper reports a loader failure instead of saving an empty body', async () => {
+  const { run } = electronLikeRunner(() => false)
+  await assert.rejects(runClipExtraction(run, 1099, ''), /defuddle_not_loaded/)
+})
+
+test('clipper rejects an extract result without content', async () => {
+  const { run } = electronLikeRunner(() => true)
+  await assert.rejects(runClipExtraction(run, 1099, ''), /defuddle_no_result/)
+})
+
+test('normalizeClip keeps only known fields with safe types', () => {
+  assert.equal(normalizeClip(null), null)
+  assert.equal(normalizeClip(true), null)
+  assert.equal(normalizeClip({ title: 'x' }), null)
+  assert.deepEqual(normalizeClip({ content: 'c', title: 5, wordCount: '7', extra: 'no' }), {
+    url: '',
+    title: '',
+    author: '',
+    published: '',
+    description: '',
+    site: '',
+    image: '',
+    wordCount: 7,
+    content: 'c'
+  })
+})
+
+test('the bundled Defuddle defines a global when run through the loader script', () => {
+  const source = readFileSync(new URL('../src/main/vendor/defuddle.full.js', import.meta.url), 'utf8')
+  const sandbox = {}
+  sandbox.self = sandbox
+  const context = vm.createContext(sandbox)
+  assert.equal(vm.runInContext(defuddleLoaderScript(source), context), true)
+  // A second load on the same page keeps the existing global and does not re-run the bundle.
+  assert.equal(vm.runInContext(defuddleLoaderScript('throw new Error("ran twice")'), context), true)
+})
+
+test('the content-missing warning is plain Turkish text', () => {
+  assert.match(CLIP_CONTENT_MISSING_TEXT, /içeriği okunamadı/)
+})
