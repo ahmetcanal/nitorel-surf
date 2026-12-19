@@ -194,4 +194,10 @@
     <string name="tile_clip">Clip</string>
     <string name="blocker_status_on">Ads and trackers are blocked</string>
     <string name="blocker_status_off">Ads and trackers load</string>
+    <string name="appearance">Appearance</string>
+    <string name="appearance_system">Same as the phone</string>
+    <string name="appearance_system_body">Light by day, dark when the phone is dark</string>
+    <string name="appearance_light">Light</string>
+    <string name="appearance_dark">Dark</string>
+    <string name="appearance_after_private">Close private tabs, or reopen Surf, to see the new look</string>
 </resources>
