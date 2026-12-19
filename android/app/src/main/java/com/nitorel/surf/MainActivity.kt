@@ -163,6 +163,7 @@ class MainActivity : AppCompatActivity() {
         enableEdgeToEdge()
         // Debug builds can be inspected from chrome://inspect; release builds cannot.
         if (BuildConfig.DEBUG) WebView.setWebContentsDebuggingEnabled(true)
+        Appearance.restore(this)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
         applyInsets()
@@ -413,6 +414,13 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun openSuggestion(pick: Suggestion) {
+        suggestions?.dismiss()
+        hideKeyboard()
+        binding.address.clearFocus()
+        if (pick.tab != null) showTab(pick.tab) else load(pick.url)
+    }
+
     private fun renderSuggestions(list: List<Suggestion>) {
         if (list.isEmpty()) {
             suggestions?.dismiss()
@@ -425,11 +433,7 @@ class MainActivity : AppCompatActivity() {
             p.inputMethodMode = ListPopupWindow.INPUT_METHOD_NEEDED
             p.setBackgroundDrawable(ContextCompat.getDrawable(this, R.drawable.popup_background))
             p.setOnItemClickListener { _: AdapterView<*>, _, position, _ ->
-                val pick = suggestionItems.getOrNull(position) ?: return@setOnItemClickListener
-                p.dismiss()
-                hideKeyboard()
-                binding.address.clearFocus()
-                if (pick.tab != null) showTab(pick.tab) else load(pick.url)
+                suggestionItems.getOrNull(position)?.let(::openSuggestion)
             }
             suggestions = p
         }
@@ -438,6 +442,9 @@ class MainActivity : AppCompatActivity() {
                 override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
                     val view = super.getView(position, convertView, parent)
                     val item = list[position]
+                    // The row handles its own tap: the ↖ button inside it would otherwise keep the
+                    // list from seeing row taps.
+                    view.setOnClickListener { openSuggestion(item) }
                     val icon = view.findViewById<ImageView>(R.id.suggestion_icon)
                     val bitmap = if (item.kind == SuggestionKind.SEARCH) null else favicons.get(item.url)
                     if (bitmap != null) {
@@ -625,6 +632,7 @@ class MainActivity : AppCompatActivity() {
     @SuppressLint("SetJavaScriptEnabled", "RequiresFeature")
     private fun createTab(openerId: Long?, isPrivate: Boolean): Tab {
         val web = WebView(this)
+        Appearance.restore(this)
         // A private tab gets its own cookie and storage profile, deleted when the last one closes.
         if (isPrivate && privateProfileSupported()) {
             ProfileStore.getInstance().getOrCreateProfile(PRIVATE_PROFILE)
@@ -698,6 +706,13 @@ class MainActivity : AppCompatActivity() {
 
     /** Opens the link, search or shared text an intent carries, in a new tab. False if it carried none. */
     private fun handleIntent(intent: Intent?): Boolean {
+        if (intent?.action == OAuthCallbackActivity.ACTION) {
+            val callback = intent.data
+            intent.action = Intent.ACTION_MAIN
+            intent.data = null
+            if (callback != null) account.complete(callback, ::onSignedIn)
+            return tabs.isNotEmpty()
+        }
         when (intent?.action) {
             ACTION_NEW_TAB, ACTION_PRIVATE_TAB, ACTION_COLLECTIONS, ACTION_DUMP_NOTE -> {
                 val action = intent.action
@@ -1468,6 +1483,15 @@ class MainActivity : AppCompatActivity() {
         sheet.show()
     }
 
+    private fun onSignedIn(error: String?) {
+        if (error == null) {
+            notify(getString(R.string.connected_as, account.email.orEmpty()))
+            showAccount()
+        } else {
+            notify(getString(R.string.connect_failed, error))
+        }
+    }
+
     private fun showAccount() {
         val sheet = Sheet(this)
         sheet.title(getString(R.string.nitorel_account))
@@ -1475,14 +1499,7 @@ class MainActivity : AppCompatActivity() {
         if (!account.signedIn) {
             sheet.row(getString(R.string.connect_account), getString(R.string.connect_account_hint)) {
                 sheet.dismiss()
-                account.signIn(this) { error ->
-                    if (error == null) {
-                        notify(getString(R.string.connected_as, account.email.orEmpty()))
-                        showAccount()
-                    } else if (error != "cancelled") {
-                        notify(getString(R.string.connect_failed, error))
-                    }
-                }
+                account.signIn(this) { error -> onSignedIn(error) }
             }
             sheet.show()
             return

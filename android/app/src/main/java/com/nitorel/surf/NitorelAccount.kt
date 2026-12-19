@@ -1,22 +1,14 @@
 package com.nitorel.surf
 
-import android.annotation.SuppressLint
 import android.content.Context
-import android.graphics.Bitmap
 import android.os.Handler
 import android.os.Looper
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
-import android.webkit.WebResourceRequest
-import android.webkit.WebResourceResponse
-import android.webkit.WebView
-import android.webkit.WebViewClient
-import android.widget.Toast
 import androidx.core.content.edit
 import androidx.core.net.toUri
 import org.json.JSONObject
-import java.io.ByteArrayInputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
@@ -32,12 +24,15 @@ import javax.crypto.spec.GCMParameterSpec
 /*
  * The Nitorel account for Surf's own features that need a token: collection sync and the vault
  * (Nitorel Pro). Same OAuth server, scopes and flow as Surf desktop: dynamic client registration,
- * PKCE, consent screen always shown. The authorize page opens in a Surf panel that shares the
- * browser's cookies, so a user already signed in at nitorel.com only approves the consent screen.
- * The loopback redirect is caught inside that panel before any request leaves it; no port opens.
- * Tokens are encrypted with an Android Keystore key and never reach a web page.
+ * PKCE, consent screen always shown. The authorize page opens in a Custom Tab of the phone's browser,
+ * because Google refuses its sign-in inside an app's WebView; the browser returns to Surf through
+ * the app's own redirect scheme (`<package>:/oauth-callback`, RFC 8252), caught by
+ * [OAuthCallbackActivity]. Tokens are encrypted with an Android Keystore key and never reach a web page.
  */
 class NitorelAccount(context: Context) {
+    /** Per package, so the debug and release builds each get their own callback. */
+    private val redirect = "${context.packageName}:/oauth-callback"
+
     data class Http(val status: Int, val etag: String?, val body: String)
 
     private data class Creds(
@@ -68,10 +63,13 @@ class NitorelAccount(context: Context) {
     val email: String? get() = creds?.email
     val userId: String? get() = creds?.userId
 
-    /** Opens the consent panel; [done] gets null on success or a short reason. */
-    fun signIn(context: Context, done: (String?) -> Unit) {
+    /**
+     * Opens the consent page in the browser. The answer comes back later through [complete]; a
+     * closed tab gives no answer.
+     */
+    fun signIn(activity: android.app.Activity, done: (String?) -> Unit) {
         io.execute {
-            val clientId = runCatching { prefs.getString("client_id", null) ?: register() }.getOrElse { error ->
+            val clientId = runCatching { clientId() }.getOrElse { error ->
                 android.util.Log.w("NitorelSurf", "OAuth client registration failed", error)
                 main.post { done(error.message ?: "register_failed") }
                 return@execute
@@ -79,32 +77,68 @@ class NitorelAccount(context: Context) {
             val verifier = random(48)
             val challenge = Base64.encodeToString(sha256(verifier.toByteArray()), Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
             val state = random(24)
+            // Kept on disk: Android may end Surf while the browser is in front.
+            prefs.edit(commit = true) {
+                putString("pending_state", state)
+                putString("pending_verifier", verifier)
+                putString("pending_client", clientId)
+            }
             val authorize = "$AUTH/api/auth/oauth2/authorize".toUri().buildUpon()
                 .appendQueryParameter("response_type", "code")
                 .appendQueryParameter("client_id", clientId)
-                .appendQueryParameter("redirect_uri", REDIRECT)
+                .appendQueryParameter("redirect_uri", redirect)
                 .appendQueryParameter("scope", SCOPE)
                 .appendQueryParameter("state", state)
                 .appendQueryParameter("code_challenge", challenge)
                 .appendQueryParameter("code_challenge_method", "S256")
                 .appendQueryParameter("resource", RESOURCE)
                 .appendQueryParameter("prompt", "consent")
-                .build().toString()
+                .build()
             main.post {
-                AuthPanel(context, authorize) { callback ->
-                    if (callback == null) return@AuthPanel done("cancelled")
-                    val uri = callback.toUri()
-                    val code = uri.getQueryParameter("code")
-                    if (uri.getQueryParameter("state") != state || code.isNullOrEmpty()) {
-                        return@AuthPanel done(uri.getQueryParameter("error") ?: "bad_callback")
-                    }
-                    io.execute {
-                        val error = runCatching { exchange(clientId, code, verifier); null }.getOrElse { it.message ?: "token_failed" }
-                        main.post { done(error) }
-                    }
-                }.show()
+                val browser = customTabsBrowser(activity)
+                    ?: return@post done("no_browser")
+                runCatching {
+                    androidx.browser.customtabs.CustomTabsIntent.Builder()
+                        .setShowTitle(true)
+                        .build()
+                        .apply { intent.setPackage(browser) }
+                        .launchUrl(activity, authorize)
+                }.onFailure { done("no_browser") }
             }
         }
+    }
+
+    /** Finishes a sign-in with the redirect the browser sent back; [done] as for [signIn]. */
+    fun complete(callback: android.net.Uri, done: (String?) -> Unit) {
+        val state = prefs.getString("pending_state", null)
+        val verifier = prefs.getString("pending_verifier", null)
+        val clientId = prefs.getString("pending_client", null)
+        prefs.edit { remove("pending_state"); remove("pending_verifier"); remove("pending_client") }
+        val code = callback.getQueryParameter("code")
+        if (state == null || verifier == null || clientId == null) return done("no_pending_sign_in")
+        if (callback.getQueryParameter("state") != state) return done("bad_state")
+        if (code.isNullOrEmpty()) return done(callback.getQueryParameter("error") ?: "bad_callback")
+        io.execute {
+            val error = runCatching { exchange(clientId, code, verifier); null }.getOrElse { it.message ?: "token_failed" }
+            main.post { done(error) }
+        }
+    }
+
+    /** A browser with Custom Tabs other than Surf, which is itself a browser and may be the default. */
+    private fun customTabsBrowser(context: Context): String? {
+        val pm = context.packageManager
+        val candidates = pm.queryIntentActivities(
+            android.content.Intent(android.content.Intent.ACTION_VIEW, "https://nitorel.com".toUri()),
+            android.content.pm.PackageManager.MATCH_ALL,
+        ).map { it.activityInfo.packageName }.filter { it != context.packageName }.distinct()
+        return androidx.browser.customtabs.CustomTabsClient.getPackageName(context, candidates, true)
+    }
+
+    /** The registered client, registered again when it was made for another redirect address. */
+    private fun clientId(): String {
+        val saved = prefs.getString("client_id", null)
+        if (saved != null && prefs.getString("client_redirect", null) == redirect) return saved
+        return register()
     }
 
     fun signOut() {
@@ -163,7 +197,8 @@ class NitorelAccount(context: Context) {
     private fun register(): String {
         val payload = JSONObject()
             .put("client_name", "Nitorel Surf Android")
-            .put("redirect_uris", org.json.JSONArray(listOf(REDIRECT)))
+            .put("redirect_uris", org.json.JSONArray(listOf(redirect)))
+            .put("application_type", "native")
             .put("token_endpoint_auth_method", "none")
             .put("grant_types", org.json.JSONArray(listOf("authorization_code", "refresh_token")))
             .put("response_types", org.json.JSONArray(listOf("code")))
@@ -171,14 +206,14 @@ class NitorelAccount(context: Context) {
         val answer = call("POST", "$AUTH/api/auth/oauth2/register", payload.toString(), mapOf("content-type" to "application/json"))
         if (answer.status !in 200..299) error("register_${answer.status}")
         val id = JSONObject(answer.body).optString("client_id").ifEmpty { error("register_no_client") }
-        prefs.edit { putString("client_id", id) }
+        prefs.edit { putString("client_id", id); putString("client_redirect", redirect) }
         return id
     }
 
     private fun exchange(clientId: String, code: String, verifier: String) {
         val answer = post(
             "$AUTH/api/auth/oauth2/token",
-            form("grant_type" to "authorization_code", "code" to code, "redirect_uri" to REDIRECT, "client_id" to clientId, "code_verifier" to verifier, "resource" to RESOURCE),
+            form("grant_type" to "authorization_code", "code" to code, "redirect_uri" to redirect, "client_id" to clientId, "code_verifier" to verifier, "resource" to RESOURCE),
             null,
         )
         if (answer.status == 401 || answer.status == 400) prefs.edit { remove("client_id") }
@@ -296,73 +331,9 @@ class NitorelAccount(context: Context) {
 
     private fun sha256(data: ByteArray) = MessageDigest.getInstance("SHA-256").digest(data)
 
-    /** The consent page in a panel. Only Nitorel's own sign-in pages may load; the redirect is caught. */
-    private class AuthPanel(context: Context, private val url: String, private val done: (String?) -> Unit) :
-        FullScreenPanel(context, context.getString(R.string.nitorel_account)) {
-        private var answered = false
-
-        @SuppressLint("SetJavaScriptEnabled")
-        private val web = WebView(context).apply {
-            settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
-            settings.allowFileAccess = false
-            settings.allowContentAccess = false
-            settings.setSupportMultipleWindows(false)
-            webViewClient = object : WebViewClient() {
-                override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
-                    val target = request.url.toString()
-                    if (!target.startsWith(REDIRECT)) return null
-                    Handler(Looper.getMainLooper()).post { finish(target) }
-                    return WebResourceResponse("text/html", "utf-8", ByteArrayInputStream(ByteArray(0)))
-                }
-
-                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                    val target = request.url.toString()
-                    if (target.startsWith(REDIRECT)) {
-                        finish(target)
-                        return true
-                    }
-                    val host = request.url.host.orEmpty()
-                    if (request.url.scheme == "https" && host in ALLOWED_HOSTS) return false
-                    Toast.makeText(
-                        context,
-                        if (host.endsWith("google.com")) R.string.google_sign_in_blocked else R.string.page_error,
-                        Toast.LENGTH_LONG,
-                    ).show()
-                    return true
-                }
-
-                override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
-                    if (url?.startsWith(REDIRECT) == true) finish(url)
-                }
-            }
-        }
-
-        init {
-            content.addView(web)
-            dialog.setOnDismissListener {
-                web.destroy()
-                if (!answered) {
-                    answered = true
-                    done(null)
-                }
-            }
-            web.loadUrl(url)
-        }
-
-        private fun finish(callback: String) {
-            if (answered) return
-            answered = true
-            web.stopLoading()
-            dialog.dismiss()
-            done(callback)
-        }
-    }
-
     private companion object {
         const val AUTH = "https://auth.nitorel.com"
         const val SYNC = "https://sync.nitorel.com"
-        const val REDIRECT = "http://127.0.0.1:47824/surf-callback"
         const val SCOPE = "openid profile email offline_access sync:vault"
 
         /**
@@ -372,6 +343,5 @@ class NitorelAccount(context: Context) {
         const val RESOURCE = "https://mcp.nitorel.com/mcp"
         const val KEY_ALIAS = "nitorel_account"
         const val MAX_BYTES = 2 * 1024 * 1024
-        val ALLOWED_HOSTS = setOf("auth.nitorel.com", "nitorel.com", "www.nitorel.com")
     }
 }

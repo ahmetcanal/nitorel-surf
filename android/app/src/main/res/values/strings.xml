@@ -93,7 +93,7 @@
     <string name="clip_to_vault">Save to vault (Marks folder)</string>
     <string name="collection_chip">%1$s · %2$d</string>
     <string name="connect_account">Connect Nitorel account</string>
-    <string name="connect_account_hint">Opens Nitorel\'s consent page</string>
+    <string name="connect_account_hint">Opens Nitorel\'s consent page in your browser, where Google sign-in works</string>
     <string name="connect_failed">Could not connect (%1$s)</string>
     <string name="connected_as">Connected as %1$s</string>
     <string name="day_note_hint">What happened today?</string>
@@ -103,7 +103,6 @@
     <string name="disconnected">Account disconnected</string>
     <string name="drafts">Drafts</string>
     <string name="dump_note_shortcut">Note to Dump</string>
-    <string name="google_sign_in_blocked">Google sign-in doesn\'t work inside apps. Use the email code.</string>
     <string name="history">History</string>
     <string name="history_empty">Nothing here yet.</string>
     <string name="last_sync">Last sync: %1$s</string>

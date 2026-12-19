@@ -92,7 +92,7 @@
     <string name="clip_to_vault">Vault\'a kaydet (Marks klasörü)</string>
     <string name="collection_chip">%1$s · %2$d</string>
     <string name="connect_account">Nitorel hesabını bağla</string>
-    <string name="connect_account_hint">Nitorel\'in onay sayfasını açar</string>
+    <string name="connect_account_hint">Nitorel onay sayfası tarayıcında açılır; Google ile giriş orada çalışır</string>
     <string name="connect_failed">Bağlanılamadı (%1$s)</string>
     <string name="connected_as">%1$s olarak bağlandı</string>
     <string name="day_note_hint">Bugün ne oldu?</string>
@@ -102,7 +102,6 @@
     <string name="disconnected">Hesap bağlantısı kesildi</string>
     <string name="drafts">Taslaklar</string>
     <string name="dump_note_shortcut">Dump\'a not</string>
-    <string name="google_sign_in_blocked">Google ile giriş uygulama içinde çalışmaz. E-posta kodunu kullan.</string>
     <string name="history">Geçmiş</string>
     <string name="history_empty">Henüz bir şey yok.</string>
     <string name="last_sync">Son eşitleme: %1$s</string>
