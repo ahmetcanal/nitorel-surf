@@ -99,6 +99,8 @@ export async function handleSurfAssistant(request, env, fetcher = fetch, now = D
       })
     })
     if (!response.ok) {
+      // Operational status only: never log the upstream response body, API key or chat content.
+      console.warn('surf_assistant_provider_http', response.status)
       if (response.status === 429) {
         blockedStatus = 429
         blockedUntil = now + 300000
@@ -116,7 +118,8 @@ export async function handleSurfAssistant(request, env, fetcher = fetch, now = D
     // A bounded answer can be carried to the next turn without exceeding the request validator.
     const bounded = answer.length > MAX_TEXT ? answer.slice(0, MAX_TEXT - 1) + '…' : answer
     return json({ answer: bounded, model: MODEL })
-  } catch {
+  } catch (error) {
+    console.warn('surf_assistant_provider_error', error?.name === 'TimeoutError' ? 'timeout' : 'network_or_response')
     blockedStatus = 503
     blockedUntil = now + 30000
     return json({ error: 'unavailable' }, 503)
