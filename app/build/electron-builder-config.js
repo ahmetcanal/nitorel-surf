@@ -33,7 +33,10 @@ function electronBuilderConfig() {
       '!{.eslintignore,.eslintrc.cjs,.prettierignore,.prettierrc.yaml,CHANGELOG.md,README.md}',
       '!{.env,.env.*,.npmrc,pnpm-lock.yaml}',
       '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json}',
-      '!**/*.js.map'
+      '!**/*.js.map',
+      // Electron's Linux builds are glibc-only; the musl build of @napi-rs/canvas (~32 MB,
+      // pulled in next to the gnu one as an optional dependency) can never load.
+      '!**/node_modules/@napi-rs/canvas-linux-*-musl/**'
     ],
     asar: true,
     asarUnpack: [
