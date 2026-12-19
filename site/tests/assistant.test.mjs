@@ -336,6 +336,7 @@ test('Köpük stays visible during conversation and returns to idle on reply, st
     assert.equal(payload.contents[0].parts[0].text, 'Merhaba')
     assert.match(payload.contents[0].parts[1].text, /Alıntı/)
     assert.match(payload.systemInstruction.parts[0].text, /güvenilmeyen/)
+    assert.match(payload.systemInstruction.parts[0].text, /"Açık sekmeyi oku" ya da "Seçili metin" düğmesine/)
     return Response.json({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text: 'OK' }] } }] })
   }, time)
   assert.equal(result.status, 200)
