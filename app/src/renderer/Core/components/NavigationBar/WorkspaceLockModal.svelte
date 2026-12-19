@@ -149,8 +149,13 @@
 
 <style>
   dialog {
+    /* The app's global reset (`* { margin: 0 }`) removed the UA `margin: auto` that centres a
+       modal dialog, so it sat in the window's top-left corner and its buttons could fall
+       outside the window. */
+    box-sizing: border-box;
+    margin: auto;
     width: min(440px, calc(100vw - 32px));
-    max-height: 80vh;
+    max-height: min(80vh, calc(100vh - 32px));
     overflow: auto;
     padding: 20px;
     border: 1px solid light-dark(#d5cbbb, #544c43);
@@ -206,5 +211,14 @@
     flex-wrap: wrap;
     margin-top: 8px;
     justify-content: flex-end;
+    /* The save button stays visible when a short window makes the dialog scroll. */
+    position: sticky;
+    bottom: -20px;
+    padding: 8px 0 20px;
+    margin-bottom: -20px;
+    background: light-dark(#fbf6ec, #211e1b);
+  }
+  footer button {
+    white-space: nowrap;
   }
 </style>
