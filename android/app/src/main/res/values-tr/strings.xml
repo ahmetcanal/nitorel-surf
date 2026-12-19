@@ -193,4 +193,10 @@
     <string name="tile_clip">Kırp</string>
     <string name="blocker_status_on">Reklam ve izleyiciler engelleniyor</string>
     <string name="blocker_status_off">Reklam ve izleyiciler yükleniyor</string>
+    <string name="appearance">Görünüm</string>
+    <string name="appearance_system">Telefonla aynı</string>
+    <string name="appearance_system_body">Telefon koyu temadayken koyu, değilse açık</string>
+    <string name="appearance_light">Açık</string>
+    <string name="appearance_dark">Koyu</string>
+    <string name="appearance_after_private">Yeni görünüm için gizli sekmeleri kapat ya da Surf\'ü yeniden aç</string>
 </resources>

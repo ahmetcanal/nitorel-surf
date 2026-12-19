@@ -106,6 +106,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private val searchSuggest = SearchSuggest()
+    private var shownNight = 0
 
     private val tabs = mutableListOf<Tab>()
     private var active: Tab? = null
@@ -156,7 +157,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        Appearance.apply(this)
         super.onCreate(savedInstanceState)
+        shownNight = resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK
         enableEdgeToEdge()
         // Debug builds can be inspected from chrome://inspect; release builds cannot.
         if (BuildConfig.DEBUG) WebView.setWebContentsDebuggingEnabled(true)
@@ -209,6 +212,23 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         active?.webView?.onResume()
         sync.run { results -> reportSync(results, quiet = true) }
+    }
+
+    /**
+     * The activity keeps running through a light/dark switch (uiMode is in configChanges, so tabs
+     * stay loaded), so the views are rebuilt in the new colours here. Private tabs would not
+     * survive that, so while one is open the switch waits for the next launch.
+     */
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val night = newConfig.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK
+        if (night == shownNight) return
+        if (tabs.any { it.isPrivate }) {
+            notify(getString(R.string.appearance_after_private))
+            return
+        }
+        shownNight = night
+        recreate()
     }
 
     override fun onPause() {
@@ -1096,6 +1116,7 @@ class MainActivity : AppCompatActivity() {
             notify(getString(if (blocker.enabled) R.string.blocker_on else R.string.blocker_off))
             tab?.webView?.reload()
         }
+        sheet.action(R.drawable.ic_contrast, getString(R.string.appearance), getString(Appearance.current(this).label)) { showAppearance() }
         sheet.action(R.drawable.ic_account, getString(R.string.nitorel_account), account.email) { showAccount() }
         if (!isDefaultBrowser()) sheet.action(R.drawable.ic_check_circle, getString(R.string.make_default)) { askDefault() }
         sheet.show()
@@ -1432,6 +1453,20 @@ class MainActivity : AppCompatActivity() {
     // endregion
 
     // region Nitorel account and sync
+
+    private fun showAppearance() {
+        val sheet = Sheet(this)
+        sheet.title(getString(R.string.appearance))
+        val chosen = Appearance.current(this)
+        Appearance.Mode.entries.forEach { mode ->
+            sheet.action(
+                if (mode == chosen) R.drawable.ic_check_circle else R.drawable.ic_contrast,
+                getString(mode.label),
+                if (mode == Appearance.Mode.SYSTEM) getString(R.string.appearance_system_body) else null,
+            ) { if (mode != chosen) Appearance.set(this, mode) }
+        }
+        sheet.show()
+    }
 
     private fun showAccount() {
         val sheet = Sheet(this)
