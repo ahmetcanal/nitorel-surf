@@ -72,8 +72,6 @@ const cliLookupCache = new Map<
   string,
   { expiresAt: number; items: ExternalCliCredential[]; state: ExternalCliState }
 >()
-// The selected CLI's state from the latest lookup, to explain an empty result to the user.
-let lastExternalCliState: ExternalCliState = 'off'
 const watchedWebContentsIds = new Set<number>()
 
 function isNormalHorizonTab(contents: WebContents | null | undefined): contents is WebContents {
@@ -85,31 +83,23 @@ function isNormalHorizonTab(contents: WebContents | null | undefined): contents 
   )
 }
 
-async function getExternalCliForOrigin(origin: string): Promise<ExternalCliCredential[]> {
-  const provider = getUserConfig().settings?.external_password_cli ?? 'off'
-  if (provider === 'off') return []
+async function getExternalCliForOrigin(
+  origin: string
+): Promise<{ items: ExternalCliCredential[]; message: string | null }> {
+  const provider = normalizeCliProvider(getUserConfig().settings?.external_password_cli)
+  if (provider === 'off') return { items: [], message: null }
   const cacheKey = `${provider}:${origin}`
   const cached = cliLookupCache.get(cacheKey)
   if (cached && cached.expiresAt > Date.now()) {
-    lastExternalCliState = cached.state
-    return cached.items
+    return { items: cached.items, message: null }
   }
   const { items, state } = await lookupExternalCliCredentials(provider, origin)
-  lastExternalCliState = state
   // A locked vault is not cached, so unlocking it takes effect on the next try.
   if (state === 'unlocked') {
     cliLookupCache.set(cacheKey, { expiresAt: Date.now() + CLI_CACHE_TTL_MS, items, state })
   }
-  return items
-}
-
-/** Tells the user why the selected CLI gave no logins (locked, signed out, missing). */
-function explainExternalCliState(mainWin: BrowserWindow | null | undefined) {
-  const provider = normalizeCliProvider(getUserConfig().settings?.external_password_cli)
-  const message = externalCliStateMessage(provider, lastExternalCliState)
-  if (message && mainWin && !mainWin.isDestroyed()) {
-    mainWin.webContents.send(PASSWORD_AUTOFILL_FEEDBACK_EVENT, { message })
-  }
+  // Why the selected CLI gave no logins (locked, signed out, missing), shown in the popover.
+  return { items, message: items.length ? null : externalCliStateMessage(provider, state) }
 }
 
 export interface ActivePageAutofillInfo {
@@ -118,6 +108,8 @@ export interface ActivePageAutofillInfo {
   entries: PasswordVaultPublicEntry[]
   hasContactProfile: boolean
   encryptionAvailable: boolean
+  /** Why the selected password CLI gave no logins, if it could not be read. */
+  cliMessage: string | null
 }
 
 export async function triggerAutofillForActiveTab(
@@ -140,7 +132,7 @@ export async function triggerAutofillForActiveTab(
     return { action: 'unsupported' }
   }
 
-  const [localMatches, cliMatches] = await Promise.all([
+  const [localMatches, { items: cliMatches }] = await Promise.all([
     getPasswordEntriesForOrigin(origin),
     getExternalCliForOrigin(origin)
   ])
@@ -166,7 +158,6 @@ export async function triggerAutofillForActiveTab(
     return { action: 'filled', origin, username: match.username }
   }
 
-  if (cliMatches.length === 0) explainExternalCliState(mainWin)
   if (mainWin && !mainWin.isDestroyed()) {
     mainWin.webContents.focus()
     mainWin.webContents.send(PASSWORD_OPEN_POPOVER_EVENT)
@@ -362,7 +353,8 @@ export function registerPasswordAndMigrationIpc(
           hostname: null,
           entries: [],
           hasContactProfile: false,
-          encryptionAvailable: false
+          encryptionAvailable: false,
+          cliMessage: null
         }
       }
       const [status, profile] = await Promise.all([getPasswordVaultStatus(), getContactProfile()])
@@ -373,7 +365,8 @@ export function registerPasswordAndMigrationIpc(
           hostname: null,
           entries: [],
           hasContactProfile: hasContactProfileData(profile),
-          encryptionAvailable: status.encryptionAvailable
+          encryptionAvailable: status.encryptionAvailable,
+          cliMessage: null
         }
       }
       const origin = normalizeVaultOrigin(active.getURL())
@@ -383,11 +376,12 @@ export function registerPasswordAndMigrationIpc(
           hostname: null,
           entries: [],
           hasContactProfile: hasContactProfileData(profile),
-          encryptionAvailable: status.encryptionAvailable
+          encryptionAvailable: status.encryptionAvailable,
+          cliMessage: null
         }
       }
 
-      const [localMatches, cliMatches] = await Promise.all([
+      const [localMatches, { items: cliMatches, message: cliMessage }] = await Promise.all([
         getPasswordEntriesForOrigin(origin),
         getExternalCliForOrigin(origin)
       ])
@@ -409,7 +403,8 @@ export function registerPasswordAndMigrationIpc(
         hostname: new URL(origin).hostname,
         entries,
         hasContactProfile: hasContactProfileData(profile),
-        encryptionAvailable: status.encryptionAvailable
+        encryptionAvailable: status.encryptionAvailable,
+        cliMessage
       }
     }
   )
@@ -455,7 +450,7 @@ export function registerPasswordAndMigrationIpc(
         return { ok: true }
       }
 
-      const cliItems = await getExternalCliForOrigin(origin)
+      const { items: cliItems } = await getExternalCliForOrigin(origin)
       const cliMatch = cliItems.find((item) => item.id === entryId)
       if (!cliMatch) {
         return { ok: false, error: 'Harici kasada bu adresle eşleşen kayıt bulunamadı.' }

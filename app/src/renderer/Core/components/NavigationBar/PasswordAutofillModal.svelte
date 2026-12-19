@@ -30,6 +30,7 @@
   let entries = $state<ActiveEntry[]>([])
   let hasContactProfile = $state(false)
   let encryptionAvailable = $state(true)
+  let cliMessage = $state<string | null>(null)
   let statusMsg = $state('')
   let errorMsg = $state('')
   let viewsHidden = false
@@ -46,7 +47,14 @@
       entries = info.entries
       hasContactProfile = info.hasContactProfile
       encryptionAvailable = info.encryptionAvailable
+      cliMessage = info.cliMessage ?? null
     } catch {
+      // Clear what an earlier read left, so the error never sits next to a
+      // previous page's entries or CLI warning.
+      origin = null
+      hostname = null
+      entries = []
+      cliMessage = null
       errorMsg = 'Şifre kasası bilgisi okunamadı.'
     } finally {
       loading = false
@@ -198,6 +206,9 @@
               <strong>{hostname}</strong> için kayıtlı şifre yok. Giriş yaptığında kaydetme önerisi gösterilir
               veya aşağıdan güçlü şifre üretebilirsin.
             </p>
+          {/if}
+          {#if cliMessage}
+            <p class="muted cli-warning" role="status">{cliMessage}</p>
           {/if}
 
           <section class="quick-actions">
@@ -420,6 +431,10 @@
       opacity: 0.5;
       cursor: not-allowed;
     }
+  }
+
+  .cli-warning {
+    color: light-dark(#9a4b00, #f0b46a);
   }
 
   .muted {

@@ -186,7 +186,15 @@ export function parseOnePasswordItemDetail(
 }
 
 /** What the selected password CLI can do right now. */
-export type ExternalCliState = 'off' | 'missing' | 'unlocked' | 'locked' | 'signed-out' | 'unknown'
+export type ExternalCliState =
+  | 'off'
+  | 'missing'
+  | 'unlocked'
+  | 'locked'
+  | 'signed-out'
+  | 'unknown'
+  /** Usable as far as can be told without an unlock prompt; the lookup reports the rest. */
+  | 'unchecked'
 
 /** Parses `bw status` (JSON: `{"status":"unlocked" | "locked" | "unauthenticated", ...}`). */
 export function parseBitwardenStatus(rawStatusJson: string): ExternalCliState {
@@ -200,6 +208,17 @@ export function parseBitwardenStatus(rawStatusJson: string): ExternalCliState {
     // fall through
   }
   return 'unknown'
+}
+
+/** `op account list --format json`: no account means the CLI is not set up. */
+export function parseOnePasswordAccounts(rawAccountsJson: string): ExternalCliState {
+  try {
+    const parsed = JSON.parse(rawAccountsJson)
+    if (Array.isArray(parsed)) return parsed.length ? 'unchecked' : 'signed-out'
+  } catch {
+    // fall through
+  }
+  return 'unchecked'
 }
 
 /** Classifies a failed `op` call from its error output. */
@@ -220,7 +239,9 @@ export function externalCliStateMessage(
   provider: ExternalPasswordCliProvider,
   state: ExternalCliState
 ): string | null {
-  if (provider === 'off' || state === 'off' || state === 'unlocked') return null
+  if (provider === 'off' || state === 'off' || state === 'unlocked' || state === 'unchecked') {
+    return null
+  }
   const name = provider === 'bw' ? 'Bitwarden CLI' : '1Password CLI'
   switch (state) {
     case 'missing':

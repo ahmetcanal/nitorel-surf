@@ -5,6 +5,7 @@ import {
   normalizeCliProvider,
   parseBitwardenCliItems,
   parseBitwardenStatus,
+  parseOnePasswordAccounts,
   parseOnePasswordItemDetail,
   selectOnePasswordMatchingIds,
   type ExternalCliCredential,
@@ -61,12 +62,18 @@ async function bitwardenState(): Promise<ExternalCliState> {
   }
 }
 
+/*
+ * `op whoami` reports "not signed in" under 1Password desktop app integration even when
+ * `op item list` would authorize, and any authorizing call can pop up the app's unlock prompt.
+ * Settings therefore only checks what can be known without that: whether `op` exists and has
+ * an account. A locked or signed-out vault is reported from the real lookup at autofill time.
+ */
 async function onePasswordState(): Promise<ExternalCliState> {
   try {
-    await runCli('op', ['whoami', '--format', 'json'])
-    return 'unlocked'
+    const { stdout } = await runCli('op', ['account', 'list', '--format', 'json'])
+    return parseOnePasswordAccounts(stdout)
   } catch (err) {
-    return isMissingCommand(err) ? 'missing' : classifyOnePasswordError(stderrOf(err))
+    return isMissingCommand(err) ? 'missing' : 'unchecked'
   }
 }
 

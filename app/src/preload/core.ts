@@ -982,6 +982,7 @@ const api = {
     }>
     hasContactProfile: boolean
     encryptionAvailable: boolean
+    cliMessage?: string | null
   }> => ipcRenderer.invoke('password-vault:for-active-page'),
 
   passwordVaultTriggerAutofill: (): Promise<{

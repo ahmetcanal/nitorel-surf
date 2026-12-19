@@ -99,18 +99,24 @@
     }
   }
 
+  // Only the newest refresh may write: an older one (slower CLI probe) must not
+  // overwrite the state for the CLI picked since.
+  let refreshSeq = 0
   async function refreshVault() {
+    const seq = ++refreshSeq
     try {
       const [s, list] = await Promise.all([
         window.api.passwordVaultStatus(),
         window.api.passwordVaultList()
       ])
+      if (seq !== refreshSeq) return
       status = s
       entries = list ?? []
     } catch {
-      entries = []
+      if (seq === refreshSeq) entries = []
     } finally {
-      loading = false
+      // An older refresh must not end the loading state of a newer one.
+      if (seq === refreshSeq) loading = false
     }
   }
 
