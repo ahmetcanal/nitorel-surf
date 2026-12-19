@@ -25,6 +25,8 @@ Yalnız **faturalandırma hesabı bağlanmamış** ayrı bir Google AI Studio Fr
 projesinde `gemma-4-26b-a4b-it` ve yedek `gemma-4-31b-it` kotalarını doğrula. Ücretli proje kullanma.
 İlk model 5xx, zaman aşımı veya ağ hatası verirse Worker aynı istekte yedeği dener;
 429 (kota) ve 4xx hatalarında yedeğe geçmez.
+İki model de 5xx döndürürse 1,5 saniye bekleyip ikisini bir kez daha dener (zaman aşımında
+ikinci tur yapılmaz). 503 sonrası Worker sonraki istekleri bekletmez; yalnız 429 beş dakika bekletir.
 Surf Worker'ına (nitorel-surf-web) ayrı anahtarı secret olarak ekle:
 
 ```bash
