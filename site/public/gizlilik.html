@@ -40,7 +40,7 @@
       "name": "Gizlilik Politikası · Nitorel Surf",
       "description": "Nitorel Surf masaüstü tarayıcısı ve nitorel.surf web sitesinde veri işleme ve ağ şeffaflığı politikası.",
       "inLanguage": "tr-TR",
-      "dateModified": "2026-12-18",
+      "dateModified": "2026-12-19",
       "isPartOf": { "@id": "https://nitorel.surf/#website" }
     },
     {
@@ -86,7 +86,7 @@
     <div class="sp-meta">
       <span>Veri Sorumlusu: Ahmet Canal (Nitorel)</span>
       <span>İletişim: hello@ahmetcanal.com</span>
-      <span>Son güncelleme: 18 Aralık 2026</span>
+      <span>Son güncelleme: 19 Aralık 2026</span>
     </div>
   </header>
 
@@ -96,7 +96,7 @@
       <li><strong>Hesap şartı yok:</strong> Nitorel Surf'ü Nitorel hesabı açmadan, tamamen yerel defterler, sekme koleksiyonları ve açık Markdown dosyalarıyla kullanabilirsin.</li>
       <li><strong>Arama önerileri varsayılan olarak kapalı:</strong> Enter'a basana kadar adres çubuğuna yazdıkların hiçbir arama motoruna gönderilmez.</li>
       <li><strong>Üçüncü taraf favicon vekili yok:</strong> Site simgeleri doğrudan ilgili sitenin kendi adresinden yüklenir; kitaplığındaki alan adları üçüncü bir favicon servisine iletilmez.</li>
-      <li><strong>nitorel.surf'da takip çerezi yok:</strong> Bu tanıtım sitesi reklam, analitik veya profil oluşturma çerezi kullanmaz; yazı tipleri kendi sunucusundan servis edilir.</li>
+      <li><strong>nitorel.surf'da takip çerezi yok:</strong> Bu tanıtım sitesi reklam, analitik veya profil oluşturma çerezi kullanmaz. Ziyaret sayıları yalnızca çerezsiz Cloudflare Web Analytics ile toplu olarak ölçülür; yazı tipleri kendi sunucusundan servis edilir.</li>
     </ul>
   </section>
 
@@ -108,7 +108,7 @@
 
     <section class="sp-sec">
       <h2>2. nitorel.surf sitesinde işlenen veriler</h2>
-      <p><code>nitorel.surf</code>, Cloudflare Workers üzerinde çalışan tanıtım sayfaları ve isteğe bağlı Surf sohbet asistanını sunar. Üyelik formu, reklam betiği, Google Fonts veya üçüncü taraf izleyici barındırmaz.</p>
+      <p><code>nitorel.surf</code>, Cloudflare Workers üzerinde çalışan tanıtım sayfaları ve isteğe bağlı Surf sohbet asistanını sunar. Üyelik formu, reklam betiği, Google Fonts veya reklam ve profil izleyicisi barındırmaz. Ziyaret istatistikleri için Cloudflare'in çerezsiz Web Analytics betiği kullanılır; Surf sohbet asistanı sayfası (<code>/sor</code>) bu ölçüme dahil değildir.</p>
       <div class="sp-table-wrap">
         <table class="sp-table">
           <thead>
@@ -123,6 +123,11 @@
               <td><strong>IP adresi ve HTTP üstbilgileri</strong></td>
               <td>Her sayfa isteğinde</td>
               <td>Sayfayı iletmek ve bot/saldırı koruması sağlamak için Cloudflare ağı tarafından teknik olarak işlenir.</td>
+            </tr>
+            <tr>
+              <td><strong>Sayfa görüntüleme ölçümleri</strong></td>
+              <td>Tanıtım sayfaları yüklendiğinde (<code>/sor</code> hariç)</td>
+              <td>Cloudflare Web Analytics; ziyaret edilen sayfa adresi, yönlendiren site, tarayıcı ve cihaz türü, ülke ve sayfa yükleme süresi gibi ölçümleri Cloudflare'e iletir ve bunları yalnızca toplu istatistik olarak gösterir. Cloudflare'in açıklamasına göre çerez veya yerel depolama kullanmaz ve ziyaretçileri tek tek izlemez; reklam veya profil oluşturma için kullanılmaz.</td>
             </tr>
             <tr>
               <td><strong>Kısa ömürlü güvenlik çerezleri</strong></td>
