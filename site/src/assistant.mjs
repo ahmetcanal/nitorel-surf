@@ -1,6 +1,8 @@
 // Dedicated Surf service. No browser APIs, Nitorel account/data, shared credentials or paid fallback.
-// Both are free-tier Gemma 4 models; the second is tried only when the first is down (5xx, timeout, network).
-const MODELS = ['gemma-4-26b-a4b-it', 'gemma-4-31b-it']
+// All models are free-tier on the dedicated unbilled Google AI Studio project.
+// Gemma 4 is primary; free-tier Gemini Flash-Lite models are tried only when Gemma 4 is down (5xx, timeout, network).
+const MODELS = ['gemma-4-26b-a4b-it', 'gemma-4-31b-it', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']
+const ATTEMPT_TIMEOUT = 12000
 const MAX_BODY = 64000
 const MAX_TEXT = 2000
 const MAX_HISTORY = 5
@@ -104,7 +106,7 @@ export async function handleSurfAssistant(request, env, fetcher = fetch, now = D
         response = await fetcher('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
           method: 'POST',
           redirect: 'error',
-          signal: AbortSignal.timeout(20000),
+          signal: AbortSignal.timeout(ATTEMPT_TIMEOUT),
           headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.SURF_GEMMA_KEY },
           body
         })

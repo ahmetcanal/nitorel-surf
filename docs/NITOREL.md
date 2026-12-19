@@ -49,7 +49,8 @@ Araştırma Masası özelleştirmesinden düğme kapatılabilir. Asistan yalnız
 yenileme ve gizleme kontrolleri korunur, sekmeye taşıma veya yeni sekmede açma seçenekleri gösterilmez.
 
 Asistan Nitorel.com'daki Nito, Nitorel arama dizini, hesap veya kişisel veri hizmetlerine
-bağlı değildir. Surf'e özel ücretsiz Gemma 4 sohbeti, kendi Worker'ında ve ayrı bir Google
+bağlı değildir. Surf'e özel ücretsiz Gemma 4 sohbeti (servis kesintisinde yedek ücretsiz
+Gemini Flash-Lite modelleriyle), kendi Worker'ında ve ayrı bir Google
 projesinde çalışır. Yalnızca kullanıcının gönderdiği mesaj ve sohbetin son iki soru/yanıt
 çifti iletilir. Sağ paneldeki **Açık sekmeyi oku** ve **Seçili metin** düğmeleri, aktif web sayfasının okunabilir metnini veya seçili metni en çok 12.000 karakter olarak yerelde önizlemeye ekler. Sayfaya yönelik bir soru ek olmadan gönderilmeye çalışıldığında yerel bağlam önerisi gösterilir; kullanıcı isterse bağlamsız devam edebilir. Yalnız Gönder ile ve açık onay sonrası seçilen bağlam iletilir. Sekme URL'si, çerezler, dosya, hesap ve geçmiş aktarılmaz; sayfa metni otomatik olarak gönderilmez.
 Sohbet sayfa belleğinde kalır; yeni sohbet ve sayfa yenileme temizler. Google ücretsiz API
