@@ -11,6 +11,8 @@ import { applySpellcheckToSession } from './privacyTools'
 import { normalizeElectronUserAgent } from './utils'
 import { getWebRequestManager } from './webRequestManager'
 import { resolveIncognitoAddress } from './incognitoAddress'
+import { isBlockedGuestPopup } from './guestPopupPolicy'
+import { isolatedPopupWindowOptions, isolatedWindowOpenDecision } from './oauthPopupPolicy'
 import {
   isWorkspaceWebUrl,
   workspaceSessionPartition,
@@ -316,6 +318,54 @@ function pushState(inst: IncognitoInstance) {
   })
 }
 
+/**
+ * Sign-in popups ("Google ile giriş yap") must stay real child windows in the same session, or
+ * `window.opener` is lost and the page never hears back. Everything else becomes a tab.
+ */
+function isolatedPopupResponse(
+  details: Electron.HandlerDetails,
+  ownSession: Electron.Session
+): Electron.WindowOpenHandlerResponse | null {
+  if (isBlockedGuestPopup(details.url)) return { action: 'deny' }
+  const decision = isolatedWindowOpenDecision(details)
+  if (decision === 'deny') return { action: 'deny' }
+  if (decision !== 'popup') return null
+  return {
+    action: 'allow',
+    outlivesOpener: false,
+    overrideBrowserWindowOptions: isolatedPopupWindowOptions(ownSession)
+  }
+}
+
+/** Loads a non-popup `window.open` as a tab (isolated profile) or in place (private window). */
+function openInInstance(inst: IncognitoInstance, target: Electron.WebContents, url: string) {
+  const { workspace } = inst
+  const resolved = resolveIncognitoAddress(url)
+  if (resolved && (!workspace || isWorkspaceWebUrl(url))) {
+    if (workspace) addWorkspaceTab(inst, resolved)
+    else void target.loadURL(resolved).catch(() => pushState(inst))
+  }
+}
+
+/** A sign-in popup keeps the isolated session, web-only navigation and the same popup rules. */
+function bindIsolatedPopup(inst: IncognitoInstance, child: BrowserWindow) {
+  const contents = child.webContents
+  child.setMenu(null)
+  const guard = (event: Electron.Event, url?: string) => {
+    const target = typeof url === 'string' ? url : (event as Electron.Event & { url?: string }).url
+    if (!isWorkspaceWebUrl(target)) event.preventDefault()
+  }
+  contents.on('will-navigate', guard)
+  contents.on('will-redirect', guard)
+  contents.setWindowOpenHandler((details) => {
+    const popup = isolatedPopupResponse(details, contents.session)
+    if (popup) return popup
+    if (!inst.win.isDestroyed()) openInInstance(inst, contents, details.url)
+    return { action: 'deny' }
+  })
+  contents.on('did-create-window', (nested) => bindIsolatedPopup(inst, nested))
+}
+
 function bindInstanceView(inst: IncognitoInstance, view: WebContentsView) {
   const { workspace, win } = inst
   if (workspace) {
@@ -328,13 +378,12 @@ function bindInstanceView(inst: IncognitoInstance, view: WebContentsView) {
     view.webContents.on('will-redirect', guard)
   }
   view.webContents.setWindowOpenHandler((details) => {
-    const resolved = resolveIncognitoAddress(details.url)
-    if (resolved && (!workspace || isWorkspaceWebUrl(details.url))) {
-      if (workspace) addWorkspaceTab(inst, resolved)
-      else void view.webContents.loadURL(resolved).catch(() => pushState(inst))
-    }
+    const popup = isolatedPopupResponse(details, view.webContents.session)
+    if (popup) return popup
+    openInInstance(inst, view.webContents, details.url)
     return { action: 'deny' }
   })
+  view.webContents.on('did-create-window', (child) => bindIsolatedPopup(inst, child))
 
   const emit = () => pushState(inst)
   view.webContents.on('did-navigate', emit)
