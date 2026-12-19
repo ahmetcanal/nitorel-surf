@@ -63,7 +63,7 @@ class HistoryStore(context: Context) {
         if (words.isEmpty()) return emptyList()
         val now = System.currentTimeMillis()
         return visits.values
-            .filter { v -> words.all { w -> v.url.lowercase().contains(w) || v.title.lowercase().contains(w) } }
+            .filter { v -> words.all { w -> shortUrl(v.url).lowercase().contains(w) || v.title.lowercase().contains(w) } }
             .sortedByDescending { v ->
                 val days = (now - v.lastVisit) / 86_400_000.0
                 val hostHit = v.url.toUri().host?.removePrefix("www.")?.startsWith(words[0]) == true
@@ -123,4 +123,15 @@ class FaviconCache(context: Context) {
 
     private fun key(host: String): String =
         MessageDigest.getInstance("SHA-256").digest(host.toByteArray()).joinToString("") { "%02x".format(it) }.take(32) + ".png"
+}
+
+/**
+ * The part of an address worth showing and matching: host and path, without the scheme, "www.",
+ * the query or the fragment. Search pages carry long tracking queries that matched any letter.
+ */
+fun shortUrl(url: String): String {
+    val uri = runCatching { url.toUri() }.getOrNull() ?: return url
+    val host = uri.host?.removePrefix("www.") ?: return url
+    val path = uri.path.orEmpty().trimEnd('/')
+    return host + path
 }
