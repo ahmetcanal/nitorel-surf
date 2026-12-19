@@ -1,6 +1,6 @@
 # Nitorel Surf for Android
 
-A small native browser (Kotlin, Android System WebView). It's an early version: tabs, an address bar, back/forward/reload, sharing, downloads and saving to Nitorel Dump and Marks.
+A native browser (Kotlin, Android System WebView) with Surf's research tools: tabs and private tabs, a start page, collections, notebooks, reading mode, a Markdown clipper, ad and tracker blocking, and saving to Nitorel Dump, Marks and Day.
 
 ## Build
 
@@ -12,17 +12,35 @@ cd android
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-The debug build installs as `com.nitorel.surf.debug` next to a release build.
+The debug build installs as `com.nitorel.surf.debug` next to a release build. Debug builds can be inspected from `chrome://inspect`.
 
 ## Nitorel
 
-The bookmark button saves the page to **Marks** (with an optional note) or sends a note to **Dump**. Selected page text also gets a "Send to Dump" item in the selection menu, and a long-press on a link offers "Save link to Marks".
+- **Save menu** (bookmark button): Marks (with a note), Dump, Day, a collection, a notebook, or share.
+- **Selected text**: Send to Dump, Quote to Marks (the quote goes on the page's bookmark, on top of its note when the bookmark exists), Add to Day, Ask Surf.
+- **Offline**: a save that can't reach Nitorel (no connection, timeout, server busy) waits in a queue and is sent when the network comes back, like on desktop.
+- **Marks panel** (⋮ → Marks): the task agenda (tick tasks done) and the library shelf (search, collections, bookmarks).
 
-Sign in at `nitorel.com/profil` in a Surf tab with the email code: requests run from a hidden `nitorel.com` page with the account's session cookie, as on desktop, and Surf stores no token. Google sign-in does not work inside an app WebView.
+Dump, Marks and Day use the browser's own sign-in: sign in at `nitorel.com/profil` in a Surf tab with the email code. Requests run from a hidden `nitorel.com` page with the session cookie, as on desktop. Google sign-in does not work inside an app WebView.
 
-## Tabs
+### Account and sync (⋮ → Nitorel account and sync)
 
-Links that open a new window open as a tab (only from a tap). Back closes such a tab and returns to the one that opened it. The open tabs are saved as you browse and restored on the next launch; a restored tab loads when you open it.
+Connecting the account uses the same OAuth flow as desktop (dynamic client registration, PKCE, consent screen). Tokens are encrypted with an Android Keystore key. Both syncs are off until turned on:
+
+- **Collections** sync with the cloud copy Surf desktop keeps (`sync.nitorel.com`, surf-state). Only its collections change; desktop's tabs and workspaces stay as they are. Writes use `If-Match`, so a desktop change in between is merged on the next run, never overwritten. Desktop must have created the cloud copy first.
+- **Notebooks** sync with the vault's `Surf/` folder (Nitorel Pro), with desktop's rules: `Surf/<notebook>/<title>.md`, drafts in `Surf/Taslaklar/`, etag-checked writes, both versions kept when a note changed on both sides, saved pages written one way as `surf: sayfa` files.
+- The clipper can also write a page to the vault's `Marks/` folder.
+
+## Browsing
+
+- **Start page**: search, where you left off, collections, recent Marks quotes, notes, and saves waiting to be sent.
+- **Tabs**: links that open a new window open as a tab (only from a tap); back closes it. Open tabs are restored on the next launch.
+- **Private tabs** (⋮, long-press Home, long-press "New tab", or the launcher shortcut): no history, never saved, and on WebView versions with multi-profile support their cookies and site data live in a separate profile that is deleted when the last private tab closes.
+- **Address suggestions** from open tabs, collections and history. **Site icons** in tabs, collections and history.
+- **Reading mode** and the **Markdown clipper** read the article with Defuddle (MIT, vendored in `assets/`). The clipper saves a `.md` file to the phone, to a notebook, to Marks with a summary, or to the vault.
+- **Ask Surf** opens `nitorel.surf/sor` with the page or selection attached.
+- **Content blocking**: plain host rules from EasyList, EasyPrivacy and Peter Lowe's list (refreshed weekly). It can be paused per site or turned off.
+- **Launcher shortcuts** (long-press the icon): New tab, New private tab, Collections, Note to Dump. Surf asks a few times to become the default browser.
 
 ## Behavior
 

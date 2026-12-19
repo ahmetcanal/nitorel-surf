@@ -4,4 +4,5 @@
     <color name="surf_ink">#2B2620</color>
     <color name="surf_wave">#3A8FC4</color>
     <color name="surf_field">#EFE4CF</color>
+    <color name="surf_private_field">#DDD3E8</color>
 </resources>

@@ -6,12 +6,22 @@
     android:orientation="vertical">
 
     <LinearLayout
+        android:id="@+id/top_bar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingHorizontal="8dp"
         android:paddingVertical="6dp">
+
+        <ImageView
+            android:id="@+id/private_badge"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:layout_marginEnd="6dp"
+            android:contentDescription="@string/private_tab_title"
+            android:src="@drawable/ic_private"
+            android:visibility="gone" />
 
         <EditText
             android:id="@+id/address"
@@ -36,6 +46,14 @@
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/action_reload"
             android:src="@drawable/ic_refresh" />
+
+        <ImageButton
+            android:id="@+id/menu"
+            android:layout_width="40dp"
+            android:layout_height="44dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/more_actions"
+            android:src="@drawable/ic_more_vert" />
     </LinearLayout>
 
     <com.google.android.material.progressindicator.LinearProgressIndicator
@@ -77,6 +95,12 @@
             style="@style/SurfBarButton"
             android:contentDescription="@string/action_home"
             android:src="@drawable/ic_home" />
+
+        <ImageButton
+            android:id="@+id/collections"
+            style="@style/SurfBarButton"
+            android:contentDescription="@string/collections"
+            android:src="@drawable/ic_folder" />
 
         <ImageButton
             android:id="@+id/save"
