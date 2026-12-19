@@ -107,7 +107,7 @@ test('Worker serves assistant with strict CSP and routes its bounded API', async
     load(url, context, nextLoad) {
       if (url.startsWith('file:') && url.includes('/site/public/')) {
         const path = fileURLToPath(url)
-        if (/\.(?:html|svg|css|txt|xml|webmanifest|json)$/.test(path) || path.endsWith('/assistant-client.js')) {
+        if (/\.(?:html|svg|css|txt|xml|webmanifest|json)$/.test(path) || /\/(?:assistant|analytics)-client\.js$/.test(path)) {
           return { format: 'module', shortCircuit: true, source: 'export default ' + JSON.stringify(readFileSync(path, 'utf8')) }
         }
         if (['.webp', '.woff2', '.ico', '.png'].includes(extname(path))) {
@@ -125,12 +125,15 @@ test('Worker serves assistant with strict CSP and routes its bounded API', async
     assert.equal(panel.headers.get('cache-control'), 'no-store')
     assert.equal(panel.headers.get('x-robots-tag'), 'noindex, nofollow')
     assert.match(panel.headers.get('content-security-policy'), /script-src 'self';/)
-    assert.doesNotMatch(panel.headers.get('content-security-policy'), /unsafe-inline/)
+    assert.doesNotMatch(panel.headers.get('content-security-policy'), /unsafe-inline|googletagmanager|google-analytics/)
     assert.doesNotMatch(panel.headers.get('content-security-policy'), /cloudflareinsights/)
     const landing = await worker.fetch(new Request(origin + '/'), {})
     const landingCsp = landing.headers.get('content-security-policy')
-    assert.match(landingCsp, /script-src 'self' 'unsafe-inline' https:\/\/static\.cloudflareinsights\.com;/)
-    assert.match(landingCsp, /connect-src 'self' https:\/\/cloudflareinsights\.com;/)
+    assert.match(landingCsp, /script-src 'self' 'unsafe-inline' https:\/\/static\.cloudflareinsights\.com https:\/\/www\.googletagmanager\.com;/)
+    assert.match(landingCsp, /connect-src 'self' https:\/\/cloudflareinsights\.com https:\/\/www\.google-analytics\.com /)
+    assert.match(await landing.text(), /<script defer src="\/analytics-client\.js">/)
+    const policyPage = await worker.fetch(new Request(origin + '/gizlilik'), {})
+    assert.doesNotMatch(policyPage.headers.get('content-security-policy'), /googletagmanager|google-analytics/)
     assert.equal(panel.headers.get('x-frame-options'), 'DENY')
     const markup = await panel.text()
     assert.match(markup, /<h1>Surf<\/h1>/)

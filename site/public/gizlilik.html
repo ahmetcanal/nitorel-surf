@@ -96,7 +96,7 @@
       <li><strong>Hesap şartı yok:</strong> Nitorel Surf'ü Nitorel hesabı açmadan, tamamen yerel defterler, sekme koleksiyonları ve açık Markdown dosyalarıyla kullanabilirsin.</li>
       <li><strong>Arama önerileri varsayılan olarak kapalı:</strong> Enter'a basana kadar adres çubuğuna yazdıkların hiçbir arama motoruna gönderilmez.</li>
       <li><strong>Üçüncü taraf favicon vekili yok:</strong> Site simgeleri doğrudan ilgili sitenin kendi adresinden yüklenir; kitaplığındaki alan adları üçüncü bir favicon servisine iletilmez.</li>
-      <li><strong>nitorel.surf'da takip çerezi yok:</strong> Bu tanıtım sitesi reklam, analitik veya profil oluşturma çerezi kullanmaz. Ziyaret sayıları yalnızca çerezsiz Cloudflare Web Analytics ile toplu olarak ölçülür; yazı tipleri kendi sunucusundan servis edilir.</li>
+      <li><strong>İsteğe bağlı Google Analytics:</strong> Yalnızca ana sayfada ve açık izninle çalışır. Çerezsiz Cloudflare Web Analytics ayrı çalışır; reklam çerezi kullanılmaz.</li>
     </ul>
   </section>
 
@@ -108,7 +108,7 @@
 
     <section class="sp-sec">
       <h2>2. nitorel.surf sitesinde işlenen veriler</h2>
-      <p><code>nitorel.surf</code>, Cloudflare Workers üzerinde çalışan tanıtım sayfaları ve isteğe bağlı Surf sohbet asistanını sunar. Üyelik formu, reklam betiği, Google Fonts veya reklam ve profil izleyicisi barındırmaz. Ziyaret istatistikleri için Cloudflare'in çerezsiz Web Analytics betiği kullanılır; Surf sohbet asistanı sayfası (<code>/sor</code>) bu ölçüme dahil değildir.</p>
+      <p><code>nitorel.surf</code>, Cloudflare Workers üzerinde çalışan tanıtım sayfaları ve isteğe bağlı Surf sohbet asistanını sunar. Üyelik formu, reklam betiği, Google Fonts veya reklam ve profil izleyicisi barındırmaz. Ziyaret istatistikleri için Cloudflare'in çerezsiz Web Analytics betiği kullanılır. Ana sayfada izin verirsen Google Analytics standart sayfa görüntülemelerini ölçer. Google'a sayfa ve yönlendiren adres (yalnızca geçerli kampanya etiketleri korunur; diğer sorgu parametreleri ve parça kimlikleri gönderilmez), tarayıcı, cihaz ve yaklaşık konum bilgisi ile analitik çerez kimliği iletilebilir. Reklam sinyalleri ve kişiselleştirme kapalıdır. Tercihini <a href="/#surf-analytics-preferences">Ölçüm tercihleri</a>nden değiştirebilirsin; Surf sohbet asistanı sayfası (<code>/sor</code>) bu ölçüme dahil değildir.</p>
       <div class="sp-table-wrap">
         <table class="sp-table">
           <thead>

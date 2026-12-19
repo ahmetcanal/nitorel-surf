@@ -8,7 +8,7 @@
   "rules": [
     {
       "type": "Text",
-      "globs": ["**/assistant-client.js", "**/*.html", "**/*.svg", "**/*.css", "**/*.txt", "**/*.xml", "**/*.webmanifest", "**/*.json"],
+      "globs": ["**/assistant-client.js", "**/analytics-client.js", "**/*.html", "**/*.svg", "**/*.css", "**/*.txt", "**/*.xml", "**/*.webmanifest", "**/*.json"],
       "fallthrough": false
     },
     {

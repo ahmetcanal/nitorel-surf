@@ -96,6 +96,7 @@
       <li><code>nitorel.surf</code> hiçbir reklam, yeniden pazarlama veya sosyal medya çerezi yerleştirmez.</li>
       <li>Yazı tipleri (Fraunces, Inter, Outfit, JetBrains Mono) doğrudan kendi alan adımızdan yüklenir.</li>
       <li>Ziyaret istatistikleri çerezsiz Cloudflare Web Analytics ile toplanır; bu betik çerez veya yerel depolama kullanmaz.</li>
+      <li>Google Analytics yalnızca ana sayfada, ölçüme açıkça izin verirsen yüklenir. Tercihini hatırlamak için tarayıcıda bir ayar saklanır.</li>
       <li>Cloudflare barındırma katmanı yalnızca kötü niyetli trafiği süzmek için kısa ömürlü teknik güvenlik çerezleri kullanabilir.</li>
     </ul>
   </section>
@@ -121,7 +122,12 @@
             <tr>
               <td><strong>Analitik / ölçümleme</strong></td>
               <td>Çerezsiz (Cloudflare)</td>
-              <td>Tanıtım sayfalarında (<code>/sor</code> hariç) Cloudflare Web Analytics betiği toplu sayfa görüntüleme ve sayfa yükleme ölçümü yapar; çerez veya yerel depolama kullanmaz. Google Analytics veya benzeri reklam ve profil izleyicisi yoktur.</td>
+              <td>Tanıtım sayfalarında (<code>/sor</code> hariç) Cloudflare Web Analytics betiği toplu sayfa görüntüleme ve sayfa yükleme ölçümü yapar; çerez veya yerel depolama kullanmaz. Reklam amaçlı kullanılmaz.</td>
+            </tr>
+            <tr>
+              <td><strong>İsteğe bağlı ölçüm (Google Analytics 4)</strong></td>
+              <td>Yalnızca izin verilirse</td>
+              <td>Ana sayfa ziyaretlerini ölçmek için Google <code>_ga</code> ve <code>_ga_*</code> çerezlerini kullanabilir. Reklam kişiselleştirme kapalıdır. Tercihini değiştirmek için <a href="/#surf-analytics-preferences">Ölçüm tercihleri</a>ni aç.</td>
             </tr>
             <tr>
               <td><strong>Reklam ve pazarlama</strong></td>

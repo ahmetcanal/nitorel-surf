@@ -5,6 +5,7 @@ import html from '../public/index.html'
 import assistantHtml from '../public/assistant.html'
 import assistantMascot from '../public/img/surf-chat-mascot.svg'
 import assistantCss from '../public/assistant.css'
+import analyticsClient from '../public/analytics-client.js'
 import assistantClient from '../public/assistant-client.js'
 import { handleSurfAssistant } from './assistant.mjs'
 import gizlilikHtml from '../public/gizlilik.html'
@@ -51,6 +52,7 @@ const files = {
   '/': [html, HTML_TYPE, PAGE],
   '/sor': [assistantHtml.replace('<!-- surf-chat-mascot -->', assistantMascot), HTML_TYPE, 'no-store'],
   '/assistant.css': [assistantCss, 'text/css; charset=utf-8', PAGE],
+  '/analytics-client.js': [analyticsClient, 'text/javascript; charset=utf-8', PAGE],
   '/assistant-client.js': [assistantClient, 'text/javascript; charset=utf-8', PAGE],
   '/gizlilik': [gizlilikHtml, HTML_TYPE, PAGE],
   '/kullanim-sartlari': [kullanimHtml, HTML_TYPE, PAGE],
@@ -106,15 +108,15 @@ const redirects = {
 const ANALYTICS_SCRIPT = 'https://static.cloudflareinsights.com'
 const ANALYTICS_CONNECT = 'https://cloudflareinsights.com'
 
-function buildCsp({ inline, analytics }) {
+function buildCsp({ inline, analytics, ga4 = false }) {
   const unsafeInline = inline ? " 'unsafe-inline'" : ''
   return [
     "default-src 'self'",
-    `script-src 'self'${unsafeInline}${analytics ? ' ' + ANALYTICS_SCRIPT : ''}`,
+    `script-src 'self'${unsafeInline}${analytics ? ' ' + ANALYTICS_SCRIPT : ''}${ga4 ? ' https://www.googletagmanager.com' : ''}`,
     `style-src 'self'${unsafeInline}`,
-    "img-src 'self' data:",
+    `img-src 'self' data:${ga4 ? ' https://www.google-analytics.com https://region1.google-analytics.com https://www.googletagmanager.com' : ''}`,
     "font-src 'self'",
-    `connect-src 'self'${analytics ? ' ' + ANALYTICS_CONNECT : ''}`,
+    `connect-src 'self'${analytics ? ' ' + ANALYTICS_CONNECT : ''}${ga4 ? ' https://www.google-analytics.com https://region1.google-analytics.com https://analytics.google.com https://region1.analytics.google.com https://www.googletagmanager.com' : ''}`,
     "base-uri 'self'",
     "form-action 'self'",
     "object-src 'none'",
@@ -124,6 +126,7 @@ function buildCsp({ inline, analytics }) {
 }
 
 const HTML_CSP = buildCsp({ inline: true, analytics: true })
+const LANDING_CSP = buildCsp({ inline: true, analytics: true, ga4: true })
 // The /sor assistant page stays strict: no inline code and no analytics.
 const ASSISTANT_CSP = buildCsp({ inline: false, analytics: false })
 
@@ -226,6 +229,7 @@ export default {
 
     const [body, type, cache] = hit
     const headers = baseHeaders(url, type, cache)
+    if (pathname === '/') headers['content-security-policy'] = LANDING_CSP
     if (pathname === '/sor') {
       headers['x-robots-tag'] = 'noindex, nofollow'
       headers['content-security-policy'] = ASSISTANT_CSP

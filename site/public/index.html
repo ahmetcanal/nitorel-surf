@@ -2955,7 +2955,7 @@ html[data-theme="dark"] .hero::before {
     </div>
     <div class="nf-bottom">
       <small>© <span id="nf-year">2026</span> Nitorel · nitorelsurf, Nitorel ekosisteminin bir parçasıdır. <span class="nf-credit"><a href="https://ahmetcanal.com" target="_blank" rel="noopener">Ahmet Canal</a> tarafından tasarlanmıştır.</span></small>
-      <nav class="nf-legal" aria-label="Yasal"><a href="/gizlilik">Gizlilik</a><a href="/cerez-politikasi">Çerezler</a><a href="/kullanim-sartlari">Koşullar</a><a href="/guvenlik">Güvenlik</a><a href="/lisans">Lisans</a></nav>
+      <nav class="nf-legal" aria-label="Yasal"><a href="/gizlilik">Gizlilik</a><a href="/cerez-politikasi">Çerezler</a><a href="#surf-analytics-preferences" id="surf-analytics-open">Ölçüm tercihleri</a><a href="/kullanim-sartlari">Koşullar</a><a href="/guvenlik">Güvenlik</a><a href="/lisans">Lisans</a></nav>
       <span class="nf-clock"><span class="nf-live" aria-hidden="true"></span> İstanbul <span id="nf-time">--:--</span></span>
       <a href="#top" class="nf-totop" id="nf-totop">Başa dön <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg></a>
     </div>
@@ -3417,5 +3417,14 @@ html[data-theme="dark"] .hero::before {
   nio.observe(nf);
 })();
 </script>
+<dialog id="surf-analytics-preferences" aria-labelledby="surf-analytics-title" style="color:#eef4fa;background:#151d29;border:1px solid #506176;border-radius:16px;padding:20px;width:min(440px,calc(100% - 32px));box-sizing:border-box">
+  <h2 id="surf-analytics-title">Ölçüm tercihleri</h2>
+  <p>İzin verirsen ana sayfanın kullanımını Google Analytics ile ölçeriz. İzin vermeden de siteyi kullanabilirsin. <a href="/cerez-politikasi" style="color:#a8ddfa">Çerez politikası</a></p>
+  <form method="dialog" style="display:flex;flex-wrap:wrap;gap:10px;margin-top:18px">
+    <button id="surf-analytics-reject" type="submit" value="reject" style="min-height:44px;padding:0 12px;color:#eef4fa;background:#26364a;border:1px solid #61758f;border-radius:8px;cursor:pointer">Reddet</button>
+    <button type="submit" value="accept" style="min-height:44px;padding:0 12px;color:#eef4fa;background:#26364a;border:1px solid #61758f;border-radius:8px;cursor:pointer">İzin ver</button>
+  </form>
+</dialog>
+<script defer src="/analytics-client.js"></script>
 </body>
 </html>
