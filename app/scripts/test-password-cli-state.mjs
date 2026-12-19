@@ -153,10 +153,14 @@ test('the autofill popover and the settings page show the reason', () => {
   const popover = read('../src/renderer/Core/components/NavigationBar/PasswordAutofillModal.svelte')
   assert.match(popover, /cliMessage = info\.cliMessage \?\? null/)
   assert.match(popover, /\{#if cliMessage\}/)
+  // A failed read clears the earlier page's entries and CLI warning.
+  assert.match(popover, /catch \{[\s\S]*?entries = \[\][\s\S]*?cliMessage = null[\s\S]*?errorMsg = /)
   const settings = read('../src/renderer/Settings/components/PasswordsAndMigrationSettings.svelte')
   assert.match(settings, /\{#if status\.cliMessage\}/)
   // An older, slower status read must not overwrite the newer one.
   assert.match(settings, /const seq = \+\+refreshSeq[\s\S]*if \(seq !== refreshSeq\) return\s*status = s/)
+  // Only the newest refresh ends the loading state.
+  assert.match(settings, /finally \{[\s\S]*?if \(seq === refreshSeq\) loading = false/)
 })
 
 test('1Password state comes from the account list, not op whoami (fake op on PATH)', async () => {

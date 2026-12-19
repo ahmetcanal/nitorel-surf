@@ -49,6 +49,12 @@
       encryptionAvailable = info.encryptionAvailable
       cliMessage = info.cliMessage ?? null
     } catch {
+      // Clear what an earlier read left, so the error never sits next to a
+      // previous page's entries or CLI warning.
+      origin = null
+      hostname = null
+      entries = []
+      cliMessage = null
       errorMsg = 'Şifre kasası bilgisi okunamadı.'
     } finally {
       loading = false

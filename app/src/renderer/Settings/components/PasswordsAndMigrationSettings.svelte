@@ -115,7 +115,8 @@
     } catch {
       if (seq === refreshSeq) entries = []
     } finally {
-      loading = false
+      // An older refresh must not end the loading state of a newer one.
+      if (seq === refreshSeq) loading = false
     }
   }
 
