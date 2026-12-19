@@ -1,7 +1,7 @@
 // Loaded on demand: requiring these at startup cost ~50 ms on the main process before the
 // window could be created, although the blocker is only set up afterwards.
 import type { ElectronBlocker } from '@ghostery/adblocker-electron'
-import { app, ipcMain, session } from 'electron'
+import { app, ipcMain, net, session } from 'electron'
 import { readFile, rename, stat, writeFile } from 'fs/promises'
 import { createRequire } from 'node:module'
 import { join, resolve } from 'path'
@@ -11,6 +11,7 @@ import { changeMenuItemLabel } from './appMenu'
 import { getUserConfig, updateUserConfigSettings } from './config'
 import { ipcSenders } from './ipcHandlers'
 import { getWebRequestManager } from './webRequestManager'
+import { ADBLOCK_RETRY_DELAYS_MS, answerListFetch, isListFetchRequest } from './adblockListFetch'
 import {
   addAllowlistHost,
   isAdblockExempt,
@@ -88,9 +89,17 @@ function buildEngineInWorker(): Promise<Uint8Array> {
       ? join(process.resourcesPath, 'app.asar.unpacked', 'out', 'main', 'adblockEngine.js')
       : join(__dirname, 'adblockEngine.js')
     const worker = new Worker(workerPath)
-    worker.once('message', (msg: { data?: Uint8Array; error?: string }) => {
-      if (msg.data) resolve(msg.data)
-      else reject(new Error(msg.error ?? 'adblock worker failed'))
+    worker.on('message', (msg: unknown) => {
+      // The worker asks for each filter list; Chromium's network stack downloads it.
+      if (isListFetchRequest(msg)) {
+        void answerListFetch(msg, (url) => net.fetch(url)).then((reply) =>
+          worker.postMessage(reply)
+        )
+        return
+      }
+      const result = msg as { data?: Uint8Array; error?: string }
+      if (result.data) resolve(result.data)
+      else reject(new Error(result.error ?? 'adblock worker failed'))
       void worker.terminate()
     })
     worker.once('error', reject)
@@ -142,7 +151,28 @@ export async function setupAdblocker() {
     activateBlocker(await downloadEngine())
   } catch (err) {
     log.error('Failed to set up the adblocker:', err)
+    scheduleFirstBuildRetry(0)
   }
+}
+
+/*
+ * With no cached engine, a failed first download used to leave the session without any
+ * blocking until the next launch. Try again on a backoff; the first success activates it.
+ */
+function scheduleFirstBuildRetry(attempt: number) {
+  const delay = ADBLOCK_RETRY_DELAYS_MS[attempt]
+  if (delay === undefined || blocker) return
+  setTimeout(() => {
+    if (blocker) return
+    downloadEngine()
+      .then((engine) => {
+        if (!blocker) activateBlocker(engine)
+      })
+      .catch((err) => {
+        log.warn(`Adblocker list download retry ${attempt + 1} failed:`, err)
+        scheduleFirstBuildRetry(attempt + 1)
+      })
+  }, delay).unref()
 }
 
 function activateBlocker(instance: ElectronBlocker) {
