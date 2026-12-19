@@ -15,10 +15,16 @@ import { isTopFrame } from './ipcSenderPolicy'
 import { getActiveViewWebContents, getMainWindow, getWebContentsViews } from './mainWindow'
 import {
   detectAvailablePasswordClis,
+  getExternalCliState,
   lookupExternalCliCredentials,
   type ExternalPasswordCliAvailability
 } from './passwordCliBridge'
-import { type ExternalCliCredential } from './passwordCliPolicy'
+import {
+  externalCliStateMessage,
+  normalizeCliProvider,
+  type ExternalCliCredential,
+  type ExternalCliState
+} from './passwordCliPolicy'
 import {
   PASSWORD_CSV_MAX_BYTES,
   PASSWORD_EXPORT_MIN_PASSPHRASE,
@@ -62,7 +68,12 @@ export const PASSWORD_AUTOFILL_FEEDBACK_EVENT = 'password-vault:feedback'
 const MAX_BOOKMARKS_FILE_BYTES = 10 * 1024 * 1024
 const CLI_CACHE_TTL_MS = 15_000
 
-const cliLookupCache = new Map<string, { expiresAt: number; items: ExternalCliCredential[] }>()
+const cliLookupCache = new Map<
+  string,
+  { expiresAt: number; items: ExternalCliCredential[]; state: ExternalCliState }
+>()
+// The selected CLI's state from the latest lookup, to explain an empty result to the user.
+let lastExternalCliState: ExternalCliState = 'off'
 const watchedWebContentsIds = new Set<number>()
 
 function isNormalHorizonTab(contents: WebContents | null | undefined): contents is WebContents {
@@ -80,11 +91,25 @@ async function getExternalCliForOrigin(origin: string): Promise<ExternalCliCrede
   const cacheKey = `${provider}:${origin}`
   const cached = cliLookupCache.get(cacheKey)
   if (cached && cached.expiresAt > Date.now()) {
+    lastExternalCliState = cached.state
     return cached.items
   }
-  const items = await lookupExternalCliCredentials(provider, origin)
-  cliLookupCache.set(cacheKey, { expiresAt: Date.now() + CLI_CACHE_TTL_MS, items })
+  const { items, state } = await lookupExternalCliCredentials(provider, origin)
+  lastExternalCliState = state
+  // A locked vault is not cached, so unlocking it takes effect on the next try.
+  if (state === 'unlocked') {
+    cliLookupCache.set(cacheKey, { expiresAt: Date.now() + CLI_CACHE_TTL_MS, items, state })
+  }
   return items
+}
+
+/** Tells the user why the selected CLI gave no logins (locked, signed out, missing). */
+function explainExternalCliState(mainWin: BrowserWindow | null | undefined) {
+  const provider = normalizeCliProvider(getUserConfig().settings?.external_password_cli)
+  const message = externalCliStateMessage(provider, lastExternalCliState)
+  if (message && mainWin && !mainWin.isDestroyed()) {
+    mainWin.webContents.send(PASSWORD_AUTOFILL_FEEDBACK_EVENT, { message })
+  }
 }
 
 export interface ActivePageAutofillInfo {
@@ -141,6 +166,7 @@ export async function triggerAutofillForActiveTab(
     return { action: 'filled', origin, username: match.username }
   }
 
+  if (cliMatches.length === 0) explainExternalCliState(mainWin)
   if (mainWin && !mainWin.isDestroyed()) {
     mainWin.webContents.focus()
     mainWin.webContents.send(PASSWORD_OPEN_POPOVER_EVENT)
@@ -198,13 +224,22 @@ export function registerPasswordAndMigrationIpc(
     'password-vault:status',
     async (
       event
-    ): Promise<(PasswordVaultStatus & { clis: ExternalPasswordCliAvailability }) | null> => {
+    ): Promise<
+      | (PasswordVaultStatus & {
+          clis: ExternalPasswordCliAvailability
+          cliState: ExternalCliState
+          cliMessage: string | null
+        })
+      | null
+    > => {
       if (!validateIPCSender(event)) return null
-      const [status, clis] = await Promise.all([
+      const provider = normalizeCliProvider(getUserConfig().settings?.external_password_cli)
+      const [status, clis, cliState] = await Promise.all([
         getPasswordVaultStatus(),
-        detectAvailablePasswordClis()
+        detectAvailablePasswordClis(),
+        getExternalCliState(provider)
       ])
-      return { ...status, clis }
+      return { ...status, clis, cliState, cliMessage: externalCliStateMessage(provider, cliState) }
     }
   )
 

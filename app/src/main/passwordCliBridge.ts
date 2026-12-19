@@ -1,11 +1,14 @@
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import {
+  classifyOnePasswordError,
   normalizeCliProvider,
   parseBitwardenCliItems,
+  parseBitwardenStatus,
   parseOnePasswordItemDetail,
   selectOnePasswordMatchingIds,
   type ExternalCliCredential,
+  type ExternalCliState,
   type ExternalPasswordCliProvider
 } from './passwordCliPolicy'
 import { normalizeVaultOrigin } from './passwordVaultPolicy'
@@ -19,6 +22,17 @@ export interface ExternalPasswordCliAvailability {
   bw: boolean
   op: boolean
 }
+
+export interface ExternalCliLookup {
+  state: ExternalCliState
+  items: ExternalCliCredential[]
+}
+
+const runCli = (command: 'bw' | 'op', args: string[], timeout = CLI_QUERY_TIMEOUT_MS) =>
+  execFileAsync(command, args, { timeout, maxBuffer: CLI_MAX_BUFFER, windowsHide: true })
+
+const isMissingCommand = (err: unknown) => (err as NodeJS.ErrnoException)?.code === 'ENOENT'
+const stderrOf = (err: unknown) => (err as { stderr?: unknown })?.stderr
 
 async function isCliAvailable(command: 'bw' | 'op'): Promise<boolean> {
   try {
@@ -38,64 +52,84 @@ export async function detectAvailablePasswordClis(): Promise<ExternalPasswordCli
   return { bw, op }
 }
 
+async function bitwardenState(): Promise<ExternalCliState> {
+  try {
+    const { stdout } = await runCli('bw', ['status'])
+    return parseBitwardenStatus(stdout)
+  } catch (err) {
+    return isMissingCommand(err) ? 'missing' : 'unknown'
+  }
+}
+
+async function onePasswordState(): Promise<ExternalCliState> {
+  try {
+    await runCli('op', ['whoami', '--format', 'json'])
+    return 'unlocked'
+  } catch (err) {
+    return isMissingCommand(err) ? 'missing' : classifyOnePasswordError(stderrOf(err))
+  }
+}
+
+/** Whether the selected CLI can give logins now (never prompts, never unlocks anything). */
+export async function getExternalCliState(rawProvider: unknown): Promise<ExternalCliState> {
+  const provider = normalizeCliProvider(rawProvider)
+  if (provider === 'off') return 'off'
+  return provider === 'bw' ? bitwardenState() : onePasswordState()
+}
+
 /**
  * Strictly read-only query against an already-unlocked local `bw` or `op` CLI.
  * Never prompts for or stores master passwords; enforces exact HTTPS origin match.
+ * Reports a locked or signed-out vault instead of returning an unexplained empty list.
  */
 export async function lookupExternalCliCredentials(
   rawProvider: unknown,
   pageUrl: string
-): Promise<ExternalCliCredential[]> {
+): Promise<ExternalCliLookup> {
   const provider: ExternalPasswordCliProvider = normalizeCliProvider(rawProvider)
-  if (provider === 'off') return []
+  if (provider === 'off') return { state: 'off', items: [] }
 
   const origin = normalizeVaultOrigin(pageUrl)
-  if (!origin) return []
+  if (!origin) return { state: 'unknown', items: [] }
 
   if (provider === 'bw') {
+    // `bw list` on a locked vault fails or waits for a password; ask for the state first.
+    const state = await bitwardenState()
+    if (state !== 'unlocked') return { state, items: [] }
     try {
-      const { stdout } = await execFileAsync('bw', ['list', 'items', '--url', origin], {
-        timeout: CLI_QUERY_TIMEOUT_MS,
-        maxBuffer: CLI_MAX_BUFFER,
-        windowsHide: true
-      })
-      return parseBitwardenCliItems(stdout, origin)
+      const { stdout } = await runCli('bw', ['list', 'items', '--url', origin])
+      return { state, items: parseBitwardenCliItems(stdout, origin) }
     } catch {
-      return []
+      return { state: 'unknown', items: [] }
     }
   }
 
+  let listOut: string
   try {
-    const { stdout: listOut } = await execFileAsync(
-      'op',
-      ['item', 'list', '--categories', 'Login', '--format', 'json'],
-      {
-        timeout: CLI_QUERY_TIMEOUT_MS,
-        maxBuffer: CLI_MAX_BUFFER,
-        windowsHide: true
-      }
+    ;({ stdout: listOut } = await runCli('op', [
+      'item',
+      'list',
+      '--categories',
+      'Login',
+      '--format',
+      'json'
+    ]))
+  } catch (err) {
+    const state = isMissingCommand(err) ? 'missing' : classifyOnePasswordError(stderrOf(err))
+    return { state, items: [] }
+  }
+  // Only matching logins are read in full, in parallel (at most 10, see selectOnePasswordMatchingIds).
+  const ids = selectOnePasswordMatchingIds(listOut, origin)
+  const details = await Promise.all(
+    ids.map((id) =>
+      runCli('op', ['item', 'get', id, '--format', 'json']).then(
+        ({ stdout }) => parseOnePasswordItemDetail(stdout, origin),
+        () => null
+      )
     )
-    const ids = selectOnePasswordMatchingIds(listOut, origin)
-    const items: ExternalCliCredential[] = []
-    for (const id of ids) {
-      try {
-        const { stdout: detailOut } = await execFileAsync(
-          'op',
-          ['item', 'get', id, '--format', 'json'],
-          {
-            timeout: CLI_QUERY_TIMEOUT_MS,
-            maxBuffer: CLI_MAX_BUFFER,
-            windowsHide: true
-          }
-        )
-        const parsed = parseOnePasswordItemDetail(detailOut, origin)
-        if (parsed) items.push(parsed)
-      } catch {
-        // skip unreadable item
-      }
-    }
-    return items
-  } catch {
-    return []
+  )
+  return {
+    state: 'unlocked',
+    items: details.filter((item): item is ExternalCliCredential => item !== null)
   }
 }

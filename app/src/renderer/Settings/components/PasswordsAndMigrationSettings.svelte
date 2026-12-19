@@ -21,6 +21,7 @@
     backendLabel: string
     count: number
     clis: { bw: boolean; op: boolean }
+    cliMessage?: string | null
   }
 
   type ContactProfile = {
@@ -486,16 +487,22 @@
             · Algılanan: bw ({status.clis.bw ? 'kurulu' : 'yok'}), op ({status.clis.op
               ? 'kurulu'
               : 'yok'})
+            {#if status.cliMessage}
+              <br /><span class="cli-warning" role="status">{status.cliMessage}</span>
+            {/if}
           {/if}
         </small>
       </span>
       <select
         class="select"
         value={settings.external_password_cli ?? 'off'}
-        on:change={(e) =>
+        on:change={(e) => {
           onUpdateSettings({
             external_password_cli: e.currentTarget.value as 'off' | 'bw' | 'op'
-          })}
+          })
+          // Re-read the selected CLI's state (locked, signed out…) once the choice is saved.
+          setTimeout(() => void refreshVault(), 300)
+        }}
       >
         <option value="off">Kapalı (yalnız yerleşik kasa)</option>
         <option value="bw">Bitwarden CLI (bw)</option>
@@ -803,6 +810,10 @@
     padding-top: 12px;
     border-top: 1px solid var(--line);
     cursor: pointer;
+  }
+
+  .cli-warning {
+    color: light-dark(#9a4b00, #f0b46a);
   }
 
   .row-text {

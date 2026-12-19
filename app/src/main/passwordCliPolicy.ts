@@ -184,3 +184,56 @@ export function parseOnePasswordItemDetail(
     source: 'op'
   }
 }
+
+/** What the selected password CLI can do right now. */
+export type ExternalCliState = 'off' | 'missing' | 'unlocked' | 'locked' | 'signed-out' | 'unknown'
+
+/** Parses `bw status` (JSON: `{"status":"unlocked" | "locked" | "unauthenticated", ...}`). */
+export function parseBitwardenStatus(rawStatusJson: string): ExternalCliState {
+  try {
+    const parsed = JSON.parse(rawStatusJson) as Record<string, unknown> | null
+    const status = parsed && typeof parsed === 'object' ? parsed.status : undefined
+    if (status === 'unlocked') return 'unlocked'
+    if (status === 'locked') return 'locked'
+    if (status === 'unauthenticated') return 'signed-out'
+  } catch {
+    // fall through
+  }
+  return 'unknown'
+}
+
+/** Classifies a failed `op` call from its error output. */
+export function classifyOnePasswordError(stderr: unknown): ExternalCliState {
+  const text = typeof stderr === 'string' ? stderr.toLowerCase() : ''
+  if (/not currently signed in|no accounts configured|sign in|signin|session expired/.test(text)) {
+    return 'signed-out'
+  }
+  if (/locked|authorization prompt dismissed|biometric/.test(text)) return 'locked'
+  return 'unknown'
+}
+
+/**
+ * A short Turkish note for the user when the CLI cannot give logins. `null` when there is
+ * nothing to say (bridge off, or the vault is open).
+ */
+export function externalCliStateMessage(
+  provider: ExternalPasswordCliProvider,
+  state: ExternalCliState
+): string | null {
+  if (provider === 'off' || state === 'off' || state === 'unlocked') return null
+  const name = provider === 'bw' ? 'Bitwarden CLI' : '1Password CLI'
+  switch (state) {
+    case 'missing':
+      return `${name} (${provider}) bulunamadı.`
+    case 'locked':
+      return provider === 'bw'
+        ? `${name} kilitli: terminalde "bw unlock" çalıştırıp BW_SESSION değişkenini ayarla, sonra Surf'ü yeniden aç.`
+        : `${name} kilitli: 1Password uygulamasının kilidini aç.`
+    case 'signed-out':
+      return provider === 'bw'
+        ? `${name} oturumu yok: terminalde "bw login" çalıştır.`
+        : `${name} oturumu yok: terminalde "op signin" çalıştır veya 1Password uygulamasında CLI entegrasyonunu aç.`
+    default:
+      return `${name} yanıt vermedi; kayıtlar okunamadı.`
+  }
+}
