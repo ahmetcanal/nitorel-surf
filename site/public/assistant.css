@@ -146,6 +146,7 @@ textarea::placeholder { color: var(--muted); }
 .attachment { margin: 0 0 8px; border: 1px solid var(--border); padding: 8px; border-radius: 9px; font-size: 12px; background: var(--card); }
 .attachment summary { cursor: pointer; font-weight: 650; }
 .attachment pre { max-height: 130px; overflow: auto; margin: 6px 0; }
+.attachment-note { margin: 6px 0 0; padding: 6px 8px; border-radius: 8px; background: var(--bubble); color: var(--muted); font-size: 12px; line-height: 1.4; }
 .attachment button, .consent-actions button { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; }
 #consent-dialog { max-width: min(340px, calc(100% - 24px)); width: 100%; padding: 20px; border: 1px solid var(--border); border-radius: 14px; color: var(--ink); background: var(--paper); }
 #consent-dialog::backdrop { background: #1b171260; }

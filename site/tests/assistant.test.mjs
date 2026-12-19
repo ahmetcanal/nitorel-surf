@@ -243,7 +243,7 @@ test('Köpük stays visible during conversation and returns to idle on reply, st
     close() { this.open = false }
   }
   const ids = Object.fromEntries(['question', 'send', 'stop', 'messages', 'conversation', 'status', 'notice', 'surf-mascot',
-    'mascot-home', 'mascot-dock', 'brand-logo', 'welcome', 'theme', 'composer', 'reset', 'consent-dialog', 'consent-cancel', 'consent-accept', 'attachment', 'attachment-label', 'attachment-text', 'attachment-remove', 'context-label', 'context-prompt', 'context-skip'].map((id) => [id, new Element()]))
+    'mascot-home', 'mascot-dock', 'brand-logo', 'welcome', 'theme', 'composer', 'reset', 'consent-dialog', 'consent-cancel', 'consent-accept', 'attachment', 'attachment-label', 'attachment-note', 'attachment-text', 'attachment-remove', 'context-label', 'context-prompt', 'context-skip'].map((id) => [id, new Element()]))
   ids['mascot-home'].append(ids['surf-mascot'])
   const root = new Element()
   let pending
@@ -287,8 +287,17 @@ test('Köpük stays visible during conversation and returns to idle on reply, st
   assert.equal(ids['context-prompt'].hidden, true)
   assert.equal(submitted, undefined)
   assert.equal(ids['attachment-text'].textContent, 'Aktif makalenin metni')
+  assert.equal(ids['attachment-note'].hidden, true)
+  assert.equal(ids['attachment-label'].textContent, 'Aktif sayfa · 21 karakter')
+  listeners['surf-assistant-context']({ detail: JSON.stringify({ kind: 'page', text: 'Kesik metin', truncated: true, sourceLength: 15230 }) })
+  assert.equal(ids['attachment-label'].textContent, 'Aktif sayfa · 11 karakter · kısaltıldı')
+  assert.equal(ids['attachment-note'].hidden, false)
+  assert.match(ids['attachment-note'].textContent, /Sayfa 15\.230 karakter; yalnızca ilk 11 karakter eklendi/)
+  listeners['surf-assistant-context']({ detail: JSON.stringify({ kind: 'page', text: 'Kesik metin', truncated: true }) })
+  assert.match(ids['attachment-note'].textContent, /12\.000 karakter sınırında kısaltıldı/)
   listeners['surf-assistant-context']({ detail: JSON.stringify({ kind: 'selection', text: 'Yerel alıntı' }) })
   assert.equal(ids['attachment-text'].textContent, 'Yerel alıntı')
+  assert.equal(ids['attachment-note'].hidden, true)
   assert.equal(submitted, undefined)
   ask('Merhaba')
   assert.equal(ids['consent-dialog'].open, true)
@@ -320,6 +329,7 @@ test('Köpük stays visible during conversation and returns to idle on reply, st
   ask('Bu sayfayı özetle')
   assert.equal(submitted.context.kind, 'page')
   assert.equal(submitted.context.text, 'Makale metni')
+  assert.deepEqual(Object.keys(submitted.context), ['kind', 'text'])
   pending.resolve({ ok: true, json: async () => ({ answer: 'Makale özeti' }) })
   await settle()
   assert.equal(ids.attachment.hidden, true)
