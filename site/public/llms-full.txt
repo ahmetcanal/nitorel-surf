@@ -107,7 +107,7 @@ Evet. Yerel defterler, sekme koleksiyonları, sabit sekmeler, Araştırma Masas�
 Arch Linux ve Omarchy (Wayland / Hyprland) için resmî GPG imzalı Pacman paketi ve Windows 10/11 x64 için GitHub Releases üzerinden `.exe` kurucusu (SHA-256 doğrulamalı; Authenticode yayıncı imzası henüz süreçte) sunuluyor. macOS ve mobil platformlar desteklenmiyor.
 
 **nitorel.surf takip çerezi kullanıyor mu?**
-Hayır. Tanıtım sitesi reklam veya analitik çerezi kullanmaz, yazı tiplerini kendi alan adından sunar.
+Hayır. Tanıtım sitesi reklam veya analitik çerezi kullanmaz, yazı tiplerini kendi alan adından sunar. Ziyaret istatistikleri çerezsiz Cloudflare Web Analytics ile toplu olarak ölçülür; Surf sohbet asistanı sayfası (`/sor`) bu ölçüme dahil değildir.
 
 ## 6. Bağlantılar
 

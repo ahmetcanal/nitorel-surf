@@ -102,19 +102,30 @@ const redirects = {
   '/license': '/lisans'
 }
 
-const HTML_CSP = [
-  "default-src 'self'",
-  "script-src 'self' 'unsafe-inline'",
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data:",
-  "font-src 'self'",
-  "connect-src 'self'",
-  "base-uri 'self'",
-  "form-action 'self'",
-  "object-src 'none'",
-  "frame-ancestors 'none'",
-  'upgrade-insecure-requests'
-].join('; ')
+// Cloudflare Web Analytics (cookieless) beacon: script host and report endpoint.
+const ANALYTICS_SCRIPT = 'https://static.cloudflareinsights.com'
+const ANALYTICS_CONNECT = 'https://cloudflareinsights.com'
+
+function buildCsp({ inline, analytics }) {
+  const unsafeInline = inline ? " 'unsafe-inline'" : ''
+  return [
+    "default-src 'self'",
+    `script-src 'self'${unsafeInline}${analytics ? ' ' + ANALYTICS_SCRIPT : ''}`,
+    `style-src 'self'${unsafeInline}`,
+    "img-src 'self' data:",
+    "font-src 'self'",
+    `connect-src 'self'${analytics ? ' ' + ANALYTICS_CONNECT : ''}`,
+    "base-uri 'self'",
+    "form-action 'self'",
+    "object-src 'none'",
+    "frame-ancestors 'none'",
+    'upgrade-insecure-requests'
+  ].join('; ')
+}
+
+const HTML_CSP = buildCsp({ inline: true, analytics: true })
+// The /sor assistant page stays strict: no inline code and no analytics.
+const ASSISTANT_CSP = buildCsp({ inline: false, analytics: false })
 
 const PERMISSIONS_POLICY =
   'camera=(), microphone=(), geolocation=(), interest-cohort=(), browsing-topics=()'
@@ -217,7 +228,7 @@ export default {
     const headers = baseHeaders(url, type, cache)
     if (pathname === '/sor') {
       headers['x-robots-tag'] = 'noindex, nofollow'
-      headers['content-security-policy'] = HTML_CSP.replaceAll(" 'unsafe-inline'", '')
+      headers['content-security-policy'] = ASSISTANT_CSP
       headers['referrer-policy'] = 'no-referrer'
     }
     if (pathname === '/' || pathname === '/llms.txt' || pathname === '/llms-full.txt') {
