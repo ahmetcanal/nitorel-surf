@@ -1,11 +1,11 @@
 {
-  "version": "0.2.0-50",
+  "version": "0.2.0-51",
   "url": "https://nitorel.surf/#kurulum",
-  "notes": "Açık sekmeyi oku, uzun bir sayfayı 12.000 karakterde kestiğinde sağ panel bunu ve sayfanın gerçek uzunluğunu gösterir.",
+  "notes": "Nitorel oturumu artık MCP kaynağına bağlanır ve senkronizasyon güçlü ETag kullanır; Surf asistanı Gemma 4 kesintilerinde ücretsiz Gemini Flash-Lite yedeğine geçer.",
   "windows": {
-    "version": "0.2.0-49",
-    "url": "https://github.com/chaoticbrainst-stack/nitorel-surf/releases/tag/0.2.0-49",
-    "sha256": "5aeeb33aa66369cc23b99c24a27bd7ec2ee088cc037ef25e4d29a1eae7c495a6",
-    "notes": "Surf açık sekme ve seçili metin bağlamını daha anlaşılır sunar; sayfaya yönelik sorularda bağlam önerir ve gönderim öncesi önizleme sağlar."
+    "version": "0.2.0-51",
+    "url": "https://github.com/chaoticbrainst-stack/nitorel-surf/releases/tag/0.2.0-51",
+    "sha256": "8ade9e388670bbe8bc9d9e4daac9a128fad2f2d836f196b3fe11076bc1dc0ecd",
+    "notes": "Nitorel oturumu artık MCP kaynağına bağlanır ve senkronizasyon güçlü ETag kullanır; Surf asistanı kesinti yedeği ve 12.000 karakter kesinti bildirimi içerir."
   }
 }
