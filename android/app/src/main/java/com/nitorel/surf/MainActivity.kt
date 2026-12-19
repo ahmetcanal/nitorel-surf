@@ -50,13 +50,16 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
-import android.widget.PopupMenu
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.net.toUri
+import androidx.core.content.ContextCompat
+import android.widget.ImageButton
+import android.widget.ImageView
+import android.widget.TextView
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -90,9 +93,19 @@ class MainActivity : AppCompatActivity() {
     private var pendingMarkdown: Pair<String, String>? = null
     private var quotesCache: Pair<Long, List<Pair<String, NitorelBridge.MarksItem>>>? = null
 
-    private data class Suggestion(val title: String, val url: String, val tab: Tab?) {
+    private enum class SuggestionKind { TAB, COLLECTION, HISTORY, SEARCH }
+
+    private data class Suggestion(
+        val title: String,
+        val subtitle: String,
+        val url: String,
+        val kind: SuggestionKind,
+        val tab: Tab? = null,
+    ) {
         override fun toString() = title
     }
+
+    private val searchSuggest = SearchSuggest()
 
     private val tabs = mutableListOf<Tab>()
     private var active: Tab? = null
@@ -327,31 +340,60 @@ class MainActivity : AppCompatActivity() {
                 }
             },
         )
-        binding.address.setOnFocusChangeListener { _, focused -> if (!focused) suggestions?.dismiss() }
+        binding.address.setOnFocusChangeListener { _, focused ->
+            val tab = active
+            if (focused) {
+                setAddressIcon(R.drawable.ic_search)
+                val full = if (tab == null || tab.start) "" else searchTerms(tab.displayUrl) ?: tab.displayUrl
+                binding.address.setText(full)
+                binding.address.selectAll()
+            } else {
+                searchSuggest.cancel()
+                suggestions?.dismiss()
+                showAddress(if (tab == null || tab.start) "" else tab.displayUrl)
+            }
+        }
     }
 
     // region Address suggestions
 
-    /** Open tabs, collection links and history that match what is typed. */
+    /**
+     * Open tabs, collection links and history that match what is typed, then the search engine's
+     * predictions for it (never in a private tab).
+     */
     private fun showSuggestions(text: String) {
         val query = text.trim().lowercase()
-        if (query.isEmpty() || query == active?.displayUrl?.lowercase()) {
+        val tab = active
+        if (query.isEmpty() || query == tab?.displayUrl?.lowercase()) {
+            searchSuggest.cancel()
             suggestions?.dismiss()
             return
         }
         val words = query.split(' ').filter { it.isNotBlank() }
         val matches = { title: String, url: String -> words.all { title.lowercase().contains(it) || shortUrl(url).lowercase().contains(it) } }
         val found = mutableListOf<Suggestion>()
-        tabs.filter { it !== active && matches(it.title, it.displayUrl) }.take(2).forEach {
-            found += Suggestion(getString(R.string.suggest_tab, it.title.ifBlank { it.displayUrl }), it.displayUrl, it)
+        tabs.filter { it !== tab && !it.start && matches(it.title, it.displayUrl) }.take(2).forEach {
+            found += Suggestion(it.title.ifBlank { shortUrl(it.displayUrl) }, getString(R.string.suggest_tab, shortUrl(it.displayUrl)), it.displayUrl, SuggestionKind.TAB, it)
         }
-        if (active?.isPrivate != true) {
-            collectionStore.allItems().filter { matches(it.title, it.url) }.take(3).forEach {
-                found += Suggestion(getString(R.string.suggest_collection, it.title), it.url, null)
+        if (tab?.isPrivate != true) {
+            collectionStore.allItems().filter { matches(it.title, it.url) }.take(2).forEach {
+                found += Suggestion(it.title.ifBlank { shortUrl(it.url) }, getString(R.string.suggest_collection, shortUrl(it.url)), it.url, SuggestionKind.COLLECTION)
             }
-            history.search(query, 6).forEach { v -> found += Suggestion(v.title.ifBlank { v.url }, v.url, null) }
+            history.search(query, 4).forEach { v ->
+                found += Suggestion(v.title.ifBlank { shortUrl(v.url) }, shortUrl(v.url), v.url, SuggestionKind.HISTORY)
+            }
         }
-        val list = found.distinctBy { it.url }.take(7)
+        val local = found.distinctBy { it.url }.take(5)
+        renderSuggestions(local)
+        if (tab?.isPrivate == true) return
+        searchSuggest.fetch(text) { predictions ->
+            if (!binding.address.hasFocus() || binding.address.text.toString() != text) return@fetch
+            val searches = predictions.map { Suggestion(it, "", AddressInput.searchUrl(it), SuggestionKind.SEARCH) }
+            renderSuggestions(local + searches)
+        }
+    }
+
+    private fun renderSuggestions(list: List<Suggestion>) {
         if (list.isEmpty()) {
             suggestions?.dismiss()
             return
@@ -361,6 +403,7 @@ class MainActivity : AppCompatActivity() {
             p.anchorView = binding.topBar
             p.isModal = false
             p.inputMethodMode = ListPopupWindow.INPUT_METHOD_NEEDED
+            p.setBackgroundDrawable(ContextCompat.getDrawable(this, R.drawable.popup_background))
             p.setOnItemClickListener { _: AdapterView<*>, _, position, _ ->
                 val pick = suggestionItems.getOrNull(position) ?: return@setOnItemClickListener
                 p.dismiss()
@@ -371,17 +414,36 @@ class MainActivity : AppCompatActivity() {
             suggestions = p
         }
         popup.setAdapter(
-            object : ArrayAdapter<Suggestion>(this, android.R.layout.simple_list_item_2, android.R.id.text1, list) {
+            object : ArrayAdapter<Suggestion>(this, R.layout.item_suggestion, R.id.suggestion_title, list) {
                 override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
                     val view = super.getView(position, convertView, parent)
-                    view.findViewById<android.widget.TextView>(android.R.id.text1).apply {
-                        maxLines = 1
-                        ellipsize = android.text.TextUtils.TruncateAt.END
+                    val item = list[position]
+                    val icon = view.findViewById<ImageView>(R.id.suggestion_icon)
+                    val bitmap = if (item.kind == SuggestionKind.SEARCH) null else favicons.get(item.url)
+                    if (bitmap != null) {
+                        icon.imageTintList = null
+                        icon.setImageBitmap(bitmap)
+                    } else {
+                        icon.imageTintList = android.content.res.ColorStateList.valueOf(getColor(R.color.surf_muted))
+                        icon.setImageResource(
+                            when (item.kind) {
+                                SuggestionKind.SEARCH -> R.drawable.ic_search
+                                SuggestionKind.TAB -> R.drawable.ic_tab
+                                SuggestionKind.COLLECTION -> R.drawable.ic_folder
+                                SuggestionKind.HISTORY -> R.drawable.ic_history
+                            },
+                        )
                     }
-                    view.findViewById<android.widget.TextView>(android.R.id.text2).apply {
-                        this.text = shortUrl(list[position].url)
-                        maxLines = 1
-                        ellipsize = android.text.TextUtils.TruncateAt.END
+                    view.findViewById<TextView>(R.id.suggestion_url).apply {
+                        this.text = item.subtitle
+                        isVisible = item.subtitle.isNotEmpty()
+                    }
+                    view.findViewById<ImageButton>(R.id.suggestion_fill).apply {
+                        isVisible = item.kind == SuggestionKind.SEARCH
+                        setOnClickListener {
+                            binding.address.setText(item.title)
+                            binding.address.setSelection(binding.address.text.length)
+                        }
                     }
                     return view
                 }
@@ -727,8 +789,37 @@ class MainActivity : AppCompatActivity() {
             (tab?.start == true && tab.webView.url != null)
     }
 
+    /**
+     * Away from the keyboard the bar shows the site (or the search words) beside a lock or globe;
+     * editing shows the full address.
+     */
     private fun showAddress(url: String?) {
-        if (!binding.address.hasFocus()) binding.address.setText(url.orEmpty())
+        if (binding.address.hasFocus()) return
+        val value = url.orEmpty()
+        binding.address.setText(searchTerms(value) ?: value.toUri().host?.removePrefix("www.") ?: value)
+        setAddressIcon(
+            when {
+                value.isEmpty() || searchTerms(value) != null -> R.drawable.ic_search
+                value.startsWith("https://") -> R.drawable.ic_lock
+                else -> R.drawable.ic_globe
+            },
+        )
+    }
+
+    private fun setAddressIcon(icon: Int) {
+        val drawable = ContextCompat.getDrawable(this, icon)?.mutate()?.apply {
+            val size = dp(18)
+            setBounds(0, 0, size, size)
+        }
+        binding.address.setCompoundDrawablesRelative(drawable, null, null, null)
+    }
+
+    /** The words of a search on Surf's search engine, shown instead of its long address. */
+    private fun searchTerms(url: String): String? {
+        val uri = runCatching { url.toUri() }.getOrNull() ?: return null
+        val host = uri.host ?: return null
+        if (!host.matches(Regex("(www\\.)?google\\.[a-z.]+")) || uri.path != "/search") return null
+        return runCatching { uri.getQueryParameter("q") }.getOrNull()?.takeIf { it.isNotBlank() }
     }
 
     private fun setLoading(loading: Boolean, progress: Int) {
@@ -942,76 +1033,72 @@ class MainActivity : AppCompatActivity() {
             askFreeNote(toDay = false)
             return
         }
-        PopupMenu(this, binding.save).apply {
-            menu.add(Menu.NONE, 1, 1, R.string.save_to_marks)
-            menu.add(Menu.NONE, 2, 2, R.string.send_to_dump)
-            menu.add(Menu.NONE, 5, 3, R.string.add_to_day)
-            menu.add(Menu.NONE, 4, 4, R.string.add_to_collection)
-            menu.add(Menu.NONE, 6, 5, R.string.save_to_notebook)
-            menu.add(Menu.NONE, 3, 6, R.string.share_link)
-            setOnMenuItemClickListener { item ->
-                when (item.itemId) {
-                    1 -> askMarksNote(url)
-                    2 -> readSelection(tab) { selection -> askDumpNote(tab, selection) }
-                    3 -> share(url, tab.title)
-                    4 -> collections.pickAndAdd(url, tab.title)
-                    5 -> readSelection(tab) { selection -> askDayNote(tab, selection) }
-                    6 -> notebooks.pickNotebook(R.string.save_to_notebook) { nb -> clipPage(tab) { clip -> saveClipToNotebook(clip, nb) } }
-                }
-                true
-            }
-            show()
+        val sheet = Sheet(this)
+        sheet.title(tab.title.ifBlank { getString(R.string.save_sheet_title) })
+        sheet.subtitle(shortUrl(url))
+        sheet.tiles(
+            Sheet.Tile(R.drawable.ic_bookmark, getString(R.string.marks)) { askMarksNote(url) },
+            Sheet.Tile(R.drawable.ic_inbox, getString(R.string.tile_dump)) { readSelection(tab) { selection -> askDumpNote(tab, selection) } },
+            Sheet.Tile(R.drawable.ic_today, getString(R.string.tile_day)) { readSelection(tab) { selection -> askDayNote(tab, selection) } },
+        )
+        sheet.action(R.drawable.ic_folder, getString(R.string.add_to_collection)) { collections.pickAndAdd(url, tab.title) }
+        sheet.action(R.drawable.ic_book, getString(R.string.save_to_notebook)) {
+            notebooks.pickNotebook(R.string.save_to_notebook) { nb -> clipPage(tab) { clip -> saveClipToNotebook(clip, nb) } }
         }
+        sheet.action(R.drawable.ic_share, getString(R.string.share_link)) { share(url, tab.title) }
+        sheet.show()
     }
 
     /** Everything else Surf can do with the page and the app, behind the ⋮ button. */
     private fun showMoreMenu() {
         val tab = active
         val onPage = tab != null && !tab.start && AddressInput.isWebUrl(tab.displayUrl)
-        PopupMenu(this, binding.menu).apply {
-            menu.add(Menu.NONE, 1, 1, R.string.new_private_tab)
-            if (onPage) {
-                menu.add(Menu.NONE, 2, 2, R.string.reader_mode)
-                menu.add(Menu.NONE, 3, 3, R.string.ask_surf)
-                menu.add(Menu.NONE, 4, 4, R.string.clip_markdown)
-            }
-            menu.add(Menu.NONE, 5, 5, R.string.marks)
-            menu.add(Menu.NONE, 6, 6, R.string.notebooks)
-            menu.add(Menu.NONE, 7, 7, R.string.history)
-            if (onPage && tab?.pageHost != null) {
-                val allowed = blocker.isAllowed(tab.pageHost)
-                menu.add(Menu.NONE, 8, 8, if (allowed) R.string.blocker_resume_site else R.string.blocker_pause_site)
-            }
-            menu.add(Menu.NONE, 11, 9, if (blocker.enabled) R.string.blocker_turn_off else R.string.blocker_turn_on)
-            menu.add(Menu.NONE, 9, 10, R.string.nitorel_account)
-            if (!isDefaultBrowser()) menu.add(Menu.NONE, 10, 11, R.string.make_default)
-            setOnMenuItemClickListener { item ->
-                when (item.itemId) {
-                    1 -> { openTab(null, isPrivate = true); focusAddress() }
-                    2 -> tab?.let(::openReader)
-                    3 -> tab?.let { t -> readSelection(t) { sel -> if (sel.isNotBlank()) askSurf("selection", sel) else askSurfPage(t) } }
-                    4 -> tab?.let(::clipMenu)
-                    5 -> marks.show()
-                    6 -> notebooks.show()
-                    7 -> showHistory()
-                    8 -> tab?.pageHost?.let { host ->
-                        val allow = !blocker.isAllowed(host)
-                        blocker.setAllowed(host, allow)
-                        notify(getString(if (allow) R.string.blocker_paused_for else R.string.blocker_resumed_for, host.removePrefix("www.")))
-                        tab.webView.reload()
-                    }
-                    9 -> showAccount()
-                    10 -> askDefault()
-                    11 -> {
-                        blocker.enabled = !blocker.enabled
-                        notify(getString(if (blocker.enabled) R.string.blocker_on else R.string.blocker_off))
-                        tab?.webView?.reload()
-                    }
-                }
-                true
-            }
-            show()
+        val sheet = Sheet(this)
+        sheet.title(getString(R.string.app_name))
+        if (onPage && tab != null) {
+            sheet.subtitle(shortUrl(tab.displayUrl))
+            sheet.tiles(
+                Sheet.Tile(R.drawable.ic_private, getString(R.string.tile_private)) { openTab(null, isPrivate = true); focusAddress() },
+                Sheet.Tile(R.drawable.ic_article, getString(R.string.tile_reader)) { openReader(tab) },
+                Sheet.Tile(R.drawable.ic_sparkle, getString(R.string.ask_surf)) {
+                    readSelection(tab) { sel -> if (sel.isNotBlank()) askSurf("selection", sel) else askSurfPage(tab) }
+                },
+                Sheet.Tile(R.drawable.ic_cut, getString(R.string.tile_clip)) { clipMenu(tab) },
+            )
+        } else {
+            sheet.action(R.drawable.ic_private, getString(R.string.new_private_tab)) { openTab(null, isPrivate = true); focusAddress() }
         }
+        sheet.divider()
+        sheet.action(R.drawable.ic_bookmark, getString(R.string.marks)) { marks.show() }
+        sheet.action(R.drawable.ic_book, getString(R.string.notebooks)) { notebooks.show() }
+        sheet.action(R.drawable.ic_history, getString(R.string.history)) { showHistory() }
+        sheet.divider()
+        val host = tab?.pageHost?.takeIf { onPage }
+        if (host != null && blocker.enabled) {
+            val allowed = blocker.isAllowed(host)
+            sheet.action(
+                R.drawable.ic_shield,
+                getString(if (allowed) R.string.blocker_resume_site else R.string.blocker_pause_site),
+                host.removePrefix("www."),
+            ) {
+                val allow = !blocker.isAllowed(host)
+                blocker.setAllowed(host, allow)
+                notify(getString(if (allow) R.string.blocker_paused_for else R.string.blocker_resumed_for, host.removePrefix("www.")))
+                tab.webView.reload()
+            }
+        }
+        sheet.action(
+            R.drawable.ic_shield,
+            getString(if (blocker.enabled) R.string.blocker_turn_off else R.string.blocker_turn_on),
+            getString(if (blocker.enabled) R.string.blocker_status_on else R.string.blocker_status_off),
+        ) {
+            blocker.enabled = !blocker.enabled
+            notify(getString(if (blocker.enabled) R.string.blocker_on else R.string.blocker_off))
+            tab?.webView?.reload()
+        }
+        sheet.action(R.drawable.ic_account, getString(R.string.nitorel_account), account.email) { showAccount() }
+        if (!isDefaultBrowser()) sheet.action(R.drawable.ic_check_circle, getString(R.string.make_default)) { askDefault() }
+        sheet.show()
     }
 
     private fun askMarksNote(url: String) {

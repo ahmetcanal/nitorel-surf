@@ -2,7 +2,7 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginTop="8dp"
+    android:layout_marginTop="6dp"
     android:background="@drawable/tab_row"
     android:gravity="center_vertical"
     android:minHeight="60dp"
@@ -33,16 +33,15 @@
             android:singleLine="true"
             android:textColor="@color/surf_ink"
             android:textSize="15sp"
-            android:textStyle="bold" />
+            android:fontFamily="sans-serif-medium" />
 
         <TextView
             android:id="@+id/tab_url"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:alpha="0.7"
             android:ellipsize="middle"
             android:singleLine="true"
-            android:textColor="@color/surf_ink"
+            android:textColor="@color/surf_muted"
             android:textSize="12sp" />
     </LinearLayout>
 

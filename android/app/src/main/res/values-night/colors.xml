@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="surf_paper">#171513</color>
+    <color name="surf_sheet">#1F1C19</color>
+    <color name="surf_raised">#26221E</color>
+    <color name="surf_ink">#EEE7DB</color>
+    <color name="surf_muted">#A89F92</color>
+    <color name="surf_line">#36302A</color>
+    <color name="surf_outline">#6A6157</color>
+    <color name="surf_wave">#7DBAE2</color>
+    <color name="surf_on_wave">#0D2A3C</color>
+    <color name="surf_wave_soft">#1E3B4F</color>
+    <color name="surf_on_wave_soft">#D4E8F6</color>
+    <color name="surf_field">#2A2622</color>
+    <color name="surf_field_strong">#353029</color>
+    <color name="surf_private_field">#352D41</color>
+    <color name="surf_inverse">#EEE7DB</color>
+    <color name="surf_on_inverse">#2B2620</color>
+    <color name="surf_error">#F2B8B5</color>
+</resources>

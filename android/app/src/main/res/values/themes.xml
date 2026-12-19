@@ -1,21 +1,111 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.NitorelSurf" parent="Theme.Material3.Light.NoActionBar">
+    <style name="Theme.NitorelSurf" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="colorPrimary">@color/surf_wave</item>
+        <item name="colorOnPrimary">@color/surf_on_wave</item>
+        <item name="colorPrimaryContainer">@color/surf_wave_soft</item>
+        <item name="colorOnPrimaryContainer">@color/surf_on_wave_soft</item>
+        <item name="colorSecondary">@color/surf_muted</item>
+        <item name="colorOnSecondary">@color/surf_paper</item>
+        <item name="colorSecondaryContainer">@color/surf_field_strong</item>
+        <item name="colorOnSecondaryContainer">@color/surf_ink</item>
+        <item name="colorTertiary">@color/surf_wave</item>
+        <item name="colorError">@color/surf_error</item>
+        <item name="android:colorBackground">@color/surf_paper</item>
+        <item name="colorOnBackground">@color/surf_ink</item>
+        <item name="colorSurface">@color/surf_paper</item>
+        <item name="colorOnSurface">@color/surf_ink</item>
+        <item name="colorOnSurfaceVariant">@color/surf_muted</item>
+        <item name="colorSurfaceVariant">@color/surf_field</item>
+        <item name="colorSurfaceContainerLowest">@color/surf_raised</item>
+        <item name="colorSurfaceContainerLow">@color/surf_sheet</item>
+        <item name="colorSurfaceContainer">@color/surf_sheet</item>
+        <item name="colorSurfaceContainerHigh">@color/surf_sheet</item>
+        <item name="colorSurfaceContainerHighest">@color/surf_field</item>
+        <item name="colorSurfaceInverse">@color/surf_inverse</item>
+        <item name="colorOnSurfaceInverse">@color/surf_on_inverse</item>
+        <item name="colorPrimaryInverse">@color/surf_wave_soft</item>
+        <item name="colorOutline">@color/surf_outline</item>
+        <item name="colorOutlineVariant">@color/surf_line</item>
+        <item name="colorControlNormal">@color/surf_ink</item>
+        <item name="android:textColorPrimary">@color/surf_ink</item>
+        <item name="android:textColorSecondary">@color/surf_muted</item>
+        <item name="android:textColorHint">@color/surf_muted</item>
         <item name="android:statusBarColor">@color/surf_paper</item>
         <item name="android:navigationBarColor">@color/surf_paper</item>
-        <item name="android:windowLightStatusBar">true</item>
-        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowLightStatusBar">@bool/light_system_bars</item>
+        <item name="android:windowLightNavigationBar">@bool/light_system_bars</item>
         <item name="android:windowBackground">@color/surf_paper</item>
+        <item name="bottomSheetDialogTheme">@style/SurfBottomSheetDialog</item>
+        <item name="materialAlertDialogTheme">@style/SurfAlertDialog</item>
+        <item name="popupMenuStyle">@style/SurfPopupMenu</item>
+        <item name="listPopupWindowStyle">@style/SurfPopupMenu</item>
     </style>
 
-    <style name="SurfFullScreenDialog" parent="Theme.Material3.Light.NoActionBar">
-        <item name="android:windowIsFloating">false</item>
-        <item name="android:windowBackground">@color/surf_paper</item>
+    <style name="SurfBottomSheetDialog" parent="ThemeOverlay.Material3.BottomSheetDialog">
+        <item name="bottomSheetStyle">@style/SurfBottomSheet</item>
+        <item name="android:navigationBarColor">@color/surf_sheet</item>
+        <item name="android:windowLightNavigationBar">@bool/light_system_bars</item>
+    </style>
+
+    <style name="SurfBottomSheet" parent="Widget.Material3.BottomSheet.Modal">
+        <item name="backgroundTint">@color/surf_sheet</item>
+        <item name="shapeAppearance">@style/SurfSheetShape</item>
+    </style>
+
+    <style name="SurfSheetShape" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSizeTopLeft">28dp</item>
+        <item name="cornerSizeTopRight">28dp</item>
+        <item name="cornerSizeBottomLeft">0dp</item>
+        <item name="cornerSizeBottomRight">0dp</item>
+    </style>
+
+    <style name="SurfAlertDialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="colorSurfaceContainerHigh">@color/surf_sheet</item>
+    </style>
+
+    <style name="SurfPopupMenu" parent="Widget.Material3.PopupMenu">
+        <item name="android:popupBackground">@drawable/popup_background</item>
+    </style>
+
+    <style name="SurfFullScreenDialog" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/surf_wave</item>
+        <item name="colorOnPrimary">@color/surf_on_wave</item>
+        <item name="colorPrimaryContainer">@color/surf_wave_soft</item>
+        <item name="colorOnPrimaryContainer">@color/surf_on_wave_soft</item>
+        <item name="colorSecondary">@color/surf_muted</item>
+        <item name="colorOnSecondary">@color/surf_paper</item>
+        <item name="colorSecondaryContainer">@color/surf_field_strong</item>
+        <item name="colorOnSecondaryContainer">@color/surf_ink</item>
+        <item name="colorTertiary">@color/surf_wave</item>
+        <item name="colorError">@color/surf_error</item>
+        <item name="android:colorBackground">@color/surf_paper</item>
+        <item name="colorOnBackground">@color/surf_ink</item>
+        <item name="colorSurface">@color/surf_paper</item>
+        <item name="colorOnSurface">@color/surf_ink</item>
+        <item name="colorOnSurfaceVariant">@color/surf_muted</item>
+        <item name="colorSurfaceVariant">@color/surf_field</item>
+        <item name="colorSurfaceContainerLowest">@color/surf_raised</item>
+        <item name="colorSurfaceContainerLow">@color/surf_sheet</item>
+        <item name="colorSurfaceContainer">@color/surf_sheet</item>
+        <item name="colorSurfaceContainerHigh">@color/surf_sheet</item>
+        <item name="colorSurfaceContainerHighest">@color/surf_field</item>
+        <item name="colorSurfaceInverse">@color/surf_inverse</item>
+        <item name="colorOnSurfaceInverse">@color/surf_on_inverse</item>
+        <item name="colorPrimaryInverse">@color/surf_wave_soft</item>
+        <item name="colorOutline">@color/surf_outline</item>
+        <item name="colorOutlineVariant">@color/surf_line</item>
+        <item name="colorControlNormal">@color/surf_ink</item>
+        <item name="android:textColorPrimary">@color/surf_ink</item>
+        <item name="android:textColorSecondary">@color/surf_muted</item>
+        <item name="android:textColorHint">@color/surf_muted</item>
         <item name="android:statusBarColor">@color/surf_paper</item>
         <item name="android:navigationBarColor">@color/surf_paper</item>
-        <item name="android:windowLightStatusBar">true</item>
-        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowLightStatusBar">@bool/light_system_bars</item>
+        <item name="android:windowLightNavigationBar">@bool/light_system_bars</item>
+        <item name="android:windowBackground">@color/surf_paper</item>
+        <item name="android:windowIsFloating">false</item>
     </style>
 
     <style name="SurfBarButton">

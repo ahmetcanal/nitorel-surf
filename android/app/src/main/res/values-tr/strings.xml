@@ -16,7 +16,6 @@
     <string name="close_tab">Sekmeyi kapat</string>
     <string name="tabs_title">Sekmeler (%1$d)</string>
     <string name="untitled_tab">Yeni sekme</string>
-    <string name="save_to_marks">Marks\'a kaydet</string>
     <string name="send_to_dump">Dump\'a gönder</string>
     <string name="dump_selection">Dump\'a gönder</string>
     <string name="marks_note_title">Marks\'a kaydet</string>
@@ -88,7 +87,6 @@
     <string name="blocker_turn_on">Reklam engellemeyi aç</string>
     <string name="clear_history">Temizle</string>
     <string name="clear_history_confirm">Gezinme geçmişi silinsin mi? Açık sekmeler, koleksiyonlar ve defterler kalır.</string>
-    <string name="clip_markdown">Markdown olarak kırp</string>
     <string name="clip_to_marks">Özetiyle Marks\'a kaydet</string>
     <string name="clip_to_phone">Telefona .md dosyası kaydet</string>
     <string name="clip_to_vault">Vault\'a kaydet (Marks klasörü)</string>
@@ -142,7 +140,6 @@
     <string name="quote_line">“%1$s”\n— %2$s</string>
     <string name="quote_to_marks">Marks\'a alıntı</string>
     <string name="read_saved_copy">Kaydedilen kopyayı oku</string>
-    <string name="reader_mode">Okuma modu</string>
     <string name="reader_unavailable">Bu sayfada makale bulunamadı.</string>
     <string name="reading_page">Sayfa okunuyor…</string>
     <string name="rename">Yeniden adlandır</string>
@@ -156,7 +153,7 @@
     <string name="saved_to_vault">Vault\'a kaydedildi: %1$s</string>
     <string name="search_marks">Marks\'ta ara</string>
     <string name="suggest_collection">Koleksiyon · %1$s</string>
-    <string name="suggest_tab">Açık sekme · %1$s</string>
+    <string name="suggest_tab">Sekmeye geç · %1$s</string>
     <string name="sync_collections">Koleksiyonları masaüstü Surf ile eşitle</string>
     <string name="sync_collections_consent">Hesap: %1$s\n\nSurf, masaüstü Surf\'ün bulut kopyasındaki (sync.nitorel.com) koleksiyonları okur ve günceller. Başlıklar ve adresler özel bilgi içerebilir; çerezler ve parolalar gönderilmez. Uçtan uca şifreli değildir. Önce masaüstü Surf\'te bulut kaydını aç.</string>
     <string name="sync_conflict">Masaüstü Surf bu arada bulutu değiştirdi; bir sonraki eşitlemede birleştirilecek.</string>
@@ -187,4 +184,13 @@
         <item quantity="one">Bekleyen %d kayıt gönderildi</item>
         <item quantity="other">Bekleyen %d kayıt gönderildi</item>
     </plurals>
+    <string name="suggestion_fill">Adres çubuğuna al</string>
+    <string name="save_sheet_title">Sayfayı kaydet</string>
+    <string name="tile_dump">Dump</string>
+    <string name="tile_day">Day</string>
+    <string name="tile_private">Gizli sekme</string>
+    <string name="tile_reader">Okuma</string>
+    <string name="tile_clip">Kırp</string>
+    <string name="blocker_status_on">Reklam ve izleyiciler engelleniyor</string>
+    <string name="blocker_status_off">Reklam ve izleyiciler yükleniyor</string>
 </resources>
