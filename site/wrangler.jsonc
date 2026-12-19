@@ -4,6 +4,7 @@
   "name": "nitorel-surf-web",
   "main": "src/worker.js",
   "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["fetch_redirect_error"],
   "rules": [
     {
       "type": "Text",

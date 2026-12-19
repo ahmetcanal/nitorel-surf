@@ -40,3 +40,14 @@ test('Sor toggles the existing sidebar and does not create a new IPC/provider in
   assert.match(sidebar, /data-sidebar-app-open-tab/)
   assert.match(sidebar, /data-sidebar-app-refresh/)
 })
+
+test('Surf assistant stays in the sidebar and cannot be opened as a tab via sidebar tools', () => {
+  const sidebar = read('../src/renderer/Core/components/Layout/AppSidebar.svelte')
+  assert.match(sidebar, /const surfAssistantMode = \$derived\(isNitoPanelUrl\(\$activeSidebarLocation\)\)/)
+  assert.match(sidebar, /if \(isNitoPanelUrl\(targetUrl\) \|\|/)
+  assert.match(sidebar, /\{#if !surfAssistantMode\}\s*<button[\s\S]*?data-sidebar-app-open-tab[\s\S]*?<\/button>\s*\{\/if\}/)
+  assert.match(sidebar, /data-sidebar-app-refresh/)
+  const menu = read('../src/renderer/Core/components/NavigationBar/ResourceMenu.svelte')
+  assert.match(menu, /conditionalArrayItem<CtxItem>\(tab !== undefined \|\| !isNitoPanelUrl\(\$activeLocation\)/)
+  assert.match(menu, /if \(!isNitoPanelUrl\(\$activeLocation\)\) browser\.moveSidebarViewToTab\(\)/)
+})

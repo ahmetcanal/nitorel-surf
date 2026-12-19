@@ -10,6 +10,7 @@
   import MarksAgenda from './MarksAgenda.svelte'
   import GitHubPanelTools from './GitHubPanelTools.svelte'
   import { isGitHubUrl } from '../../stores/githubPanel'
+  import { isNitoPanelUrl } from '../../stores/nitoPanel'
   import { FEEDCRUMB_READER, isFeedcrumbUrl } from '../../stores/feedcrumbIntegration'
   import {
     APP_SIDEBAR_WIDTH_MAX,
@@ -73,11 +74,14 @@
     !!url && /^https:\/\/([a-z0-9-]+\.)*nitorel\.com(\/|[?#]|$)/i.test(url)
   const feedcrumbMode = $derived(!showAgenda && isFeedcrumbUrl($activeSidebarLocation))
   const githubMode = $derived(!showAgenda && isGitHubUrl($activeSidebarLocation))
+  const surfAssistantMode = $derived(isNitoPanelUrl($activeSidebarLocation))
   const nitorelAppMode = $derived(!showAgenda && isNitorelPage($activeSidebarLocation))
   const isSidebarWebPage = $derived(
     !showAgenda && /^https?:\/\//i.test($activeSidebarLocation ?? '')
   )
-  const appMode = $derived(!showAgenda && (isNitorelPage($activeSidebarLocation) || feedcrumbMode))
+  const appMode = $derived(
+    !showAgenda && (isNitorelPage($activeSidebarLocation) || feedcrumbMode || surfAssistantMode)
+  )
   let viewportWidth = $state(
     typeof window !== 'undefined' ? window.innerWidth : APP_SIDEBAR_WIDTH_MAX + 500
   )
@@ -108,7 +112,7 @@
 
   async function openSidebarPageInTab() {
     const targetUrl = $activeSidebarLocation ?? ''
-    if (!/^https?:\/\//i.test(targetUrl) || openingSidebarTab) return
+    if (isNitoPanelUrl(targetUrl) || !/^https?:\/\//i.test(targetUrl) || openingSidebarTab) return
     openingSidebarTab = true
     try {
       await tabsService.openOrCreate(targetUrl, { active: true, activate: true }, true)
@@ -309,7 +313,12 @@
                 <Button size="md" square onclick={handleNewNote} title="Yeni not">
                   <Icon name="edit" size="1.2em" />
                 </Button>
-                <Button size="md" square onclick={() => (agendaOverride = true)} title="Haftalık ajanda">
+                <Button
+                  size="md"
+                  square
+                  onclick={() => (agendaOverride = true)}
+                  title="Haftalık ajanda"
+                >
                   <Icon name="list-check" size="1.2em" />
                 </Button>
               </NavigationBarGroup>
@@ -380,27 +389,29 @@
                       aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7" /></svg
                     >
                   </button>
-                  <button
-                    type="button"
-                    class="feedcrumb-panel-action"
-                    data-sidebar-app-open-tab
-                    title="Yeni sekmede aç"
-                    aria-label="Yeni sekmede aç"
-                    disabled={openingSidebarTab}
-                    onclick={() => void openSidebarPageInTab()}
-                  >
-                    <svg
-                      viewBox="0 0 24 24"
-                      width="16"
-                      height="16"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="1.8"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      aria-hidden="true"><path d="M13 5h6v6M19 5l-9 9M19 13v6H5V5h6" /></svg
+                  {#if !surfAssistantMode}
+                    <button
+                      type="button"
+                      class="feedcrumb-panel-action"
+                      data-sidebar-app-open-tab
+                      title="Yeni sekmede aç"
+                      aria-label="Yeni sekmede aç"
+                      disabled={openingSidebarTab}
+                      onclick={() => void openSidebarPageInTab()}
                     >
-                  </button>
+                      <svg
+                        viewBox="0 0 24 24"
+                        width="16"
+                        height="16"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.8"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"><path d="M13 5h6v6M19 5l-9 9M19 13v6H5V5h6" /></svg
+                      >
+                    </button>
+                  {/if}
                 {/if}
               </NavigationBarGroup>
             {/snippet}
