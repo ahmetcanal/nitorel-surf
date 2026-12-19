@@ -30,8 +30,9 @@ cd site
 npx wrangler secret put SURF_GEMMA_KEY
 ```
 
-Cloudflare Worker ayarlarında `SURF_FREE_TIER_CONFIRMED=true` metin değişkenini
-yalnız kota ve billing koşulu doğrulandıktan sonra ekle. Bu bayrak operatör onayıdır,
+`SURF_FREE_TIER_CONFIRMED=true` metin değişkeni `wrangler.jsonc` içindeki `vars`
+bloğunda tutulur; Cloudflare panelinden eklenen düz değişkenler her `wrangler deploy`
+ile silinir. Değeri yalnız kota ve billing koşulu doğrulandıysa `"true"` bırak. Bu bayrak operatör onayıdır,
 billing'i otomatik denetlemez. Yoksa asistan gönderimi kapatır. API anahtarını hiçbir
 istemci dosyasına veya repoya koyma. Dakikada beş istek/Worker isolate sınırı ve
 upstream 429 bekleme noktası, küresel güvenlik kotası değildir; gerçek sınır Google'ın

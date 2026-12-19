@@ -22,5 +22,10 @@
     { "pattern": "www.nitorel.surf", "custom_domain": true },
     { "pattern": "surf.nitorel.com", "custom_domain": true }
   ],
-  "workers_dev": false
+  "workers_dev": false,
+  // Kept in config so `wrangler deploy` does not wipe it; the assistant stays off without it.
+  // SURF_GEMMA_KEY remains a Worker secret (`wrangler secret put SURF_GEMMA_KEY`).
+  "vars": {
+    "SURF_FREE_TIER_CONFIRMED": "true"
+  }
 }
