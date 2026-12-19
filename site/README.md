@@ -22,7 +22,9 @@ isteğe bağlı, sınırlandırılmış sohbet mesajlarını kabul eder. Nitorel
 hesap veya içerik arama API'sine bağlanmaz.
 
 Yalnız **faturalandırma hesabı bağlanmamış** ayrı bir Google AI Studio Free Tier
-projesinde `gemma-4-26b-a4b-it` kotasını doğrula. Ücretli proje kullanma.
+projesinde `gemma-4-26b-a4b-it` ve yedek `gemma-4-31b-it` kotalarını doğrula. Ücretli proje kullanma.
+İlk model 5xx, zaman aşımı veya ağ hatası verirse Worker aynı istekte yedeği dener;
+429 (kota) ve 4xx hatalarında yedeğe geçmez.
 Surf Worker'ına (nitorel-surf-web) ayrı anahtarı secret olarak ekle:
 
 ```bash

@@ -1,5 +1,6 @@
 // Dedicated Surf service. No browser APIs, Nitorel account/data, shared credentials or paid fallback.
-const MODEL = 'gemma-4-26b-a4b-it'
+// Both are free-tier Gemma 4 models; the second is tried only when the first is down (5xx, timeout, network).
+const MODELS = ['gemma-4-26b-a4b-it', 'gemma-4-31b-it']
 const MAX_BODY = 64000
 const MAX_TEXT = 2000
 const MAX_HISTORY = 5
@@ -86,42 +87,52 @@ export async function handleSurfAssistant(request, env, fetcher = fetch, now = D
   }
   if (used >= 5) return json({ error: 'quota' }, 429)
   used++
-  try {
-    const response = await fetcher('https://generativelanguage.googleapis.com/v1beta/models/' + MODEL + ':generateContent', {
-      method: 'POST',
-      redirect: 'error',
-      signal: AbortSignal.timeout(20000),
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.SURF_GEMMA_KEY },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: PROMPT }] },
-        contents,
-        generationConfig: { maxOutputTokens: 600, thinkingConfig: { thinkingLevel: 'minimal' } }
+  const body = JSON.stringify({
+    systemInstruction: { parts: [{ text: PROMPT }] },
+    contents,
+    generationConfig: { maxOutputTokens: 600, thinkingConfig: { thinkingLevel: 'minimal' } }
+  })
+  for (const model of MODELS) {
+    let response
+    try {
+      response = await fetcher('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
+        method: 'POST',
+        redirect: 'error',
+        signal: AbortSignal.timeout(20000),
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.SURF_GEMMA_KEY },
+        body
       })
-    })
+    } catch (error) {
+      console.warn('surf_assistant_provider_error', model, error?.name === 'TimeoutError' ? 'timeout' : 'network')
+      continue
+    }
     if (!response.ok) {
       // Operational status only: never log the upstream response body, API key or chat content.
-      console.warn('surf_assistant_provider_http', response.status)
+      console.warn('surf_assistant_provider_http', model, response.status)
       if (response.status === 429) {
         blockedStatus = 429
         blockedUntil = now + 300000
         return json({ error: 'quota' }, 429)
       }
-      blockedStatus = 503
-      blockedUntil = now + 30000
-      return json({ error: 'unavailable' }, 503)
+      if (response.status >= 500) continue
+      break
     }
-    const candidate = (await response.json())?.candidates?.[0]
+    let candidate
+    try {
+      candidate = (await response.json())?.candidates?.[0]
+    } catch {
+      console.warn('surf_assistant_provider_error', model, 'response')
+      continue
+    }
     const answer = candidate?.content?.parts?.filter((part) => !part.thought)
       .map((part) => typeof part.text === 'string' ? part.text : '').join('').trim()
     if (!answer) return json({ error: 'no_answer' }, 502)
     if (!['STOP', 'MAX_TOKENS'].includes(candidate.finishReason)) return json({ error: 'no_answer' }, 502)
     // A bounded answer can be carried to the next turn without exceeding the request validator.
     const bounded = answer.length > MAX_TEXT ? answer.slice(0, MAX_TEXT - 1) + '…' : answer
-    return json({ answer: bounded, model: MODEL })
-  } catch (error) {
-    console.warn('surf_assistant_provider_error', error?.name === 'TimeoutError' ? 'timeout' : 'network_or_response')
-    blockedStatus = 503
-    blockedUntil = now + 30000
-    return json({ error: 'unavailable' }, 503)
+    return json({ answer: bounded, model })
   }
+  blockedStatus = 503
+  blockedUntil = now + 30000
+  return json({ error: 'unavailable' }, 503)
 }

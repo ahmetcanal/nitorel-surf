@@ -66,6 +66,36 @@ test('provider quota returns bounded error; no paid fallback or retry', async ()
   assert.equal(calls, 1)
 })
 
+test('falls back to the second free Gemma 4 model only when the first is down', async () => {
+  const { handleSurfAssistant: fresh } = await import('../src/assistant.mjs?fallback')
+  const base = 'https://generativelanguage.googleapis.com/v1beta/models/'
+  const ok = Response.json({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text: 'Yedek' }] } }] })
+  for (const failure of [() => new Response('', { status: 503 }), () => { throw new DOMException('t', 'TimeoutError') }]) {
+    const urls = []
+    const result = await fresh(req(), env, async (url) => {
+      urls.push(url)
+      return urls.length === 1 ? failure() : ok.clone()
+    }, time)
+    assert.deepEqual(urls, [base + 'gemma-4-26b-a4b-it:generateContent', base + 'gemma-4-31b-it:generateContent'])
+    assert.equal(result.status, 200)
+    assert.deepEqual(await result.json(), { answer: 'Yedek', model: 'gemma-4-31b-it' })
+  }
+  const urls = []
+  const down = await fresh(req(), env, async (url) => { urls.push(url); return new Response('', { status: 500 }) }, time)
+  assert.equal(down.status, 503)
+  assert.deepEqual(await down.json(), { error: 'unavailable' })
+  assert.equal(urls.length, 2)
+  assert.equal((await fresh(req(), env, never, time + 1)).status, 503)
+})
+
+test('client errors do not try the fallback model', async () => {
+  const { handleSurfAssistant: fresh } = await import('../src/assistant.mjs?clienterror')
+  let calls = 0
+  const result = await fresh(req(), env, async () => { calls++; return new Response('', { status: 400 }) }, time)
+  assert.equal(result.status, 503)
+  assert.equal(calls, 1)
+})
+
 test('isolated panel interface, consent, privacy and worker routing', () => {
   const html = read('../public/assistant.html')
   const client = read('../public/assistant-client.js')
