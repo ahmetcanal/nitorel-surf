@@ -14,7 +14,7 @@ import { IPC_EVENTS_MAIN } from '@deta/services/ipc'
 import { setupPermissionHandlers } from './permissionHandler'
 import { applySpellcheckToSession } from './privacyTools'
 import { getUserConfig } from './config'
-import { isBlockedGuestPopup } from './guestPopupPolicy'
+import { isBlockedGuestPopup, windowOpenLogSummary } from './guestPopupPolicy'
 import { shouldOpenAuthPopupWindow } from './oauthPopupPolicy'
 import { isGoogleRejectedUrl } from './nitorelOAuthPolicy'
 import { isBlockedWebviewSrc } from './viewNavigationPolicy'
@@ -618,7 +618,10 @@ function setupMainWindowWebContentsHandlers(
       action: 'allow',
       outlivesOpener: true,
       createWindow: ({ webPreferences, ...constructorOptions }) => {
-        log.log('Window open handler called with details:', details, constructorOptions)
+        log.log('Window open handler called:', windowOpenLogSummary(details), {
+          width: constructorOptions.width,
+          height: constructorOptions.height
+        })
 
         const componentId = details.features?.match(/componentId=([^;,]+)/)?.[1]
         const preserveMainFocus = /(?:^|[;,])preserveFocus=1(?:$|[;,])/.test(details.features || '')
@@ -725,7 +728,7 @@ function setupMainWindowWebContentsHandlers(
 function setupWebContentsViewWebContentsHandlers(contents: Electron.WebContents) {
   contents.setWindowOpenHandler((details: Electron.HandlerDetails) => {
     try {
-      log.log('WebContentsView Window open handler called with details:', details)
+      log.log('WebContentsView Window open handler called:', windowOpenLogSummary(details))
       // Validate before the authentication-window exception can allow the popup.
       if (isBlockedGuestPopup(details.url)) return { action: 'deny' }
 
@@ -760,8 +763,7 @@ function setupWebContentsViewWebContentsHandlers(contents: Electron.WebContents)
         log.log(
           '[main] Sending new window request to main window:',
           contents.id,
-          details.url,
-          details.disposition
+          windowOpenLogSummary(details)
         )
         IPC_EVENTS_MAIN.newWindowRequest.sendToWebContents(mainWindow.webContents, {
           url: details.url,
@@ -770,7 +772,10 @@ function setupWebContentsViewWebContentsHandlers(contents: Electron.WebContents)
           source: 'guest-window-open'
         })
       } else {
-        log.warn('[main] No main window, cannot send new window request:', details)
+        log.warn(
+          '[main] No main window, cannot send new window request:',
+          windowOpenLogSummary(details)
+        )
       }
 
       return { action: 'deny' }
