@@ -20,6 +20,8 @@ import ogImage from '../public/og-image.png'
 import split from '../public/img/split-note.webp'
 import frauncesLatin from '../public/fonts/fraunces-latin-opsz-normal.woff2'
 import frauncesExt from '../public/fonts/fraunces-latin-ext-opsz-normal.woff2'
+import frauncesItalicLatin from '../public/fonts/fraunces-latin-opsz-italic.woff2'
+import frauncesItalicExt from '../public/fonts/fraunces-latin-ext-opsz-italic.woff2'
 import interLatin from '../public/fonts/inter-latin-wght-normal.woff2'
 import interExt from '../public/fonts/inter-latin-ext-wght-normal.woff2'
 import mono from '../public/fonts/jetbrains-mono-latin-wght-normal.woff2'
@@ -47,7 +49,11 @@ const INDEXNOW_KEY = indexnowKeyTxt.trim()
 
 const files = {
   '/': [html, HTML_TYPE, PAGE],
-  '/sor': [assistantHtml.replace('<!-- surf-chat-mascot -->', assistantMascot), HTML_TYPE, 'no-store'],
+  '/sor': [
+    assistantHtml.replace('<!-- surf-chat-mascot -->', assistantMascot),
+    HTML_TYPE,
+    'no-store'
+  ],
   '/assistant.css': [assistantCss, 'text/css; charset=utf-8', PAGE],
   '/assistant-client.js': [assistantClient, 'text/javascript; charset=utf-8', PAGE],
   '/gizlilik': [gizlilikHtml, HTML_TYPE, PAGE],
@@ -64,6 +70,8 @@ const files = {
   '/img/split-note.webp': [split, 'image/webp', WEEK],
   '/fonts/fraunces-latin-opsz-normal.woff2': [frauncesLatin, 'font/woff2', LONG],
   '/fonts/fraunces-latin-ext-opsz-normal.woff2': [frauncesExt, 'font/woff2', LONG],
+  '/fonts/fraunces-latin-opsz-italic.woff2': [frauncesItalicLatin, 'font/woff2', LONG],
+  '/fonts/fraunces-latin-ext-opsz-italic.woff2': [frauncesItalicExt, 'font/woff2', LONG],
   '/fonts/inter-latin-wght-normal.woff2': [interLatin, 'font/woff2', LONG],
   '/fonts/inter-latin-ext-wght-normal.woff2': [interExt, 'font/woff2', LONG],
   '/fonts/jetbrains-mono-latin-wght-normal.woff2': [mono, 'font/woff2', LONG],
