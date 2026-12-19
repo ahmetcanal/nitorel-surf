@@ -22,3 +22,15 @@ Loading the icon does tell that site that its icon was shown, the same as visiti
 | `nitorel.com`, `auth.nitorel.com`      | The Nitorel start page in the first tab, and the session check for the Nitorel account.                                                                                                                                               |
 | `redirector.gvt1.com` and `*.gvt1.com` | **Blocked:** Chromium's background `.bdic` spell-check dictionary download requests (`*/edgedl/chrome/dict/*`, `*.bdic`) are cancelled at the `webRequest` layer, and spell-check languages are cleared when spell-check is disabled. |
 | Pages you open                         | Each page loads its own resources and may run its own analytics (for example `static.cloudflareinsights.com` on nitorel.com).                                                                                                         |
+
+## Surf assistant: explicit submission only
+
+The Sor toolbar opens `https://nitorel.surf/sor`, a normal first-party web page.
+The page checks whether the service is configured; no question is sent when opening it.
+On the first submission per page session, a consent dialog explains Google's free API data use.
+Only messages deliberately submitted and up to the two preceding question/answer pairs are sent
+to the Surf Worker and its fixed Google Gemma 4 endpoint. The Worker does not forward
+cookies, browser tab URLs, page contents, selection, files, browsing history or account data.
+Google may use free-tier inputs and outputs to improve its products. Do not submit personal data.
+Messages are kept in page memory (not local storage); the theme preference alone is stored locally.
+The service has its own key in a dedicated unbilled Google project and never switches to a paid model.

@@ -41,21 +41,21 @@ notlar `Surf/Taslaklar/`. Nitorel web ve Linux uygulamasında `Surf` klasörü o
 Sınırlar: not başına 2 MB (aşan notlar atlanır ve uyarı gösterir); resim gömmeleri Markdown'a çevrilen kadarıyla gider; sekme,
 geçmiş, yer imi ve şifre senkronu yok. Defterlerdeki desteklenen web kaynakları, YouTube videoları ve PDF/belge kaynakları ayrıca tek yönlü (Surf → kasa) Markdown olarak dışa aktarılır; video transkripti yalnız erişilebildiğinde eklenir, ikili PDF dosyalarının kendisi yerelde kalırken metin/meta veri kaydı kasaya yazılır.
 
-## Nito’ya sor
+## Surf’e sor
 
-Tarayıcı araç çubuğundaki **Sor** düğmesi Nito’yu mevcut sağ panelde açar veya gizler.
-Araştırma Masası özelleştirmesinden düğme kapatılabilir. Sağ panelde yenileme ve yeni sekmede
-açma kontrolleri aynen çalışır.
+Tarayıcı araç çubuğundaki **Sor** düğmesi, Surf'ün kendi asistanını
+`https://nitorel.surf/sor` adresinde mevcut sağ panelde açar veya gizler.
+Araştırma Masası özelleştirmesinden düğme kapatılabilir. Mevcut yenileme ve yeni sekmede
+açma kontrolleri değişmez.
 
-Nito, Nitorel.com’daki herkese açık kaynakları arar. Kullanıcı isterse aynı sunucudaki ücretsiz
-Gemma 4 özeti seçeneğini açabilir. API anahtarı Surf’e gelmez; ücretli model geri dönüşü yoktur.
-Kota dolarsa veya AI erişimi yoksa kaynak araması kullanılabilir. Kesin kota Google projesine bağlıdır.
-
-Bu entegrasyon aktif sekmenin URL’sini, içeriğini, çerezlerini, hesap verisini veya seçimini Nito’ya
-otomatik aktarmak üzere yeni bir IPC ya da veri toplama işlemi eklemez. Panel yüklemesi normal
-Nitorel.com web gezintisidir. Nito’nun yerel hafıza ve dosya özellikleri mevcut web sayfasına aittir.
-Serbest web sohbeti ve aktif sayfa özetleme bu ilk sürümün kapsamında değildir. Ücretsiz Gemma
-özetlerinin sunulması için Nitorel.com’un ilgili model değişikliği yayınlanmış olmalıdır.
+Asistan Nitorel.com'daki Nito, Nitorel arama dizini, hesap veya kişisel veri hizmetlerine
+bağlı değildir. Surf'e özel ücretsiz Gemma 4 sohbeti, kendi Worker'ında ve ayrı bir Google
+projesinde çalışır. Yalnızca kullanıcının gönderdiği mesaj ve sohbetin son iki soru/yanıt
+çifti iletilir; sekme, seçim, çerez, URL, dosya veya geçmiş asla otomatik aktarılmaz.
+Sohbet sayfa belleğinde kalır; yeni sohbet ve sayfa yenileme temizler. Google ücretsiz API
+girdi/çıktılarını ürün geliştirmede kullanabilir. Ücretli modele dönüş yoktur;
+kota veya servis hatasında kullanıcı bilgilendirilir. API anahtarı yalnız Worker'dadır.
+Yayın yapılandırması ve yerel testler: [site/README.md](../site/README.md).
 
 ## Görünüm
 

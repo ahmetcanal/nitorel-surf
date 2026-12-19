@@ -6,19 +6,19 @@ import { normalizeDeskCustomization, resetDeskCustomization } from '../src/share
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8')
 
-test('Nito uses a fixed first-party HTTPS URL without active-tab context', () => {
-  assert.equal(NITO_PANEL_URL, 'https://nitorel.com/nito.html?surface=surf')
+test('Surf assistant uses a fixed first-party HTTPS URL without active-tab context', () => {
+  assert.equal(NITO_PANEL_URL, 'https://nitorel.surf/sor')
   assert.equal(isNitoPanelUrl(NITO_PANEL_URL), true)
   for (const url of [
-    null, 'http://nitorel.com/nito.html?surface=surf',
-    'https://nitorel.com.evil.test/nito.html?surface=surf',
-    'https://u:p@nitorel.com/nito.html?surface=surf',
-    'https://nitorel.com:444/nito.html?surface=surf',
-    'https://nitorel.com/nito.html', 'https://nitorel.com/other?surface=surf'
+    null, 'http://nitorel.surf/sor',
+    'https://nitorel.surf.evil.test/sor',
+    'https://u:p@nitorel.surf/sor',
+    'https://nitorel.surf:444/sor',
+    'https://nitorel.com/nito.html?surface=surf', 'https://nitorel.surf/sor?context=private', 'https://nitorel.surf/sor#private', 'https://nitorel.surf/other'
   ]) assert.equal(isNitoPanelUrl(url), false)
 })
 
-test('Nito toolbar is enabled by default, configurable and resettable', () => {
+test('Surf assistant toolbar is enabled by default, configurable and resettable', () => {
   assert.equal(normalizeDeskCustomization(undefined).toolbar_nito, true)
   assert.equal(normalizeDeskCustomization({ toolbar_nito: false }).toolbar_nito, false)
   assert.equal(resetDeskCustomization().toolbar_nito, true)

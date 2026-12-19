@@ -37,6 +37,9 @@ jobs:
           app/scripts/test-https-policy.mjs
           app/scripts/test-ipc-sender-policy.mjs
           app/scripts/test-nitorel-capture-queue.mjs
+          app/scripts/test-nito-panel.mjs
+          site/tests/assistant.test.mjs
+          site/tests/landing.test.mjs
           app/scripts/test-nitorel-clip.mjs
           app/scripts/test-nitorel-sync.mjs
           app/scripts/test-path-policy.mjs

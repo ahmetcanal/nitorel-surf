@@ -2,6 +2,10 @@
 // bundled into the Cloudflare Worker as modules (redirects legacy surf.nitorel.com -> nitorel.surf).
 // (Workers static assets need an upload JWT that our deploy proxy cannot pass.)
 import html from '../public/index.html'
+import assistantHtml from '../public/assistant.html'
+import assistantCss from '../public/assistant.css'
+import assistantClient from '../public/assistant-client.js'
+import { handleSurfAssistant } from './assistant.mjs'
 import gizlilikHtml from '../public/gizlilik.html'
 import kullanimHtml from '../public/kullanim-sartlari.html'
 import cerezHtml from '../public/cerez-politikasi.html'
@@ -42,6 +46,9 @@ const INDEXNOW_KEY = indexnowKeyTxt.trim()
 
 const files = {
   '/': [html, HTML_TYPE, PAGE],
+  '/sor': [assistantHtml, HTML_TYPE, 'no-store'],
+  '/assistant.css': [assistantCss, 'text/css; charset=utf-8', PAGE],
+  '/assistant-client.js': [assistantClient, 'text/javascript; charset=utf-8', PAGE],
   '/gizlilik': [gizlilikHtml, HTML_TYPE, PAGE],
   '/kullanim-sartlari': [kullanimHtml, HTML_TYPE, PAGE],
   '/cerez-politikasi': [cerezHtml, HTML_TYPE, PAGE],
@@ -131,7 +138,7 @@ function stripTrailingSlashes(pathname) {
 }
 
 export default {
-  fetch(request) {
+  fetch(request, env) {
     const url = new URL(request.url)
     if (url.protocol === 'http:' && url.hostname !== 'localhost' && url.hostname !== '127.0.0.1') {
       url.protocol = 'https:'
@@ -154,6 +161,7 @@ export default {
         }
       })
     }
+    if (url.pathname === '/api/surf-assistant') return handleSurfAssistant(request, env)
     if (request.method !== 'GET' && request.method !== 'HEAD') {
       return new Response(null, { status: 405, headers: { allow: 'GET, HEAD' } })
     }
@@ -201,6 +209,11 @@ export default {
 
     const [body, type, cache] = hit
     const headers = baseHeaders(url, type, cache)
+    if (pathname === '/sor') {
+      headers['x-robots-tag'] = 'noindex, nofollow'
+      headers['content-security-policy'] = HTML_CSP.replaceAll(" 'unsafe-inline'", '')
+      headers['referrer-policy'] = 'no-referrer'
+    }
     if (pathname === '/' || pathname === '/llms.txt' || pathname === '/llms-full.txt') {
       headers['x-robots-tag'] = 'index, follow'
     }
