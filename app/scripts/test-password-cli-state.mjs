@@ -6,7 +6,8 @@ import { test } from 'node:test'
 import {
   classifyOnePasswordError,
   externalCliStateMessage,
-  parseBitwardenStatus
+  parseBitwardenStatus,
+  parseOnePasswordAccounts
 } from '../src/main/passwordCliPolicy.ts'
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8')
@@ -45,6 +46,14 @@ test('op errors are classified without guessing', () => {
   assert.equal(classifyOnePasswordError('authorization prompt dismissed'), 'locked')
   assert.equal(classifyOnePasswordError('network down'), 'unknown')
   assert.equal(classifyOnePasswordError(undefined), 'unknown')
+})
+
+test('1Password settings never claim "signed out" when desktop integration may be on', () => {
+  // `op whoami` fails under app integration even though `op item list` would work.
+  assert.equal(parseOnePasswordAccounts('[]'), 'signed-out')
+  assert.equal(parseOnePasswordAccounts('[{"url":"my.1password.com","email":"x"}]'), 'unchecked')
+  assert.equal(parseOnePasswordAccounts('not json'), 'unchecked')
+  assert.equal(externalCliStateMessage('op', 'unchecked'), null)
 })
 
 test('the user gets a reason instead of a silent empty list', () => {
@@ -133,11 +142,34 @@ test('a signed-out 1Password CLI is reported, matching logins are read when sign
   }
 })
 
-test('autofill explains an empty CLI result and the settings page shows the state', () => {
+test('the autofill popover and the settings page show the reason', () => {
   const controller = read('../src/main/passwordAutofillController.ts')
-  assert.match(controller, /if \(cliMatches\.length === 0\) explainExternalCliState\(mainWin\)/)
+  // The reason travels with the popover's own data (no event nobody listens to).
+  assert.match(controller, /message: items\.length \? null : externalCliStateMessage\(provider, state\)/)
+  assert.match(controller, /encryptionAvailable: status\.encryptionAvailable,\s*cliMessage\s*\}/)
+  assert.doesNotMatch(controller, /explainExternalCliState|lastExternalCliState/)
   assert.match(controller, /if \(state === 'unlocked'\) \{\s*cliLookupCache\.set/)
   assert.match(controller, /cliMessage: externalCliStateMessage\(provider, cliState\)/)
+  const popover = read('../src/renderer/Core/components/NavigationBar/PasswordAutofillModal.svelte')
+  assert.match(popover, /cliMessage = info\.cliMessage \?\? null/)
+  assert.match(popover, /\{#if cliMessage\}/)
   const settings = read('../src/renderer/Settings/components/PasswordsAndMigrationSettings.svelte')
   assert.match(settings, /\{#if status\.cliMessage\}/)
+  // An older, slower status read must not overwrite the newer one.
+  assert.match(settings, /const seq = \+\+refreshSeq[\s\S]*if \(seq !== refreshSeq\) return\s*status = s/)
+})
+
+test('1Password state comes from the account list, not op whoami (fake op on PATH)', async () => {
+  const restore = withFakeCli(
+    'op',
+    `if [ "$1" = "account" ]; then echo '[{"url":"my.1password.com"}]'; exit 0; fi\necho "unexpected $*" >&2; exit 9`
+  )
+  try {
+    const { getExternalCliState } = await loadBridge()
+    assert.equal(await getExternalCliState('op'), 'unchecked')
+  } finally {
+    restore()
+  }
+  const bridge = read('../src/main/passwordCliBridge.ts')
+  assert.doesNotMatch(bridge, /'whoami'/)
 })
