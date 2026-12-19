@@ -340,7 +340,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
         val words = query.split(' ').filter { it.isNotBlank() }
-        val matches = { title: String, url: String -> words.all { title.lowercase().contains(it) || url.lowercase().contains(it) } }
+        val matches = { title: String, url: String -> words.all { title.lowercase().contains(it) || shortUrl(url).lowercase().contains(it) } }
         val found = mutableListOf<Suggestion>()
         tabs.filter { it !== active && matches(it.title, it.displayUrl) }.take(2).forEach {
             found += Suggestion(getString(R.string.suggest_tab, it.title.ifBlank { it.displayUrl }), it.displayUrl, it)
@@ -374,7 +374,15 @@ class MainActivity : AppCompatActivity() {
             object : ArrayAdapter<Suggestion>(this, android.R.layout.simple_list_item_2, android.R.id.text1, list) {
                 override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
                     val view = super.getView(position, convertView, parent)
-                    view.findViewById<android.widget.TextView>(android.R.id.text2).text = list[position].url
+                    view.findViewById<android.widget.TextView>(android.R.id.text1).apply {
+                        maxLines = 1
+                        ellipsize = android.text.TextUtils.TruncateAt.END
+                    }
+                    view.findViewById<android.widget.TextView>(android.R.id.text2).apply {
+                        this.text = shortUrl(list[position].url)
+                        maxLines = 1
+                        ellipsize = android.text.TextUtils.TruncateAt.END
+                    }
                     return view
                 }
             },
@@ -764,6 +772,11 @@ class MainActivity : AppCompatActivity() {
             setChromeHidden(false)
             return
         }
+        // A page that would stop scrolling once the bars are gone would show them again at once,
+        // so the bars would flicker and the page would seem stuck: keep them for short pages.
+        val web = tab.webView
+        val range = (web.contentHeight * resources.displayMetrics.density).toInt() - web.height
+        if (!chromeHidden && range < binding.topBar.height + binding.toolbar.height + dp(SCROLL_THRESHOLD_DP) * 2) return
         val dy = y - oldY
         if ((dy > 0) != (scrollTravel > 0)) scrollTravel = 0
         scrollTravel += dy
@@ -1420,7 +1433,7 @@ class MainActivity : AppCompatActivity() {
             if (active?.start == true) active?.let(::showStart)
             return
         }
-        val outcome = problems.values.first()
+        val (part, outcome) = problems.entries.first().let { it.key to it.value }
         val message = when (outcome) {
             SyncEngine.Outcome.SIGNED_OUT -> R.string.sync_signed_out
             SyncEngine.Outcome.PRO_REQUIRED -> R.string.pro_required
@@ -1429,7 +1442,9 @@ class MainActivity : AppCompatActivity() {
             SyncEngine.Outcome.OFFLINE -> R.string.sync_offline
             else -> R.string.sync_failed
         }
-        if (!quiet || outcome != SyncEngine.Outcome.OFFLINE) notify(getString(message))
+        val detail = sync.details[part]?.takeIf { outcome == SyncEngine.Outcome.SIGNED_OUT || outcome == SyncEngine.Outcome.ERROR }
+        val text = getString(message) + (detail?.let { " ($it)" } ?: "")
+        if (!quiet || outcome != SyncEngine.Outcome.OFFLINE) notify(text)
     }
 
     // endregion

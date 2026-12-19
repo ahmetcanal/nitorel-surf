@@ -60,20 +60,24 @@ class SyncEngine(
             prefs.edit { putString("account", account.userId) }
         }
         account.io.execute {
+            details.clear()
             val results = linkedMapOf<String, Outcome>()
-            if (collectionsEnabled) results["collections"] = guard { syncCollections() }
-            if (vaultEnabled) results["vault"] = guard { syncVault() }
+            if (collectionsEnabled) results["collections"] = guard("collections") { syncCollections() }
+            if (vaultEnabled) results["vault"] = guard("vault") { syncVault() }
             prefs.edit { putLong("last_run", System.currentTimeMillis()) }
             running = false
             main.post { done(results) }
         }
     }
 
-    private fun guard(block: () -> Outcome): Outcome = try {
-        block()
+    private fun guard(part: String, block: () -> Outcome): Outcome = try {
+        lastDetail = null
+        block().also { if (it != Outcome.OK) details[part] = "$part ${lastDetail.orEmpty()}".trim() }
     } catch (e: java.io.IOException) {
         Outcome.OFFLINE
     } catch (e: Exception) {
+        android.util.Log.w("NitorelSurf", "Sync failed", e)
+        details[part] = "$part ${e.javaClass.simpleName}: ${e.message.orEmpty().take(80)}".trimEnd(' ', ':')
         Outcome.ERROR
     }
 
@@ -89,17 +93,30 @@ class SyncEngine(
         return result.get().getOrThrow()
     }
 
-    private fun statusOutcome(status: Int): Outcome? = when (status) {
-        401, 403 -> Outcome.SIGNED_OUT
-        402 -> Outcome.PRO_REQUIRED
-        else -> null
+    /** The last refusal from the sync server, such as "403 sync_scope_required", shown with the message. */
+    @Volatile private var lastDetail: String? = null
+
+    /** Why each sync part last failed, such as "vault 403 sync_scope_required", shown with the message. */
+    val details: MutableMap<String, String> = java.util.concurrent.ConcurrentHashMap()
+
+    private fun statusOutcome(answer: NitorelAccount.Http): Outcome? {
+        if (answer.status in 200..299) return null
+        val code = runCatching { JSONObject(answer.body).optString("error") }.getOrNull().orEmpty()
+            .takeIf { it.matches(Regex("[a-z_]{1,40}")) }
+        // Any refusal is kept, so a later "failed" message can say which request and why.
+        lastDetail = listOfNotNull(answer.status.toString(), code).joinToString(" ")
+        return when (answer.status) {
+            401, 403 -> Outcome.SIGNED_OUT
+            402 -> Outcome.PRO_REQUIRED
+            else -> null
+        }
     }
 
     // region Collections
 
     private fun syncCollections(): Outcome {
         val remote = account.sync("GET", "/api/sync/surf-state")
-        statusOutcome(remote.status)?.let { return it }
+        statusOutcome(remote)?.let { return it }
         if (remote.status == 404) return Outcome.NO_CLOUD_STATE
         if (remote.status != 200 || remote.etag == null) return Outcome.ERROR
         val state = JSONObject(remote.body)
@@ -159,7 +176,7 @@ class SyncEngine(
             val body = state.toString()
             if (body.toByteArray().size > MAX_STATE_BYTES) return Outcome.ERROR
             val put = account.sync("PUT", "/api/sync/surf-state", body, mapOf("content-type" to "application/json", "if-match" to remote.etag))
-            statusOutcome(put.status)?.let { return it }
+            statusOutcome(put)?.let { return it }
             if (put.status == 412 || put.status == 409) return Outcome.CONFLICT
             if (put.status !in 200..299) return Outcome.ERROR
         }
@@ -222,7 +239,7 @@ class SyncEngine(
         do {
             val q = if (cursor != null) "?cursor=${Uri.encode(cursor)}" else ""
             val page = account.sync("GET", "/api/sync/files$q")
-            statusOutcome(page.status)?.let { return it }
+            statusOutcome(page)?.let { return it }
             if (page.status != 200) return Outcome.ERROR
             val json = JSONObject(page.body)
             objects(json.optJSONArray("files")).forEach { f ->
@@ -264,7 +281,7 @@ class SyncEngine(
                     hash == link.hash && note.path == link.path -> Unit
                     note.path == link.path -> {
                         val put = account.sync("PUT", "/api/sync/file?path=${Uri.encode(link.path)}", note.text, md + ("if-match" to link.etag))
-                        statusOutcome(put.status)?.let { return it }
+                        statusOutcome(put)?.let { return it }
                         if (put.status in 200..299 && put.etag != null) linked[note.id] = Linked(link.path, put.etag, hash)
                     }
                     else -> {
@@ -277,7 +294,7 @@ class SyncEngine(
                 }
                 else -> {
                     val got = account.sync("GET", "/api/sync/file?path=${Uri.encode(link.path)}")
-                    statusOutcome(got.status)?.let { return it }
+                    statusOutcome(got)?.let { return it }
                     if (got.status != 200) continue
                     if (hash != link.hash) {
                         // Changed on both sides: keep Surf's text next to it in the vault.
