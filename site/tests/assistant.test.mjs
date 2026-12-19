@@ -66,7 +66,7 @@ test('provider quota returns bounded error; no paid fallback or retry', async ()
   assert.equal(calls, 1)
 })
 
-test('falls back to the second free Gemma 4 model only when the first is down', async () => {
+test('falls back through Gemma 4 then free Gemini Flash-Lite models only when earlier models are down', async () => {
   const { handleSurfAssistant: fresh } = await import('../src/assistant.mjs?fallback')
   const base = 'https://generativelanguage.googleapis.com/v1beta/models/'
   const ok = Response.json({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text: 'Yedek' }] } }] })
@@ -80,30 +80,55 @@ test('falls back to the second free Gemma 4 model only when the first is down', 
     assert.equal(result.status, 200)
     assert.deepEqual(await result.json(), { answer: 'Yedek', model: 'gemma-4-31b-it' })
   }
+  const geminiUrls = []
+  const geminiFallback = await fresh(req(), env, async (url) => {
+    geminiUrls.push(url)
+    return geminiUrls.length <= 2 ? new Response('', { status: 503 }) : ok.clone()
+  }, time)
+  assert.deepEqual(geminiUrls, [
+    base + 'gemma-4-26b-a4b-it:generateContent',
+    base + 'gemma-4-31b-it:generateContent',
+    base + 'gemini-3.5-flash-lite:generateContent'
+  ])
+  assert.equal(geminiFallback.status, 200)
+  assert.deepEqual(await geminiFallback.json(), { answer: 'Yedek', model: 'gemini-3.5-flash-lite' })
+  const secondGeminiUrls = []
+  const secondGeminiFallback = await fresh(req(), env, async (url) => {
+    secondGeminiUrls.push(url)
+    return secondGeminiUrls.length <= 3 ? new Response('', { status: 503 }) : ok.clone()
+  }, time)
+  assert.deepEqual(secondGeminiUrls, [
+    base + 'gemma-4-26b-a4b-it:generateContent',
+    base + 'gemma-4-31b-it:generateContent',
+    base + 'gemini-3.5-flash-lite:generateContent',
+    base + 'gemini-3.1-flash-lite:generateContent'
+  ])
+  assert.equal(secondGeminiFallback.status, 200)
+  assert.deepEqual(await secondGeminiFallback.json(), { answer: 'Yedek', model: 'gemini-3.1-flash-lite' })
   const urls = []
   const waits = []
   const down = await fresh(req(), env, async (url) => { urls.push(url); return new Response('', { status: 500 }) }, time, async (ms) => { waits.push(ms) })
   assert.equal(down.status, 503)
   assert.deepEqual(await down.json(), { error: 'unavailable' })
-  // Both models, a short pause, then both models once more.
-  assert.equal(urls.length, 4)
+  // All four models, a short pause, then all four models once more.
+  assert.equal(urls.length, 8)
   assert.deepEqual(waits, [1500])
 })
 
-test('a second round recovers from a brief outage of both models; timeouts skip it', async () => {
+test('a second round recovers from a brief outage of all models; timeouts skip it', async () => {
   const { handleSurfAssistant: fresh } = await import('../src/assistant.mjs?retry')
   let calls = 0
-  const flaky = async () => ++calls <= 2
+  const flaky = async () => ++calls <= 4
     ? new Response('', { status: 503 })
     : Response.json({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text: 'Döndü' }] } }] })
   const recovered = await fresh(req(), env, flaky, time, async () => {})
   assert.equal(recovered.status, 200)
   assert.deepEqual(await recovered.json(), { answer: 'Döndü', model: 'gemma-4-26b-a4b-it' })
-  assert.equal(calls, 3)
+  assert.equal(calls, 5)
   let slow = 0
   const timedOut = await fresh(req(), env, async () => { slow++; throw new DOMException('t', 'TimeoutError') }, time, () => assert.fail('No retry after a timeout'))
   assert.equal(timedOut.status, 503)
-  assert.equal(slow, 2)
+  assert.equal(slow, 4)
 })
 
 test('client errors do not try the fallback model', async () => {
