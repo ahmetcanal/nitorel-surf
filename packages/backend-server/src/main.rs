@@ -28,6 +28,33 @@ pub enum BackendError {
 
 pub type BackendResult<T> = Result<T, BackendError>;
 
+/// Stops the server when the app that started it is gone (killed, crashed, or quit without
+/// stopping us). On Unix an orphaned process is re-parented, so a changed parent id means the
+/// app has exited. Windows keeps the old behaviour.
+#[cfg(unix)]
+fn exit_when_parent_exits() {
+    let parent = std::os::unix::process::parent_id();
+    if parent <= 1 {
+        return;
+    }
+    let spawned = std::thread::Builder::new()
+        .name("parent-watch".into())
+        .spawn(move || loop {
+            std::thread::sleep(std::time::Duration::from_secs(2));
+            if std::os::unix::process::parent_id() != parent {
+                // The app's end of stdout/stderr is gone too: a failed write must not panic.
+                let _ = writeln!(std::io::stderr(), "parent process {parent} exited, shutting down");
+                std::process::exit(0);
+            }
+        });
+    if let Err(err) = spawned {
+        let _ = writeln!(std::io::stderr(), "failed to start parent watch: {err:?}");
+    }
+}
+
+#[cfg(not(unix))]
+fn exit_when_parent_exits() {}
+
 // TODO: handle kill signal gracefully
 fn main() {
     tracing_subscriber::fmt()
@@ -88,6 +115,8 @@ fn main() {
         embedding_model_mode,
     )
     .expect("failed to create new server");
+
+    exit_when_parent_exits();
 
     // Machine-readable readiness contract consumed by the Electron manager.
     println!("NITOREL_BACKEND_READY_V1");
