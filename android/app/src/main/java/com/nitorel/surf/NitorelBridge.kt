@@ -32,10 +32,44 @@ class NitorelBridge(context: Context) {
         data object Saved : Result
         data object Duplicate : Result
         data object SignedOut : Result
+
+        /** Nitorel could not be reached; the capture waits in [CaptureQueue] and is sent later. */
+        data object Queued : Result
         data class Failed(val detail: String) : Result
     }
 
-    private data class Answer(val status: Int, val body: String)
+    data class Answer(val status: Int, val body: String) {
+        val isOk get() = status in 200..299
+        fun json(): JSONObject? = runCatching { JSONObject(body) }.getOrNull()
+    }
+
+    data class MarksCollection(val id: String, val name: String, val parentId: String?, val color: String?)
+    data class MarksItem(
+        val id: String,
+        val url: String,
+        val title: String,
+        val note: String,
+        val collectionId: String?,
+    )
+    data class Library(val revision: Int, val collections: List<MarksCollection>, val items: List<MarksItem>)
+
+    data class AgendaTask(
+        val id: String,
+        val projectId: String,
+        val project: String,
+        val title: String,
+        val dueDate: String?,
+        val done: Boolean,
+    )
+    data class Agenda(val version: Int, val tasks: List<AgendaTask>)
+
+    /** What a read call answers: data, or why there is none. */
+    sealed interface Read<out T> {
+        data class Ok<T>(val value: T) : Read<T>
+        data object SignedOut : Read<Nothing>
+        data object Disabled : Read<Nothing>
+        data class Failed(val detail: String) : Read<Nothing>
+    }
 
     private sealed interface State {
         data object Loading : State
@@ -70,23 +104,154 @@ class NitorelBridge(context: Context) {
         }
     }
 
-    fun sendToDump(text: String, done: (Result) -> Unit) {
+    /** [operationId] lets the server drop a repeat of the same note (a retried queue item). */
+    fun sendToDump(text: String, operationId: String, done: (Result) -> Unit) {
         val clean = text.trim().take(TEXT_MAX)
         if (clean.isEmpty()) return done(Result.Failed("empty"))
         withAccount(done) { account ->
-            val body = JSONObject()
-                .put("text", clean)
-                .put("operation_id", "surf-android-${UUID.randomUUID()}")
+            val body = JSONObject().put("text", clean).put("operation_id", operationId)
             fetch(withAccount(DUMP_CAPTURE, account), "POST", body.toString()) { answer ->
+                done(plainResult(answer))
+            }
+        }
+    }
+
+    /** Adds an entry to a day of the Day log ([date] is YYYY-MM-DD, the user's local day). */
+    fun sendToDay(text: String, date: String, entryId: String, done: (Result) -> Unit) {
+        val clean = text.trim().take(DAY_TEXT_MAX)
+        if (clean.isEmpty()) return done(Result.Failed("empty"))
+        withAccount(done) { account ->
+            val url = DAY_ENTRIES.toUri().buildUpon()
+                .appendQueryParameter("account", account)
+                .appendQueryParameter("date", date)
+                .build().toString()
+            val body = JSONObject()
+                .put("id", entryId)
+                .put("action", "create")
+                .put("text", clean)
+                .put("mood", JSONObject.NULL)
+            fetch(url, "POST", body.toString()) { answer -> done(plainResult(answer)) }
+        }
+    }
+
+    /**
+     * Saves selected text as a quote on the page's Marks bookmark, like the desktop app: a new
+     * bookmark gets the quote as its note; on a bookmark that exists, the quote goes on top of its note.
+     */
+    fun saveQuoteToMarks(url: String, title: String, quote: String, done: (Result) -> Unit) {
+        if (!AddressInput.isWebUrl(url)) return done(Result.Failed("not_a_web_page"))
+        val note = quoteNote(quote)
+        if (note.isEmpty()) return done(Result.Failed("empty_quote"))
+        withAccount(done) { account ->
+            val body = JSONObject()
+                .put("url", url.trim().take(TEXT_MAX))
+                .put("title", title.trim().ifEmpty { url }.take(MARKS_TITLE_MAX))
+                .put("note", note)
+            fetch(withAccount(MARKS_CAPTURE, account), "POST", body.toString()) { answer ->
+                val json = answer.json()
+                val status = json?.optString("status")
+                val id = json?.optString("id").orEmpty()
+                when {
+                    answer.status == 401 -> done(Result.SignedOut)
+                    !answer.isOk || id.isEmpty() || (status != "saved" && status != "duplicate") ->
+                        done(Result.Failed("http_${answer.status}"))
+                    status == "saved" -> done(Result.Saved)
+                    else -> appendQuote(account, id, url, note, attempt = 0, done)
+                }
+            }
+        }
+    }
+
+    private fun appendQuote(account: String, id: String, url: String, note: String, attempt: Int, done: (Result) -> Unit) {
+        readLibrary(account, query = url, done = reply@{ read: Read<Library> ->
+            val library = (read as? Read.Ok<Library>)?.value ?: return@reply done(Result.Failed("quote_append_failed"))
+            val existing = library.items.firstOrNull { it.id == id }
+                ?: return@reply done(Result.Failed("quote_append_failed"))
+            val body = JSONObject()
+                .put("action", "edit_bookmark")
+                .put("revision", library.revision)
+                .put("id", id)
+                .put("title", existing.title.take(MARKS_TITLE_MAX))
+                .put("note", mergeQuote(existing.note, note))
+                .put("collectionId", existing.collectionId ?: JSONObject.NULL)
+            fetch(withAccount(MARKS_LIBRARY, account), "POST", body.toString()) { answer ->
+                when {
+                    answer.status == 409 && attempt == 0 -> appendQuote(account, id, url, note, 1, done)
+                    answer.status == 401 -> done(Result.SignedOut)
+                    answer.isOk && answer.json()?.optBoolean("ok") == true -> done(Result.Saved)
+                    else -> done(Result.Failed("http_${answer.status}"))
+                }
+            }
+        })
+    }
+
+    /** The user's Marks library: collections and bookmarks, optionally searched. */
+    fun library(query: String?, collection: String?, done: (Read<Library>) -> Unit) {
+        readAccount(done) { account -> readLibrary(account, query, done, collection) }
+    }
+
+    private fun readLibrary(account: String, query: String?, done: (Read<Library>) -> Unit, collection: String? = null) {
+        val url = MARKS_LIBRARY.toUri().buildUpon()
+            .appendQueryParameter("account", account)
+            .appendQueryParameter("collection", collection ?: "*")
+            .appendQueryParameter("view", "active")
+            .appendQueryParameter("offset", "0")
+            .apply { query?.trim()?.takeIf { it.isNotEmpty() }?.let { appendQueryParameter("q", it.take(200)) } }
+            .build().toString()
+        fetch(url, "GET", null) { answer ->
+            done(
+                when (answer.status) {
+                    401, 409 -> Read.SignedOut
+                    404, 503 -> Read.Disabled
+                    200 -> parseLibrary(answer.json())?.let { Read.Ok(it) } ?: Read.Failed("invalid_shape")
+                    else -> Read.Failed("http_${answer.status}")
+                },
+            )
+        }
+    }
+
+    /** Marks project tasks, for the agenda. */
+    fun agenda(done: (Read<Agenda>) -> Unit) {
+        readAccount(done) { account ->
+            fetch(withAccount(MARKS_PROJECTS, account), "GET", null) { answer ->
+                done(
+                    when (answer.status) {
+                        401, 409 -> Read.SignedOut
+                        404 -> Read.Disabled
+                        200 -> parseAgenda(answer.json())?.let { Read.Ok(it) } ?: Read.Failed("invalid_shape")
+                        else -> Read.Failed("http_${answer.status}")
+                    },
+                )
+            }
+        }
+    }
+
+    /** Marks a task done or not done. A stale [version] answers Failed("conflict"). */
+    fun setTaskDone(version: Int, task: AgendaTask, isDone: Boolean, done: (Result) -> Unit) {
+        withAccount(done) { account ->
+            val body = JSONObject()
+                .put("action", "set_task_done")
+                .put("project_id", task.projectId)
+                .put("id", task.id)
+                .put("done", isDone)
+                .put("version", version)
+            fetch(withAccount(MARKS_PROJECTS, account), "POST", body.toString()) { answer ->
                 done(
                     when {
+                        answer.status == 409 -> Result.Failed("conflict")
                         answer.status == 401 -> Result.SignedOut
-                        answer.isOk -> Result.Saved
+                        answer.isOk && answer.json()?.optBoolean("ok") == true -> Result.Saved
                         else -> Result.Failed("http_${answer.status}")
                     },
                 )
             }
         }
+    }
+
+    private fun plainResult(answer: Answer): Result = when {
+        answer.status == 401 -> Result.SignedOut
+        answer.isOk -> Result.Saved
+        else -> Result.Failed("http_${answer.status}")
     }
 
     fun destroy() {
@@ -105,6 +270,15 @@ class NitorelBridge(context: Context) {
             val id = answer.json()?.optJSONObject("user")?.optString("id").orEmpty()
             if (id.isEmpty()) done(Result.SignedOut) else then(id)
         }
+    }
+
+    private fun <T> readAccount(done: (Read<T>) -> Unit, then: (String) -> Unit) {
+        withAccount(
+            done = { result ->
+                done(if (result == Result.SignedOut) Read.SignedOut else Read.Failed((result as? Result.Failed)?.detail ?: "failed"))
+            },
+            then = then,
+        )
     }
 
     private fun withAccount(endpoint: String, account: String) =
@@ -232,9 +406,6 @@ class NitorelBridge(context: Context) {
         callbacks.forEach { it(Answer(0, reason)) }
     }
 
-    private val Answer.isOk get() = status in 200..299
-    private fun Answer.json(): JSONObject? = runCatching { JSONObject(body) }.getOrNull()
-
     companion object {
         const val NITOREL_ORIGIN = "https://nitorel.com"
         const val NITOREL_PROFILE = "https://nitorel.com/profil"
@@ -242,9 +413,106 @@ class NitorelBridge(context: Context) {
         private const val AUTH_SESSION = "https://auth.nitorel.com/api/auth/get-session"
         private const val DUMP_CAPTURE = "https://dump.nitorel.com/api/dump/capture"
         private const val MARKS_CAPTURE = "https://marks.nitorel.com/api/marks/capture"
+        private const val MARKS_LIBRARY = "https://marks.nitorel.com/api/marks/one/library"
+        private const val MARKS_PROJECTS = "https://marks.nitorel.com/api/marks/one/projects"
+        private const val DAY_ENTRIES = "https://day.nitorel.com/api/one/entries"
+        private const val DAY_TEXT_MAX = 20_000
+        private const val MARKS_TITLE_MAX = 300
         private const val LISTENER = "surfNitorelBridge"
         private const val TEXT_MAX = 2000
         private const val TIMEOUT_MS = 10_000L
+
+        private val TRANSIENT = Regex(
+            "\\b(session_)?http_(0|429|502|503|504)\\b|timeout|bridge_load_|unexpected_page|not_started|Failed to fetch|AbortError|network",
+            RegexOption.IGNORE_CASE,
+        )
+
+        /** True when trying again later may work (offline, timeout, server busy). */
+        fun isTransient(result: Result): Boolean = result is Result.Failed && TRANSIENT.containsMatchIn(result.detail)
+
+        /** A selection as a Markdown quote, the note format desktop uses for quotes in Marks. */
+        fun quoteNote(quote: String): String = quote.replace("\r\n", "\n").trim()
+            .takeIf { it.isNotEmpty() }
+            ?.lines()?.joinToString("\n") { "> ${it.trim()}" }
+            ?.take(TEXT_MAX)
+            .orEmpty()
+
+        /** Puts a new quote on top of a bookmark's note, unless the note already has it. */
+        fun mergeQuote(existing: String, next: String): String {
+            val prev = existing.trim()
+            if (prev.isEmpty()) return next.take(TEXT_MAX)
+            val squash = { s: String -> s.replace(Regex("\\s+"), " ").trim() }
+            if (squash(prev).contains(squash(next))) return prev.take(TEXT_MAX)
+            val separator = "\n\n---\n\n"
+            val combined = next + separator + prev
+            if (combined.length <= TEXT_MAX) return combined
+            val room = TEXT_MAX - next.length - separator.length
+            return if (room <= 24) next.take(TEXT_MAX) else next + separator + prev.take(room).trimEnd()
+        }
+
+        /** Quotes ("> " lines) saved in a Marks note, newest first. */
+        fun quotesIn(note: String, max: Int = 3): List<String> = note.replace("\r\n", "\n")
+            .split(Regex("\n\\s*---\\s*\n"))
+            .mapNotNull { block ->
+                block.lines().map { it.trim() }.filter { it.startsWith(">") }
+                    .joinToString(" ") { it.removePrefix(">").trim() }
+                    .replace(Regex("\\s+"), " ").trim()
+                    .takeIf { it.length >= 3 }
+            }
+            .distinct()
+            .take(max)
+
+        fun parseLibrary(json: JSONObject?): Library? {
+            json ?: return null
+            if (!json.has("revision")) return null
+            val collections = json.optJSONArray("collections") ?: return null
+            val items = json.optJSONArray("items") ?: return null
+            val seen = mutableSetOf<String>()
+            val cs = (0 until collections.length()).mapNotNull { i ->
+                val c = collections.optJSONObject(i) ?: return@mapNotNull null
+                val id = c.optString("id").trim()
+                val name = c.optString("name").trim()
+                if (id.isEmpty() || name.isEmpty() || !seen.add(id)) return@mapNotNull null
+                MarksCollection(id, name, c.optNullableString("parentId"), c.optNullableString("color"))
+            }
+            val bs = (0 until items.length()).mapNotNull { i ->
+                val b = items.optJSONObject(i) ?: return@mapNotNull null
+                val id = b.optString("id").trim()
+                val url = b.optString("url").trim()
+                if (id.isEmpty() || !AddressInput.isWebUrl(url)) return@mapNotNull null
+                MarksItem(id, url, b.optString("title").trim().ifEmpty { url }, b.optString("note"), b.optNullableString("collectionId"))
+            }
+            return Library(json.optInt("revision"), cs, bs)
+        }
+
+        fun parseAgenda(json: JSONObject?): Agenda? {
+            json ?: return null
+            val projects = json.optJSONArray("projects") ?: return null
+            val tasks = json.optJSONArray("tasks") ?: return null
+            if (!json.has("version")) return null
+            val names = (0 until projects.length()).mapNotNull { projects.optJSONObject(it) }
+                .associate { it.optString("id") to it.optString("title") }
+            val day = Regex("^\\d{4}-\\d{2}-\\d{2}$")
+            val list = (0 until tasks.length()).mapNotNull { i ->
+                val t = tasks.optJSONObject(i) ?: return@mapNotNull null
+                val due = t.optNullableString("due_date")
+                if (t.optString("id").isEmpty() || t.optString("title").isEmpty() || (due != null && !day.matches(due))) {
+                    return@mapNotNull null
+                }
+                AgendaTask(
+                    t.optString("id"),
+                    t.optString("project_id"),
+                    names[t.optString("project_id")].orEmpty(),
+                    t.optString("title"),
+                    due,
+                    t.optBoolean("done"),
+                )
+            }
+            return Agenda(json.optInt("version"), list)
+        }
+
+        private fun JSONObject.optNullableString(key: String): String? =
+            if (isNull(key)) null else optString(key).trim().takeIf { it.isNotEmpty() }
 
         /** A Dump note from a selection: the quote, then where it came from (same as desktop). */
         fun selectionNote(selection: String, title: String?, url: String?): String {

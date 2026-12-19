@@ -9,6 +9,15 @@
         <item name="android:windowBackground">@color/surf_paper</item>
     </style>
 
+    <style name="SurfFullScreenDialog" parent="Theme.Material3.Light.NoActionBar">
+        <item name="android:windowIsFloating">false</item>
+        <item name="android:windowBackground">@color/surf_paper</item>
+        <item name="android:statusBarColor">@color/surf_paper</item>
+        <item name="android:navigationBarColor">@color/surf_paper</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+
     <style name="SurfBarButton">
         <item name="android:layout_width">0dp</item>
         <item name="android:layout_height">match_parent</item>

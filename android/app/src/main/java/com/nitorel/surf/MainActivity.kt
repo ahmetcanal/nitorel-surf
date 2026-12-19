@@ -3,6 +3,22 @@ package com.nitorel.surf
 import android.annotation.SuppressLint
 import android.app.DownloadManager
 import android.app.SearchManager
+import android.app.role.RoleManager
+import android.content.pm.ShortcutInfo
+import android.content.pm.ShortcutManager
+import android.graphics.drawable.Icon
+import android.provider.Settings
+import android.text.Editable
+import android.text.TextWatcher
+import android.widget.AdapterView
+import android.widget.ArrayAdapter
+import android.widget.ListPopupWindow
+import android.webkit.WebResourceResponse
+import androidx.core.content.edit
+import androidx.webkit.ProfileStore
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
+import com.google.android.material.materialswitch.MaterialSwitch
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -12,6 +28,9 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Environment
 import android.os.Message
+import android.os.SystemClock
+import android.transition.Fade
+import android.transition.TransitionManager
 import android.util.Log
 import android.view.ActionMode
 import android.view.KeyEvent
@@ -49,13 +68,31 @@ import com.nitorel.surf.databinding.ActivityMainBinding
 import com.nitorel.surf.databinding.DialogNoteBinding
 import com.nitorel.surf.databinding.ItemTabBinding
 import com.nitorel.surf.databinding.SheetTabsBinding
-import org.json.JSONArray
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
     private lateinit var bridge: NitorelBridge
     private lateinit var tabStore: TabStore
+    private lateinit var collections: CollectionsController
+    private lateinit var collectionStore: CollectionStore
+    private lateinit var queue: CaptureQueue
+    private lateinit var history: HistoryStore
+    private lateinit var favicons: FaviconCache
+    private lateinit var notebooks: NotebooksController
+    private lateinit var marks: MarksPanel
+    private lateinit var blocker: ContentBlocker
+    private lateinit var account: NitorelAccount
+    private lateinit var sync: SyncEngine
+    private lateinit var startPage: StartPage
+    private var suggestions: ListPopupWindow? = null
+    private var suggestionItems: List<Suggestion> = emptyList()
+    private var pendingMarkdown: Pair<String, String>? = null
+    private var quotesCache: Pair<Long, List<Pair<String, NitorelBridge.MarksItem>>>? = null
+
+    private data class Suggestion(val title: String, val url: String, val tab: Tab?) {
+        override fun toString() = title
+    }
 
     private val tabs = mutableListOf<Tab>()
     private var active: Tab? = null
@@ -66,6 +103,11 @@ class MainActivity : AppCompatActivity() {
     private var fullscreenCallback: WebChromeClient.CustomViewCallback? = null
     private var tabSheet: BottomSheetDialog? = null
 
+    /** True while the bars are hidden for reading; scrolling up or a new page brings them back. */
+    private var chromeHidden = false
+    private var scrollTravel = 0
+    private var ignoreScrollUntil = 0L
+
     private val fileChooser =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
             fileChooserCallback?.onReceiveValue(
@@ -74,11 +116,26 @@ class MainActivity : AppCompatActivity() {
             fileChooserCallback = null
         }
 
+    private val saveMarkdown =
+        registerForActivityResult(ActivityResultContracts.CreateDocument("text/markdown")) { uri ->
+            val (_, text) = pendingMarkdown ?: return@registerForActivityResult
+            pendingMarkdown = null
+            uri ?: return@registerForActivityResult
+            val ok = runCatching { contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) } }.isSuccess
+            notify(getString(if (ok) R.string.markdown_saved else R.string.page_error))
+        }
+
+    private val requestDefault =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            if (!isDefaultBrowser()) openDefaultAppsSettings()
+        }
+
     private val backCallback = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() {
             val tab = active ?: return
             when {
                 fullscreenView != null -> exitFullscreen()
+                tab.start && tab.webView.url != null -> setStart(tab, false)
                 tab.webView.canGoBack() -> tab.webView.goBack()
                 openerOf(tab) != null -> closeTab(tab)
             }
@@ -88,17 +145,46 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // Debug builds can be inspected from chrome://inspect; release builds cannot.
+        if (BuildConfig.DEBUG) WebView.setWebContentsDebuggingEnabled(true)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
         applyInsets()
 
         bridge = NitorelBridge(this)
+        queue = CaptureQueue(this, bridge)
+        queue.onDelivered = { n -> notify(resources.getQuantityString(R.plurals.queue_delivered, n, n)) }
         tabStore = TabStore(this)
+        history = HistoryStore(this)
+        favicons = FaviconCache(this)
+        blocker = ContentBlocker(this)
+        account = NitorelAccount(this)
+        collectionStore = CollectionStore(this)
+        collections = CollectionsController(
+            activity = this,
+            store = collectionStore,
+            openUrl = { url -> openTab(url) },
+            openAll = ::openTabs,
+            notify = { message -> notify(message) },
+            favicon = favicons::get,
+        )
+        notebooks = NotebooksController(this, NotebookStore(this), openUrl = { openTab(it) }, notify = { notify(it) })
+        sync = SyncEngine(this, account, collectionStore, notebooks.store)
+        marks = MarksPanel(this, bridge, favicons::get, openUrl = { openTab(it) }, signIn = ::signInToNitorel, notify = { notify(it) })
+        startPage = StartPage(this, history, collectionStore, notebooks.store, favicons::get, startActions)
+        binding.pageContainer.addView(startPage.view)
+        startPage.view.isVisible = false
         bindControls()
         onBackPressedDispatcher.addCallback(this, backCallback)
 
+        // A private profile left behind by a killed process is removed before anything can use it.
+        clearPrivateData()
         restoreTabs()
-        if (!handleIntent(intent) && tabs.isEmpty()) openTab(AddressInput.HOME_URL)
+        if (!handleIntent(intent) && tabs.isEmpty()) openTab(null)
+        blocker.start()
+        queue.start()
+        publishShortcuts()
+        if (savedInstanceState == null) binding.root.postDelayed({ maybeAskDefault() }, 1_500)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -109,11 +195,13 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         active?.webView?.onResume()
+        sync.run { results -> reportSync(results, quiet = true) }
     }
 
     override fun onPause() {
         active?.webView?.onPause()
         saveTabs()
+        history.save()
         CookieManager.getInstance().flush()
         super.onPause()
     }
@@ -121,9 +209,16 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         fileChooserCallback?.onReceiveValue(null)
         tabSheet?.dismiss()
+        collections.dismiss()
+        notebooks.dismiss()
+        marks.dismiss()
+        suggestions?.dismiss()
+        queue.stop()
         binding.pageContainer.removeAllViews()
+        val hadPrivate = tabs.any { it.isPrivate }
         tabs.forEach { it.webView.destroy() }
         tabs.clear()
+        if (hadPrivate) clearPrivateData()
         bridge.destroy()
         super.onDestroy()
     }
@@ -141,6 +236,33 @@ class MainActivity : AppCompatActivity() {
                     if (selection.isNotBlank()) {
                         sendToDump(NitorelBridge.selectionNote(selection, tab.title, tab.displayUrl))
                     }
+                }
+                true
+            }
+        mode.menu.add(Menu.NONE, MENU_QUOTE_SELECTION, Menu.FIRST + 1, R.string.quote_to_marks)
+            .setOnMenuItemClickListener {
+                readSelection(tab) { selection ->
+                    mode.finish()
+                    if (selection.isNotBlank()) {
+                        notify(getString(R.string.saving))
+                        queue.saveQuoteToMarks(tab.displayUrl, tab.title, selection) { report(it, R.string.saved_quote) }
+                    }
+                }
+                true
+            }
+        mode.menu.add(Menu.NONE, MENU_DAY_SELECTION, Menu.FIRST + 2, R.string.add_to_day)
+            .setOnMenuItemClickListener {
+                readSelection(tab) { selection ->
+                    mode.finish()
+                    if (selection.isNotBlank()) sendToDay(NitorelBridge.selectionNote(selection, tab.title, tab.displayUrl))
+                }
+                true
+            }
+        mode.menu.add(Menu.NONE, MENU_ASK_SELECTION, Menu.FIRST + 3, R.string.ask_surf)
+            .setOnMenuItemClickListener {
+                readSelection(tab) { selection ->
+                    mode.finish()
+                    if (selection.isNotBlank()) askSurf("selection", selection)
                 }
                 true
             }
@@ -182,14 +304,85 @@ class MainActivity : AppCompatActivity() {
         }
         binding.back.setOnClickListener { active?.webView?.takeIf { it.canGoBack() }?.goBack() }
         binding.forward.setOnClickListener { active?.webView?.takeIf { it.canGoForward() }?.goForward() }
-        binding.home.setOnClickListener { load(AddressInput.HOME_URL) }
-        binding.save.setOnClickListener { showSaveMenu() }
-        binding.tabs.setOnClickListener { showTabSheet() }
-        binding.tabs.setOnLongClickListener {
-            openTab(AddressInput.HOME_URL)
+        binding.home.setOnClickListener { active?.let { setStart(it, true) } }
+        binding.home.setOnLongClickListener {
+            openTab(null, isPrivate = true)
             true
         }
+        binding.save.setOnClickListener { showSaveMenu() }
+        binding.collections.setOnClickListener { collections.show() }
+        binding.menu.setOnClickListener { showMoreMenu() }
+        binding.tabs.setOnClickListener { showTabSheet() }
+        binding.tabs.setOnLongClickListener {
+            openTab(null)
+            focusAddress()
+            true
+        }
+        binding.address.addTextChangedListener(
+            object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+                override fun afterTextChanged(s: Editable?) {
+                    if (binding.address.hasFocus()) showSuggestions(s?.toString().orEmpty())
+                }
+            },
+        )
+        binding.address.setOnFocusChangeListener { _, focused -> if (!focused) suggestions?.dismiss() }
     }
+
+    // region Address suggestions
+
+    /** Open tabs, collection links and history that match what is typed. */
+    private fun showSuggestions(text: String) {
+        val query = text.trim().lowercase()
+        if (query.isEmpty() || query == active?.displayUrl?.lowercase()) {
+            suggestions?.dismiss()
+            return
+        }
+        val words = query.split(' ').filter { it.isNotBlank() }
+        val matches = { title: String, url: String -> words.all { title.lowercase().contains(it) || url.lowercase().contains(it) } }
+        val found = mutableListOf<Suggestion>()
+        tabs.filter { it !== active && matches(it.title, it.displayUrl) }.take(2).forEach {
+            found += Suggestion(getString(R.string.suggest_tab, it.title.ifBlank { it.displayUrl }), it.displayUrl, it)
+        }
+        if (active?.isPrivate != true) {
+            collectionStore.allItems().filter { matches(it.title, it.url) }.take(3).forEach {
+                found += Suggestion(getString(R.string.suggest_collection, it.title), it.url, null)
+            }
+            history.search(query, 6).forEach { v -> found += Suggestion(v.title.ifBlank { v.url }, v.url, null) }
+        }
+        val list = found.distinctBy { it.url }.take(7)
+        if (list.isEmpty()) {
+            suggestions?.dismiss()
+            return
+        }
+        suggestionItems = list
+        val popup = suggestions ?: ListPopupWindow(this).also { p ->
+            p.anchorView = binding.topBar
+            p.isModal = false
+            p.inputMethodMode = ListPopupWindow.INPUT_METHOD_NEEDED
+            p.setOnItemClickListener { _: AdapterView<*>, _, position, _ ->
+                val pick = suggestionItems.getOrNull(position) ?: return@setOnItemClickListener
+                p.dismiss()
+                hideKeyboard()
+                binding.address.clearFocus()
+                if (pick.tab != null) showTab(pick.tab) else load(pick.url)
+            }
+            suggestions = p
+        }
+        popup.setAdapter(
+            object : ArrayAdapter<Suggestion>(this, android.R.layout.simple_list_item_2, android.R.id.text1, list) {
+                override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                    val view = super.getView(position, convertView, parent)
+                    view.findViewById<android.widget.TextView>(android.R.id.text2).text = list[position].url
+                    return view
+                }
+            },
+        )
+        if (!popup.isShowing) popup.show()
+    }
+
+    // endregion
 
     // endregion
 
@@ -198,7 +391,7 @@ class MainActivity : AppCompatActivity() {
     private fun restoreTabs() {
         val (saved, activeIndex) = tabStore.load()
         saved.forEach { item ->
-            val tab = createTab(openerId = null)
+            val tab = createTab(openerId = null, isPrivate = false)
             tab.pendingUrl = item.url
             tab.url = item.url
             tab.title = item.title
@@ -207,14 +400,26 @@ class MainActivity : AppCompatActivity() {
         tabs.getOrNull(activeIndex)?.let(::showTab) ?: tabs.lastOrNull()?.let(::showTab)
     }
 
-    /** Opens [url] in a new tab and shows it. */
-    private fun openTab(url: String?, opener: Tab? = null): Tab {
-        val tab = createTab(opener?.id)
+    /** Opens [url] in a new tab and shows it; with no url the tab shows the start page. */
+    private fun openTab(url: String?, opener: Tab? = null, isPrivate: Boolean = opener?.isPrivate == true, child: Boolean = false): Tab {
+        val tab = createTab(opener?.id, isPrivate)
         val at = opener?.let { tabs.indexOf(it) + 1 } ?: tabs.size
         tabs.add(at.coerceIn(0, tabs.size), tab)
-        url?.let { tab.pendingUrl = it }
+        if (url != null) tab.pendingUrl = url else if (!child) tab.start = true
         showTab(tab)
         return tab
+    }
+
+    /** Opens several links as tabs; only the last is shown and loads now, the rest load when opened. */
+    private fun openTabs(urls: List<String>) {
+        if (urls.isEmpty()) return
+        for (url in urls.dropLast(1)) {
+            val tab = createTab(openerId = null, isPrivate = false)
+            tab.pendingUrl = url
+            tab.url = url
+            tabs += tab
+        }
+        openTab(urls.last())
     }
 
     private fun showTab(tab: Tab) {
@@ -237,7 +442,11 @@ class MainActivity : AppCompatActivity() {
         }
         binding.address.clearFocus()
         tab.webView.requestFocus()
-        showAddress(tab.displayUrl)
+        setChromeHidden(false)
+        showStart(tab)
+        binding.privateBadge.isVisible = tab.isPrivate
+        binding.address.setBackgroundResource(if (tab.isPrivate) R.drawable.address_field_private else R.drawable.address_field)
+        showAddress(if (tab.start) "" else tab.displayUrl)
         setLoading(tab.progress < 100, tab.progress)
         updateNavigation()
         updateTabCount()
@@ -255,10 +464,12 @@ class MainActivity : AppCompatActivity() {
             binding.pageContainer.removeView(tab.webView)
             active = null
             val next = opener ?: tabs.getOrNull(index) ?: tabs.getOrNull(index - 1)
-            if (next != null) showTab(next) else openTab(AddressInput.HOME_URL)
+            if (next != null) showTab(next) else openTab(null)
         }
         tab.webView.stopLoading()
+        if (tab.isPrivate) tab.webView.clearCache(true)
         tab.webView.destroy()
+        if (tab.isPrivate && tabs.none { it.isPrivate }) clearPrivateData()
         updateTabCount()
         updateNavigation()
         saveTabs()
@@ -280,14 +491,23 @@ class MainActivity : AppCompatActivity() {
         view.tabsTitle.text = getString(R.string.tabs_title, tabs.size)
         view.newTab.setOnClickListener {
             sheet.dismiss()
-            openTab(AddressInput.HOME_URL)
-            binding.address.requestFocus()
-            showKeyboard()
+            openTab(null)
+            focusAddress()
+        }
+        view.newTab.setOnLongClickListener {
+            sheet.dismiss()
+            openTab(null, isPrivate = true)
+            true
         }
         for (tab in tabs) {
             val row = ItemTabBinding.inflate(LayoutInflater.from(sheet.context), view.tabList, false)
-            row.tabTitle.text = tab.title.ifBlank { getString(R.string.untitled_tab) }
-            row.tabUrl.text = tab.displayUrl
+            val title = tab.title.ifBlank { getString(if (tab.start) R.string.research_desk else R.string.untitled_tab) }
+            row.tabTitle.text = if (tab.isPrivate) getString(R.string.private_title_prefix, title) else title
+            row.tabUrl.text = if (tab.start) "" else tab.displayUrl
+            if (!tab.isPrivate) favicons.get(tab.displayUrl)?.let {
+                row.tabIcon.setImageBitmap(it)
+                row.tabIcon.isVisible = true
+            }
             if (tab === active) row.root.setBackgroundResource(R.drawable.tab_row_active)
             row.root.setOnClickListener {
                 sheet.dismiss()
@@ -311,10 +531,16 @@ class MainActivity : AppCompatActivity() {
 
     // region WebView
 
-    @SuppressLint("SetJavaScriptEnabled")
-    private fun createTab(openerId: Long?): Tab {
+    // RequiresFeature: MULTI_PROFILE is checked in privateProfileSupported().
+    @SuppressLint("SetJavaScriptEnabled", "RequiresFeature")
+    private fun createTab(openerId: Long?, isPrivate: Boolean): Tab {
         val web = WebView(this)
-        val tab = Tab(nextTabId++, web, openerId)
+        // A private tab gets its own cookie and storage profile, deleted when the last one closes.
+        if (isPrivate && privateProfileSupported()) {
+            ProfileStore.getInstance().getOrCreateProfile(PRIVATE_PROFILE)
+            WebViewCompat.setProfile(web, PRIVATE_PROFILE)
+        }
+        val tab = Tab(nextTabId++, web, openerId, isPrivate)
         web.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
@@ -331,13 +557,18 @@ class MainActivity : AppCompatActivity() {
             setSupportMultipleWindows(true)
             javaScriptCanOpenWindowsAutomatically = false
             setGeolocationEnabled(false)
+            if (isPrivate) cacheMode = WebSettings.LOAD_NO_CACHE
         }
         CookieManager.getInstance().apply {
             setAcceptCookie(true)
             setAcceptThirdPartyCookies(web, false)
         }
+        if (isPrivate && !privateProfileSupported()) {
+            notify(getString(R.string.private_shared_cookies))
+        }
         web.webViewClient = PageClient(tab)
         web.webChromeClient = ChromeClient(tab)
+        web.setOnScrollChangeListener { _, _, y, _, oldY -> onPageScrolled(tab, y, oldY) }
         web.setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
             startDownload(url, userAgent, contentDisposition, mimeType)
         }
@@ -350,8 +581,16 @@ class MainActivity : AppCompatActivity() {
                 openTab(link, opener = tab)
                 true
             }
+            menu.add(R.string.open_in_private_tab).setOnMenuItemClickListener {
+                openTab(link, isPrivate = true)
+                true
+            }
             menu.add(R.string.save_link_to_marks).setOnMenuItemClickListener {
                 askMarksNote(link)
+                true
+            }
+            menu.add(R.string.add_to_collection).setOnMenuItemClickListener {
+                collections.pickAndAdd(link, link)
                 true
             }
             menu.add(R.string.copy_link).setOnMenuItemClickListener {
@@ -369,6 +608,19 @@ class MainActivity : AppCompatActivity() {
 
     /** Opens the link, search or shared text an intent carries, in a new tab. False if it carried none. */
     private fun handleIntent(intent: Intent?): Boolean {
+        when (intent?.action) {
+            ACTION_NEW_TAB, ACTION_PRIVATE_TAB, ACTION_COLLECTIONS, ACTION_DUMP_NOTE -> {
+                val action = intent.action
+                intent.action = Intent.ACTION_MAIN
+                when (action) {
+                    ACTION_NEW_TAB -> { openTab(null); focusAddress() }
+                    ACTION_PRIVATE_TAB -> { openTab(null, isPrivate = true); focusAddress() }
+                    ACTION_COLLECTIONS -> { if (tabs.isEmpty()) openTab(null); collections.show() }
+                    ACTION_DUMP_NOTE -> { if (tabs.isEmpty()) openTab(null); askFreeNote(toDay = false) }
+                }
+                return true
+            }
+        }
         val url = when (intent?.action) {
             Intent.ACTION_VIEW -> intent.dataString?.takeIf(AddressInput::isWebUrl)
             Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)?.let { text ->
@@ -387,6 +639,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun load(url: String) {
         val tab = active ?: openTab(null)
+        setStart(tab, false)
+        suggestions?.dismiss()
         hideKeyboard()
         binding.address.clearFocus()
         tab.webView.loadUrl(url)
@@ -461,7 +715,8 @@ class MainActivity : AppCompatActivity() {
         binding.back.alpha = if (canGoBack) 1f else 0.35f
         binding.forward.isEnabled = canGoForward
         binding.forward.alpha = if (canGoForward) 1f else 0.35f
-        backCallback.isEnabled = canGoBack || fullscreenView != null || (tab != null && openerOf(tab) != null)
+        backCallback.isEnabled = canGoBack || fullscreenView != null || (tab != null && openerOf(tab) != null) ||
+            (tab?.start == true && tab.webView.url != null)
     }
 
     private fun showAddress(url: String?) {
@@ -495,8 +750,52 @@ class MainActivity : AppCompatActivity() {
         fullscreenCallback?.onCustomViewHidden()
         fullscreenCallback = null
         WindowInsetsControllerCompat(window, binding.root).show(WindowInsetsCompat.Type.systemBars())
+        chromeHidden = true
+        setChromeHidden(false)
         updateNavigation()
     }
+
+    /** Hides the bars after a downward scroll and brings them back after an upward one or at the top. */
+    private fun onPageScrolled(tab: Tab, y: Int, oldY: Int) {
+        if (tab !== active || fullscreenView != null) return
+        // Showing or hiding the bars resizes the page, which scrolls it: ignore that echo.
+        if (SystemClock.uptimeMillis() < ignoreScrollUntil) return
+        if (y <= dp(TOP_SLOP_DP)) {
+            setChromeHidden(false)
+            return
+        }
+        val dy = y - oldY
+        if ((dy > 0) != (scrollTravel > 0)) scrollTravel = 0
+        scrollTravel += dy
+        val threshold = dp(SCROLL_THRESHOLD_DP)
+        if (scrollTravel > threshold) {
+            setChromeHidden(true)
+        } else if (scrollTravel < -threshold) {
+            setChromeHidden(false)
+        }
+    }
+
+    private fun setChromeHidden(hidden: Boolean) {
+        if (hidden == chromeHidden) return
+        if (hidden && binding.address.hasFocus()) return
+        chromeHidden = hidden
+        scrollTravel = 0
+        ignoreScrollUntil = SystemClock.uptimeMillis() + CHROME_SETTLE_MS
+        val fade = Fade().setDuration(150).excludeTarget(binding.pageContainer, true)
+        TransitionManager.beginDelayedTransition(binding.root, fade)
+        binding.topBar.isVisible = !hidden
+        binding.toolbar.isVisible = !hidden
+        WindowInsetsControllerCompat(window, binding.root).apply {
+            if (hidden) {
+                systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                hide(WindowInsetsCompat.Type.systemBars())
+            } else {
+                show(WindowInsetsCompat.Type.systemBars())
+            }
+        }
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private inner class PageClient(private val tab: Tab) : WebViewClient() {
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
@@ -504,10 +803,16 @@ class MainActivity : AppCompatActivity() {
             return if (AddressInput.isWebUrl(uri.toString())) false else openExternally(tab, uri)
         }
 
+        override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
+            blocker.intercept(request, tab.pageHost)
+
         override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
             tab.url = url.orEmpty()
+            tab.pageHost = url?.toUri()?.host?.lowercase()
             tab.progress = 0
+            if (tab.start) setStart(tab, false)
             if (tab === active) {
+                setChromeHidden(false)
                 showAddress(url)
                 setLoading(true, 0)
                 updateNavigation()
@@ -518,7 +823,9 @@ class MainActivity : AppCompatActivity() {
             tab.url = url.orEmpty()
             tab.progress = 100
             view.title?.let { tab.title = it }
+            if (!tab.isPrivate) history.updateTitle(tab.url, tab.title)
             saveTabs()
+            tab.pendingAsk?.takeIf { url == PageTools.ASK_URL }?.let { stageAsk(tab, it, attempt = 0) }
             if (tab === active) {
                 showAddress(url)
                 setLoading(false, 100)
@@ -528,6 +835,8 @@ class MainActivity : AppCompatActivity() {
 
         override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
             tab.url = url.orEmpty()
+            tab.pageHost = url?.toUri()?.host?.lowercase()
+            if (!tab.isPrivate && !isReload) history.record(tab.url, view.title.orEmpty())
             if (tab === active) {
                 showAddress(url)
                 updateNavigation()
@@ -543,12 +852,17 @@ class MainActivity : AppCompatActivity() {
 
         override fun onReceivedTitle(view: WebView, title: String?) {
             tab.title = title.orEmpty()
+            if (!tab.isPrivate) history.updateTitle(tab.url, tab.title)
+        }
+
+        override fun onReceivedIcon(view: WebView, icon: Bitmap?) {
+            if (!tab.isPrivate && icon != null) favicons.put(tab.url, icon)
         }
 
         override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message): Boolean {
             // Pages may open a tab only from a tap; scripted pop-ups are dropped.
             if (!isUserGesture) return false
-            val child = openTab(null, opener = tab)
+            val child = openTab(null, opener = tab, child = true)
             val transport = resultMsg.obj as? WebView.WebViewTransport ?: run {
                 closeTab(child)
                 return false
@@ -611,19 +925,75 @@ class MainActivity : AppCompatActivity() {
     private fun showSaveMenu() {
         val tab = active ?: return
         val url = tab.displayUrl
-        if (!AddressInput.isWebUrl(url)) {
-            notify(getString(R.string.not_a_web_page))
+        if (tab.start || !AddressInput.isWebUrl(url)) {
+            askFreeNote(toDay = false)
             return
         }
         PopupMenu(this, binding.save).apply {
             menu.add(Menu.NONE, 1, 1, R.string.save_to_marks)
             menu.add(Menu.NONE, 2, 2, R.string.send_to_dump)
-            menu.add(Menu.NONE, 3, 3, R.string.share_link)
+            menu.add(Menu.NONE, 5, 3, R.string.add_to_day)
+            menu.add(Menu.NONE, 4, 4, R.string.add_to_collection)
+            menu.add(Menu.NONE, 6, 5, R.string.save_to_notebook)
+            menu.add(Menu.NONE, 3, 6, R.string.share_link)
             setOnMenuItemClickListener { item ->
                 when (item.itemId) {
                     1 -> askMarksNote(url)
                     2 -> readSelection(tab) { selection -> askDumpNote(tab, selection) }
                     3 -> share(url, tab.title)
+                    4 -> collections.pickAndAdd(url, tab.title)
+                    5 -> readSelection(tab) { selection -> askDayNote(tab, selection) }
+                    6 -> notebooks.pickNotebook(R.string.save_to_notebook) { nb -> clipPage(tab) { clip -> saveClipToNotebook(clip, nb) } }
+                }
+                true
+            }
+            show()
+        }
+    }
+
+    /** Everything else Surf can do with the page and the app, behind the ⋮ button. */
+    private fun showMoreMenu() {
+        val tab = active
+        val onPage = tab != null && !tab.start && AddressInput.isWebUrl(tab.displayUrl)
+        PopupMenu(this, binding.menu).apply {
+            menu.add(Menu.NONE, 1, 1, R.string.new_private_tab)
+            if (onPage) {
+                menu.add(Menu.NONE, 2, 2, R.string.reader_mode)
+                menu.add(Menu.NONE, 3, 3, R.string.ask_surf)
+                menu.add(Menu.NONE, 4, 4, R.string.clip_markdown)
+            }
+            menu.add(Menu.NONE, 5, 5, R.string.marks)
+            menu.add(Menu.NONE, 6, 6, R.string.notebooks)
+            menu.add(Menu.NONE, 7, 7, R.string.history)
+            if (onPage && tab?.pageHost != null) {
+                val allowed = blocker.isAllowed(tab.pageHost)
+                menu.add(Menu.NONE, 8, 8, if (allowed) R.string.blocker_resume_site else R.string.blocker_pause_site)
+            }
+            menu.add(Menu.NONE, 11, 9, if (blocker.enabled) R.string.blocker_turn_off else R.string.blocker_turn_on)
+            menu.add(Menu.NONE, 9, 10, R.string.nitorel_account)
+            if (!isDefaultBrowser()) menu.add(Menu.NONE, 10, 11, R.string.make_default)
+            setOnMenuItemClickListener { item ->
+                when (item.itemId) {
+                    1 -> { openTab(null, isPrivate = true); focusAddress() }
+                    2 -> tab?.let(::openReader)
+                    3 -> tab?.let { t -> readSelection(t) { sel -> if (sel.isNotBlank()) askSurf("selection", sel) else askSurfPage(t) } }
+                    4 -> tab?.let(::clipMenu)
+                    5 -> marks.show()
+                    6 -> notebooks.show()
+                    7 -> showHistory()
+                    8 -> tab?.pageHost?.let { host ->
+                        val allow = !blocker.isAllowed(host)
+                        blocker.setAllowed(host, allow)
+                        notify(getString(if (allow) R.string.blocker_paused_for else R.string.blocker_resumed_for, host.removePrefix("www.")))
+                        tab.webView.reload()
+                    }
+                    9 -> showAccount()
+                    10 -> askDefault()
+                    11 -> {
+                        blocker.enabled = !blocker.enabled
+                        notify(getString(if (blocker.enabled) R.string.blocker_on else R.string.blocker_off))
+                        tab?.webView?.reload()
+                    }
                 }
                 true
             }
@@ -641,11 +1011,57 @@ class MainActivity : AppCompatActivity() {
             .setNegativeButton(R.string.action_cancel, null)
             .setPositiveButton(R.string.action_save_short) { _, _ ->
                 notify(getString(R.string.saving))
-                bridge.saveToMarks(url, view.note.text?.toString().orEmpty()) { result ->
+                queue.saveToMarks(url, view.note.text?.toString().orEmpty()) { result ->
                     report(result, saved = R.string.saved_marks)
                 }
             }
             .show()
+    }
+
+    /** Asks what to add to today's Day log, starting from the selection when there is one. */
+    private fun askDayNote(tab: Tab, selection: String) {
+        val view = DialogNoteBinding.inflate(layoutInflater)
+        view.noteLayout.hint = getString(R.string.day_note_hint)
+        view.noteLayout.counterMaxLength = 20_000
+        view.note.filters = arrayOf(android.text.InputFilter.LengthFilter(20_000))
+        val quote = selection.trim()
+        view.note.setText(quote)
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.add_to_day)
+            .setMessage(tab.title.ifBlank { tab.displayUrl })
+            .setView(view.root)
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(R.string.action_send) { _, _ ->
+                val text = view.note.text?.toString().orEmpty()
+                if (text.isBlank()) return@setPositiveButton
+                val note = if (quote.isNotEmpty() && text.trim() == quote) {
+                    NitorelBridge.selectionNote(text, tab.title, tab.displayUrl)
+                } else {
+                    NitorelBridge.pageNote(text, tab.title, tab.displayUrl)
+                }
+                sendToDay(note)
+            }
+            .show()
+    }
+
+    /** A note with no page behind it (start page, the "Note to Dump" shortcut). */
+    private fun askFreeNote(toDay: Boolean) {
+        val view = DialogNoteBinding.inflate(layoutInflater)
+        view.noteLayout.hint = getString(if (toDay) R.string.day_note_hint else R.string.dump_note_hint)
+        MaterialAlertDialogBuilder(this)
+            .setTitle(if (toDay) R.string.add_to_day else R.string.dump_note_title)
+            .setView(view.root)
+            .setNegativeButton(R.string.action_cancel, null)
+            .setNeutralButton(if (toDay) R.string.send_to_dump else R.string.add_to_day) { _, _ ->
+                val text = view.note.text?.toString().orEmpty()
+                if (text.isNotBlank()) if (toDay) sendToDump(text) else sendToDay(text)
+            }
+            .setPositiveButton(R.string.action_send) { _, _ ->
+                val text = view.note.text?.toString().orEmpty()
+                if (text.isNotBlank()) if (toDay) sendToDay(text) else sendToDump(text)
+            }
+            .show()
+        view.note.requestFocus()
     }
 
     /** Asks what to send to Dump, starting from the selected text when there is some. */
@@ -674,17 +1090,18 @@ class MainActivity : AppCompatActivity() {
 
     private fun sendToDump(note: String) {
         notify(getString(R.string.saving))
-        bridge.sendToDump(note) { result -> report(result, saved = R.string.saved_dump) }
+        queue.sendToDump(note) { result -> report(result, saved = R.string.saved_dump) }
+    }
+
+    private fun sendToDay(note: String) {
+        notify(getString(R.string.saving))
+        queue.sendToDay(note) { result -> report(result, saved = R.string.saved_day) }
     }
 
     /** The text selected in the tab's page, or "" (never throws). */
     private fun readSelection(tab: Tab, then: (String) -> Unit) {
-        tab.webView.evaluateJavascript(
-            "(function(){try{return String(window.getSelection()).slice(0,4000)}catch(e){return ''}})()",
-        ) { raw ->
-            val text = runCatching { JSONArray("[$raw]").optString(0, "") }.getOrDefault("")
-            then(if (text == "null") "" else text)
-        }
+        if (tab.start) return then("")
+        PageTools.selection(tab.webView, then)
     }
 
     private fun report(result: NitorelBridge.Result, saved: Int) {
@@ -692,15 +1109,406 @@ class MainActivity : AppCompatActivity() {
         when (result) {
             NitorelBridge.Result.Saved -> notify(getString(saved))
             NitorelBridge.Result.Duplicate -> notify(getString(R.string.duplicate_marks))
+            NitorelBridge.Result.Queued -> notify(getString(R.string.queued_offline))
             NitorelBridge.Result.SignedOut -> notify(getString(R.string.signed_out), R.string.sign_in) {
-                openTab(NitorelBridge.NITOREL_PROFILE)
+                signInToNitorel()
             }
-            is NitorelBridge.Result.Failed -> notify(getString(R.string.save_failed))
+            is NitorelBridge.Result.Failed -> notify(getString(R.string.save_failed_detail, result.detail))
         }
     }
 
+    /** The browser's own sign-in (cookies) is what Dump, Marks and Day use: the Nitorel profile page. */
+    private fun signInToNitorel() {
+        openTab(NitorelBridge.NITOREL_PROFILE)
+    }
+
+    // endregion
+
+    // region Start page
+
+    private val startActions = object : StartPage.Actions {
+        override fun focusAddress() = this@MainActivity.focusAddress()
+        override fun open(url: String) = load(url)
+        override fun openCollection(id: String) = collections.show(id)
+        override fun openMarks(library: Boolean) = marks.show(library)
+        override fun openNote(id: String, notebookId: String?) = notebooks.edit(id, notebookId)
+        override fun newNote() = notebooks.edit(null, null)
+        override fun openNotebooks() = notebooks.show()
+        override fun queuedCount() = queue.size
+        override fun private() = active?.isPrivate == true
+        override fun loadQuotes(done: (List<Pair<String, NitorelBridge.MarksItem>>) -> Unit) {
+            quotesCache?.takeIf { System.currentTimeMillis() - it.first < 10 * 60_000 }?.let { return done(it.second) }
+            bridge.library(null, null) { read ->
+                val items = (read as? NitorelBridge.Read.Ok)?.value?.items.orEmpty()
+                val quotes = items.flatMap { item -> NitorelBridge.quotesIn(item.note, 1).map { it to item } }
+                quotesCache = System.currentTimeMillis() to quotes
+                done(quotes)
+            }
+        }
+    }
+
+    private fun setStart(tab: Tab, on: Boolean) {
+        if (tab.start == on) return
+        tab.start = on
+        if (tab === active) {
+            showStart(tab)
+            showAddress(if (on) "" else tab.displayUrl)
+            updateNavigation()
+        }
+    }
+
+    private fun showStart(tab: Tab) {
+        val show = tab.start
+        if (show) {
+            startPage.render()
+            startPage.view.bringToFront()
+            startPage.view.scrollTo(0, 0)
+        }
+        startPage.view.isVisible = show
+        tab.webView.isVisible = !show
+    }
+
+    private fun focusAddress() {
+        setChromeHidden(false)
+        binding.address.requestFocus()
+        showKeyboard()
+    }
+
+    // endregion
+
+    // region Page tools
+
+    /** Reads the page with Defuddle; [then] gets the article (Markdown) or, failing that, its title and link. */
+    private fun clipPage(tab: Tab, markdown: Boolean = true, then: (Clip) -> Unit) {
+        notify(getString(R.string.reading_page))
+        PageTools.extract(this, tab.webView, markdown) { clip ->
+            then(clip?.takeIf { it.content.isNotBlank() } ?: Clip(tab.displayUrl, tab.title, "", "", "", "", "", 0, ""))
+        }
+    }
+
+    private fun openReader(tab: Tab) {
+        PageTools.extract(this, tab.webView, markdown = false) { clip ->
+            if (clip == null || clip.content.isBlank()) {
+                notify(getString(R.string.reader_unavailable))
+                return@extract
+            }
+            ReaderPanel(this, clip, openUrl = { openTab(it, opener = tab) }) { clipMenu(tab) }.show()
+        }
+    }
+
+    private fun clipMenu(tab: Tab) {
+        clipPage(tab) { clip ->
+            val options = mutableListOf(
+                R.string.clip_to_phone,
+                R.string.save_to_notebook,
+                R.string.clip_to_marks,
+            )
+            if (account.signedIn) options += R.string.clip_to_vault
+            MaterialAlertDialogBuilder(this)
+                .setTitle(clip.title.ifBlank { clip.url })
+                .setItems(options.map(::getString).toTypedArray()) { _, which ->
+                    when (options[which]) {
+                        R.string.clip_to_phone -> {
+                            val name = PageTools.fileName(clip.title) + ".md"
+                            pendingMarkdown = name to PageTools.clipMarkdown(clip)
+                            saveMarkdown.launch(name)
+                        }
+                        R.string.save_to_notebook -> notebooks.pickNotebook(R.string.save_to_notebook) { nb -> saveClipToNotebook(clip, nb) }
+                        R.string.clip_to_marks -> {
+                            notify(getString(R.string.saving))
+                            queue.saveToMarks(clip.url, PageTools.marksNote(clip)) { report(it, R.string.saved_marks) }
+                        }
+                        R.string.clip_to_vault -> saveClipToVault(clip)
+                    }
+                }
+                .show()
+        }
+    }
+
+    private fun saveClipToNotebook(clip: Clip, notebookId: String?) {
+        notebooks.store.addPage(notebookId, clip.url, clip.title, PageTools.clipMarkdown(clip))
+        val name = notebooks.store.notebook(notebookId)?.name ?: getString(R.string.drafts)
+        notify(getString(R.string.saved_to_notebook, name))
+    }
+
+    /** Writes the clip into the vault's `Marks/` folder (Nitorel Pro), never over an existing file. */
+    private fun saveClipToVault(clip: Clip) {
+        notify(getString(R.string.saving))
+        val base = PageTools.fileName(clip.title)
+        val text = PageTools.clipMarkdown(clip)
+        account.io.execute {
+            var status = 0
+            var savedAs = ""
+            for (n in 1..20) {
+                val name = if (n == 1) "$base.md" else "$base ($n).md"
+                status = runCatching {
+                    account.sync("PUT", "/api/sync/file?path=${Uri.encode("Marks/$name")}", text, mapOf("content-type" to "text/markdown; charset=utf-8", "if-none-match" to "*")).status
+                }.getOrDefault(0)
+                if (status != 412) {
+                    savedAs = name
+                    break
+                }
+            }
+            runOnUiThread {
+                notify(
+                    when (status) {
+                        in 200..299 -> getString(R.string.saved_to_vault, "Marks/$savedAs")
+                        401, 403 -> getString(R.string.signed_out)
+                        402 -> getString(R.string.pro_required)
+                        else -> getString(R.string.save_failed_detail, "http_$status")
+                    },
+                )
+            }
+        }
+    }
+
+    private fun askSurfPage(tab: Tab) {
+        clipPage(tab) { clip ->
+            if (clip.content.isNotBlank()) {
+                askSurf("page", listOf(clip.title, clip.content).filter { it.isNotBlank() }.joinToString("\n\n"))
+            } else {
+                PageTools.mainText(tab.webView) { text ->
+                    if (text.isBlank()) notify(getString(R.string.no_page_text)) else askSurf("page", text)
+                }
+            }
+        }
+    }
+
+    /** Opens Surf's assistant (nitorel.surf/sor) next to the page with the text attached, like desktop. */
+    private fun askSurf(kind: String, text: String) {
+        val source = active
+        val tab = tabs.firstOrNull { it.displayUrl == PageTools.ASK_URL && it.isPrivate == source?.isPrivate }
+            ?.also(::showTab)
+            ?: openTab(PageTools.ASK_URL, opener = source)
+        val script = PageTools.askScript(kind, text)
+        if (tab.webView.url == PageTools.ASK_URL && tab.progress >= 100) stageAsk(tab, script, 0) else tab.pendingAsk = script
+    }
+
+    private fun stageAsk(tab: Tab, script: String, attempt: Int) {
+        tab.pendingAsk = null
+        tab.webView.evaluateJavascript(script) { result ->
+            when {
+                result == "true" -> notify(getString(R.string.ask_attached))
+                attempt < 8 && tab.webView.url == PageTools.ASK_URL ->
+                    tab.webView.postDelayed({ stageAsk(tab, script, attempt + 1) }, 700)
+                else -> notify(getString(R.string.ask_not_ready))
+            }
+        }
+    }
+
+    // endregion
+
+    // region History
+
+    private fun showHistory() {
+        val sheet = Sheet(this)
+        sheet.title(getString(R.string.history))
+        sheet.headerView(
+            com.google.android.material.button.MaterialButton(sheet.context, null, com.google.android.material.R.attr.materialButtonTonalStyle).apply {
+                setText(R.string.clear_history)
+                setOnClickListener {
+                    MaterialAlertDialogBuilder(this@MainActivity)
+                        .setMessage(R.string.clear_history_confirm)
+                        .setNegativeButton(R.string.action_cancel, null)
+                        .setPositiveButton(R.string.clear_history) { _, _ ->
+                            history.clear()
+                            sheet.dismiss()
+                        }
+                        .show()
+                }
+            },
+        )
+        val recent = history.recent(150)
+        if (recent.isEmpty()) sheet.message(getString(R.string.history_empty))
+        recent.forEach { v ->
+            sheet.row(v.title.ifBlank { v.url }, v.url, favicons.get(v.url)) {
+                sheet.dismiss()
+                load(v.url)
+            }
+        }
+        sheet.show()
+    }
+
+    // endregion
+
+    // region Nitorel account and sync
+
+    private fun showAccount() {
+        val sheet = Sheet(this)
+        sheet.title(getString(R.string.nitorel_account))
+        sheet.message(getString(R.string.account_explainer))
+        if (!account.signedIn) {
+            sheet.row(getString(R.string.connect_account), getString(R.string.connect_account_hint)) {
+                sheet.dismiss()
+                account.signIn(this) { error ->
+                    if (error == null) {
+                        notify(getString(R.string.connected_as, account.email.orEmpty()))
+                        showAccount()
+                    } else if (error != "cancelled") {
+                        notify(getString(R.string.connect_failed, error))
+                    }
+                }
+            }
+            sheet.show()
+            return
+        }
+        sheet.section(account.email.orEmpty())
+        fun toggle(label: Int, checked: Boolean, onChange: (Boolean) -> Unit) = MaterialSwitch(sheet.context).apply {
+            setText(label)
+            isChecked = checked
+            setPadding(sheet.dp(4), sheet.dp(8), 0, sheet.dp(8))
+            setOnCheckedChangeListener { _, on -> onChange(on) }
+            sheet.body.addView(this)
+        }
+        toggle(R.string.sync_collections, sync.collectionsEnabled) { on ->
+            if (!on) {
+                sync.collectionsEnabled = false
+                return@toggle
+            }
+            MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.sync_collections)
+                .setMessage(getString(R.string.sync_collections_consent, account.email.orEmpty()))
+                .setNegativeButton(R.string.action_cancel) { _, _ -> sheet.dismiss(); showAccount() }
+                .setPositiveButton(R.string.turn_on) { _, _ ->
+                    sync.collectionsEnabled = true
+                    sync.run(force = true) { reportSync(it, quiet = false) }
+                }
+                .setCancelable(false)
+                .show()
+        }
+        toggle(R.string.sync_vault, sync.vaultEnabled) { on ->
+            if (!on) {
+                sync.vaultEnabled = false
+                return@toggle
+            }
+            MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.sync_vault)
+                .setMessage(R.string.sync_vault_consent)
+                .setNegativeButton(R.string.action_cancel) { _, _ -> sheet.dismiss(); showAccount() }
+                .setPositiveButton(R.string.turn_on) { _, _ ->
+                    sync.vaultEnabled = true
+                    sync.run(force = true) { reportSync(it, quiet = false) }
+                }
+                .setCancelable(false)
+                .show()
+        }
+        if (sync.lastRun > 0) {
+            sheet.message(getString(R.string.last_sync, java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(java.util.Date(sync.lastRun))))
+        }
+        sheet.row(getString(R.string.sync_now), null) {
+            sheet.dismiss()
+            notify(getString(R.string.syncing))
+            sync.run(force = true) { reportSync(it, quiet = false) }
+        }
+        sheet.row(getString(R.string.disconnect_account), null) {
+            sheet.dismiss()
+            account.signOut()
+            sync.reset()
+            notify(getString(R.string.disconnected))
+        }
+        sheet.show()
+    }
+
+    private fun reportSync(results: Map<String, SyncEngine.Outcome>, quiet: Boolean) {
+        if (results.isEmpty()) {
+            if (!quiet) notify(getString(R.string.sync_nothing))
+            return
+        }
+        val problems = results.filterValues { it != SyncEngine.Outcome.OK }
+        if (problems.isEmpty()) {
+            if (!quiet) notify(getString(R.string.sync_done))
+            if (active?.start == true) active?.let(::showStart)
+            return
+        }
+        val outcome = problems.values.first()
+        val message = when (outcome) {
+            SyncEngine.Outcome.SIGNED_OUT -> R.string.sync_signed_out
+            SyncEngine.Outcome.PRO_REQUIRED -> R.string.pro_required
+            SyncEngine.Outcome.NO_CLOUD_STATE -> R.string.sync_no_cloud_state
+            SyncEngine.Outcome.CONFLICT -> R.string.sync_conflict
+            SyncEngine.Outcome.OFFLINE -> R.string.sync_offline
+            else -> R.string.sync_failed
+        }
+        if (!quiet || outcome != SyncEngine.Outcome.OFFLINE) notify(getString(message))
+    }
+
+    // endregion
+
+    // region Default browser, shortcuts, private data
+
+    private fun isDefaultBrowser(): Boolean {
+        val roles = getSystemService(RoleManager::class.java)
+        return roles?.isRoleAvailable(RoleManager.ROLE_BROWSER) == true && roles.isRoleHeld(RoleManager.ROLE_BROWSER)
+    }
+
+    /** Asks now and then (never twice in three days, at most three times) to make Surf the default browser. */
+    private fun maybeAskDefault() {
+        if (isFinishing || isDefaultBrowser()) return
+        val prefs = getSharedPreferences("prompts", MODE_PRIVATE)
+        val asked = prefs.getInt("default_asked", 0)
+        val last = prefs.getLong("default_last", 0)
+        if (asked >= 3 || System.currentTimeMillis() - last < 3L * 24 * 60 * 60 * 1000) return
+        prefs.edit {
+            putInt("default_asked", asked + 1)
+            putLong("default_last", System.currentTimeMillis())
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.make_default_title)
+            .setMessage(R.string.make_default_body)
+            .setNegativeButton(R.string.not_now, null)
+            .setPositiveButton(R.string.make_default) { _, _ -> askDefault() }
+            .show()
+    }
+
+    private fun askDefault() {
+        val roles = getSystemService(RoleManager::class.java)
+        if (roles?.isRoleAvailable(RoleManager.ROLE_BROWSER) == true && !roles.isRoleHeld(RoleManager.ROLE_BROWSER)) {
+            runCatching { requestDefault.launch(roles.createRequestRoleIntent(RoleManager.ROLE_BROWSER)) }
+                .onFailure { openDefaultAppsSettings() }
+        } else {
+            openDefaultAppsSettings()
+        }
+    }
+
+    private fun openDefaultAppsSettings() {
+        runCatching { startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) }
+    }
+
+    /** Long-press shortcuts on the launcher icon. Dynamic, so the debug build's own package is used. */
+    private fun publishShortcuts() {
+        val manager = getSystemService(ShortcutManager::class.java) ?: return
+        fun shortcut(id: String, label: Int, icon: Int, action: String) = ShortcutInfo.Builder(this, id)
+            .setShortLabel(getString(label))
+            .setIcon(Icon.createWithResource(this, icon))
+            .setIntent(Intent(action).setClass(this, MainActivity::class.java))
+            .build()
+        runCatching {
+            manager.dynamicShortcuts = listOf(
+                shortcut("new_tab", R.string.new_tab, R.drawable.sc_new_tab, ACTION_NEW_TAB),
+                shortcut("private_tab", R.string.new_private_tab, R.drawable.sc_private, ACTION_PRIVATE_TAB),
+                shortcut("collections", R.string.collections, R.drawable.sc_collections, ACTION_COLLECTIONS),
+                shortcut("dump_note", R.string.dump_note_shortcut, R.drawable.sc_dump, ACTION_DUMP_NOTE),
+            )
+        }
+    }
+
+    private fun privateProfileSupported() = WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)
+
+    /** Forgets everything private tabs left: their profile's cookies and storage, and the shared cache. */
+    @SuppressLint("RequiresFeature")
+    private fun clearPrivateData() {
+        if (privateProfileSupported()) {
+            runCatching { ProfileStore.getInstance().deleteProfile(PRIVATE_PROFILE) }
+        }
+    }
+
+    // endregion
+
+    // region Nitorel (feedback)
+
     private fun notify(message: String, action: Int? = null, onAction: (() -> Unit)? = null) {
-        val bar = Snackbar.make(binding.root, message, Snackbar.LENGTH_LONG).setAnchorView(binding.toolbar)
+        val bar = Snackbar.make(binding.root, message, Snackbar.LENGTH_LONG)
+        if (binding.toolbar.isVisible) bar.setAnchorView(binding.toolbar)
         if (action != null && onAction != null) bar.setAction(action) { onAction() }
         bar.show()
     }
@@ -710,6 +1518,17 @@ class MainActivity : AppCompatActivity() {
     private companion object {
         val BLOCKED_SCHEMES = setOf("javascript", "file", "content", "data", "about", "chrome")
         const val MENU_DUMP_SELECTION = 0x5f01
+        const val MENU_QUOTE_SELECTION = 0x5f02
+        const val MENU_DAY_SELECTION = 0x5f03
+        const val MENU_ASK_SELECTION = 0x5f04
+        const val PRIVATE_PROFILE = "surf-private"
+        const val ACTION_NEW_TAB = "com.nitorel.surf.action.NEW_TAB"
+        const val ACTION_PRIVATE_TAB = "com.nitorel.surf.action.PRIVATE_TAB"
+        const val ACTION_COLLECTIONS = "com.nitorel.surf.action.COLLECTIONS"
+        const val ACTION_DUMP_NOTE = "com.nitorel.surf.action.DUMP_NOTE"
         const val LOG_TAG = "NitorelSurf"
+        const val SCROLL_THRESHOLD_DP = 48
+        const val TOP_SLOP_DP = 8
+        const val CHROME_SETTLE_MS = 350L
     }
 }

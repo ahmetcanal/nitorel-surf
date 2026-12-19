@@ -12,6 +12,8 @@ class Tab(
     val webView: WebView,
     /** The tab that opened this one (a link with target=_blank); back from here returns to it. */
     var openerId: Long?,
+    /** A private tab: its own cookie profile when WebView offers one, no history, never saved. */
+    val isPrivate: Boolean = false,
 ) {
     var title: String = ""
     var url: String = ""
@@ -19,6 +21,15 @@ class Tab(
 
     /** A URL to load the first time the tab is shown. */
     var pendingUrl: String? = null
+
+    /** True while the tab shows Surf's start page instead of its WebView. */
+    var start: Boolean = false
+
+    /** Page or selection text waiting to be handed to nitorel.surf/sor once it has loaded. */
+    var pendingAsk: String? = null
+
+    /** The host of the page in this tab, read from WebView's network thread by the content blocker. */
+    @Volatile var pageHost: String? = null
 
     val displayUrl: String get() = webView.url ?: pendingUrl ?: url
 }
@@ -32,10 +43,11 @@ class TabStore(context: Context) {
     fun save(tabs: List<Tab>, active: Tab?) {
         val list = JSONArray()
         for (tab in tabs) {
+            if (tab.isPrivate) continue
             val url = tab.displayUrl.takeIf(AddressInput::isWebUrl) ?: continue
             list.put(JSONObject().put("url", url).put("title", tab.title))
         }
-        val activeIndex = tabs.filter { AddressInput.isWebUrl(it.displayUrl) }.indexOf(active)
+        val activeIndex = tabs.filter { !it.isPrivate && AddressInput.isWebUrl(it.displayUrl) }.indexOf(active)
         prefs.edit {
             putString(KEY, JSONObject().put("active", activeIndex).put("tabs", list).toString())
         }
