@@ -27,7 +27,7 @@ import {
   sanitizeCustomShortcutUrl
 } from '../src/shared/deskCustomization.ts'
 import { isOAuthPopupUrl, shouldOpenAuthPopupWindow } from '../src/main/oauthPopupPolicy.ts'
-import { applyChromeClientHintsForGoogle } from '../src/main/userAgent.ts'
+import * as userAgentModule from '../src/main/userAgent.ts'
 import { ADBLOCK_ALLOWLIST, isAllowlistedHost } from '../src/main/adblockAllowlist.ts'
 
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8')
@@ -215,20 +215,14 @@ test('6. AppSidebar removes stacked close X icon under window close button', () 
   assert.match(sidebar, /data-sidebar-close/)
 })
 
-test('7. Google OAuth compatibility allowlists auth/Feedcrumb, aligns Chrome Client Hints, and preserves popup sessions', () => {
+test('7. Google OAuth compatibility allowlists auth/Feedcrumb, aligns Client Hints with navigator.userAgentData, and preserves popup sessions', () => {
   assert.equal(isAllowlistedHost('accounts.google.com', ADBLOCK_ALLOWLIST), true)
   assert.equal(isAllowlistedHost('apis.google.com', ADBLOCK_ALLOWLIST), true)
   assert.equal(isAllowlistedHost('feedcrumb.secil.studio', ADBLOCK_ALLOWLIST), true)
 
-  const hints = applyChromeClientHintsForGoogle(
-    {
-      'sec-ch-ua': '"Chromium";v="146", "Not-A.Brand";v="24"',
-      'sec-ch-ua-full-version-list': '"Chromium";v="146.0.7680.178"'
-    },
-    '146.0.7680.178'
-  )
-  assert.match(String(hints['sec-ch-ua']), /"Google Chrome";v="146"/)
-  assert.match(String(hints['sec-ch-ua-full-version-list']), /"Google Chrome";v="146\.0\.7680\.178"/)
+  // The old header-only "Google Chrome" brand is gone: Client Hints now match
+  // navigator.userAgentData in every session (see test-user-agent.mjs).
+  assert.equal('applyChromeClientHintsForGoogle' in userAgentModule, false)
 
   assert.equal(isOAuthPopupUrl('https://accounts.google.com/o/oauth2/v2/auth'), true)
   assert.equal(isOAuthPopupUrl('https://feedcrumb.secil.studio/api/auth/signin/google'), true)
@@ -254,5 +248,5 @@ test('7. Google OAuth compatibility allowlists auth/Feedcrumb, aligns Chrome Cli
 
   const mainWin = read('../src/main/mainWindow.ts')
   assert.match(mainWin, /session:\s*contents\.session/)
-  assert.match(mainWin, /applyChromeClientHintsForGoogle/)
+  assert.doesNotMatch(mainWin, /applyChromeClientHintsForGoogle/)
 })

@@ -14,42 +14,83 @@ export const isGoogleAccountsUrl = (targetUrl: string): boolean => {
   }
 }
 
-/**
- * Aligns Chromium Client Hints (`Sec-CH-UA*`) on `accounts.google.com` with the
- * normalized Chrome User-Agent so bare Electron/Chromium brand lists do not cause
- * immediate OAuth rejections on Windows and Linux.
+/*
+ * Client Hints (`Sec-CH-UA*`) must say what `navigator.userAgentData` says in the page. Electron
+ * fills `navigator.userAgentData` (Chromium brands, platform) but sends no `Sec-CH-UA*` headers
+ * once the session User-Agent is overridden. Sign-in pages compare the two, so the headers are
+ * built here from the same values Chromium uses for `navigator.userAgentData`:
+ * the "Chromium" brand plus Chromium's GREASE brand for this major version, never a brand the
+ * page cannot see (such as "Google Chrome").
  */
-export const applyChromeClientHintsForGoogle = (
+
+const GREASE_CHARS = [' ', '(', ':', '-', '.', '/', ')', ';', '=', '?', '_']
+const GREASE_VERSIONS = ['8', '99', '24']
+
+export type ClientHintBrand = { brand: string; version: string }
+
+/** Chromium's brand list without an embedder brand (components/embedder_support/user_agent_utils.cc). */
+export const chromiumBrands = (chromeVersion: string): ClientHintBrand[] => {
+  const major = Number.parseInt(chromeVersion.split('.')[0] || '', 10)
+  if (!Number.isFinite(major) || major <= 0) return []
+  const grease = {
+    brand: `Not${GREASE_CHARS[major % GREASE_CHARS.length]}A${GREASE_CHARS[(major + 1) % GREASE_CHARS.length]}Brand`,
+    version: GREASE_VERSIONS[major % GREASE_VERSIONS.length]
+  }
+  const chromium = { brand: 'Chromium', version: String(major) }
+  return major % 2 === 0 ? [grease, chromium] : [chromium, grease]
+}
+
+/** `navigator.userAgentData.platform` for this OS. */
+export const clientHintPlatform = (platform: string = process.platform): string =>
+  platform === 'win32' ? 'Windows' : platform === 'darwin' ? 'macOS' : platform === 'linux' ? 'Linux' : ''
+
+const sfString = (value: string) => `"${value.replace(/[\\"]/g, (c) => `\\${c}`)}"`
+
+/** Chromium's default (low-entropy) Client Hints for a request, matching navigator.userAgentData. */
+export const chromiumClientHintHeaders = (
+  chromeVersion: string = process.versions?.chrome || '',
+  platform: string = process.platform
+): Record<string, string> => {
+  const brands = chromiumBrands(chromeVersion)
+  const os = clientHintPlatform(platform)
+  if (!brands.length || !os) return {}
+  return {
+    'Sec-CH-UA': brands.map((b) => `${sfString(b.brand)};v=${sfString(b.version)}`).join(', '),
+    'Sec-CH-UA-Mobile': '?0',
+    'Sec-CH-UA-Platform': sfString(os)
+  }
+}
+
+/** Client Hints are sent to secure origins only, as Chromium does. */
+export const sendsClientHints = (targetUrl: string): boolean => {
+  try {
+    const parsed = new URL(targetUrl)
+    return (
+      parsed.protocol === 'https:' ||
+      parsed.protocol === 'wss:' ||
+      (parsed.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(parsed.hostname))
+    )
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Replaces any `Sec-CH-UA*` header with Chromium's own values for this browser, so the request
+ * and `navigator.userAgentData` agree. Other headers are kept as they are.
+ */
+export const withChromiumClientHints = (
   headers: Record<string, string | string[]>,
-  chromeVersion: string = process.versions?.chrome || ''
+  targetUrl: string,
+  chromeVersion: string = process.versions?.chrome || '',
+  platform: string = process.platform
 ): Record<string, string | string[]> => {
-  const major = chromeVersion.split('.')[0] || '136'
-  const full = chromeVersion || `${major}.0.0.0`
   const next: Record<string, string | string[]> = {}
-  let hadSecChUa = false
-  let hadFullVersionList = false
-
   for (const [key, value] of Object.entries(headers)) {
-    const lower = key.toLowerCase()
-    if (lower === 'sec-ch-ua') {
-      hadSecChUa = true
-      next[key] = `"Chromium";v="${major}", "Google Chrome";v="${major}", "Not-A.Brand";v="99"`
-    } else if (lower === 'sec-ch-ua-full-version-list') {
-      hadFullVersionList = true
-      next[key] =
-        `"Chromium";v="${full}", "Google Chrome";v="${full}", "Not-A.Brand";v="99.0.0.0"`
-    } else {
-      next[key] = value
-    }
+    if (!key.toLowerCase().startsWith('sec-ch-ua')) next[key] = value
   }
-
-  if (!hadSecChUa) {
-    next['Sec-CH-UA'] = `"Chromium";v="${major}", "Google Chrome";v="${major}", "Not-A.Brand";v="99"`
-  }
-  if (hadFullVersionList) {
-    // already updated in-place above
-  }
-  return next
+  if (!sendsClientHints(targetUrl)) return next
+  return { ...next, ...chromiumClientHintHeaders(chromeVersion, platform) }
 }
 
 export const normalizeElectronUserAgent = (

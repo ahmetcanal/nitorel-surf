@@ -17,12 +17,12 @@ import { getUserConfig } from './config'
 import { isBlockedGuestPopup } from './guestPopupPolicy'
 import { shouldOpenAuthPopupWindow } from './oauthPopupPolicy'
 import { isGoogleRejectedUrl } from './nitorelOAuthPolicy'
-import { applyChromeClientHintsForGoogle, isGoogleAccountsUrl } from './userAgent'
 import { isBlockedWebviewSrc } from './viewNavigationPolicy'
 import { isDedicatedSessionPartition } from './workspaceSessionBoundary'
 import { httpsNavigationDecision } from './httpsPolicy'
 import { applyCSPToSession } from './csp'
 import { safeRequestHost, isAuthDiagnosticHost, safeNetworkError } from './authDiagnostics'
+import { isGoogleAccountsUrl, withChromiumClientHints } from './userAgent'
 import {
   isAppSetup,
   normalizeElectronUserAgent,
@@ -272,7 +272,7 @@ export function createWindow() {
 
     // The session user agent already covers subresources; touching headers on
     // every subresource only costs main-process time on heavy pages, except for
-    // accounts.google.com where Chrome Client Hints must stay aligned across XHR/fetch.
+    // accounts.google.com where Client Hints must stay aligned across XHR/fetch.
     if (!isMainFrame && !isGoogleAccounts) {
       callback({})
       return
@@ -281,12 +281,10 @@ export function createWindow() {
     const hostname = new URL(url).hostname
     const isTwitch = hostname === 'twitch.tv' || hostname.endsWith('.twitch.tv')
 
-    let nextHeaders: Record<string, string | string[]> = requestHeaders
-    if (isGoogleAccounts) {
-      nextHeaders = applyChromeClientHintsForGoogle(requestHeaders)
-      nextHeaders['User-Agent'] = webviewSessionUserAgent
-    } else if (!isTwitch) {
-      nextHeaders = { ...requestHeaders, 'User-Agent': webviewSessionUserAgent }
+    // Client Hints say exactly what navigator.userAgentData says (see userAgent.ts).
+    let nextHeaders: Record<string, string | string[]> = withChromiumClientHints(requestHeaders, url)
+    if (!isTwitch) {
+      nextHeaders = { ...nextHeaders, 'User-Agent': webviewSessionUserAgent }
     }
 
     // Only main frames are read back (PDF handling). Recording every subresource
