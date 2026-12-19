@@ -55,6 +55,15 @@ class NitorelAccount(context: Context) {
 
     @Volatile private var creds: Creds? = load()
 
+    init {
+        // Tokens from before the audience binding are refused by sync.nitorel.com: such an account
+        // shows as signed out, so connecting again gets a bound token.
+        if (creds != null && !prefs.getBoolean("resource_bound", false)) {
+            creds = null
+            prefs.edit { remove("creds") }
+        }
+    }
+
     val signedIn: Boolean get() = creds != null
     val email: String? get() = creds?.email
     val userId: String? get() = creds?.userId
@@ -78,6 +87,7 @@ class NitorelAccount(context: Context) {
                 .appendQueryParameter("state", state)
                 .appendQueryParameter("code_challenge", challenge)
                 .appendQueryParameter("code_challenge_method", "S256")
+                .appendQueryParameter("resource", RESOURCE)
                 .appendQueryParameter("prompt", "consent")
                 .build().toString()
             main.post {
@@ -128,7 +138,7 @@ class NitorelAccount(context: Context) {
         if (!force && c.expiresAt > now() + 60) return c.accessToken
         val refresh = c.refreshToken ?: return null
         val answer = runCatching {
-            post("$AUTH/api/auth/oauth2/token", form("grant_type" to "refresh_token", "refresh_token" to refresh, "client_id" to c.clientId), null)
+            post("$AUTH/api/auth/oauth2/token", form("grant_type" to "refresh_token", "refresh_token" to refresh, "client_id" to c.clientId, "resource" to RESOURCE), null)
         }.getOrNull() ?: return null
         if (answer.status == 400 || answer.status == 401) {
             // The refresh token was refused: the account is signed out here.
@@ -165,7 +175,7 @@ class NitorelAccount(context: Context) {
     private fun exchange(clientId: String, code: String, verifier: String) {
         val answer = post(
             "$AUTH/api/auth/oauth2/token",
-            form("grant_type" to "authorization_code", "code" to code, "redirect_uri" to REDIRECT, "client_id" to clientId, "code_verifier" to verifier),
+            form("grant_type" to "authorization_code", "code" to code, "redirect_uri" to REDIRECT, "client_id" to clientId, "code_verifier" to verifier, "resource" to RESOURCE),
             null,
         )
         if (answer.status == 401 || answer.status == 400) prefs.edit { remove("client_id") }
@@ -177,6 +187,7 @@ class NitorelAccount(context: Context) {
         val user = JSONObject(profile.body)
         val sub = user.optString("sub").ifEmpty { error("userinfo_no_sub") }
         save(Creds(clientId, sub, user.optString("email"), access, json.optString("refresh_token").ifEmpty { null }, now() + json.optLong("expires_in", 3600)))
+        prefs.edit { putBoolean("resource_bound", true) }
     }
 
     private fun post(url: String, form: String, extra: Map<String, String>?): Http =
@@ -350,6 +361,12 @@ class NitorelAccount(context: Context) {
         const val SYNC = "https://sync.nitorel.com"
         const val REDIRECT = "http://127.0.0.1:47824/surf-callback"
         const val SCOPE = "openid profile email offline_access sync:vault"
+
+        /**
+         * The audience auth.nitorel.com binds tokens to. sync.nitorel.com accepts only tokens for it,
+         * so it goes on the authorize, code and refresh requests.
+         */
+        const val RESOURCE = "https://mcp.nitorel.com/mcp"
         const val KEY_ALIAS = "nitorel_account"
         const val MAX_BYTES = 2 * 1024 * 1024
         val ALLOWED_HOSTS = setOf("auth.nitorel.com", "nitorel.com", "www.nitorel.com")
