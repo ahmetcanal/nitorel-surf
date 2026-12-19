@@ -56,13 +56,21 @@ test('catches network/CDM errors without rejecting or blocking browser startup',
 })
 
 test('returns timeout cleanly if ECS component download stalls', async () => {
-  const result = await prepareWidevineCdm(
-    {
-      whenReady: () => new Promise(() => {})
-    },
-    { timeoutMs: 25 }
-  )
-  assert.equal(result.status, 'timeout')
+  // prepareWidevineCdm unrefs its timeout so it never keeps the app alive. In this test that
+  // timer is the only pending work, so node --test ended the file before it fired and
+  // cancelled this test and the next. Hold the event loop open until the result arrives.
+  const keepAlive = setInterval(() => {}, 1_000)
+  try {
+    const result = await prepareWidevineCdm(
+      {
+        whenReady: () => new Promise(() => {})
+      },
+      { timeoutMs: 25 }
+    )
+    assert.equal(result.status, 'timeout')
+  } finally {
+    clearInterval(keepAlive)
+  }
 })
 
 test('main entry invokes prepareWidevineCdm non-blockingly and never sideloads CDMs', () => {
