@@ -8,6 +8,10 @@ import { getConfig, setConfig } from './config'
 import { saveToMarks, type BridgeResult } from './nitorelBridge'
 import { getAccount, putMarksVaultFile } from './nitorelAccount'
 import {
+  CLIP_CONTENT_MISSING_TEXT,
+  runClipExtraction
+} from './nitorelClipExtract'
+import {
   buildClipMarkdown,
   clipFileName,
   marksNote,
@@ -48,6 +52,8 @@ export type ClipTarget = 'marks' | 'vault' | 'local'
 export type ClipOutcome = {
   ok: boolean
   title: string
+  /** Set when the page body could not be read and only the title and link were saved. */
+  warning?: string
   /** Per target: what happened, in Turkish, for the notification and the settings page. */
   results: { target: ClipTarget; ok: boolean; text: string }[]
 }
@@ -121,31 +127,14 @@ export async function openClipFolder(): Promise<void> {
   await shell.openPath(localFolder)
 }
 
-const EXTRACT = `(() => {
-  const d = new Defuddle(document, { markdown: true, url: location.href }).parse();
-  const s = (v) => (typeof v === 'string' ? v : '');
-  return {
-    url: location.href,
-    title: s(d.title) || document.title,
-    author: s(d.author),
-    published: s(d.published),
-    description: s(d.description),
-    site: s(d.site),
-    image: s(d.image),
-    wordCount: Number(d.wordCount) || 0,
-    content: s(d.content)
-  };
-})()`
-
 /** Runs Defuddle in the page (isolated world) and returns its Markdown. */
 export async function extractPage(contents: WebContents): Promise<ClipData> {
-  const result = (await contents.executeJavaScriptInIsolatedWorld(
+  return runClipExtraction(
+    (worldId, scripts, userGesture) =>
+      contents.executeJavaScriptInIsolatedWorld(worldId, scripts, userGesture),
     CLIP_WORLD_ID,
-    [{ code: `if (typeof Defuddle === 'undefined') {\n${defuddleSource}\n}` }, { code: EXTRACT }],
-    true
-  )) as ClipData | null
-  if (!result || typeof result.content !== 'string') throw new Error('defuddle_no_result')
-  return result
+    defuddleSource
+  )
 }
 
 const today = () => {
@@ -221,6 +210,7 @@ export async function clipToMarks(contents: WebContents): Promise<ClipOutcome> {
     }
   }
 
+  const contentMissing = !clip.content.trim()
   const markdown = buildClipMarkdown(clip, {
     frontmatter: settings.frontmatter,
     tags: settings.tags,
@@ -275,13 +265,24 @@ export async function clipToMarks(contents: WebContents): Promise<ClipOutcome> {
     results.push({ target: 'marks', ok: false, text: 'Ayarlar → Nitorel’de bir hedef aç' })
   }
 
-  return { ok: results.some((r) => r.ok), title: clip.title || url, results }
+  return {
+    ok: results.some((r) => r.ok),
+    title: clip.title || url,
+    ...(contentMissing ? { warning: CLIP_CONTENT_MISSING_TEXT } : {}),
+    results
+  }
+}
+
+/** One line per target, with the "content missing" warning first when there is one. */
+export function clipOutcomeLines(outcome: ClipOutcome): string[] {
+  const lines = outcome.results.map((r) => `${r.ok ? '✓' : '✗'} ${r.text}`)
+  return outcome.warning ? [`⚠ ${outcome.warning}`, ...lines] : lines
 }
 
 /** Desktop notification (mako on Omarchy) with one line per target. */
 export function notifyClip(outcome: ClipOutcome) {
   const title = outcome.ok ? `Marks'a eklendi · ${outcome.title}` : "Marks'a eklenemedi"
-  const body = outcome.results.map((r) => `${r.ok ? '✓' : '✗'} ${r.text}`).join('\n')
+  const body = clipOutcomeLines(outcome).join('\n')
   if (Notification.isSupported()) new Notification({ title, body, silent: true }).show()
   log.log(title, body)
 }
