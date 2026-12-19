@@ -7,15 +7,12 @@ import {
   ensureActiveViewShown,
   getActiveViewWebContents,
   getMainWindow,
+  getSurfAssistantSidebarContents,
   getWebContentsViews
 } from './mainWindow'
 import { getUserConfig, updateUserConfig, updateUserConfigSettings } from './config'
 import { fetchSearchSuggestions } from './searchSuggestions'
-import {
-  clearGeminiApiKey,
-  getGeminiKeyStatus,
-  saveGeminiApiKey
-} from './pageSummarizer'
+import { clearGeminiApiKey, getGeminiKeyStatus, saveGeminiApiKey } from './pageSummarizer'
 import { handleDragStart } from './drag'
 import { BrowserType, ElectronAppInfo, RightSidebarTab, UserSettings } from '@deta/types'
 import { getPackageRelease, getPlatform, isDefaultBrowser } from './utils'
@@ -139,6 +136,7 @@ import {
 import { isNitorelApp, openNitorelApp } from './nitorelApps'
 import {
   clipToMarks,
+  extractPage,
   getClipperSettings,
   notifyClip,
   openClipFolder,
@@ -608,6 +606,69 @@ function setupIpcHandlers(backendRootPath: string) {
     }
   })
 
+  // Only the trusted main renderer may stage user-selected text in the fixed assistant sidebar.
+  // The web guest cannot invoke this channel; this does not send data to the network.
+  ipcMain.handle('surf-assistant:attach', async (event, raw: unknown) => {
+    const invalid = { ok: false, message: 'Bağlam eklenemedi.' }
+    const mainWindow = getMainWindow()
+    if (
+      !validateIPCSender(event) ||
+      !mainWindow ||
+      mainWindow.isDestroyed() ||
+      event.sender.id !== mainWindow.webContents.id
+    )
+      return invalid
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return invalid
+    const { targetId, kind } = raw as { targetId?: unknown; kind?: unknown }
+    if (
+      typeof targetId !== 'string' ||
+      targetId.length > 128 ||
+      (kind !== 'page' && kind !== 'selection')
+    )
+      return invalid
+    const source = getActiveViewWebContents()
+    const target = getSurfAssistantSidebarContents(targetId)
+    if (!source || !target || source === target || source.isDestroyed()) return invalid
+    const sourceUrl = source.getURL()
+    if (!/^https?:\/\//i.test(sourceUrl) || sourceUrl === 'https://nitorel.surf/sor') return invalid
+    try {
+      const rawText =
+        kind === 'page'
+          ? (await extractPage(source)).content
+          : await source.executeJavaScriptInIsolatedWorld(1213, [
+              { code: "window.getSelection()?.toString() || ''" }
+            ])
+      if (
+        source.isDestroyed() ||
+        source.getURL() !== sourceUrl ||
+        getActiveViewWebContents() !== source ||
+        getSurfAssistantSidebarContents(targetId) !== target
+      )
+        return invalid
+      const text = typeof rawText === 'string' ? rawText.trim().slice(0, 12000) : ''
+      if (!text)
+        return {
+          ok: false,
+          message:
+            kind === 'selection' ? 'Önce sayfada metin seç.' : 'Okunabilir sayfa metni bulunamadı.'
+        }
+      const payload = JSON.stringify(JSON.stringify({ kind, text }))
+      const staged = await target.executeJavaScriptInIsolatedWorld(1214, [
+        {
+          code: `(() => {
+        if (location.href !== 'https://nitorel.surf/sor') return false
+        if (!document.getElementById('attachment') || document.getElementById('consent-dialog')?.open || !document.getElementById('stop')?.hidden) return false
+        document.dispatchEvent(new CustomEvent('surf-assistant-context', { detail: ${payload} }))
+        return true
+      })()`
+        }
+      ])
+      return staged === true ? { ok: true, message: '' } : invalid
+    } catch {
+      return invalid
+    }
+  })
+
   // "Marks'a ekle" from the navigation bar: clips the active tab (see nitorelClipper.ts).
   IPC_EVENTS_MAIN.nitorelClip.handle(async (event) => {
     if (!validateIPCSender(event)) {
@@ -674,7 +735,7 @@ function setupIpcHandlers(backendRootPath: string) {
   IPC_EVENTS_MAIN.nitorelOpenApp.on((event, payload) => {
     if (!validateIPCSender(event)) return
     const app = typeof payload === 'string' ? payload : payload?.app
-    const target = typeof payload === 'string' ? 'sidebar' : payload?.target ?? 'sidebar'
+    const target = typeof payload === 'string' ? 'sidebar' : (payload?.target ?? 'sidebar')
     if (!isNitorelApp(app)) return
     const opener =
       target === 'tab'

@@ -282,7 +282,10 @@ export function createWindow() {
     const isTwitch = hostname === 'twitch.tv' || hostname.endsWith('.twitch.tv')
 
     // Client Hints say exactly what navigator.userAgentData says (see userAgent.ts).
-    let nextHeaders: Record<string, string | string[]> = withChromiumClientHints(requestHeaders, url)
+    let nextHeaders: Record<string, string | string[]> = withChromiumClientHints(
+      requestHeaders,
+      url
+    )
     if (!isTwitch) {
       nextHeaders = { ...nextHeaders, 'User-Agent': webviewSessionUserAgent }
     }
@@ -547,6 +550,22 @@ export function ensureActiveViewShown(): void {
   }
 }
 
+/** Only a permanently active ordinary sidebar can be a Surf assistant attachment target. */
+export function getSurfAssistantSidebarContents(id: string): Electron.WebContents | undefined {
+  const view = viewManager?.views.get(id)
+  if (
+    !view ||
+    !view.opts.permanentlyActive ||
+    view.isOverlay ||
+    view.isLocalDocument ||
+    view.wcv.webContents.isDestroyed()
+  )
+    return undefined
+  return view.wcv.webContents.getURL() === 'https://nitorel.surf/sor'
+    ? view.wcv.webContents
+    : undefined
+}
+
 export function getWebContentsViews() {
   return viewManager?.getWebContentsViews() ?? []
 }
@@ -718,10 +737,10 @@ function setupMainWindowWebContentsHandlers(
     })
 
     contents.on('did-create-window', (childWindow) => {
-    attachGoogleRejectedHint(childWindow.webContents)
-  })
-  attachGoogleRejectedHint(contents)
-  attachContextMenu(contents)
+      attachGoogleRejectedHint(childWindow.webContents)
+    })
+    attachGoogleRejectedHint(contents)
+    attachContextMenu(contents)
   })
 }
 

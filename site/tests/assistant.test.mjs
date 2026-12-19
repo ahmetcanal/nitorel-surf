@@ -72,7 +72,10 @@ test('isolated panel interface, consent, privacy and worker routing', () => {
   const worker = read('../src/worker.js')
   assert.match(html, /<h1>Surf<\/h1>/)
   assert.doesNotMatch(html + client, /nitorel\.com|Nito’ya|\/api\/nito|generativelanguage\.googleapis\.com/)
-  assert.match(client, /if \(!consent\)\s*\{\s*if \(!confirm\(/)
+  assert.match(client, /if \(!consent\)\s*\{\s*if \(!dialog\.open\) dialog\.showModal\(\)/)
+  assert.match(html, /<dialog id="consent-dialog"/)
+  assert.doesNotMatch(client, /\bconfirm\(/)
+  assert.doesNotMatch(html, /model-name[^>]*>[^<]*Gemma 4/)
   assert.match(client, /credentials: 'omit'/)
   assert.doesNotMatch(client, /innerHTML|window\.api|localStorage\.setItem\([^,]*(history|messages)/)
   assert.match(worker, /'\/sor': \[assistantHtml/)
@@ -180,28 +183,32 @@ test('Köpük stays visible during conversation and returns to idle on reply, st
     }
     setAttribute() {}
     focus() {}
+    showModal() { this.open = true }
+    close() { this.open = false }
   }
   const ids = Object.fromEntries(['question', 'send', 'stop', 'messages', 'conversation', 'status', 'notice', 'surf-mascot',
-    'mascot-home', 'mascot-dock', 'brand-logo', 'welcome', 'theme', 'composer', 'reset'].map((id) => [id, new Element()]))
+    'mascot-home', 'mascot-dock', 'brand-logo', 'welcome', 'theme', 'composer', 'reset', 'consent-dialog', 'consent-cancel', 'consent-accept', 'attachment', 'attachment-label', 'attachment-text', 'attachment-remove', 'context-label'].map((id) => [id, new Element()]))
   ids['mascot-home'].append(ids['surf-mascot'])
   const root = new Element()
   let pending
+  let submitted
+  const listeners = {}
   const timers = new Map()
   let timer = 0
   const settle = () => new Promise((resolve) => setImmediate(resolve))
   runInNewContext(read('../public/assistant-client.js'), {
     document: {
       getElementById: (id) => ids[id], documentElement: root,
-      createElement: () => new Element(), querySelectorAll: () => []
+      createElement: (tag) => Object.assign(new Element(), { tag }), createTextNode: (text) => Object.assign(new Element(), { textContent: text }), querySelectorAll: () => [], addEventListener: (name, handler) => { listeners[name] = handler }
     },
     localStorage: { getItem: () => null, setItem: () => {} },
     matchMedia: () => ({ matches: false }),
-    confirm: () => true,
     AbortController,
     setTimeout: (fn) => { timers.set(++timer, fn); return timer },
     clearTimeout: (id) => timers.delete(id),
     fetch: async (url, opts) => {
       if (opts.method !== 'POST') return { ok: true, json: async () => ({ available: true }) }
+      submitted = JSON.parse(opts.body)
       return new Promise((resolve, reject) => {
         pending = { resolve, reject }
         opts.signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true })
@@ -216,19 +223,34 @@ test('Köpük stays visible during conversation and returns to idle on reply, st
     ids.question.oninput()
     ids.composer.onsubmit({ preventDefault() {} })
   }
+  listeners['surf-assistant-context']({ detail: JSON.stringify({ kind: 'selection', text: 'Yerel alıntı' }) })
+  assert.equal(ids['attachment-text'].textContent, 'Yerel alıntı')
+  assert.equal(submitted, undefined)
   ask('Merhaba')
+  assert.equal(ids['consent-dialog'].open, true)
+  assert.equal(submitted, undefined)
+  ids['consent-cancel'].onclick()
+  assert.equal(submitted, undefined)
+  ask('Merhaba')
+  ids['consent-accept'].onclick()
+  assert.equal(submitted.context.text, 'Yerel alıntı')
   assert.equal(root.dataset.mascotState, 'thinking')
   assert.equal(ids['surf-mascot'].parentElement, ids['mascot-dock'])
   assert.equal(ids['mascot-dock'].hidden, false)
   assert.equal(ids['brand-logo'].hidden, true)
-  pending.resolve({ ok: true, json: async () => ({ answer: 'Merhaba!' }) })
+  pending.resolve({ ok: true, json: async () => ({ answer: '**Merhaba!**\n- Güvenli <img src=x>' }) })
   await settle()
   assert.equal(root.dataset.mascotState, 'done')
   assert.equal(ids.messages.childElementCount, 2)
+  assert.equal(ids.attachment.hidden, true)
+  const rendered = ids.messages.children[1].children[1]
+  assert.equal(rendered.children[0].children[0].tag, 'strong')
+  assert.equal(rendered.children[1].children[0].children[0].textContent, 'Güvenli <img src=x>')
   const callback = [...timers.values()][0]
   callback()
   assert.equal(root.dataset.mascotState, 'idle')
   ask('İkinci soru')
+  assert.equal(submitted.context, undefined)
   assert.equal(root.dataset.mascotState, 'thinking')
   ids.stop.onclick()
   await settle()
@@ -241,4 +263,19 @@ test('Köpük stays visible during conversation and returns to idle on reply, st
   assert.equal(ids['surf-mascot'].parentElement, ids['mascot-home'])
   assert.equal(ids['brand-logo'].hidden, false)
   assert.equal(ids['mascot-dock'].hidden, true)
+})
+
+ test('explicit context is bounded, never accepted as an opaque extra field, and only joins the latest request', async () => {
+  const { handleSurfAssistant: fresh } = await import('../src/assistant.mjs?context')
+  for (const context of [{ kind: 'page', text: 'x'.repeat(12001) }, { kind: 'url', text: 'x' }, { kind: 'page', text: 'x', url: 'private' }, { kind: 'selection', text: '' }]) {
+    assert.equal((await fresh(req({ ...input, context }), env, never, time)).status, 400)
+  }
+  const result = await fresh(req({ ...input, context: { kind: 'page', text: 'Alıntı' } }), env, async (_, init) => {
+    const payload = JSON.parse(init.body)
+    assert.equal(payload.contents[0].parts[0].text, 'Merhaba')
+    assert.match(payload.contents[0].parts[1].text, /Alıntı/)
+    assert.match(payload.systemInstruction.parts[0].text, /güvenilmeyen/)
+    return Response.json({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text: 'OK' }] } }] })
+  }, time)
+  assert.equal(result.status, 200)
 })

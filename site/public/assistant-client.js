@@ -1,4 +1,4 @@
-(() => {
+;(() => {
   const $ = (id) => document.getElementById(id)
   const question = $('question')
   const send = $('send')
@@ -24,6 +24,53 @@
   let consent = false
   let available = false
   let checking = false
+  let checkGeneration = 0
+  let attached = null
+  const dialog = $('consent-dialog')
+  const attachment = $('attachment')
+  function updateAttachment() {
+    attachment.hidden = !attached
+    $('attachment-label').textContent = attached
+      ? (attached.kind === 'page' ? 'Aktif sayfa' : 'Seçili metin') +
+        ' · ' +
+        attached.text.length +
+        ' karakter'
+      : ''
+    $('attachment-text').textContent = attached?.text ?? ''
+    $('context-label').textContent = attached ? 'Bağlam eklendi' : 'Yalnızca sohbet'
+  }
+  document.addEventListener('surf-assistant-context', (event) => {
+    if (current || dialog.open) return
+    try {
+      const data = JSON.parse(event.detail)
+      if (
+        !['page', 'selection'].includes(data.kind) ||
+        typeof data.text !== 'string' ||
+        !data.text.trim() ||
+        data.text.length > 12000
+      )
+        return
+      attached = { kind: data.kind, text: data.text }
+      attachment.open = true
+      updateAttachment()
+      question.focus()
+    } catch {
+      /* ignore malformed local event */
+    }
+  })
+  $('attachment-remove').onclick = () => {
+    attached = null
+    updateAttachment()
+  }
+  $('consent-cancel').onclick = () => {
+    dialog.close()
+    question.focus()
+  }
+  $('consent-accept').onclick = () => {
+    consent = true
+    dialog.close()
+    void ask()
+  }
 
   function update() {
     send.disabled = !available || checking || !question.value.trim() || !!current
@@ -40,6 +87,60 @@
     notice.textContent = text
     notice.hidden = !text
   }
+  // Deliberately supported subset: create text nodes/elements only, never HTML or links.
+  function inline(parent, text) {
+    const tokens = text.split(/(\*\*[^*\n]+\*\*|`[^`\n]+`)/g)
+    for (const token of tokens) {
+      const bold = token.startsWith('**') && token.endsWith('**') && token.length > 4
+      const code = token.startsWith('`') && token.endsWith('`') && token.length > 2
+      if (bold || code) {
+        const el = document.createElement(bold ? 'strong' : 'code')
+        el.textContent = bold ? token.slice(2, -2) : token.slice(1, -1)
+        parent.append(el)
+      } else if (token) parent.append(document.createTextNode(token))
+    }
+  }
+  function renderMarkdown(parent, text) {
+    let list = null
+    let listTag = ''
+    let code = null
+    for (const line of text.split('\n')) {
+      if (/^```/.test(line)) {
+        if (code) code = null
+        else {
+          list = null
+          const pre = document.createElement('pre')
+          code = document.createElement('code')
+          pre.append(code)
+          parent.append(pre)
+        }
+        continue
+      }
+      if (code) {
+        code.textContent += line + '\n'
+        continue
+      }
+      const item = line.match(/^\s*(?:([-*+])|(\d+)\.)\s+(.+)$/)
+      if (item) {
+        const tag = item[2] ? 'ol' : 'ul'
+        if (!list || tag !== listTag) {
+          list = document.createElement(tag)
+          listTag = tag
+          parent.append(list)
+        }
+        const li = document.createElement('li')
+        inline(li, item[3])
+        list.append(li)
+        continue
+      }
+      list = null
+      if (!line.trim()) continue
+      const heading = line.match(/^#{1,6}\s+(.+)$/)
+      const block = document.createElement(heading ? 'h3' : 'p')
+      inline(block, heading ? heading[1] : line)
+      parent.append(block)
+    }
+  }
   function add(role, text) {
     const message = document.createElement('article')
     message.className = 'message ' + (role === 'user' ? 'user' : 'assistant-message')
@@ -48,7 +149,8 @@
     label.textContent = role === 'user' ? 'Sen' : 'Surf'
     const content = document.createElement('div')
     content.className = 'message-text'
-    content.textContent = text
+    if (role === 'model') renderMarkdown(content, text)
+    else content.textContent = text
     message.append(label, content)
     messages.append(message)
     conversation.scrollTop = conversation.scrollHeight
@@ -56,27 +158,41 @@
     return message
   }
   async function check() {
+    const generation = ++checkGeneration
     checking = true
     update()
     try {
       const res = await fetch('/api/surf-assistant', { credentials: 'omit', cache: 'no-store' })
-      available = res.ok && (await res.json()).available === true
+      const ready = res.ok && (await res.json()).available === true
+      if (generation !== checkGeneration) return
+      available = ready
       status.textContent = available ? 'Hazır' : 'Hizmet henüz açık değil'
     } catch {
+      if (generation !== checkGeneration) return
       available = false
       status.textContent = 'Bağlantı yok'
     } finally {
-      checking = false
-      update()
+      if (generation === checkGeneration) {
+        checking = false
+        update()
+      }
     }
   }
   function setTheme(theme) {
     document.documentElement.dataset.theme = theme
     $('theme').setAttribute('aria-label', theme === 'dark' ? 'Açık temaya geç' : 'Koyu temaya geç')
-    try { localStorage.setItem('surf-assistant-theme', theme) } catch { /* optional preference */ }
+    try {
+      localStorage.setItem('surf-assistant-theme', theme)
+    } catch {
+      /* optional preference */
+    }
   }
   let theme
-  try { theme = localStorage.getItem('surf-assistant-theme') } catch { /* optional preference */ }
+  try {
+    theme = localStorage.getItem('surf-assistant-theme')
+  } catch {
+    /* optional preference */
+  }
   if (theme === 'dark' || theme === 'light') setTheme(theme)
   $('theme').onclick = () => {
     const selected = document.documentElement.dataset.theme
@@ -88,9 +204,10 @@
     const text = question.value.trim()
     if (!available || current || !text || checking) return
     if (!consent) {
-      if (!confirm('Surf, yalnızca yazdığın mesajları ve bu sohbetin son yanıtlarını Google Gemma 4 ücretsiz API hizmetine iletir. Google bu içerikleri ürün geliştirmede kullanabilir. Kişisel bilgi paylaşma. Devam edilsin mi?')) return
-      consent = true
+      if (!dialog.open) dialog.showModal()
+      return
     }
+    const context = attached
     const request = new AbortController()
     current = request
     setMascotState('thinking')
@@ -101,19 +218,33 @@
     update()
     try {
       const response = await fetch('/api/surf-assistant', {
-        method: 'POST', credentials: 'omit', cache: 'no-store',
+        method: 'POST',
+        credentials: 'omit',
+        cache: 'no-store',
         signal: request.signal,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: [...history.slice(-4), { role: 'user', text }] })
+        body: JSON.stringify({
+          messages: [...history.slice(-4), { role: 'user', text }],
+          ...(context ? { context } : {})
+        })
       })
       const result = await response.json()
       if (current !== request) return
       if (!response.ok || typeof result.answer !== 'string') {
-        throw new Error(response.status === 429 ? 'Ücretsiz kota doldu veya istek sınırına ulaşıldı. Daha sonra tekrar dene.' :
-          response.status === 503 ? 'Gemma 4 şu anda kullanılamıyor. Daha sonra tekrar dene.' : 'Yanıt alınamadı. Sorunu yeniden gönderebilirsin.')
+        throw new Error(
+          response.status === 429
+            ? 'İstek sınırına ulaşıldı. Daha sonra tekrar dene.'
+            : response.status === 503
+              ? 'Asistan şu anda kullanılamıyor. Daha sonra tekrar dene.'
+              : 'Yanıt alınamadı. Sorunu yeniden gönderebilirsin.'
+        )
       }
       history.push({ role: 'user', text }, { role: 'model', text: result.answer })
       history = history.slice(-4)
+      if (attached === context) {
+        attached = null
+        updateAttachment()
+      }
       add('model', result.answer)
       setMascotState('done')
       status.textContent = 'Hazır'
@@ -121,9 +252,11 @@
       if (current !== request) return
       user.remove()
       setMascotState('idle')
-      question.value = text
+      if (!question.value) question.value = text
       status.textContent = 'Hazır'
-      showNotice(error.name === 'AbortError' ? 'İstek durduruldu.' : error.message || 'Yanıt alınamadı.')
+      showNotice(
+        error.name === 'AbortError' ? 'İstek durduruldu.' : error.message || 'Yanıt alınamadı.'
+      )
     } finally {
       if (current === request) {
         current = null
@@ -131,7 +264,10 @@
       }
     }
   }
-  $('composer').onsubmit = (event) => { event.preventDefault(); void ask() }
+  $('composer').onsubmit = (event) => {
+    event.preventDefault()
+    void ask()
+  }
   question.oninput = update
   question.onkeydown = (event) => {
     if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
@@ -145,6 +281,8 @@
     current = null
     setMascotState('idle')
     history = []
+    attached = null
+    updateAttachment()
     messages.replaceChildren()
     question.value = ''
     showNotice()
@@ -161,6 +299,7 @@
     }
   })
   setMascotState('idle')
+  updateAttachment()
   update()
   void check()
 })()
