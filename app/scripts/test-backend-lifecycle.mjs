@@ -107,3 +107,13 @@ test('only the complete versioned readiness line marks the backend ready', async
     assert.equal(ready, 1)
   } finally { server.stop() }
 })
+
+test('the backend stops itself when the app that started it is gone', async () => {
+  // Electron already quits through will-quit (which stops the backend) on SIGTERM, SIGINT and
+  // SIGHUP. A killed or crashed app never runs will-quit, so the backend watches its parent.
+  const rust = await readFile(new URL('../../packages/backend-server/src/main.rs', import.meta.url), 'utf8')
+  assert.match(rust, /#\[cfg\(unix\)\]\s*fn exit_when_parent_exits\(\)/)
+  assert.match(rust, /std::os::unix::process::parent_id\(\) != parent/)
+  assert.match(rust, /std::process::exit\(0\)/)
+  assert.match(rust, /exit_when_parent_exits\(\);\s*\n\s*\/\/ Machine-readable readiness/)
+})
