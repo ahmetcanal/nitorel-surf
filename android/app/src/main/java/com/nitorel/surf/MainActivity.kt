@@ -764,6 +764,11 @@ class MainActivity : AppCompatActivity() {
             setChromeHidden(false)
             return
         }
+        // A page that would stop scrolling once the bars are gone would show them again at once,
+        // so the bars would flicker and the page would seem stuck: keep them for short pages.
+        val web = tab.webView
+        val range = (web.contentHeight * resources.displayMetrics.density).toInt() - web.height
+        if (!chromeHidden && range < binding.topBar.height + binding.toolbar.height + dp(SCROLL_THRESHOLD_DP) * 2) return
         val dy = y - oldY
         if ((dy > 0) != (scrollTravel > 0)) scrollTravel = 0
         scrollTravel += dy
@@ -1429,7 +1434,9 @@ class MainActivity : AppCompatActivity() {
             SyncEngine.Outcome.OFFLINE -> R.string.sync_offline
             else -> R.string.sync_failed
         }
-        if (!quiet || outcome != SyncEngine.Outcome.OFFLINE) notify(getString(message))
+        val detail = sync.lastDetail?.takeIf { outcome == SyncEngine.Outcome.SIGNED_OUT }
+        val text = getString(message) + (detail?.let { " ($it)" } ?: "")
+        if (!quiet || outcome != SyncEngine.Outcome.OFFLINE) notify(text)
     }
 
     // endregion
