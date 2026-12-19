@@ -9,3 +9,6 @@ tsconfig.*.json
 packages/ui/src/lib/components/*
 
 app/src/main/vendor
+
+# Vendored third-party bundles for the Android app
+android/app/src/main/assets/
