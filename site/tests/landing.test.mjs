@@ -247,3 +247,54 @@ test('Surf assistant is presented as an explicit, Linux right-sidebar context wo
   assert.match(html, /Göndermeden önce bağlamı gör/)
   assert.match(softwareApp.featureList.join('\n'), /Surf sağ panel asistanı/)
 })
+
+
+test('assistant feature is linked, uses the shared shell, and the landing typography is Fraunces', () => {
+  assert.match(html, /--sans: "Fraunces", Georgia, serif;/)
+  assert.match(html, /--brand: "Fraunces", Georgia, serif;/)
+  assert.match(html, /<section class="assistant-feature-sec" id="surf-asistan"[\s\S]*?<div class="shell">/)
+  assert.match(html, /href="#surf-asistan"/)
+  assert.match(html, /<img src="\/img\/surf-chat-mascot\.svg"/)
+  assert.match(html, /id="btn-ask"[^>]*aria-pressed="true"/)
+  assert.match(html, /id="sa-nitorel-demo"[^>]*hidden/)
+  assert.match(html, /Etkileşimli örnek · Veriler gönderilmez/)
+})
+
+test('local hero assistant toggles panels, page and selection without any provider call', () => {
+  const code = html.match(/\/\/ Local deterministic assistant preview:[\s\S]*?(?=  const loadTab =)/)?.[0]
+  assert.ok(code)
+  assert.doesNotMatch(code, /\bfetch\(|XMLHttpRequest|WebSocket/)
+  const ids = {}
+  const getElementById = (id) => (ids[id] ||= {
+    hidden: id === 'sa-nitorel-demo', attributes: {}, dataset: {}, textContent: '',
+    addEventListener(name, fn) { this[name] = fn },
+    setAttribute(name, value) { this.attributes[name] = value }
+  })
+  const ctx = {
+    document: { getElementById },
+    pages: [
+      { body: 'İlk sayfa', quote: 'İlk alıntı' },
+      { body: 'İkinci sayfa', quote: 'İkinci alıntı' },
+      { body: 'Üçüncü sayfa', quote: 'Üçüncü alıntı' }
+    ],
+    curTab: 0
+  }
+  vm.createContext(ctx)
+  vm.runInContext(code, ctx)
+  assert.equal(ids['sa-demo-context-text'].textContent, 'İlk sayfa')
+  ids['sa-context-selection'].click()
+  assert.equal(ids['sa-demo-context-text'].textContent, 'İlk alıntı')
+  assert.equal(ids['sa-context-selection'].attributes['aria-pressed'], 'true')
+  ids['sa-demo-send'].click()
+  assert.match(ids['sa-demo-answer'].textContent, /^Alıntı/)
+  ids['sa-mode-nitorel'].click()
+  assert.equal(ids['sa-assistant-demo'].hidden, true)
+  assert.equal(ids['sa-nitorel-demo'].hidden, false)
+  ids['btn-ask'].click()
+  assert.equal(ids['sa-assistant-demo'].hidden, false)
+  ctx.curTab = 1
+  ids['sa-context-page'].click()
+  assert.equal(ids['sa-demo-context-text'].textContent, 'İkinci sayfa')
+  ids['sa-demo-send'].click()
+  assert.match(ids['sa-demo-answer'].textContent, /^Alan adına/)
+})

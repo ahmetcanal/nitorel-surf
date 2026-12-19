@@ -230,9 +230,9 @@
   --hd-border: #1b1712;
 
   --display: "Fraunces", Georgia, serif;
-  --sans: "Inter", system-ui, -apple-system, sans-serif;
+  --sans: "Fraunces", Georgia, serif;
   --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
-  --brand: "Outfit", "Inter", system-ui, sans-serif;
+  --brand: "Fraunces", Georgia, serif;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
 }
@@ -376,7 +376,7 @@ html[data-theme="dark"] .sec-title em {
   color: var(--ink-soft);
   font-size: 1.06rem;
   line-height: 1.65;
-  max-width: 54ch;
+  max-width: none; width: 100%;
 }
 
 .kbd {
@@ -623,7 +623,7 @@ html[data-theme="dark"] .hero::before {
 
 .hero-head {
   text-align: center;
-  max-width: 820px;
+  max-width: none; width: 100%;
   margin-inline: auto;
 }
 .hero h1 {
@@ -663,7 +663,7 @@ html[data-theme="dark"] .hero::before {
 
 .hero-lead {
   margin: 22px auto 0;
-  max-width: 54ch;
+  max-width: none; width: 100%;
   color: var(--ink-soft);
   font-size: clamp(1.02rem, 1.9vw, 1.2rem);
   line-height: 1.62;
@@ -799,7 +799,7 @@ html[data-theme="dark"] .hero::before {
 /* Main 3-column mini browser body */
 .sa-body {
   display: grid;
-  grid-template-columns: 210px minmax(0, 1fr) 235px;
+  grid-template-columns: 190px minmax(0, 1fr) 290px;
   min-height: 415px;
   background: var(--paper-2);
 }
@@ -1882,7 +1882,7 @@ html[data-theme="dark"] .hero::before {
 
 /* FAQ */
 .faq-sec { padding: 40px 0 80px; }
-.faq-list { margin-top: 28px; display: grid; gap: 10px; max-width: 840px; }
+.faq-list { margin-top: 28px; display: grid; gap: 10px; max-width: none; }
 .faq-item {
   border-radius: 16px;
   border: 1.6px solid var(--line);
@@ -1934,7 +1934,63 @@ html[data-theme="dark"] .hero::before {
   0%, 100% { transform: translateY(0) rotate(-2deg); }
   50% { transform: translateY(-9px) rotate(3deg); }
 }
-.final-sec .sec-title { margin-inline: auto; max-width: 15ch; }
+.final-sec .sec-title { margin-inline: auto; max-width: none; }
+
+
+/* Aligned editorial layout and Surf assistant preview */
+.sa-panel-switch { display:flex; gap:5px; padding:3px; background:var(--paper-2); border:1px solid var(--line-soft); border-radius:9px; }
+.sa-panel-switch button { flex:1; min-width:0; padding:6px 8px; font:600 .82rem/1.2 var(--sans); border:1px solid transparent; border-radius:6px; background:transparent; color:var(--ink-soft); cursor:pointer; }
+.sa-panel-switch button[aria-pressed="true"] { background:var(--card); border-color:var(--line); color:var(--ink); box-shadow:0 1px 0 var(--shadow); }
+.sa-assistant-demo, .sa-nitorel-demo { display:flex; flex-direction:column; gap:11px; min-width:0; }
+.sa-assistant-demo[hidden], .sa-nitorel-demo[hidden] { display:none; }
+.sa-assistant-head { display:flex; align-items:center; gap:8px; padding-bottom:8px; border-bottom:1px solid var(--line-soft); }
+.sa-assistant-head img { flex:none; width:39px; height:39px; }
+.sa-assistant-head strong { display:block; font-size:1.08rem; line-height:1.1; }
+.sa-assistant-head small { display:block; font-size:.72rem; color:var(--ink-soft); }
+.sa-example { margin-left:auto; font:500 .62rem/1 var(--mono); color:var(--ink-soft); background:var(--paper-2); padding:5px 6px; border-radius:5px; white-space:nowrap; }
+.sa-context-options { display:flex; gap:5px; }
+.sa-context-options button { flex:1; min-width:0; padding:6px 4px; border:1px solid var(--line-mid); border-radius:7px; background:var(--card); color:var(--ink); font:550 .76rem/1.2 var(--sans); cursor:pointer; }
+.sa-context-options button[aria-pressed="true"] { background:var(--peach-wash); border-color:var(--line); }
+.sa-demo-messages { display:flex; flex-direction:column; gap:9px; font-size:.86rem; line-height:1.45; }
+.sa-demo-question { margin-left:auto; max-width:90%; padding:7px 10px; border-radius:9px 9px 2px 9px; background:var(--paper-3); color:var(--ink); }
+.sa-demo-context { border:1px solid var(--line-soft); border-radius:7px; background:var(--card); padding:6px 8px; font-size:.74rem; }
+.sa-demo-context summary { cursor:pointer; font-weight:650; }
+.sa-demo-context p { margin-top:5px; overflow-wrap:anywhere; }
+.sa-demo-answer { min-height:72px; padding:9px 10px; background:var(--card); border:1px solid var(--line-soft); border-radius:9px; }
+.sa-demo-answer strong { display:block; font-size:.77rem; margin-bottom:3px; }
+.sa-demo-send { display:flex; justify-content:space-between; align-items:center; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:var(--peach); color:#1b1712; font:600 .84rem/1.25 var(--sans); cursor:pointer; }
+.sa-demo-privacy { color:var(--ink-soft); font-size:.7rem; text-align:center; }
+.assistant-feature-sec { padding:70px 0 36px; }
+.assistant-feature-visual { margin-top:30px; background:var(--paper-2); border:1.8px solid var(--line); border-radius:22px; box-shadow:0 7px 0 var(--shadow); overflow:hidden; }
+.assistant-feature-toolbar { display:flex; align-items:center; gap:12px; padding:11px 16px; background:var(--paper); border-bottom:1.5px solid var(--line); font:550 .8rem/1.2 var(--mono); }
+.assistant-feature-address { flex:1; min-width:0; border:1px solid var(--line-mid); border-radius:8px; padding:7px 10px; background:var(--card); color:var(--ink-soft); }
+.assistant-feature-sor { padding:7px 12px; background:var(--peach); border:1px solid var(--line); border-radius:8px; color:#1b1712; }
+.assistant-feature-split { display:grid; grid-template-columns:minmax(0,1.6fr) minmax(0,1fr); }
+.assistant-feature-article { padding:clamp(20px, 4vw, 46px); background:var(--card); min-width:0; align-content:center; }
+.assistant-feature-eyebrow { font:500 .75rem/1.2 var(--mono); color:var(--ink-soft); }
+.assistant-feature-article h3 { font-size:clamp(1.8rem, 3.8vw, 3rem); line-height:1.12; margin:16px 0 20px; }
+.assistant-feature-article p { margin:13px 0; font-size:clamp(.98rem, 1.8vw, 1.18rem); line-height:1.66; color:var(--ink-soft); }
+.assistant-feature-article mark { background:var(--sage-wash); color:var(--ink); padding:2px 3px; box-decoration-break:clone; -webkit-box-decoration-break:clone; }
+.assistant-feature-chat { display:flex; flex-direction:column; gap:12px; padding:18px; border-left:1.5px solid var(--line); min-width:0; background:var(--paper); }
+.assistant-feature-chat-head { display:flex; align-items:center; gap:10px; border-bottom:1px solid var(--line-soft); padding-bottom:10px; }
+.assistant-feature-chat-head img { flex:none; width:52px; height:52px; }
+.assistant-feature-chat-head h3 { font-size:1.4rem; line-height:1.2; font-weight:650; }
+.assistant-feature-chat-head div>span { font-size:.78rem; color:var(--ink-soft); }
+.assistant-feature-context-tools { display:flex; flex-wrap:wrap; gap:6px; color:var(--ink); font-size:.8rem; }
+.assistant-feature-context-tools span { padding:6px 9px; border:1px solid var(--line-mid); border-radius:7px; background:var(--card); }
+.assistant-feature-user { align-self:flex-end; padding:9px 13px; background:var(--paper-3); border-radius:11px 11px 3px 11px; font-size:.91rem; }
+.assistant-feature-selected { padding:9px 11px; border:1px solid var(--line-soft); background:var(--sage-wash); border-radius:9px; font-size:.78rem; }
+.assistant-feature-selected small { display:block; color:var(--ink-soft); }
+.assistant-feature-reply { font-size:.93rem; line-height:1.55; padding:10px 0; }
+.assistant-feature-reply strong { display:block; font-size:.8rem; margin-bottom:5px; }
+.assistant-feature-reply ul { padding-left:20px; margin:7px 0 0; }
+.assistant-feature-input { display:flex; justify-content:space-between; align-items:center; margin-top:auto; padding:10px; border:1px solid var(--line-mid); border-radius:10px; font-size:.84rem; background:var(--card); color:var(--ink-soft); }
+.assistant-feature-input span { display:grid; place-items:center; width:28px; height:28px; border-radius:7px; background:var(--peach); color:#1b1712; font-size:1.2rem; }
+.assistant-feature-cards { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px; margin-top:24px; }
+.assistant-feature-foot { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-top:20px; font-size:.96rem; }
+.assistant-feature-foot a { text-decoration:underline; text-underline-offset:3px; }
+@media(max-width:980px) { .assistant-feature-split { grid-template-columns:minmax(0,1fr); } .assistant-feature-chat { border-left:0; border-top:1.5px solid var(--line); } }
+@media(max-width:640px) { .assistant-feature-sec { padding:48px 0 18px; } .assistant-feature-cards { grid-template-columns:minmax(0,1fr); } .assistant-feature-toolbar > span:first-child { display:none; } .assistant-feature-chat { padding:12px; } .assistant-feature-chat-head { flex-wrap:wrap; } .desk-note { align-items:flex-start; flex-wrap:wrap; } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
@@ -1977,6 +2033,7 @@ html[data-theme="dark"] .hero::before {
             <div class="hd-grid">
               <a href="/#akis"><span>Akış</span><small>Sekmelerden tek deftere</small></a>
               <a href="#ozellikler"><span>Kırp & Bağla</span><small>.md, Dump, Marks, Kasa</small></a>
+              <a href="#surf-asistan"><span>Surf asistanı</span><small>Okurken sor · sağ panel</small></a>
               <a href="#kenar"><span>Kenar çubuğu</span><small>Defter · profiller · arşiv</small></a>
               <a href="#bulut"><span>R2 düzen kaydı</span><small>İsteğe bağlı bulut eşitleme</small></a>
             </div>
@@ -2023,7 +2080,7 @@ html[data-theme="dark"] .hero::before {
         </h1>
         <p class="hero-lead">
           Web'i, PDF'leri ve araştırma notlarını kâğıt sakinliğinde bir araya getiren yerel-öncelikli tarayıcı.
-          Okuduğunu tek tuşla temiz <strong>Markdown</strong>'a, <strong>Dump</strong>'a ve <strong>Marks</strong>'a bağla.
+          Okuduğuna sağ panelde <strong>Surf ile sor</strong>; tek tuşla temiz <strong>Markdown</strong>'a, <strong>Dump</strong>'a ve <strong>Marks</strong>'a bağla.
         </p>
         <div class="hero-ctas">
           <a class="btn-tactile btn-wave" href="#kurulum">
@@ -2040,7 +2097,7 @@ html[data-theme="dark"] .hero::before {
       <div class="desk-wrap" id="canli-masa">
         <div class="desk-note">
           <span class="badge-live">Canlı Önizleme</span>
-          <span>Aşağıdaki mini Surf penceresi gerçekten çalışıyor — sekme değiştir, <b>.md kırp</b>, <b>Dump'a at</b> veya <b>Split View</b> aç.</span>
+          <span>Etkileşimli örnekte sekme değiştir, <b>Surf ile sor</b>, <b>.md kırp</b>, <b>Dump'a at</b> veya <b>Split View</b> aç. Model çağrısı yapılmaz.</span>
         </div>
 
         <div class="surf-app" aria-label="Etkileşimli Nitorel Surf önizlemesi">
@@ -2057,6 +2114,7 @@ html[data-theme="dark"] .hero::before {
             <div class="sa-actions">
               <button type="button" class="sa-act sa-act-sky" id="btn-clip" title="Ctrl+Shift+M — Defuddle .md kırpıcı">✂ .md Kırp</button>
               <button type="button" class="sa-act sa-act-peach" id="btn-dump" title="Ctrl+Shift+D — Seçili alıntıyı Dump'a gönder">✦ Dump'a at</button>
+              <button type="button" class="sa-act sa-act-peach" id="btn-ask" data-active="true" aria-controls="sa-assistant-demo" aria-pressed="true" title="Surf sağ paneli">✧ Sor</button>
               <button type="button" class="sa-act" id="btn-split" data-active="false" title="Ctrl+Alt+V — Bölünmüş görünüm">◫ Split View</button>
             </div>
           </div>
@@ -2157,7 +2215,26 @@ html[data-theme="dark"] .hero::before {
             </div>
 
             <!-- Right Nitorel Side Panel -->
-            <aside class="sa-nitorel" aria-label="Nitorel yan paneli">
+            <aside class="sa-nitorel" aria-label="Sağ yan panel">
+              <div class="sa-panel-switch" aria-label="Sağ panel seçimi">
+                <button type="button" id="sa-mode-assistant" aria-pressed="true" aria-controls="sa-assistant-demo">Surf</button>
+                <button type="button" id="sa-mode-nitorel" aria-pressed="false" aria-controls="sa-nitorel-demo">Nitorel</button>
+              </div>
+              <div id="sa-assistant-demo" class="sa-assistant-demo">
+                <div class="sa-assistant-head"><img src="/img/surf-chat-mascot.svg" alt="" width="39" height="39"><div><strong>Surf</strong><small>Tarayıcı asistanı</small></div><span class="sa-example">Örnek</span></div>
+                <div class="sa-context-options" aria-label="Örnek bağlam türü">
+                  <button type="button" id="sa-context-page" aria-pressed="true">Açık sekme</button>
+                  <button type="button" id="sa-context-selection" aria-pressed="false">Seçili metin</button>
+                </div>
+                <div class="sa-demo-messages" aria-live="polite">
+                  <div class="sa-demo-question" id="sa-demo-question">Bu sayfayı özetle.</div>
+                  <details class="sa-demo-context" id="sa-demo-context"><summary id="sa-demo-context-label">Açık sekme · Önizle</summary><p id="sa-demo-context-text">Kırk açık sekme seni üretken yapmaz; sadece yarım kalmış kararları biriktirir.</p></details>
+                  <div class="sa-demo-answer"><strong>Surf</strong><p id="sa-demo-answer">Daha az açık sekme, daha fazla düşünme. Okuduğun fikri kendi cümlenle ve kaynağıyla bir notta birleştir.</p></div>
+                </div>
+                <button type="button" id="sa-demo-send" class="sa-demo-send">Örnek özeti göster <span aria-hidden="true">↗</span></button>
+                <p class="sa-demo-privacy">Etkileşimli örnek · Veriler gönderilmez.</p>
+              </div>
+              <div id="sa-nitorel-demo" class="sa-nitorel-demo" hidden>
               <div class="sa-n-head">
                 <span>Nitorel Paneli</span>
                 <span class="sync-pill">● Yerel + Pro</span>
@@ -2179,12 +2256,14 @@ html[data-theme="dark"] .hero::before {
                   <small>Surf · 14:20</small>
                 </div>
               </div>
+              </div>
             </aside>
           </div>
 
           <!-- Bottom interactive quick prompt pills -->
           <div class="sa-prompts">
             <span class="sa-prompts-lbl">Hızlı dene:</span>
+            <button type="button" class="sa-prompt" data-demo="ask">✧ Surf ile sayfayı özetle</button>
             <button type="button" class="sa-prompt" data-demo="clip">✂ Sayfayı .md kırp</button>
             <button type="button" class="sa-prompt" data-demo="dump">✦ Alıntıyı Dump'a gönder</button>
             <button type="button" class="sa-prompt" data-demo="split">◫ Split View aç</button>
@@ -2192,6 +2271,43 @@ html[data-theme="dark"] .hero::before {
           </div>
         </div>
       </div>
+    </div>
+  </section>
+
+  <!-- Dedicated assistant feature: visual example, not a live model call -->
+  <section class="assistant-feature-sec" id="surf-asistan" aria-labelledby="surf-asistan-title">
+    <div class="shell">
+      <span class="section-kicker reveal" style="--k-tone:var(--peach)"><i></i>Surf asistanı · Linux</span>
+      <h2 class="sec-title reveal" id="surf-asistan-title">Okurken sor. <em style="--hl:var(--peach)">Sayfadan ayrılma.</em></h2>
+      <p class="sec-sub reveal">Araştırma akışını kesmeden açık sekmedeki metni anlamlandır, seçtiğin alıntıyı incele veya uzun bir yazının ana fikrini çıkar. Surf, sağ panelde ve senin kontrolünde.</p>
+
+      <div class="assistant-feature-visual reveal" aria-label="Surf asistanı örnek kullanım görünümü">
+        <div class="assistant-feature-toolbar"><span>◉ &nbsp; Araştırma masası</span><span class="assistant-feature-address">Okuma notları</span><span class="assistant-feature-sor">✧ Sor</span></div>
+        <div class="assistant-feature-split">
+          <article class="assistant-feature-article">
+            <span class="assistant-feature-eyebrow">Örnek okuma metni</span>
+            <h3>Bilgi tüketmekten düşünmeye.</h3>
+            <p>Bir araştırmada asıl değer, açtığımız sekme sayısından değil, okuduklarımızı birbirine bağlayabilmekten gelir.</p>
+            <p><mark>İyi bir not, kopyalanmış bir paragraf değil; gelecekteki kendine bıraktığın açık bir köprüdür.</mark></p>
+            <p>Okurken bir fikri seç, kendi sözlerinle ifade et ve kaynağını koru. Böylece bir sonraki araştırmana sağlam bir yerden başlayabilirsin.</p>
+          </article>
+          <aside class="assistant-feature-chat">
+            <div class="assistant-feature-chat-head"><img src="/img/surf-chat-mascot.svg" width="52" height="52" alt=""><div><h3>Surf</h3><span>Tarayıcı asistanı</span></div><span class="sa-example">Örnek sohbet</span></div>
+            <div class="assistant-feature-context-tools"><span>Açık sekmeyi oku</span><span>Seçili metin</span></div>
+            <div class="assistant-feature-user">Bu sayfayı üç cümlede özetle.</div>
+            <div class="assistant-feature-selected"><b>Açık sekme · Bağlam eklendi</b><small>Göndermeden önce metni incele.</small></div>
+            <div class="assistant-feature-reply"><strong>Surf</strong><p>Asıl amaç bilgiyi toplamak değil, anlamlandırmak.</p><ul><li>Okuduğun fikirleri birbirine bağla.</li><li>Önemli cümleleri kendi sözlerinle yaz.</li><li>Kaynağını koru ve notlarına geri dön.</li></ul></div>
+            <div class="assistant-feature-input">Surf'e bir şey sor… <span aria-hidden="true">↑</span></div>
+          </aside>
+        </div>
+      </div>
+
+      <div class="assistant-feature-cards">
+        <article class="trust-card reveal"><h3>Açık sekmeyi oku</h3><p>Sayfanın okunabilir ana metnini sağ panelde önizle. Özet, açıklama veya soru için bağlam olarak kullan.</p></article>
+        <article class="trust-card reveal"><h3>Yalnız seçtiğin metin</h3><p>Bir paragrafı seçip Surf'e ekle. Tüm sayfayı paylaşmadan küçük bir fikir üzerinde çalış.</p></article>
+        <article class="trust-card reveal"><h3>Kontrol sende</h3><p>Paylaşılacak metni göndermeden önce gör ve kaldırabil. Çerezler ve tarama geçmişi paylaşılmaz.</p></article>
+      </div>
+      <p class="assistant-feature-foot"><a href="#canli-masa">Etkileşimli örneği dene ↗</a><a href="/gizlilik">Veri paylaşımı ve gizlilik</a></p>
     </div>
   </section>
 
@@ -2203,7 +2319,7 @@ html[data-theme="dark"] .hero::before {
       <div class="pile-head reveal">
         <div>
           <span class="section-kicker" style="--k-tone:var(--peach)"><i></i>01 · Sekme yığını biter</span>
-          <h2 class="sec-title">Onlarca sekme değil.<br /><em style="--hl:var(--peach)">Tek bir defter.</em></h2>
+          <h2 class="sec-title">Onlarca sekme değil. <em style="--hl:var(--peach)">Tek bir defter.</em></h2>
         </div>
         <div class="pile-controls">
           <div class="pile-counter" aria-live="polite">
@@ -2239,7 +2355,7 @@ html[data-theme="dark"] .hero::before {
   <section class="showcase" id="ozellikler">
     <div class="shell">
       <span class="section-kicker reveal" style="--k-tone:var(--sky)"><i></i>02 · Kırp, sor, yakala, eşitle</span>
-      <h2 class="sec-title reveal">Tarayıcı değil,<br /><em style="--hl:var(--sky-light)">düşünme tezgâhı.</em></h2>
+      <h2 class="sec-title reveal">Tarayıcı değil, <em style="--hl:var(--sky-light)">düşünme tezgâhı.</em></h2>
 
       <div class="showcase-grid reveal" style="--d:1">
         <div class="feat-list" role="tablist" aria-label="Temel özellikler">
@@ -2428,7 +2544,7 @@ html[data-theme="dark"] .hero::before {
   <section class="trust-band" id="yerel">
     <div class="shell">
       <span class="section-kicker reveal" style="--k-tone:var(--sage)"><i></i>03 · Önce sahiplik</span>
-      <h2 class="sec-title reveal">Senin bilgisayarında.<br /><em style="--hl:var(--sage)">Açık ve yerel.</em></h2>
+      <h2 class="sec-title reveal">Senin bilgisayarında. <em style="--hl:var(--sage)">Açık ve yerel.</em></h2>
       <p class="sec-sub reveal">Tarayıcın senin düşündüğün yer. Kapalı bulut formatlarına hapseden bir uygulama değil; verini elinde tutan açık bir çalışma alanı.</p>
 
       <div class="trust-grid">
@@ -2469,7 +2585,7 @@ html[data-theme="dark"] .hero::before {
   <section class="bento-sec" id="araclar" aria-labelledby="araclar-title">
     <div class="shell">
       <span class="section-kicker reveal" style="--k-tone:var(--blush)"><i></i>04 · Bitmedi — detaylar</span>
-      <h2 class="sec-title reveal" id="araclar-title">Araştırırken her şey<br /><em style="--hl:var(--blush)">elinin altında.</em></h2>
+      <h2 class="sec-title reveal" id="araclar-title">Araştırırken her şey <em style="--hl:var(--blush)">elinin altında.</em></h2>
 
       <div class="bento-grid">
         <article class="bento-card reveal">
@@ -2740,7 +2856,7 @@ html[data-theme="dark"] .hero::before {
     <div class="shell install-grid">
       <div class="reveal">
         <span class="section-kicker" style="--k-tone:var(--sage)"><i></i>05 · Kurulum</span>
-        <h2 class="sec-title">Tek satır.<br /><em style="--hl:var(--sage)">Masanda hazır.</em></h2>
+        <h2 class="sec-title">Tek satır. <em style="--hl:var(--sage)">Masanda hazır.</em></h2>
         <p class="sec-sub">Arch Linux ve Omarchy (Wayland / Hyprland) için resmî GPG imzalı Pacman paketi (<code>pacman -Syu</code> ile güncel kalır) ve Windows 10/11 x64 için GitHub Releases üzerinden NSIS <code>.exe</code> kurucusu (<code>SHA256SUMS.txt</code> ile doğrulanır; Windows Authenticode yayıncı imzası henüz süreçtedir).</p>
         <div class="install-pills">
           <span class="install-pill"><i style="--p-c:var(--sky)"></i>Arch + Omarchy (GPG Pacman) v0.2.0-49</span>
@@ -2790,7 +2906,7 @@ html[data-theme="dark"] .hero::before {
   <section class="faq-sec" id="sss" aria-labelledby="sss-heading">
     <div class="shell">
       <span class="section-kicker reveal" style="--k-tone:var(--sky)"><i></i>06 · Sık sorulanlar</span>
-      <h2 class="sec-title reveal" id="sss-heading">Merak edilenler.<br /><em style="--hl:var(--sky-light)">Açık cevaplar.</em></h2>
+      <h2 class="sec-title reveal" id="sss-heading">Merak edilenler. <em style="--hl:var(--sky-light)">Açık cevaplar.</em></h2>
 
       <div class="faq-list">
         <details class="faq-item reveal" open>
@@ -2827,7 +2943,7 @@ html[data-theme="dark"] .hero::before {
   <section class="final-sec">
     <div class="shell reveal">
       <img class="final-mascot" src="img/nitorel-surf.svg" alt="" width="82" height="82" />
-      <h2 class="sec-title">Sekmeleri kapat.<br /><em style="--hl:var(--peach)">Düşünmeye</em> başla.</h2>
+      <h2 class="sec-title">Sekmeleri kapat. <em style="--hl:var(--peach)">Düşünmeye</em> başla.</h2>
       <div class="hero-ctas" style="margin-top:26px">
         <a class="btn-tactile btn-wave" href="#kurulum">
           Surf'ü kur
@@ -2861,7 +2977,7 @@ html[data-theme="dark"] .hero::before {
           <li><a href="https://rss.com/podcasts/not-dustum/" target="_blank" rel="noopener noreferrer" aria-label="Podcast: Not Düştüm" title="Podcast: Not Düştüm"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg></a></li>
         </ul>
       </div>
-      <nav class="nf-col" aria-label="Bu uygulamada"><span class="nf-index">Bu uygulamada</span><a href="/#kurulum"><span>Kurulum</span></a><a href="/#akis"><span>Akış</span></a><a href="/#ozellikler"><span>Özellikler</span></a><a href="/#nitorel"><span>Nitorel entegrasyonu</span></a><a href="/#sss"><span>Sık sorulanlar</span></a><a href="https://github.com/chaoticbrainst-stack/nitorel-surf" target="_blank" rel="noopener"><span>Kaynak kodu</span></a></nav>
+      <nav class="nf-col" aria-label="Bu uygulamada"><span class="nf-index">Bu uygulamada</span><a href="/#kurulum"><span>Kurulum</span></a><a href="/#akis"><span>Akış</span></a><a href="/#ozellikler"><span>Özellikler</span></a><a href="/#surf-asistan"><span>Surf asistanı</span></a><a href="/#nitorel"><span>Nitorel entegrasyonu</span></a><a href="/#sss"><span>Sık sorulanlar</span></a><a href="https://github.com/chaoticbrainst-stack/nitorel-surf" target="_blank" rel="noopener"><span>Kaynak kodu</span></a></nav>
       <nav class="nf-col" aria-label="Nitorel uygulamaları"><span class="nf-index">Uygulamalar</span><a href="https://dump.nitorel.com" class="nf-app" style="--nf-app:#f2c48d" title="Yakala, boşalt"><span>nitorel<b>dump</b></span></a><a href="https://habit.nitorel.com" class="nf-app" style="--nf-app:#86e8b8" title="Alışkanlık"><span>nitorel<b>habit</b></span></a><a href="https://marks.nitorel.com" class="nf-app" style="--nf-app:#f4a6c0" title="Yer imleri ve araştırma"><span>nitorel<b>marks</b></span></a></nav>
       <nav class="nf-col" aria-label="Nitorel"><span class="nf-index" lang="en">Nitorel</span><a href="https://nitorel.com" target="_blank" rel="noopener"><span>nitorel.com</span></a><a href="https://nitorel.com/yazilar" target="_blank" rel="noopener"><span>Yazılar</span></a><a href="https://nitorel.com/araclar/nitorel" target="_blank" rel="noopener"><span>nitoreltool</span></a><a href="https://nitorel.com/originals" target="_blank" rel="noopener"><span>Originals</span></a><a href="https://nitorel.com/profil" target="_blank" rel="noopener"><span>Profilim</span></a><a href="mailto:hello@ahmetcanal.com"><span>İletişim</span></a></nav>
     </div>
@@ -3026,6 +3142,57 @@ html[data-theme="dark"] .hero::before {
     elFeed.prepend(item);
   };
 
+  // Local deterministic assistant preview: no model or network call.
+  const demoAssistant = document.getElementById("sa-assistant-demo");
+  const demoNitorel = document.getElementById("sa-nitorel-demo");
+  const modeAssistant = document.getElementById("sa-mode-assistant");
+  const modeNitorel = document.getElementById("sa-mode-nitorel");
+  const askButton = document.getElementById("btn-ask");
+  const contextPage = document.getElementById("sa-context-page");
+  const contextSelection = document.getElementById("sa-context-selection");
+  const contextText = document.getElementById("sa-demo-context-text");
+  const contextLabel = document.getElementById("sa-demo-context-label");
+  const demoQuestion = document.getElementById("sa-demo-question");
+  const demoAnswer = document.getElementById("sa-demo-answer");
+  let demoContext = "page";
+  const demoSummaries = [
+    "Daha az açık sekme, daha fazla düşünme. Okuduğun fikri kendi cümlenle ve kaynağıyla bir notta birleştir.",
+    "Alan adına kilitli sekmeler, klavye ile alan geçişi ve güvenli sekme uyutma daha odaklı bir çalışma düzeni kurmaya yardım eder.",
+    "Yerel PDF, ağ oturumundan ayrı tutulur. Okuma ve yazmayı aynı masada buluşturmak için Split View kullanabilirsin."
+  ];
+  const selectionExplanations = [
+    "Alıntı, notları kendi düşüncelerini geleceğe taşıyan bir araç olarak görüyor.",
+    "Alıntı, hızlı ve kesintisiz etkileşimin çalışma akışını desteklediğini vurguluyor.",
+    "Alıntı, okuma ile yazma yan yana olduğunda özet çıkarmanın araştırmanın doğal parçası olacağını söylüyor."
+  ];
+  const switchDemoPanel = (assistant) => {
+    demoAssistant.hidden = !assistant;
+    demoNitorel.hidden = assistant;
+    modeAssistant.setAttribute("aria-pressed", String(assistant));
+    modeNitorel.setAttribute("aria-pressed", String(!assistant));
+    askButton.setAttribute("aria-pressed", String(assistant));
+    askButton.dataset.active = String(assistant);
+  };
+  const updateDemoContext = (kind, showAnswer = false) => {
+    demoContext = kind;
+    const page = pages[curTab];
+    contextPage.setAttribute("aria-pressed", String(kind === "page"));
+    contextSelection.setAttribute("aria-pressed", String(kind === "selection"));
+    contextLabel.textContent = (kind === "page" ? "Açık sekme" : "Seçili metin") + " · Önizle";
+    contextText.textContent = kind === "page" ? page.body : page.quote;
+    demoQuestion.textContent = kind === "page" ? "Bu sayfayı özetle." : "Bu alıntıyı açıkla.";
+    demoAnswer.textContent = showAnswer
+      ? (kind === "page" ? demoSummaries[curTab] : selectionExplanations[curTab])
+      : "Bağlam hazır. Örnek yanıtı görmek için aşağıdaki düğmeye bas.";
+  };
+  modeAssistant.addEventListener("click", () => switchDemoPanel(true));
+  modeNitorel.addEventListener("click", () => switchDemoPanel(false));
+  askButton.addEventListener("click", () => switchDemoPanel(demoAssistant.hidden));
+  contextPage.addEventListener("click", () => updateDemoContext("page"));
+  contextSelection.addEventListener("click", () => updateDemoContext("selection"));
+  document.getElementById("sa-demo-send").addEventListener("click", () => updateDemoContext(demoContext, true));
+  updateDemoContext("page", true);
+
   const loadTab = (idx) => {
     curTab = idx;
     const p = pages[idx];
@@ -3038,6 +3205,7 @@ html[data-theme="dark"] .hero::before {
     elQuoteText.textContent = p.quote;
     elMdView.classList.remove("show");
     elBangRes.classList.remove("show");
+    updateDemoContext(demoContext);
   };
 
   document.querySelectorAll("#sa-tablist .sa-tab").forEach((b) => {
@@ -3066,6 +3234,7 @@ html[data-theme="dark"] .hero::before {
   });
 
   const doClip = () => {
+    switchDemoPanel(false);
     const p = pages[curTab];
     elMdFile.textContent = "✓ " + p.file;
     elMdCode.innerHTML = p.md;
@@ -3075,6 +3244,7 @@ html[data-theme="dark"] .hero::before {
     showToast(`✓ Defuddle kırptı → ${p.file}`);
   };
   const doDump = () => {
+    switchDemoPanel(false);
     const p = pages[curTab];
     elQuoteBox.classList.add("flash");
     setTimeout(() => elQuoteBox.classList.remove("flash"), 450);
@@ -3113,7 +3283,8 @@ html[data-theme="dark"] .hero::before {
 
   document.querySelectorAll(".sa-prompt").forEach((p) => {
     p.addEventListener("click", () => {
-      if (p.dataset.demo === "clip") doClip();
+      if (p.dataset.demo === "ask") { switchDemoPanel(true); updateDemoContext("page", true); }
+      else if (p.dataset.demo === "clip") doClip();
       else if (p.dataset.demo === "dump") doDump();
       else if (p.dataset.demo === "split") doSplit(true);
       else if (p.dataset.demo === "bang") runBang("@mdn view transitions");
