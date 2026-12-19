@@ -92,6 +92,7 @@ export const getUserConfig = (path?: string) => {
       shortcut_overrides: {},
       spellcheck_enabled: true,
       https_only_mode: false,
+      use_system_proxy: false,
       password_autofill_enabled: true,
       external_password_cli: 'off',
       custom_search_bangs: [],
@@ -178,6 +179,11 @@ export const getUserConfig = (path?: string) => {
 
   if (storedConfig.settings.https_only_mode === undefined) {
     storedConfig.settings.https_only_mode = false
+    changedConfig = true
+  }
+
+  if (typeof storedConfig.settings.use_system_proxy !== 'boolean') {
+    storedConfig.settings.use_system_proxy = false
     changedConfig = true
   }
 

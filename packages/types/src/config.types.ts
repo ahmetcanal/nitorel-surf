@@ -52,6 +52,8 @@ export type UserSettings = {
   shortcut_overrides?: Record<string, string>
   spellcheck_enabled?: boolean
   https_only_mode?: boolean
+  /** Linux: use the system proxy instead of connecting directly (applies after a restart). */
+  use_system_proxy?: boolean
   password_autofill_enabled?: boolean
   external_password_cli?: 'off' | 'bw' | 'op'
   custom_search_bangs?: { shortcut: string; name: string; template: string }[]

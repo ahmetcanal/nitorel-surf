@@ -205,6 +205,13 @@
     save()
   }
 
+  const isLinuxDesktop = navigator.userAgent.includes('Linux')
+  const setUseSystemProxy = (on: boolean) => {
+    if (!settings) return
+    settings.use_system_proxy = on
+    save()
+  }
+
   const setAutoTogglePip = (on: boolean) => {
     if (!settings) return
     settings.auto_toggle_pip = on
@@ -530,6 +537,24 @@
                 on:change={(e) => setHttpsOnly(e.currentTarget.checked)}
               />
             </label>
+            {#if isLinuxDesktop}
+              <label class="row">
+                <span class="row-text">
+                  <strong>Sistem proxy’sini kullan</strong>
+                  <small>
+                    Varsayılan olarak Surf doğrudan bağlanır, çünkü bozuk bir sistem proxy’si her
+                    sayfayı açılmaz yapar. Şirket ağı gibi proxy gereken yerlerde aç. Yeniden
+                    başlatınca geçerli olur.
+                  </small>
+                </span>
+                <input
+                  type="checkbox"
+                  class="switch"
+                  checked={!!settings.use_system_proxy}
+                  on:change={(e) => setUseSystemProxy(e.currentTarget.checked)}
+                />
+              </label>
+            {/if}
           </section>
         {/if}
 
