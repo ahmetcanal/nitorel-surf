@@ -340,7 +340,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
         val words = query.split(' ').filter { it.isNotBlank() }
-        val matches = { title: String, url: String -> words.all { title.lowercase().contains(it) || url.lowercase().contains(it) } }
+        val matches = { title: String, url: String -> words.all { title.lowercase().contains(it) || shortUrl(url).lowercase().contains(it) } }
         val found = mutableListOf<Suggestion>()
         tabs.filter { it !== active && matches(it.title, it.displayUrl) }.take(2).forEach {
             found += Suggestion(getString(R.string.suggest_tab, it.title.ifBlank { it.displayUrl }), it.displayUrl, it)
@@ -374,7 +374,15 @@ class MainActivity : AppCompatActivity() {
             object : ArrayAdapter<Suggestion>(this, android.R.layout.simple_list_item_2, android.R.id.text1, list) {
                 override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
                     val view = super.getView(position, convertView, parent)
-                    view.findViewById<android.widget.TextView>(android.R.id.text2).text = list[position].url
+                    view.findViewById<android.widget.TextView>(android.R.id.text1).apply {
+                        maxLines = 1
+                        ellipsize = android.text.TextUtils.TruncateAt.END
+                    }
+                    view.findViewById<android.widget.TextView>(android.R.id.text2).apply {
+                        this.text = shortUrl(list[position].url)
+                        maxLines = 1
+                        ellipsize = android.text.TextUtils.TruncateAt.END
+                    }
                     return view
                 }
             },
