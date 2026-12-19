@@ -8,7 +8,7 @@ Nitorel Surf, sıradan tarayıcılardaki sekme yığını sorununu çözmek ve o
 
 - **Üretici / Tasarımcı:** Ahmet Canal · Nitorel (`https://nitorel.com`, `https://ahmetcanal.com`)
 - **Kaynak kodu:** `https://github.com/chaoticbrainst-stack/nitorel-surf`
-- **Motor (Linux v0.2.0-47 / Windows v0.2.0-45 resmî paketler):** Electron 42.11.16 · Chromium 148.0.7778.280
+- **Motor (Linux v0.2.0-48 / Windows v0.2.0-45 resmî paketler):** Electron 42.11.16 · Chromium 148.0.7778.280
 - **Lisans:** Apache License 2.0 (Deta Surf türev çalışması; `@ghostery/adblocker-electron` yamaları MPL-2.0, gömülü Defuddle MIT; Nitorel adı ve logoları Apache-2.0 kapsamı dışındadır; ayrıntılar: `https://nitorel.surf/lisans`)
 - **Telemetri ve ağ şeffaflığı:** Resmî paketlerde `M_VITE_SENTRY_DSN` / `R_VITE_SENTRY_DSN` tanımlı değildir ve Sentry etkin değildir; dahili ürün telemetrisi gönderilmez. Ağ isteklerinin dökümü: `https://github.com/chaoticbrainst-stack/nitorel-surf/blob/main/docs/PRIVACY.md` ve `https://nitorel.surf/gizlilik`.
 - **Fiyatlandırma:** Ücretsiz ve açık kaynak. Hesap zorunluluğu yok. İsteğe bağlı Nitorel Pro aboneliği bulut Markdown kasa ve R2 tarayıcı düzeni senkronunu açar.

@@ -1,7 +1,7 @@
 {
-  "version": "0.2.0-47",
+  "version": "0.2.0-48",
   "url": "https://nitorel.surf/#kurulum",
-  "notes": "Gemma 4 tabanlı bağımsız Surf asistanı, hareketli Köpük maskotu ve yalnız sağ sidebar içinde sohbet.",
+  "notes": "Surf sağ paneli sadeleştirildi; sayfa ve seçili metin bağlamı, sohbet içi gizlilik onayı ve biçimlendirilmiş yanıtlar eklendi.",
   "windows": {
     "version": "0.2.0-45",
     "url": "https://github.com/chaoticbrainst-stack/nitorel-surf/releases/tag/0.2.0-45",
