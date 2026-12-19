@@ -1,7 +1,7 @@
 {
-  "version": "0.2.0-45",
+  "version": "0.2.0-46",
   "url": "https://nitorel.surf/#kurulum",
-  "notes": "Adres çubuğu öneri listesinde odak koruma ve Bellek Tasarrufu uyumu, üst çubuk araç ayarları IPC düzeltmesi ve nitorel.surf yeni özellik güncellemeleri.",
+  "notes": "Üst araç çubuğundaki Sor düğmesi ile Nito yan paneline erişim; önceki güvenlik ve kararlılık iyileştirmeleri.",
   "windows": {
     "version": "0.2.0-45",
     "url": "https://github.com/chaoticbrainst-stack/nitorel-surf/releases/tag/0.2.0-45",
