@@ -1,68 +1,36 @@
-<div align="center">
+<p align="center">
+  <img src="./docs/assets/repo-header.png" width="360" alt="Köpük, the Nitorel Surf mascot, above a blue wave" />
+</p>
 
-![Nitorel Surf](./docs/assets/repo-header.png)
+<h1 align="center">Nitorel Surf</h1>
 
-# Nitorel Surf
+<p align="center"><strong>Close the tab. Keep the source.</strong></p>
+<p align="center">An open-source, local-first browser for turning what you read into research you can pick up again.</p>
 
-**Change the way you browse.**
+<p align="center">
+  <a href="./docs/INSTALL.md#arch-linux--omarchy">Install on Linux</a> ·
+  <a href="https://github.com/chaoticbrainst-stack/nitorel-surf/releases/latest">Download for Windows</a> ·
+  <a href="https://nitorel.surf/">Explore the browser</a>
+</p>
 
-An open-source, local-first browser for personal knowledge management (PKM).
+## From open tab to reusable note
 
-[Website](https://nitorel.surf/) · [Nitorel](https://nitorel.com/) · [Install](./docs/INSTALL.md) · [Report a bug](https://github.com/chaoticbrainst-stack/nitorel-surf/issues)
+Say you're comparing three articles for a project. Keep them together in a local collection, save the paragraph you need with its source, then close the tabs. When you return, you have both the passage and where it came from.
 
-</div>
+1. **Collect.** Use the Research Desk and local collections to keep related links together. Open two views side by side when you need to compare them.
+2. **Capture.** Clip a readable article to a local Markdown file with source metadata. If you connect Nitorel, send a quick capture to [Dump](https://dump.nitorel.com/) or save a link or source-linked quotation to [Marks](https://marks.nitorel.com/).
+3. **Pick it back up.** Reopen the source from your notes, organize saved pages and files in local notebooks, or take your Markdown into Obsidian.
 
-## Close your tabs. Start thinking.
+**No account required** for local notebooks, collections, or Markdown clipping. Nitorel capture and online collections require sign-in and connectivity. Optional vault sync requires Nitorel Pro. Features on the main branch may be newer than the installers; see [integration details](./docs/NITOREL.md).
 
-The web is full of valuable information. Nitorel Surf helps you collect what matters, organize your research and return to it later, rather than leaving everything scattered across tabs.
+## Install
 
-Designed for **Arch Linux / Omarchy (Wayland / Hyprland)** and **Windows 10/11 (x64)**. Built with Electron, Chromium, and Rust.
+| Platform | Official download | Verification |
+| --- | --- | --- |
+| Arch Linux / Omarchy | [Pacman setup and updates](./docs/OMARCHY.md) | GPG-signed Pacman package |
+| Windows 10/11 (x64) | [Download the .exe from GitHub Releases](https://github.com/chaoticbrainst-stack/nitorel-surf/releases/latest) | Verify the installer against the release’s `SHA256SUMS.txt`. Do not assume it has an Authenticode signature. |
 
-## Browse, capture, organize
-
-| Feature              | What it does                                                                                                                                                       |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Research Desk        | Use a new tab to search, capture ideas, organize links and return to your research.                                                                                |
-| Tabs and collections | Organize links into local, colored collections; manage your tabs and use split view.                                                                               |
-| Local library        | Keep saved pages, files and notes in notebooks on your computer.                                                                                                   |
-| Nitorel Dump         | Capture selected text with its source title and URL.                                                                                                               |
-| Nitorel Marks        | Save links and source-linked quotations, with an optional comment. Collection access depends on your signed-in account and service availability.                   |
-| Markdown web clipper | Extract article content into a local Markdown file with source metadata, compatible with Obsidian.                                                                 |
-| Side panel           | Access Dump, Marks, Day and the weekly agenda without losing your browsing context.                                                                                |
-| Nitorel vault (Pro)  | Synchronize Surf notes as Markdown; export supported saved pages, PDFs/documents (metadata & extracted text) and YouTube sources, with transcripts when available. |
-
-These features describe the main-branch implementation. Installed packages may lag behind the source. See [Nitorel integration](./docs/NITOREL.md) for requirements and limits.
-
-## Your computer. Your information.
-
-- The library and local collections live on your device.
-- Local Markdown clipping does not require a Nitorel account.
-- Nitorel capture and online collection access require an account and connectivity; vault synchronization requires Nitorel Pro.
-- Local-first does not mean all browsing or integrations are offline. See [privacy](./docs/PRIVACY.md) and [browser security](./docs/WEB_SECURITY.md) for the current behavior and limitations.
-
-## Install on Arch Linux / Omarchy
-
-The recommended installation uses the official signed Pacman package:
-
-```bash
-curl -fsSL https://nitorel.com/linux/install.sh | sh -s nitorel-surf
-```
-
-Update with:
-
-```bash
-sudo pacman -Syu
-```
-
-See the [Omarchy guide](./docs/OMARCHY.md) for the package repository, release signing key, manual installation and troubleshooting.
-
-## Install on Windows (x64)
-
-Download the latest NSIS installer (`Nitorel.Surf-<version>-setup.exe`) and verify `SHA256SUMS.txt` from [GitHub Releases](https://github.com/chaoticbrainst-stack/nitorel-surf/releases/latest).
-
-## Code signing
-
-See [CODE_SIGNING.md](./CODE_SIGNING.md) for our Windows and Linux code signing policy, build provenance rules, and privacy disclosures. Free Windows code signing is requested/provided via [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
+Built with Electron, Chromium, and Rust. Local-first does not make ordinary web browsing or connected services offline. See the [privacy notes](./docs/PRIVACY.md), [browser security model](./docs/WEB_SECURITY.md), and [code-signing policy](./CODE_SIGNING.md).
 
 ## Documentation
 
