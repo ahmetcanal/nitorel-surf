@@ -23,6 +23,7 @@ class ReaderPanel(
 
     @SuppressLint("SetJavaScriptEnabled")
     private val web = WebView(context).apply {
+        Appearance.restore(context)
         settings.apply {
             javaScriptEnabled = false
             allowFileAccess = false

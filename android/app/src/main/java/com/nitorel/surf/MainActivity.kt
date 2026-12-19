@@ -163,6 +163,7 @@ class MainActivity : AppCompatActivity() {
         enableEdgeToEdge()
         // Debug builds can be inspected from chrome://inspect; release builds cannot.
         if (BuildConfig.DEBUG) WebView.setWebContentsDebuggingEnabled(true)
+        Appearance.restore(this)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
         applyInsets()
@@ -631,6 +632,7 @@ class MainActivity : AppCompatActivity() {
     @SuppressLint("SetJavaScriptEnabled", "RequiresFeature")
     private fun createTab(openerId: Long?, isPrivate: Boolean): Tab {
         val web = WebView(this)
+        Appearance.restore(this)
         // A private tab gets its own cookie and storage profile, deleted when the last one closes.
         if (isPrivate && privateProfileSupported()) {
             ProfileStore.getInstance().getOrCreateProfile(PRIVATE_PROFILE)
