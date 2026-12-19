@@ -1,0 +1,62 @@
+package com.nitorel.surf
+
+import android.content.Context
+import android.webkit.WebView
+import androidx.core.content.edit
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** One open page. Its WebView is created up front, but a restored tab loads only when shown. */
+class Tab(
+    val id: Long,
+    val webView: WebView,
+    /** The tab that opened this one (a link with target=_blank); back from here returns to it. */
+    var openerId: Long?,
+) {
+    var title: String = ""
+    var url: String = ""
+    var progress: Int = 100
+
+    /** A URL to load the first time the tab is shown. */
+    var pendingUrl: String? = null
+
+    val displayUrl: String get() = webView.url ?: pendingUrl ?: url
+}
+
+/** Keeps the open tabs (address, title, which one is active) across app restarts. */
+class TabStore(context: Context) {
+    data class Saved(val url: String, val title: String)
+
+    private val prefs = context.getSharedPreferences("tabs", Context.MODE_PRIVATE)
+
+    fun save(tabs: List<Tab>, active: Tab?) {
+        val list = JSONArray()
+        for (tab in tabs) {
+            val url = tab.displayUrl.takeIf(AddressInput::isWebUrl) ?: continue
+            list.put(JSONObject().put("url", url).put("title", tab.title))
+        }
+        val activeIndex = tabs.filter { AddressInput.isWebUrl(it.displayUrl) }.indexOf(active)
+        prefs.edit {
+            putString(KEY, JSONObject().put("active", activeIndex).put("tabs", list).toString())
+        }
+    }
+
+    /** The saved tabs and the index of the active one; empty when nothing was saved. */
+    fun load(): Pair<List<Saved>, Int> {
+        val raw = prefs.getString(KEY, null) ?: return emptyList<Saved>() to -1
+        return runCatching {
+            val json = JSONObject(raw)
+            val list = json.getJSONArray("tabs")
+            val saved = (0 until list.length()).mapNotNull { i ->
+                val item = list.getJSONObject(i)
+                val url = item.optString("url")
+                if (AddressInput.isWebUrl(url)) Saved(url, item.optString("title")) else null
+            }
+            saved to json.optInt("active", saved.lastIndex).coerceIn(-1, saved.lastIndex)
+        }.getOrDefault(emptyList<Saved>() to -1)
+    }
+
+    private companion object {
+        const val KEY = "open_tabs"
+    }
+}

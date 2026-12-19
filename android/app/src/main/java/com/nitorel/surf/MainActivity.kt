@@ -4,12 +4,19 @@ import android.annotation.SuppressLint
 import android.app.DownloadManager
 import android.app.SearchManager
 import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
 import android.os.Environment
+import android.os.Message
+import android.util.Log
+import android.view.ActionMode
 import android.view.KeyEvent
+import android.view.LayoutInflater
+import android.view.Menu
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
@@ -24,26 +31,40 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
+import android.widget.PopupMenu
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.net.toUri
 import androidx.core.view.ViewCompat
-import androidx.activity.enableEdgeToEdge
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.isVisible
+import com.google.android.material.bottomsheet.BottomSheetDialog
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.snackbar.Snackbar
 import com.nitorel.surf.databinding.ActivityMainBinding
+import com.nitorel.surf.databinding.DialogNoteBinding
+import com.nitorel.surf.databinding.ItemTabBinding
+import com.nitorel.surf.databinding.SheetTabsBinding
+import org.json.JSONArray
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
-    private lateinit var webView: WebView
+    private lateinit var bridge: NitorelBridge
+    private lateinit var tabStore: TabStore
+
+    private val tabs = mutableListOf<Tab>()
+    private var active: Tab? = null
+    private var nextTabId = 1L
 
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
     private var fullscreenView: View? = null
     private var fullscreenCallback: WebChromeClient.CustomViewCallback? = null
+    private var tabSheet: BottomSheetDialog? = null
 
     private val fileChooser =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -55,9 +76,11 @@ class MainActivity : AppCompatActivity() {
 
     private val backCallback = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() {
+            val tab = active ?: return
             when {
                 fullscreenView != null -> exitFullscreen()
-                webView.canGoBack() -> webView.goBack()
+                tab.webView.canGoBack() -> tab.webView.goBack()
+                openerOf(tab) != null -> closeTab(tab)
             }
         }
     }
@@ -69,17 +92,13 @@ class MainActivity : AppCompatActivity() {
         setContentView(binding.root)
         applyInsets()
 
-        webView = createWebView()
-        binding.pageContainer.addView(
-            webView,
-            FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),
-        )
-
+        bridge = NitorelBridge(this)
+        tabStore = TabStore(this)
         bindControls()
         onBackPressedDispatcher.addCallback(this, backCallback)
 
-        val restored = savedInstanceState?.let { webView.restoreState(it) } != null
-        if (!handleIntent(intent) && !restored) webView.loadUrl(AddressInput.HOME_URL)
+        restoreTabs()
+        if (!handleIntent(intent) && tabs.isEmpty()) openTab(AddressInput.HOME_URL)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -87,28 +106,49 @@ class MainActivity : AppCompatActivity() {
         handleIntent(intent)
     }
 
-    override fun onSaveInstanceState(outState: Bundle) {
-        super.onSaveInstanceState(outState)
-        webView.saveState(outState)
-    }
-
     override fun onResume() {
         super.onResume()
-        webView.onResume()
+        active?.webView?.onResume()
     }
 
     override fun onPause() {
-        webView.onPause()
+        active?.webView?.onPause()
+        saveTabs()
         CookieManager.getInstance().flush()
         super.onPause()
     }
 
     override fun onDestroy() {
         fileChooserCallback?.onReceiveValue(null)
-        binding.pageContainer.removeView(webView)
-        webView.destroy()
+        tabSheet?.dismiss()
+        binding.pageContainer.removeAllViews()
+        tabs.forEach { it.webView.destroy() }
+        tabs.clear()
+        bridge.destroy()
         super.onDestroy()
     }
+
+    /** Adds "Send to Dump" to the menu Android shows over selected page text. */
+    override fun onActionModeStarted(mode: ActionMode) {
+        super.onActionModeStarted(mode)
+        val tab = active ?: return
+        if (mode.type != ActionMode.TYPE_FLOATING || !tab.webView.hasFocus()) return
+        if (mode.menu.findItem(MENU_DUMP_SELECTION) != null) return
+        mode.menu.add(Menu.NONE, MENU_DUMP_SELECTION, Menu.FIRST, R.string.dump_selection)
+            .setOnMenuItemClickListener {
+                readSelection(tab) { selection ->
+                    mode.finish()
+                    if (selection.isNotBlank()) {
+                        sendToDump(NitorelBridge.selectionNote(selection, tab.title, tab.displayUrl))
+                    }
+                }
+                true
+            }
+        // The floating toolbar is already laid out by now; redraw it so the new item shows.
+        mode.invalidate()
+    }
+
+    // region Layout
 
     private fun applyInsets() {
         WindowInsetsControllerCompat(window, binding.root).apply {
@@ -126,36 +166,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    @SuppressLint("SetJavaScriptEnabled")
-    private fun createWebView(): WebView = WebView(this).apply {
-        settings.apply {
-            javaScriptEnabled = true
-            domStorageEnabled = true
-            allowFileAccess = false
-            allowContentAccess = false
-            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-            safeBrowsingEnabled = true
-            mediaPlaybackRequiresUserGesture = true
-            useWideViewPort = true
-            loadWithOverviewMode = true
-            builtInZoomControls = true
-            displayZoomControls = false
-            setSupportMultipleWindows(false)
-            setGeolocationEnabled(false)
-        }
-        val page = this
-        CookieManager.getInstance().apply {
-            setAcceptCookie(true)
-            setAcceptThirdPartyCookies(page, false)
-        }
-
-        webViewClient = PageClient()
-        webChromeClient = ChromeClient()
-        setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
-            startDownload(url, userAgent, contentDisposition, mimeType)
-        }
-    }
-
     private fun bindControls() {
         binding.address.setOnEditorActionListener { _, actionId, event ->
             val isEnter = event?.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN
@@ -167,16 +177,197 @@ class MainActivity : AppCompatActivity() {
             }
         }
         binding.reload.setOnClickListener {
-            if (webView.progress < 100) webView.stopLoading() else webView.reload()
+            val web = active?.webView ?: return@setOnClickListener
+            if (web.progress < 100) web.stopLoading() else web.reload()
         }
-        binding.back.setOnClickListener { if (webView.canGoBack()) webView.goBack() }
-        binding.forward.setOnClickListener { if (webView.canGoForward()) webView.goForward() }
+        binding.back.setOnClickListener { active?.webView?.takeIf { it.canGoBack() }?.goBack() }
+        binding.forward.setOnClickListener { active?.webView?.takeIf { it.canGoForward() }?.goForward() }
         binding.home.setOnClickListener { load(AddressInput.HOME_URL) }
-        binding.share.setOnClickListener { shareCurrentPage() }
-        updateNavigation()
+        binding.save.setOnClickListener { showSaveMenu() }
+        binding.tabs.setOnClickListener { showTabSheet() }
+        binding.tabs.setOnLongClickListener {
+            openTab(AddressInput.HOME_URL)
+            true
+        }
     }
 
-    /** Opens the link, search or shared text an intent carries. Returns false if it carried none. */
+    // endregion
+
+    // region Tabs
+
+    private fun restoreTabs() {
+        val (saved, activeIndex) = tabStore.load()
+        saved.forEach { item ->
+            val tab = createTab(openerId = null)
+            tab.pendingUrl = item.url
+            tab.url = item.url
+            tab.title = item.title
+            tabs += tab
+        }
+        tabs.getOrNull(activeIndex)?.let(::showTab) ?: tabs.lastOrNull()?.let(::showTab)
+    }
+
+    /** Opens [url] in a new tab and shows it. */
+    private fun openTab(url: String?, opener: Tab? = null): Tab {
+        val tab = createTab(opener?.id)
+        val at = opener?.let { tabs.indexOf(it) + 1 } ?: tabs.size
+        tabs.add(at.coerceIn(0, tabs.size), tab)
+        url?.let { tab.pendingUrl = it }
+        showTab(tab)
+        return tab
+    }
+
+    private fun showTab(tab: Tab) {
+        val previous = active
+        if (previous !== tab) {
+            previous?.webView?.let {
+                it.onPause()
+                binding.pageContainer.removeView(it)
+            }
+            binding.pageContainer.addView(
+                tab.webView,
+                FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),
+            )
+            tab.webView.onResume()
+            active = tab
+        }
+        tab.pendingUrl?.let { url ->
+            tab.pendingUrl = null
+            tab.webView.loadUrl(url)
+        }
+        binding.address.clearFocus()
+        tab.webView.requestFocus()
+        showAddress(tab.displayUrl)
+        setLoading(tab.progress < 100, tab.progress)
+        updateNavigation()
+        updateTabCount()
+        saveTabs()
+    }
+
+    private fun closeTab(tab: Tab) {
+        val index = tabs.indexOf(tab)
+        if (index < 0) return
+        val opener = openerOf(tab)
+        tabs.removeAt(index)
+        tabs.filter { it.openerId == tab.id }.forEach { it.openerId = null }
+
+        if (active === tab) {
+            binding.pageContainer.removeView(tab.webView)
+            active = null
+            val next = opener ?: tabs.getOrNull(index) ?: tabs.getOrNull(index - 1)
+            if (next != null) showTab(next) else openTab(AddressInput.HOME_URL)
+        }
+        tab.webView.stopLoading()
+        tab.webView.destroy()
+        updateTabCount()
+        updateNavigation()
+        saveTabs()
+    }
+
+    /** Saved on every change, not only on pause, so tabs survive the process being killed. */
+    private fun saveTabs() = tabStore.save(tabs, active)
+
+    private fun openerOf(tab: Tab): Tab? = tab.openerId?.let { id -> tabs.firstOrNull { it.id == id } }
+
+    private fun updateTabCount() {
+        binding.tabCount.text = if (tabs.size > 99) "99+" else tabs.size.toString()
+        binding.tabs.contentDescription = getString(R.string.tabs_title, tabs.size)
+    }
+
+    private fun showTabSheet() {
+        val sheet = BottomSheetDialog(this)
+        val view = SheetTabsBinding.inflate(LayoutInflater.from(sheet.context))
+        view.tabsTitle.text = getString(R.string.tabs_title, tabs.size)
+        view.newTab.setOnClickListener {
+            sheet.dismiss()
+            openTab(AddressInput.HOME_URL)
+            binding.address.requestFocus()
+            showKeyboard()
+        }
+        for (tab in tabs) {
+            val row = ItemTabBinding.inflate(LayoutInflater.from(sheet.context), view.tabList, false)
+            row.tabTitle.text = tab.title.ifBlank { getString(R.string.untitled_tab) }
+            row.tabUrl.text = tab.displayUrl
+            if (tab === active) row.root.setBackgroundResource(R.drawable.tab_row_active)
+            row.root.setOnClickListener {
+                sheet.dismiss()
+                showTab(tab)
+            }
+            row.tabClose.setOnClickListener {
+                // Closing can switch or add tabs, so the list is rebuilt rather than patched.
+                sheet.dismiss()
+                closeTab(tab)
+                showTabSheet()
+            }
+            view.tabList.addView(row.root)
+        }
+        sheet.setContentView(view.root)
+        sheet.setOnDismissListener { if (tabSheet === sheet) tabSheet = null }
+        tabSheet = sheet
+        sheet.show()
+    }
+
+    // endregion
+
+    // region WebView
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun createTab(openerId: Long?): Tab {
+        val web = WebView(this)
+        val tab = Tab(nextTabId++, web, openerId)
+        web.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            allowFileAccess = false
+            allowContentAccess = false
+            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            safeBrowsingEnabled = true
+            mediaPlaybackRequiresUserGesture = true
+            useWideViewPort = true
+            loadWithOverviewMode = true
+            builtInZoomControls = true
+            displayZoomControls = false
+            // New windows open as tabs, and only from a tap (see onCreateWindow).
+            setSupportMultipleWindows(true)
+            javaScriptCanOpenWindowsAutomatically = false
+            setGeolocationEnabled(false)
+        }
+        CookieManager.getInstance().apply {
+            setAcceptCookie(true)
+            setAcceptThirdPartyCookies(web, false)
+        }
+        web.webViewClient = PageClient(tab)
+        web.webChromeClient = ChromeClient(tab)
+        web.setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
+            startDownload(url, userAgent, contentDisposition, mimeType)
+        }
+        web.setOnCreateContextMenuListener { menu, _, _ ->
+            val hit = web.hitTestResult
+            if (hit.type != WebView.HitTestResult.SRC_ANCHOR_TYPE) return@setOnCreateContextMenuListener
+            val link = hit.extra?.takeIf(AddressInput::isWebUrl) ?: return@setOnCreateContextMenuListener
+            menu.setHeaderTitle(link)
+            menu.add(R.string.open_in_new_tab).setOnMenuItemClickListener {
+                openTab(link, opener = tab)
+                true
+            }
+            menu.add(R.string.save_link_to_marks).setOnMenuItemClickListener {
+                askMarksNote(link)
+                true
+            }
+            menu.add(R.string.copy_link).setOnMenuItemClickListener {
+                getSystemService(ClipboardManager::class.java)
+                    .setPrimaryClip(ClipData.newPlainText(link, link))
+                true
+            }
+            menu.add(R.string.share_link).setOnMenuItemClickListener {
+                share(link, null)
+                true
+            }
+        }
+        return tab
+    }
+
+    /** Opens the link, search or shared text an intent carries, in a new tab. False if it carried none. */
     private fun handleIntent(intent: Intent?): Boolean {
         val url = when (intent?.action) {
             Intent.ACTION_VIEW -> intent.dataString?.takeIf(AddressInput::isWebUrl)
@@ -188,23 +379,25 @@ class MainActivity : AppCompatActivity() {
                 ?.let(AddressInput::toUrl)
             else -> null
         } ?: return false
-        load(url)
+        // Handled once: a recreated activity must not open the same link again.
+        intent?.action = Intent.ACTION_MAIN
+        openTab(url)
         return true
     }
 
     private fun load(url: String) {
+        val tab = active ?: openTab(null)
         hideKeyboard()
         binding.address.clearFocus()
-        webView.loadUrl(url)
-        webView.requestFocus()
+        tab.webView.loadUrl(url)
+        tab.webView.requestFocus()
     }
 
-    private fun shareCurrentPage() {
-        val url = webView.url?.takeIf(AddressInput::isWebUrl) ?: return
+    private fun share(url: String, title: String?) {
         val send = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
             putExtra(Intent.EXTRA_TEXT, url)
-            webView.title?.let { putExtra(Intent.EXTRA_SUBJECT, it) }
+            title?.let { putExtra(Intent.EXTRA_SUBJECT, it) }
         }
         startActivity(Intent.createChooser(send, getString(R.string.share_via)))
     }
@@ -228,7 +421,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** Hands a non-web link (mail, phone, app links) to another app, never to the page. */
-    private fun openExternally(uri: Uri): Boolean {
+    private fun openExternally(tab: Tab, uri: Uri): Boolean {
         val scheme = uri.scheme?.lowercase() ?: return true
         if (scheme in BLOCKED_SCHEMES) return true
 
@@ -251,8 +444,8 @@ class MainActivity : AppCompatActivity() {
             startActivity(target)
         } catch (_: ActivityNotFoundException) {
             val fallback = target.getStringExtra("browser_fallback_url")
-            if (AddressInput.isWebUrl(fallback)) {
-                webView.loadUrl(fallback!!)
+            if (fallback != null && AddressInput.isWebUrl(fallback)) {
+                tab.webView.loadUrl(fallback)
             } else {
                 Toast.makeText(this, R.string.no_app_for_link, Toast.LENGTH_SHORT).show()
             }
@@ -261,29 +454,38 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateNavigation() {
-        val canGoBack = ::webView.isInitialized && webView.canGoBack()
-        val canGoForward = ::webView.isInitialized && webView.canGoForward()
+        val tab = active
+        val canGoBack = tab?.webView?.canGoBack() == true
+        val canGoForward = tab?.webView?.canGoForward() == true
         binding.back.isEnabled = canGoBack
         binding.back.alpha = if (canGoBack) 1f else 0.35f
         binding.forward.isEnabled = canGoForward
         binding.forward.alpha = if (canGoForward) 1f else 0.35f
-        backCallback.isEnabled = canGoBack || fullscreenView != null
+        backCallback.isEnabled = canGoBack || fullscreenView != null || (tab != null && openerOf(tab) != null)
     }
 
     private fun showAddress(url: String?) {
         if (!binding.address.hasFocus()) binding.address.setText(url.orEmpty())
     }
 
-    private fun setLoading(loading: Boolean) {
+    private fun setLoading(loading: Boolean, progress: Int) {
         binding.reload.setImageResource(if (loading) R.drawable.ic_close else R.drawable.ic_refresh)
         binding.reload.contentDescription =
             getString(if (loading) R.string.action_stop else R.string.action_reload)
         binding.progress.isVisible = loading
+        if (loading) binding.progress.setProgressCompat(progress, true)
     }
 
     private fun hideKeyboard() {
         getSystemService(InputMethodManager::class.java)
             .hideSoftInputFromWindow(binding.address.windowToken, 0)
+    }
+
+    private fun showKeyboard() {
+        binding.address.post {
+            getSystemService(InputMethodManager::class.java)
+                .showSoftInput(binding.address, InputMethodManager.SHOW_IMPLICIT)
+        }
     }
 
     private fun exitFullscreen() {
@@ -296,34 +498,68 @@ class MainActivity : AppCompatActivity() {
         updateNavigation()
     }
 
-    private inner class PageClient : WebViewClient() {
+    private inner class PageClient(private val tab: Tab) : WebViewClient() {
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
             val uri = request.url
-            return if (AddressInput.isWebUrl(uri.toString())) false else openExternally(uri)
+            return if (AddressInput.isWebUrl(uri.toString())) false else openExternally(tab, uri)
         }
 
         override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
-            showAddress(url)
-            setLoading(true)
-            updateNavigation()
+            tab.url = url.orEmpty()
+            tab.progress = 0
+            if (tab === active) {
+                showAddress(url)
+                setLoading(true, 0)
+                updateNavigation()
+            }
         }
 
         override fun onPageFinished(view: WebView, url: String?) {
-            showAddress(url)
-            setLoading(false)
-            updateNavigation()
+            tab.url = url.orEmpty()
+            tab.progress = 100
+            view.title?.let { tab.title = it }
+            saveTabs()
+            if (tab === active) {
+                showAddress(url)
+                setLoading(false, 100)
+                updateNavigation()
+            }
         }
 
         override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
-            showAddress(url)
-            updateNavigation()
+            tab.url = url.orEmpty()
+            if (tab === active) {
+                showAddress(url)
+                updateNavigation()
+            }
         }
     }
 
-    private inner class ChromeClient : WebChromeClient() {
+    private inner class ChromeClient(private val tab: Tab) : WebChromeClient() {
         override fun onProgressChanged(view: WebView, newProgress: Int) {
-            binding.progress.setProgressCompat(newProgress, true)
-            setLoading(newProgress < 100)
+            tab.progress = newProgress
+            if (tab === active) setLoading(newProgress < 100, newProgress)
+        }
+
+        override fun onReceivedTitle(view: WebView, title: String?) {
+            tab.title = title.orEmpty()
+        }
+
+        override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message): Boolean {
+            // Pages may open a tab only from a tap; scripted pop-ups are dropped.
+            if (!isUserGesture) return false
+            val child = openTab(null, opener = tab)
+            val transport = resultMsg.obj as? WebView.WebViewTransport ?: run {
+                closeTab(child)
+                return false
+            }
+            transport.webView = child.webView
+            resultMsg.sendToTarget()
+            return true
+        }
+
+        override fun onCloseWindow(window: WebView) {
+            tabs.firstOrNull { it.webView === window }?.let(::closeTab)
         }
 
         override fun onPermissionRequest(request: PermissionRequest) {
@@ -368,7 +604,112 @@ class MainActivity : AppCompatActivity() {
         override fun onHideCustomView() = exitFullscreen()
     }
 
+    // endregion
+
+    // region Nitorel
+
+    private fun showSaveMenu() {
+        val tab = active ?: return
+        val url = tab.displayUrl
+        if (!AddressInput.isWebUrl(url)) {
+            notify(getString(R.string.not_a_web_page))
+            return
+        }
+        PopupMenu(this, binding.save).apply {
+            menu.add(Menu.NONE, 1, 1, R.string.save_to_marks)
+            menu.add(Menu.NONE, 2, 2, R.string.send_to_dump)
+            menu.add(Menu.NONE, 3, 3, R.string.share_link)
+            setOnMenuItemClickListener { item ->
+                when (item.itemId) {
+                    1 -> askMarksNote(url)
+                    2 -> readSelection(tab) { selection -> askDumpNote(tab, selection) }
+                    3 -> share(url, tab.title)
+                }
+                true
+            }
+            show()
+        }
+    }
+
+    private fun askMarksNote(url: String) {
+        val view = DialogNoteBinding.inflate(layoutInflater)
+        view.noteLayout.hint = getString(R.string.marks_note_hint)
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.marks_note_title)
+            .setMessage(url)
+            .setView(view.root)
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(R.string.action_save_short) { _, _ ->
+                notify(getString(R.string.saving))
+                bridge.saveToMarks(url, view.note.text?.toString().orEmpty()) { result ->
+                    report(result, saved = R.string.saved_marks)
+                }
+            }
+            .show()
+    }
+
+    /** Asks what to send to Dump, starting from the selected text when there is some. */
+    private fun askDumpNote(tab: Tab, selection: String) {
+        val view = DialogNoteBinding.inflate(layoutInflater)
+        view.noteLayout.hint = getString(R.string.dump_note_hint)
+        val quote = selection.trim()
+        view.note.setText(quote)
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.dump_note_title)
+            .setMessage(tab.title.ifBlank { tab.displayUrl })
+            .setView(view.root)
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(R.string.action_send) { _, _ ->
+                val text = view.note.text?.toString().orEmpty()
+                if (text.isBlank()) return@setPositiveButton
+                val note = if (quote.isNotEmpty() && text.trim() == quote) {
+                    NitorelBridge.selectionNote(text, tab.title, tab.displayUrl)
+                } else {
+                    NitorelBridge.pageNote(text, tab.title, tab.displayUrl)
+                }
+                sendToDump(note)
+            }
+            .show()
+    }
+
+    private fun sendToDump(note: String) {
+        notify(getString(R.string.saving))
+        bridge.sendToDump(note) { result -> report(result, saved = R.string.saved_dump) }
+    }
+
+    /** The text selected in the tab's page, or "" (never throws). */
+    private fun readSelection(tab: Tab, then: (String) -> Unit) {
+        tab.webView.evaluateJavascript(
+            "(function(){try{return String(window.getSelection()).slice(0,4000)}catch(e){return ''}})()",
+        ) { raw ->
+            val text = runCatching { JSONArray("[$raw]").optString(0, "") }.getOrDefault("")
+            then(if (text == "null") "" else text)
+        }
+    }
+
+    private fun report(result: NitorelBridge.Result, saved: Int) {
+        Log.i(LOG_TAG, "Nitorel capture: $result")
+        when (result) {
+            NitorelBridge.Result.Saved -> notify(getString(saved))
+            NitorelBridge.Result.Duplicate -> notify(getString(R.string.duplicate_marks))
+            NitorelBridge.Result.SignedOut -> notify(getString(R.string.signed_out), R.string.sign_in) {
+                openTab(NitorelBridge.NITOREL_PROFILE)
+            }
+            is NitorelBridge.Result.Failed -> notify(getString(R.string.save_failed))
+        }
+    }
+
+    private fun notify(message: String, action: Int? = null, onAction: (() -> Unit)? = null) {
+        val bar = Snackbar.make(binding.root, message, Snackbar.LENGTH_LONG).setAnchorView(binding.toolbar)
+        if (action != null && onAction != null) bar.setAction(action) { onAction() }
+        bar.show()
+    }
+
+    // endregion
+
     private companion object {
         val BLOCKED_SCHEMES = setOf("javascript", "file", "content", "data", "about", "chrome")
+        const val MENU_DUMP_SELECTION = 0x5f01
+        const val LOG_TAG = "NitorelSurf"
     }
 }

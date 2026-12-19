@@ -79,9 +79,29 @@
             android:src="@drawable/ic_home" />
 
         <ImageButton
-            android:id="@+id/share"
+            android:id="@+id/save"
             style="@style/SurfBarButton"
-            android:contentDescription="@string/action_share"
-            android:src="@drawable/ic_share" />
+            android:contentDescription="@string/action_save"
+            android:src="@drawable/ic_bookmark" />
+
+        <FrameLayout
+            android:id="@+id/tabs"
+            style="@style/SurfBarButton"
+            android:clickable="true"
+            android:contentDescription="@string/action_tabs"
+            android:focusable="true">
+
+            <TextView
+                android:id="@+id/tab_count"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:layout_gravity="center"
+                android:background="@drawable/tab_count"
+                android:gravity="center"
+                android:importantForAccessibility="no"
+                android:textColor="@color/surf_ink"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+        </FrameLayout>
     </LinearLayout>
 </LinearLayout>
