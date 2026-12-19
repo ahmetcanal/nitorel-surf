@@ -20,7 +20,8 @@ import {
 
 const READING_DIR = 'reading-list'
 const INDEX_FILE = 'index.json'
-const EXTRACT_WORLD_ID = 1103
+// Each feature has its own isolated world; 1103 is the page summarizer's.
+const EXTRACT_WORLD_ID = 1105
 
 let writeQueue: Promise<unknown> = Promise.resolve()
 
