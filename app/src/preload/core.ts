@@ -805,9 +805,10 @@ const api = {
   nitorelSync: (req: NitorelSyncRequestPayload) => IPC_EVENTS_RENDERER.nitorelSync.invoke(req),
   surfAssistantAttach: (
     targetId: string,
+    sourceId: string,
     kind: 'page' | 'selection'
   ): Promise<{ ok: boolean; message: string }> =>
-    ipcRenderer.invoke('surf-assistant:attach', { targetId, kind }),
+    ipcRenderer.invoke('surf-assistant:attach', { targetId, sourceId, kind }),
   nitorelClip: () => IPC_EVENTS_RENDERER.nitorelClip.invoke(),
   nitorelClipperSettings: () => IPC_EVENTS_RENDERER.nitorelClipperSettingsGet.invoke(),
   nitorelClipperSettingsUpdate: (patch: Partial<NitorelClipperSettings>) =>

@@ -24,8 +24,9 @@
       <div class="welcome" id="welcome">
         <div id="mascot-home"><!-- surf-chat-mascot --></div>
         <h2>Ne merak ediyorsun?</h2>
-        <p>Bir fikir üzerine düşün, bir kavramı öğren veya kendi metnini incele.</p>
+        <p>Açık sekmeni incele, bir kavramı öğren veya kendi metninle çalış.</p>
         <div class="suggestions" aria-label="Örnek sorular">
+          <button type="button" data-prompt="Bu açık sekmedeki makaleyi özetle.">Bu sayfayı özetle <span aria-hidden="true">↗</span></button>
           <button type="button" data-prompt="Karmaşık bir konuyu öğrenirken nasıl not tutabilirim?">Bir konuyu öğren <span aria-hidden="true">↗</span></button>
           <button type="button" data-prompt="Yeni bir proje için fikir üretmeye nasıl başlayabilirim?">Fikir üret <span aria-hidden="true">↗</span></button>
           <button type="button" data-prompt="Bir metni daha açık ve anlaşılır yapmak için nelere dikkat etmeliyim?">Bir metni iyileştir <span aria-hidden="true">↗</span></button>
@@ -35,6 +36,7 @@
     </section>
     <div class="bottom">
       <div id="notice" class="notice" role="status" hidden></div>
+      <div id="context-prompt" class="context-prompt" role="status" hidden><strong>Açık sekmeyi kullanmak ister misin?</strong><p>Surf masaüstü sağ panelinin üstündeki <b>Açık sekmeyi oku</b> veya <b>Seçili metin</b> düğmesine bas. Eklenen metni incele, sonra gönder. Web üzerinden kullanıyorsan metni buraya yapıştırabilirsin.</p><button type="button" id="context-skip">Bağlam olmadan gönder</button></div>
       <details id="attachment" class="attachment" hidden><summary><span id="attachment-label"></span></summary><pre id="attachment-text"></pre><button type="button" id="attachment-remove">Bağlamı kaldır</button></details>
       <form id="composer">
         <textarea id="question" maxlength="2000" rows="2" placeholder="Surf'e bir şey sor…" aria-label="Sorun"></textarea>

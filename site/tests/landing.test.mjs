@@ -208,7 +208,7 @@ test('every feature card carries a Canlı or Planlanan badge and avoids unexpose
   const duoCards = [...html.matchAll(/<div class="duo-card[\s\S]*?(?=<div class="duo-card|<\/div>\s*<\/section>)/g)]
   const bentoCards = [...html.matchAll(/<article class="bento-card[\s\S]*?<\/article>/g)]
 
-  assert.equal(featCards.length, 3)
+  assert.equal(featCards.length, 4)
   assert.equal(duoCards.length, 2)
   assert.ok(bentoCards.length >= 12, `expected >= 12 bento cards, got ${bentoCards.length}`)
 
@@ -238,4 +238,12 @@ test('every feature card carries a Canlı or Planlanan badge and avoids unexpose
   ]) {
     assert.doesNotMatch(content, /AI işlemi|Smart Notes|Surflet/i, name)
   }
+})
+
+
+test('Surf assistant is presented as an explicit, Linux right-sidebar context workflow', () => {
+  assert.match(html, /data-stage="3"[^>]*>[\s\S]*?Surf asistanı/)
+  assert.match(html, /data-panel="3"[^>]*>[\s\S]*?Örnek kullanım[\s\S]*?Açık sekmeyi oku \/ Seçili metin/)
+  assert.match(html, /Göndermeden önce bağlamı gör/)
+  assert.match(softwareApp.featureList.join('\n'), /Surf sağ panel asistanı/)
 })

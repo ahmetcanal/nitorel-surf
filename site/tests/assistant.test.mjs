@@ -187,7 +187,7 @@ test('Köpük stays visible during conversation and returns to idle on reply, st
     close() { this.open = false }
   }
   const ids = Object.fromEntries(['question', 'send', 'stop', 'messages', 'conversation', 'status', 'notice', 'surf-mascot',
-    'mascot-home', 'mascot-dock', 'brand-logo', 'welcome', 'theme', 'composer', 'reset', 'consent-dialog', 'consent-cancel', 'consent-accept', 'attachment', 'attachment-label', 'attachment-text', 'attachment-remove', 'context-label'].map((id) => [id, new Element()]))
+    'mascot-home', 'mascot-dock', 'brand-logo', 'welcome', 'theme', 'composer', 'reset', 'consent-dialog', 'consent-cancel', 'consent-accept', 'attachment', 'attachment-label', 'attachment-text', 'attachment-remove', 'context-label', 'context-prompt', 'context-skip'].map((id) => [id, new Element()]))
   ids['mascot-home'].append(ids['surf-mascot'])
   const root = new Element()
   let pending
@@ -223,6 +223,14 @@ test('Köpük stays visible during conversation and returns to idle on reply, st
     ids.question.oninput()
     ids.composer.onsubmit({ preventDefault() {} })
   }
+  ask('Makaleyi özetle')
+  assert.equal(ids['context-prompt'].hidden, false)
+  assert.equal(submitted, undefined)
+  assert.notEqual(ids['consent-dialog'].open, true)
+  listeners['surf-assistant-context']({ detail: JSON.stringify({ kind: 'page', text: 'Aktif makalenin metni' }) })
+  assert.equal(ids['context-prompt'].hidden, true)
+  assert.equal(submitted, undefined)
+  assert.equal(ids['attachment-text'].textContent, 'Aktif makalenin metni')
   listeners['surf-assistant-context']({ detail: JSON.stringify({ kind: 'selection', text: 'Yerel alıntı' }) })
   assert.equal(ids['attachment-text'].textContent, 'Yerel alıntı')
   assert.equal(submitted, undefined)
@@ -249,8 +257,23 @@ test('Köpük stays visible during conversation and returns to idle on reply, st
   const callback = [...timers.values()][0]
   callback()
   assert.equal(root.dataset.mascotState, 'idle')
-  ask('İkinci soru')
+  ask('Bu sayfayı özetle')
+  assert.equal(ids['context-prompt'].hidden, false)
+  listeners['surf-assistant-context']({ detail: JSON.stringify({ kind: 'page', text: 'Makale metni' }) })
+  assert.equal(ids['context-prompt'].hidden, true)
+  ask('Bu sayfayı özetle')
+  assert.equal(submitted.context.kind, 'page')
+  assert.equal(submitted.context.text, 'Makale metni')
+  pending.resolve({ ok: true, json: async () => ({ answer: 'Makale özeti' }) })
+  await settle()
+  assert.equal(ids.attachment.hidden, true)
+  const previous = submitted
+  ask('Bu sayfayı özetle')
+  assert.equal(ids['context-prompt'].hidden, false)
+  assert.equal(submitted, previous)
+  ids['context-skip'].onclick()
   assert.equal(submitted.context, undefined)
+  assert.equal(submitted.messages.at(-1).text, 'Bu sayfayı özetle')
   assert.equal(root.dataset.mascotState, 'thinking')
   ids.stop.onclick()
   await settle()

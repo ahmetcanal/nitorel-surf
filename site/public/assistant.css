@@ -153,3 +153,8 @@ textarea::placeholder { color: var(--muted); }
 #consent-dialog p { margin: 0 0 16px; font-size: 13px; }
 .consent-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 #consent-accept { background: var(--peach); color: #1b1712; }
+
+.context-prompt { margin: 0 0 8px; padding: 10px; background: var(--card); border: 1px solid var(--border); border-radius: 9px; font-size: 12px; line-height: 1.45; }
+.context-prompt p { margin: 5px 0 8px; color: var(--muted); }
+.context-prompt button { background: var(--card); border: 1px solid var(--border); border-radius: 7px; padding: 6px 9px; color: var(--ink); cursor: pointer; }
+.context-prompt button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }

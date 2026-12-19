@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Nitorel Surf · Günlük taramayı değiştiriyoruz.</title>
-<meta name="description" content="Nitorel Surf, PKM destekli açık kaynak bir tarayıcı. Okuduğun sayfayı, PDF'i ve videoyu not defterine al; tek tuşla Nitorel Dump ve Marks'a gönder. Veriler yerelde, açık formatta." />
+<meta name="description" content="Nitorel Surf, PKM destekli açık kaynak bir tarayıcı. Okuduğunu defterine al, Markdown olarak kırp ve Surf sağ panelinde açık sayfaya veya seçili metne soru sor." />
 <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
 <meta name="author" content="Ahmet Canal · Nitorel" />
 <meta name="application-name" content="Nitorel Surf" />
@@ -79,7 +79,7 @@
       "applicationCategory": "BrowserApplication",
       "applicationSubCategory": "Personal Knowledge Management Browser",
       "operatingSystem": "Arch Linux, Omarchy (Wayland/Hyprland), Windows 10/11 (x64)",
-      "softwareVersion": "0.2.0-48",
+      "softwareVersion": "0.2.0-49",
       "inLanguage": "tr-TR",
       "isAccessibleForFree": true,
       "license": "https://www.apache.org/licenses/LICENSE-2.0",
@@ -106,6 +106,7 @@
         "Yerel Defter, Profiller ve Arşiv için üç sütunlu açılır paneller",
         "İsteğe bağlı R2 tarayıcı düzeni kaydı ve çakışma denetimli otomatik eşitleme (Nitorel Pro)",
         "GitHub ve Feedcrumb sağ panelleri, Glance önizleme ve bölgesel ekran görüntüsü",
+        "Linux: Surf sağ panel asistanı, açık sekme veya seçili metin bağlamı, gönderim öncesi önizleme ve Markdown yanıtları",
         "Yeniden yüklemesiz canlı Zorla Koyu Mod, düzenlenebilir kısayollar ve izole Extension Lab",
         "Bellek tasarrufu ve güvenli sekme uyutma (sabit, sesli veya form aktif sekmeler korunur)",
         "Gizlilik Merkezi (veri temizleme, site izinleri, HTTPS-Only modu, site bazlı reklam engelleyici kalkanı)",
@@ -1371,7 +1372,7 @@ html[data-theme="dark"] .hero::before {
 }
 
 /* ==========================================================================
-   SECTION 3: 3-PILLAR INTERACTIVE SHOWCASE (#ozellikler)
+   SECTION 3: INTERACTIVE FEATURE SHOWCASE (#ozellikler)
    ========================================================================== */
 .showcase { padding: 70px 0 90px; }
 .showcase-grid {
@@ -1968,7 +1969,7 @@ html[data-theme="dark"] .hero::before {
         <nav aria-label="Ana menü">
           <a class="hd-feature" href="#kurulum" style="--i:0">
             <span class="hd-badge">ARCH · WIN</span>
-            <span><strong>Surf'ü kur</strong><small>Arch/Omarchy (GPG Pacman) v0.2.0-48 · Windows 10/11 x64 (.exe) v0.2.0-45</small></span>
+            <span><strong>Surf'ü kur</strong><small>Arch/Omarchy (GPG Pacman) v0.2.0-49 · Windows 10/11 x64 (.exe) v0.2.0-45</small></span>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
           </a>
           <div class="hd-group" role="group" aria-label="Oku" style="--i:1">
@@ -2010,7 +2011,7 @@ html[data-theme="dark"] .hero::before {
       <div class="hero-head">
         <a href="#kurulum" class="eyebrow-tag">
           <span class="dot-live" aria-hidden="true"></span>
-          Linux v0.2.0-48 · Açık kaynak PKM tarayıcısı · Apache-2.0
+          Linux v0.2.0-49 · Açık kaynak PKM tarayıcısı · Apache-2.0
         </a>
         <h1>
           Günlük taramayı<br />
@@ -2237,7 +2238,7 @@ html[data-theme="dark"] .hero::before {
        ==================================================================== -->
   <section class="showcase" id="ozellikler">
     <div class="shell">
-      <span class="section-kicker reveal" style="--k-tone:var(--sky)"><i></i>02 · Kırp, yakala, eşitle</span>
+      <span class="section-kicker reveal" style="--k-tone:var(--sky)"><i></i>02 · Kırp, sor, yakala, eşitle</span>
       <h2 class="sec-title reveal">Tarayıcı değil,<br /><em style="--hl:var(--sky-light)">düşünme tezgâhı.</em></h2>
 
       <div class="showcase-grid reveal" style="--d:1">
@@ -2255,6 +2256,13 @@ html[data-theme="dark"] .hero::before {
               <span class="status-badge status-live">Canlı</span>
             </div>
             <p>Geniş yan panelde (<code>Ctrl+Shift+A</code>) veya doğrudan yeni sekmede Dump'a fikir at, tek tıkla Marks Yeni Yazı aç, Day'e göz at; tümü tarayıcının açık/koyu temasını otomatik takip eder. Ağ kesilse bile yakalamalar yerel kuyrukta bekler. Çevrimiçi teslimat için isteğe bağlı Nitorel hesabı gerekir.</p>
+          </button>
+          <button type="button" class="feat-btn" role="tab" aria-selected="false" data-stage="3" style="--f-bg:var(--peach-wash)">
+            <div class="feat-btn-top">
+              <h3>Surf asistanı</h3>
+              <span class="status-badge status-live">Canlı</span>
+            </div>
+            <p>Linux v0.2.0-49 ile sağ panelde açık sayfanın okunabilir metnini veya seçtiğin alıntıyı incele, özetle ve sorular sor. Göndermeden önce bağlamı gör; yalnız seçtiğin içerik paylaşılır.</p>
           </button>
           <button type="button" class="feat-btn" role="tab" aria-selected="false" data-stage="2" style="--f-bg:var(--sage-wash)">
             <div class="feat-btn-top">
@@ -2307,6 +2315,19 @@ html[data-theme="dark"] .hero::before {
             <div class="panel-cards" id="sp-cards">
               <div class="p-card">“İyi araç kullanıcının dikkatini çalmaz, ritmine uyum sağlar.”<small>Kaynak: nitorel.com/yazilar · Ctrl+Shift+D</small></div>
               <div class="p-card">Hafta sonu araştırması için 3 kaynak özetini birleştir.<small>Dump gelen kutusu · az önce</small></div>
+            </div>
+          </div>
+
+          <!-- Stage 3: Surf assistant — illustrative workflow, not a live chat -->
+          <div class="stage-panel" data-panel="3" data-active="false">
+            <div class="stage-bar">
+              <span>Surf · Sağ panel</span>
+              <span>Örnek kullanım</span>
+            </div>
+            <div class="panel-cards">
+              <div class="p-card"><strong>1. Sor</strong><br />Araç çubuğundaki Sor ile asistanı aç. Okuduğun sayfa yerinde kalır.</div>
+              <div class="p-card"><strong>2. Açık sekmeyi oku / Seçili metin</strong><br />Bağlamı seç; okunabilir metni önizle. Hesap, çerez ve geçmiş erişimi yok.</div>
+              <div class="p-card"><strong>3. “Bu sayfayı özetle.”</strong><br />Gönderdiğin bağlamı kullanarak düşüncelerini derinleştir; yanıtları biçimlendirilmiş metin olarak oku.</div>
             </div>
           </div>
 
@@ -2435,7 +2456,7 @@ html[data-theme="dark"] .hero::before {
       </div>
 
       <p class="tech-strip reveal" id="teknik-bilgi">
-        <strong>Teknik özet (Linux v0.2.0-48 / Windows v0.2.0-45 resmî paketler):</strong> Electron 42.11.16 · Chromium 148.0.7778.280 ·
+        <strong>Teknik özet (Linux v0.2.0-49 / Windows v0.2.0-45 resmî paketler):</strong> Electron 42.11.16 · Chromium 148.0.7778.280 ·
         <strong>Lisans:</strong> Apache-2.0 (<code>@ghostery/adblocker-electron</code> yamaları MPL-2.0, gömülü Defuddle MIT; Nitorel adı ve logoları Apache-2.0 dışındadır) ·
         <strong>Telemetri:</strong> Resmî paketlerde <code>M_VITE_SENTRY_DSN</code> / <code>R_VITE_SENTRY_DSN</code> tanımlı değildir ve Sentry etkin değildir; dahili ürün telemetrisi gönderilmez. Ağ isteklerinin tam dökümü: <a href="https://github.com/chaoticbrainst-stack/nitorel-surf/blob/main/docs/PRIVACY.md" target="_blank" rel="noopener">docs/PRIVACY.md</a> · <a href="/gizlilik">/gizlilik</a>.
       </p>
@@ -2722,7 +2743,7 @@ html[data-theme="dark"] .hero::before {
         <h2 class="sec-title">Tek satır.<br /><em style="--hl:var(--sage)">Masanda hazır.</em></h2>
         <p class="sec-sub">Arch Linux ve Omarchy (Wayland / Hyprland) için resmî GPG imzalı Pacman paketi (<code>pacman -Syu</code> ile güncel kalır) ve Windows 10/11 x64 için GitHub Releases üzerinden NSIS <code>.exe</code> kurucusu (<code>SHA256SUMS.txt</code> ile doğrulanır; Windows Authenticode yayıncı imzası henüz süreçtedir).</p>
         <div class="install-pills">
-          <span class="install-pill"><i style="--p-c:var(--sky)"></i>Arch + Omarchy (GPG Pacman) v0.2.0-48</span>
+          <span class="install-pill"><i style="--p-c:var(--sky)"></i>Arch + Omarchy (GPG Pacman) v0.2.0-49</span>
           <span class="install-pill"><i style="--p-c:var(--sage)"></i>Windows 10/11 x64 (.exe · SHA-256) v0.2.0-45</span>
         </div>
       </div>
@@ -3164,7 +3185,7 @@ html[data-theme="dark"] .hero::before {
     pileBadge.textContent = gathered ? "✓ 10 kaynak toplandı" : "Hazır bekliyor";
   });
 
-  // 6. 3-PILLAR SHOWCASE SWITCHER (#ozellikler)
+  // 6. FEATURE SHOWCASE SWITCHER (#ozellikler)
   const featBtns = [...document.querySelectorAll(".feat-btn")];
   const stagePanels = [...document.querySelectorAll(".stage-panel")];
   featBtns.forEach((btn) => {
@@ -3201,14 +3222,14 @@ html[data-theme="dark"] .hero::before {
   // 7. INSTALL TERMINAL + COPY BUTTONS
   const termBody = document.getElementById("term-body");
   const cmdStr = "curl -fsSL https://nitorel.com/linux/install.sh | sh -s nitorel-surf";
-  const staticTerm = `<div><span class="p">❯</span> ${cmdStr}</div><div class="dim">:: packages.nitorel.com GPG anahtarı doğrulandı</div><div class="dim">:: nitorel-surf 0.2.0-48 indiriliyor [##########] 100%</div><div class="ok">✓ imza geçerli · Nitorel Release</div><div class="ok">✓ nitorel-surf kuruldu</div><div>Super+Space → <b>Nitorel Surf</b></div>`;
+  const staticTerm = `<div><span class="p">❯</span> ${cmdStr}</div><div class="dim">:: packages.nitorel.com GPG anahtarı doğrulandı</div><div class="dim">:: nitorel-surf 0.2.0-49 indiriliyor [##########] 100%</div><div class="ok">✓ imza geçerli · Nitorel Release</div><div class="ok">✓ nitorel-surf kuruldu</div><div>Super+Space → <b>Nitorel Surf</b></div>`;
   if (reduce) {
     termBody.innerHTML = staticTerm;
   } else {
     const lines = [
       `<div><span class="p">❯</span> ${cmdStr}</div>`,
       `<div class="dim">:: packages.nitorel.com GPG anahtarı doğrulandı</div>`,
-      `<div class="dim">:: nitorel-surf 0.2.0-48 indiriliyor [##########] 100%</div>`,
+      `<div class="dim">:: nitorel-surf 0.2.0-49 indiriliyor [##########] 100%</div>`,
       `<div class="ok">✓ imza geçerli · Nitorel Release</div>`,
       `<div class="ok">✓ nitorel-surf kuruldu</div>`,
       `<div>Super+Space → <b>Nitorel Surf</b></div>`

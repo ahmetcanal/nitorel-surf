@@ -96,10 +96,15 @@
   async function attachAssistantContext(kind: 'page' | 'selection') {
     if (!surfAssistantMode || attachingContext || !viewManager.activeSidebarView) return
     const id = viewManager.activeSidebarView.id
+    const source = tabsService.activeTabValue?.view
+    if (!source || source.id === id) {
+      assistantContextError = 'Önce okunacak web sekmesini aç.'
+      return
+    }
     attachingContext = true
     assistantContextError = ''
     try {
-      const result = await window.api.surfAssistantAttach(id, kind)
+      const result = await window.api.surfAssistantAttach(id, source.id, kind)
       if (!result.ok && surfAssistantMode) assistantContextError = result.message
     } catch {
       if (surfAssistantMode) assistantContextError = 'Bağlam eklenemedi.'
@@ -321,13 +326,13 @@
                   type="button"
                   disabled={attachingContext}
                   title="Aktif sayfa metnini gönderim öncesinde incelemek için ekle"
-                  onclick={() => void attachAssistantContext('page')}>Sayfa</button
+                  onclick={() => void attachAssistantContext('page')}>Açık sekmeyi oku</button
                 >
                 <button
                   type="button"
                   disabled={attachingContext}
                   title="Seçili metni gönderim öncesinde incelemek için ekle"
-                  onclick={() => void attachAssistantContext('selection')}>Seçim</button
+                  onclick={() => void attachAssistantContext('selection')}>Seçili metin</button
                 >
               </div>
               <button
@@ -524,6 +529,9 @@
   }
   .assistant-context-buttons {
     display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    min-width: 0;
     gap: 4px;
   }
   .assistant-context-buttons button {

@@ -550,12 +550,32 @@ export function ensureActiveViewShown(): void {
   }
 }
 
+/** The renderer's focused primary view, rather than whichever webview was raised last.
+ * Only a currently attached ordinary HTTP(S) tab can supply assistant context. */
+export function getSurfAssistantSourceContents(id: string): Electron.WebContents | undefined {
+  const view = viewManager?.views.get(id)
+  if (
+    !view ||
+    !view.attached ||
+    view.opts.permanentlyActive ||
+    view.isOverlay ||
+    view.isLocalDocument ||
+    view.wcv.webContents.isDestroyed()
+  )
+    return undefined
+  const contents = view.wcv.webContents
+  return /^https?:\/\//i.test(contents.getURL()) && contents.getURL() !== 'https://nitorel.surf/sor'
+    ? contents
+    : undefined
+}
+
 /** Only a permanently active ordinary sidebar can be a Surf assistant attachment target. */
 export function getSurfAssistantSidebarContents(id: string): Electron.WebContents | undefined {
   const view = viewManager?.views.get(id)
   if (
     !view ||
     !view.opts.permanentlyActive ||
+    !view.attached ||
     view.isOverlay ||
     view.isLocalDocument ||
     view.wcv.webContents.isDestroyed()

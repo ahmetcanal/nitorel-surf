@@ -8,6 +8,7 @@ import {
   getActiveViewWebContents,
   getMainWindow,
   getSurfAssistantSidebarContents,
+  getSurfAssistantSourceContents,
   getWebContentsViews
 } from './mainWindow'
 import { getUserConfig, updateUserConfig, updateUserConfigSettings } from './config'
@@ -619,29 +620,55 @@ function setupIpcHandlers(backendRootPath: string) {
     )
       return invalid
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return invalid
-    const { targetId, kind } = raw as { targetId?: unknown; kind?: unknown }
+    const { targetId, sourceId, kind } = raw as {
+      targetId?: unknown
+      sourceId?: unknown
+      kind?: unknown
+    }
     if (
       typeof targetId !== 'string' ||
       targetId.length > 128 ||
+      typeof sourceId !== 'string' ||
+      sourceId.length > 128 ||
       (kind !== 'page' && kind !== 'selection')
     )
       return invalid
-    const source = getActiveViewWebContents()
+    const source = getSurfAssistantSourceContents(sourceId)
     const target = getSurfAssistantSidebarContents(targetId)
     if (!source || !target || source === target || source.isDestroyed()) return invalid
     const sourceUrl = source.getURL()
     if (!/^https?:\/\//i.test(sourceUrl) || sourceUrl === 'https://nitorel.surf/sor') return invalid
     try {
-      const rawText =
-        kind === 'page'
-          ? (await extractPage(source)).content
-          : await source.executeJavaScriptInIsolatedWorld(1213, [
-              { code: "window.getSelection()?.toString() || ''" }
-            ])
+      let rawText: unknown
+      if (kind === 'selection') {
+        rawText = await source.executeJavaScriptInIsolatedWorld(1213, [
+          { code: "window.getSelection()?.toString() || ''" }
+        ])
+      } else {
+        // Prefer article extraction. Some app-like pages have no Defuddle article;
+        // fall back to the visible main/article region, never form values or hidden DOM.
+        try {
+          const clip = await extractPage(source)
+          if (clip.content.trim()) rawText = [clip.title, clip.content].filter(Boolean).join('\n\n')
+        } catch {
+          // A readable region may still be present.
+        }
+        if (
+          !rawText &&
+          getSurfAssistantSourceContents(sourceId) === source &&
+          source.getURL() === sourceUrl
+        ) {
+          rawText = await source.executeJavaScriptInIsolatedWorld(1213, [
+            {
+              code: "(() => { const roots = [...document.querySelectorAll('article, main, [role=main]')]; const root = roots.find(el => el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden' && el.innerText?.trim()); return root?.innerText?.trim() || ''; })()"
+            }
+          ])
+        }
+      }
       if (
         source.isDestroyed() ||
         source.getURL() !== sourceUrl ||
-        getActiveViewWebContents() !== source ||
+        getSurfAssistantSourceContents(sourceId) !== source ||
         getSurfAssistantSidebarContents(targetId) !== target
       )
         return invalid
