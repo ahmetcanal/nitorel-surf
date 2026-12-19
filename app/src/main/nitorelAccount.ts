@@ -14,6 +14,7 @@ import {
 import {
   LOOPBACK_RESPONSE_HEADERS,
   NITOREL_AUTH_BASE,
+  NITOREL_MCP_RESOURCE,
   NITOREL_SURF_REDIRECT_URI,
   NITOREL_SURF_SCOPE,
   OAUTH2_ENDPOINTS,
@@ -72,6 +73,12 @@ type Credentials = {
    * missing marker forces a fresh registration on the next sign-in.
    */
   client_registry?: 'oauth2'
+  /**
+   * The audience the grant is bound to. sync.nitorel.com accepts only tokens for
+   * NITOREL_MCP_RESOURCE; grants made before the binding have none and keep refreshing
+   * without it until the account is connected again.
+   */
+  resource?: string
 }
 
 export type NitorelAccount =
@@ -169,11 +176,16 @@ function googleProfilePicture(value: unknown): string | undefined {
 
 class AuthError extends Error {}
 
-async function tokenCall(clientId: string, form: Record<string, string>, prev?: Credentials) {
+async function tokenCall(
+  clientId: string,
+  form: Record<string, string>,
+  prev?: Credentials,
+  resource?: string
+) {
   const res = await request(OAUTH2_ENDPOINTS.token, {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams(buildTokenForm(form)).toString()
+    body: new URLSearchParams(buildTokenForm(form, resource)).toString()
   })
   const text = await res.text()
   if (!res.ok) {
@@ -201,7 +213,8 @@ async function tokenCall(clientId: string, form: Record<string, string>, prev?: 
     access_token: t.access_token,
     refresh_token: t.refresh_token ?? prev?.refresh_token ?? null,
     expires_at: now() + (t.expires_in ?? 3600),
-    client_registry: 'oauth2'
+    client_registry: 'oauth2',
+    ...(resource ? { resource } : {})
   }
   if (!creds.user_id) throw new Error('Hesap kimliği alınamadı')
   return creds
@@ -577,17 +590,23 @@ export async function signIn(parent?: BrowserWindow): Promise<NitorelAccount> {
     state,
     codeChallenge: challenge,
     redirectUri: REDIRECT_URI,
-    scope: SCOPE
+    scope: SCOPE,
+    resource: NITOREL_MCP_RESOURCE
   })
 
   const code = await authorizeInWindow(authorizeUrl, state, parent)
-  const creds = await tokenCall(clientId, {
-    grant_type: 'authorization_code',
-    code,
-    redirect_uri: REDIRECT_URI,
-    client_id: clientId,
-    code_verifier: verifier
-  }).catch(async (err) => {
+  const creds = await tokenCall(
+    clientId,
+    {
+      grant_type: 'authorization_code',
+      code,
+      redirect_uri: REDIRECT_URI,
+      client_id: clientId,
+      code_verifier: verifier
+    },
+    undefined,
+    NITOREL_MCP_RESOURCE
+  ).catch(async (err) => {
     // A client the server forgot: register again on the next try.
     if (err instanceof AuthError) await save(prev ? { ...prev, client_id: '' } : null)
     throw err
@@ -654,7 +673,8 @@ async function accessToken(force = false): Promise<string | null> {
         refresh_token: creds.refresh_token,
         client_id: creds.client_id
       },
-      creds
+      creds,
+      creds.resource
     )
     await save(next)
     return next.access_token
@@ -707,7 +727,7 @@ export async function syncRequest(req: SyncRequest): Promise<SyncResponse> {
         cursor: typeof page.cursor === 'string' ? page.cursor : null
       })
     }
-    return { status: res.status, etag: res.headers.get('etag'), body }
+    return { status: res.status, etag: strongEtag(res.headers.get('etag')), body }
   }
   return { status: 401, etag: null, body: '' }
 }
@@ -738,6 +758,14 @@ export async function putMarksVaultFile(vaultPath: string, body: string): Promis
     return res.status
   }
   return 401
+}
+
+/**
+ * Cloudflare turns an ETag weak (W/"…") when it compresses the answer; sync.nitorel.com wants
+ * the strong tag back in If-Match and answers 428 for a weak one.
+ */
+function strongEtag(etag: string | null): string | null {
+  return etag?.replace(/^W\//, '') ?? null
 }
 
 // Browser state never enters the Markdown vault or renderer token scope.
@@ -799,7 +827,7 @@ export async function surfStateRequest(
     if ((await surfStateAccountIdentity())?.id !== expectedUserId) throw Error('Account changed')
     return {
       status: res.status,
-      etag: res.headers.get('etag'),
+      etag: strongEtag(res.headers.get('etag')),
       body: Buffer.concat(chunks).toString('utf8')
     }
   }
