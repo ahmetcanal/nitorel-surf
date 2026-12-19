@@ -2,6 +2,7 @@ package com.nitorel.surf
 
 import android.content.Context
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.content.edit
 
 /** Light, dark, or whatever the phone uses; kept across launches. */
 object Appearance {
@@ -27,7 +28,7 @@ object Appearance {
 
     /** Saves and applies [mode]; AppCompat recreates open activities with the new colours. */
     fun set(context: Context, mode: Mode) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, mode.name).apply()
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString(KEY, mode.name) }
         AppCompatDelegate.setDefaultNightMode(mode.night)
     }
 }

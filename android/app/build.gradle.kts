@@ -42,4 +42,5 @@ dependencies {
     implementation("androidx.activity:activity:1.10.1")
     implementation("com.google.android.material:material:1.13.0")
     implementation("androidx.webkit:webkit:1.14.0")
+    implementation("androidx.browser:browser:1.9.0")
 }
