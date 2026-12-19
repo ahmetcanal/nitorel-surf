@@ -7,7 +7,12 @@
   import { useViewManager } from '@deta/services/views'
   import type { SurfCollectionsSnapshot } from '@deta/services/ipc'
   import { getCleanHostname } from '@deta/utils'
-  import { filterPaletteCommands, parsePaletteQuery, type PaletteCommand } from './commandPalette'
+  import {
+    createPointerSelectGuard,
+    filterPaletteCommands,
+    parsePaletteQuery,
+    type PaletteCommand
+  } from './commandPalette'
 
   let {
     open = false,
@@ -39,6 +44,8 @@
 
   let query = $state('')
   let selectedIndex = $state(0)
+  // Rows move under a still cursor while typing; only a real pointer move selects a row.
+  const pointerGuard = createPointerSelectGuard()
   let collections = $state<SurfCollectionsSnapshot | null>(null)
   let inputEl: HTMLInputElement | undefined = $state()
   let viewsHidden = false
@@ -59,6 +66,7 @@
       }
       query = initialQuery
       selectedIndex = 0
+      pointerGuard.reset()
       void loadCollections()
       void tick().then(() => {
         inputEl?.focus()
@@ -204,9 +212,11 @@
       onClose()
     } else if (event.key === 'ArrowDown') {
       event.preventDefault()
+      pointerGuard.reset()
       if (results.length > 0) selectedIndex = (selectedIndex + 1) % results.length
     } else if (event.key === 'ArrowUp') {
       event.preventDefault()
+      pointerGuard.reset()
       if (results.length > 0) selectedIndex = (selectedIndex - 1 + results.length) % results.length
     } else if (event.key === 'Enter') {
       event.preventDefault()
@@ -241,6 +251,11 @@
             : 'Sekme, koleksiyon, geçmiş veya komut (> ile) ara…'}
           aria-label="Sekme, koleksiyon veya komut ara"
           bind:value={query}
+          oninput={() => {
+            // A new query starts from its best match, not from the row under the cursor.
+            selectedIndex = 0
+            pointerGuard.reset()
+          }}
         />
         <button
           type="button"
@@ -249,6 +264,8 @@
           title="Komut Paleti modunu aç/kapat (>)"
           onclick={() => {
             query = parsed.commandsOnly ? parsed.needle : `> ${query}`
+            selectedIndex = 0
+            pointerGuard.reset()
             void tick().then(() => inputEl?.focus())
           }}
         >
@@ -280,7 +297,9 @@
               role="option"
               aria-selected={idx === selectedIndex}
               tabindex="-1"
-              onmouseenter={() => (selectedIndex = idx)}
+              onmousemove={(e) => {
+                if (pointerGuard.moved(e.clientX, e.clientY)) selectedIndex = idx
+              }}
               onclick={() => activateItem(item)}
             >
               <div class="row-text">
