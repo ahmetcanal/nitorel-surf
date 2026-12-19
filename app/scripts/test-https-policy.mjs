@@ -30,3 +30,9 @@ test('HTTPS and internal schemes remain subject to the normal policy', () => {
   assert.ok(UNSAFE_SECURITY_SWITCHES.includes('ignore-certificate-errors'))
   assert.ok(UNSAFE_SECURITY_SWITCHES.includes('no-sandbox'))
 })
+
+test('packaged builds refuse a remote DevTools endpoint', () => {
+  // --remote-debugging-port lets any local process drive every tab, read cookies and passwords.
+  assert.ok(UNSAFE_SECURITY_SWITCHES.includes('remote-debugging-port'))
+  assert.ok(UNSAFE_SECURITY_SWITCHES.includes('remote-debugging-pipe'))
+})

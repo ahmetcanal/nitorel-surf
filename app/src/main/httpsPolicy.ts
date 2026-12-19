@@ -5,7 +5,10 @@ export const UNSAFE_SECURITY_SWITCHES = [
   'ignore-certificate-errors-spki-list',
   'allow-insecure-localhost',
   'allow-running-insecure-content',
-  'disable-site-isolation-trials'
+  'disable-site-isolation-trials',
+  // A DevTools endpoint gives any local process full control of every tab and its cookies.
+  'remote-debugging-port',
+  'remote-debugging-pipe'
 ] as const
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]'])
