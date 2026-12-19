@@ -26,8 +26,17 @@
   let checking = false
   let checkGeneration = 0
   let attached = null
+  let contextBypass = ''
+  const contextPrompt = $('context-prompt')
   const dialog = $('consent-dialog')
   const attachment = $('attachment')
+  // Only explicit page/selection references trigger a local prompt; no page read or API call is automatic.
+  function asksForPage(text) {
+    const value = text.toLocaleLowerCase('tr-TR')
+    return /(?:makaleyi|bu makale|sayfayı|bu sayfa|açık sekme|seçili metin|seçtiğim metin|bu yazı|yukarıdaki metin|this (?:page|article|tab)|selected text|current (?:page|tab))/.test(
+      value
+    )
+  }
   function updateAttachment() {
     attachment.hidden = !attached
     $('attachment-label').textContent = attached
@@ -51,6 +60,8 @@
       )
         return
       attached = { kind: data.kind, text: data.text }
+      contextBypass = ''
+      contextPrompt.hidden = true
       attachment.open = true
       updateAttachment()
       question.focus()
@@ -61,6 +72,11 @@
   $('attachment-remove').onclick = () => {
     attached = null
     updateAttachment()
+  }
+  $('context-skip').onclick = () => {
+    contextBypass = question.value.trim()
+    contextPrompt.hidden = true
+    void ask()
   }
   $('consent-cancel').onclick = () => {
     dialog.close()
@@ -203,6 +219,11 @@
   async function ask() {
     const text = question.value.trim()
     if (!available || current || !text || checking) return
+    if (!attached && asksForPage(text) && contextBypass !== text) {
+      contextPrompt.hidden = false
+      return
+    }
+    contextPrompt.hidden = true
     if (!consent) {
       if (!dialog.open) dialog.showModal()
       return
@@ -214,6 +235,7 @@
     showNotice()
     const user = add('user', text)
     question.value = ''
+    contextBypass = ''
     status.textContent = 'Düşünüyor…'
     update()
     try {
@@ -268,7 +290,11 @@
     event.preventDefault()
     void ask()
   }
-  question.oninput = update
+  question.oninput = () => {
+    contextBypass = ''
+    contextPrompt.hidden = true
+    update()
+  }
   question.onkeydown = (event) => {
     if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
       event.preventDefault()
@@ -281,6 +307,8 @@
     current = null
     setMascotState('idle')
     history = []
+    contextBypass = ''
+    contextPrompt.hidden = true
     attached = null
     updateAttachment()
     messages.replaceChildren()
@@ -294,6 +322,8 @@
   document.querySelectorAll('[data-prompt]').forEach((button) => {
     button.onclick = () => {
       question.value = button.dataset.prompt
+      contextBypass = ''
+      contextPrompt.hidden = true
       update()
       question.focus()
     }
