@@ -94,10 +94,10 @@ test('no main-process code sends a brand the page cannot see', () => {
 test('main, isolated and private sessions all send the aligned Client Hints', () => {
   const main = readMain('mainWindow.ts')
   assert.match(main, /webviewSession\.setUserAgent\(webviewSessionUserAgent\)/)
-  assert.match(main, /withChromiumClientHints\(requestHeaders, url\)/)
+  assert.match(main, /withChromiumClientHints\(\s*requestHeaders\s*,\s*url\s*,?\s*\)/)
   assert.doesNotMatch(main, /applyChromeClientHintsForGoogle/)
   const incognito = readMain('incognitoWindow.ts')
   assert.match(incognito, /addBeforeSendHeaders\(\s*incSession,/)
-  assert.match(incognito, /withChromiumClientHints\(details\.requestHeaders, details\.url\)/)
+  assert.match(incognito, /withChromiumClientHints\(\s*details\.requestHeaders\s*,\s*details\.url\s*,?\s*\)/)
   assert.match(incognito, /removeClientHintsHook\(\)/)
 })
