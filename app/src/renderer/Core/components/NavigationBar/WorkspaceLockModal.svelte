@@ -13,12 +13,24 @@
   let panel: HTMLDialogElement
   let footerEl = $state<HTMLElement>()
   let errorEl = $state<HTMLParagraphElement>()
+  // Scroll the focused field, then the error line, clear of the sticky button
+  // row. The error goes last so it stays in view when both cannot fit.
+  function keepClearOfFooter() {
+    const focused = document.activeElement
+    if (focused instanceof HTMLElement && focused !== panel && panel.contains(focused)) {
+      focused.scrollIntoView({ block: 'nearest' })
+    }
+    errorEl?.scrollIntoView({ block: 'nearest' })
+  }
   // The sticky button row can wrap to a second line; keep the scroll inset as
-  // tall as the row, so focused fields and the error line scroll clear of it.
+  // tall as the row, and when the row grows, scroll what it would cover again.
   $effect(() => {
     const footer = footerEl
     if (!footer) return undefined
-    const sync = () => panel.style.setProperty('--footer-inset', `${footer.offsetHeight + 8}px`)
+    const sync = () => {
+      panel.style.setProperty('--footer-inset', `${footer.offsetHeight + 8}px`)
+      keepClearOfFooter()
+    }
     sync()
     const observer = new ResizeObserver(sync)
     observer.observe(footer)
@@ -26,7 +38,7 @@
   })
   // A new error scrolls into view above the button row.
   $effect(() => {
-    if (error && errorEl) errorEl.scrollIntoView({ block: 'nearest' })
+    if (error && errorEl) keepClearOfFooter()
   })
   onMount(() => {
     let alive = true

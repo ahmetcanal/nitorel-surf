@@ -40,5 +40,9 @@ test('an error or a focused field is never hidden behind the sticky button row',
   const footer = modal.slice(modal.indexOf('<footer bind:this={footerEl}>'), modal.indexOf('</footer>'))
   assert.doesNotMatch(footer, /\{error\}/)
   assert.match(modal, /\{#if error\}<p bind:this=\{errorEl\} role="alert">\{error\}<\/p>\{\/if\}\s*<footer/)
-  assert.match(modal, /errorEl\.scrollIntoView\(\{ block: 'nearest' \}\)/)
+  assert.match(modal, /errorEl\?\.scrollIntoView\(\{ block: 'nearest' \}\)/)
+  // When the row grows, the inset is updated first and the error and focused field scroll again.
+  assert.match(modal, /const sync = \(\) => \{\s*panel\.style\.setProperty\('--footer-inset'[^\n]*\n\s*keepClearOfFooter\(\)/)
+  assert.match(modal, /focused\.scrollIntoView\(\{ block: 'nearest' \}\)/)
+  assert.match(modal, /if \(error && errorEl\) keepClearOfFooter\(\)/)
 })
