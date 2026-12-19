@@ -47,7 +47,7 @@ cd site && npx wrangler dev
 Worker yerelde ya da canlıda açıldıktan sonra /sor görüntülenebilir; gerçek Gemma
 istekleri için yukarıdaki iki ayrı ayar gerekir. Kullanıcı metinleri uygulama tarafından
 kalıcı depolanmaz, Google'a giden veri yalnızca elle yazılan sohbet mesajları ve son
-iki soru/yanıt çiftidir; kullanıcı önceden onay verir. Google ücretsiz API içeriğini
+iki soru/yanıt çifti ile kullanıcı açıkça ekleyip gönderirse en çok 12.000 karakter sayfa/seçim metnidir. Bağlam yerelde önizlenir; kullanıcı önceden onay verir. Google ücretsiz API içeriğini
 ürün geliştirmede kullanabilir. Bu nedenle özel bilgi gönderilmemelidir.
 
 Surf’ün Köpük maskotu `public/img/surf-chat-mascot.svg` dosyasındadır. Worker SVG'yi

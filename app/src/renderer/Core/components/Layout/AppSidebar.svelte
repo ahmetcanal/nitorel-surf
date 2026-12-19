@@ -90,6 +90,23 @@
   let openingFeedcrumbTab = $state(false)
   let feedcrumbTabError = $state('')
   let openingSidebarTab = $state(false)
+  let attachingContext = $state(false)
+  let assistantContextError = $state('')
+
+  async function attachAssistantContext(kind: 'page' | 'selection') {
+    if (!surfAssistantMode || attachingContext || !viewManager.activeSidebarView) return
+    const id = viewManager.activeSidebarView.id
+    attachingContext = true
+    assistantContextError = ''
+    try {
+      const result = await window.api.surfAssistantAttach(id, kind)
+      if (!result.ok && surfAssistantMode) assistantContextError = result.message
+    } catch {
+      if (surfAssistantMode) assistantContextError = 'Bağlam eklenemedi.'
+    } finally {
+      attachingContext = false
+    }
+  }
 
   async function openFeedcrumbInTab() {
     if (openingFeedcrumbTab) return
@@ -276,128 +293,144 @@
             <MarksAgenda />
           </div>
         {:else if viewManager.activeSidebarView}
-          <NavigationBar
-            view={viewManager.activeSidebarView}
-            readonlyLocation
-            hideNavigationControls
-            onsearchinput={handleSearchInput}
-            roundRightCorner
-          >
-            {#snippet leftChildren()}
-              <NavigationBarGroup slim>
+          {#if surfAssistantMode}
+            <div class="assistant-sidebar-tools" aria-label="Surf asistanı bağlamı">
+              <button
+                type="button"
+                class="feedcrumb-panel-action"
+                data-sidebar-close
+                title="Sağ paneli gizle"
+                aria-label="Sağ paneli gizle"
+                onclick={() => viewManager.setSidebarState({ open: false })}
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  width="16"
+                  height="16"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  aria-hidden="true"
+                  ><rect x="3" y="4" width="18" height="16" rx="2" /><path
+                    d="M15 4v16m-6-11 3 3-3 3"
+                  /></svg
+                >
+              </button>
+              <div class="assistant-context-buttons">
                 <button
                   type="button"
-                  class="feedcrumb-panel-action"
-                  data-sidebar-close
-                  title="Sağ paneli gizle"
-                  aria-label="Sağ paneli gizle"
-                  onclick={() => viewManager.setSidebarState({ open: false })}
+                  disabled={attachingContext}
+                  title="Aktif sayfa metnini gönderim öncesinde incelemek için ekle"
+                  onclick={() => void attachAssistantContext('page')}>Sayfa</button
                 >
-                  <svg
-                    viewBox="0 0 24 24"
-                    width="16"
-                    height="16"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.9"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    aria-hidden="true"
+                <button
+                  type="button"
+                  disabled={attachingContext}
+                  title="Seçili metni gönderim öncesinde incelemek için ekle"
+                  onclick={() => void attachAssistantContext('selection')}>Seçim</button
+                >
+              </div>
+              <button
+                type="button"
+                class="feedcrumb-panel-action"
+                title="Paneli yenile"
+                aria-label="Paneli yenile"
+                onclick={refreshSidebarPage}
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  width="16"
+                  height="16"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7" /></svg
+                >
+              </button>
+            </div>
+            {#if assistantContextError}<p class="feedcrumb-panel-error" role="alert">
+                {assistantContextError}
+              </p>{/if}
+          {:else}
+            <NavigationBar
+              view={viewManager.activeSidebarView}
+              readonlyLocation
+              hideNavigationControls
+              onsearchinput={handleSearchInput}
+              roundRightCorner
+            >
+              {#snippet leftChildren()}
+                <NavigationBarGroup slim>
+                  <button
+                    type="button"
+                    class="feedcrumb-panel-action"
+                    data-sidebar-close
+                    title="Sağ paneli gizle"
+                    aria-label="Sağ paneli gizle"
+                    onclick={() => viewManager.setSidebarState({ open: false })}
                   >
-                    <rect x="3" y="4" width="18" height="16" rx="2" />
-                    <path d="M15 4v16" />
-                    <path d="m10 9 3 3-3 3" />
-                  </svg>
-                </button>
-                <!-- TODO: Implement sth like surf://new -->
-                <Button size="md" square onclick={handleNewNote} title="Yeni not">
-                  <Icon name="edit" size="1.2em" />
-                </Button>
-                <Button
-                  size="md"
-                  square
-                  onclick={() => (agendaOverride = true)}
-                  title="Haftalık ajanda"
-                >
-                  <Icon name="list-check" size="1.2em" />
-                </Button>
-              </NavigationBarGroup>
-            {/snippet}
+                    <svg
+                      viewBox="0 0 24 24"
+                      width="16"
+                      height="16"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.9"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <rect x="3" y="4" width="18" height="16" rx="2" />
+                      <path d="M15 4v16" />
+                      <path d="m10 9 3 3-3 3" />
+                    </svg>
+                  </button>
+                  <!-- TODO: Implement sth like surf://new -->
+                  <Button size="md" square onclick={handleNewNote} title="Yeni not">
+                    <Icon name="edit" size="1.2em" />
+                  </Button>
+                  <Button
+                    size="md"
+                    square
+                    onclick={() => (agendaOverride = true)}
+                    title="Haftalık ajanda"
+                  >
+                    <Icon name="list-check" size="1.2em" />
+                  </Button>
+                </NavigationBarGroup>
+              {/snippet}
 
-            {#snippet rightChildren()}
-              <NavigationBarGroup slim>
-                {#if feedcrumbMode}
-                  <button
-                    type="button"
-                    class="feedcrumb-panel-action"
-                    data-feedcrumb-refresh
-                    title="Feedcrumb'u yenile"
-                    aria-label="Feedcrumb'u yenile"
-                    onclick={refreshFeedcrumb}
-                  >
-                    <svg
-                      viewBox="0 0 24 24"
-                      width="16"
-                      height="16"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="1.8"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7" /></svg
-                    >
-                  </button>
-                  <button
-                    type="button"
-                    class="feedcrumb-panel-action"
-                    data-feedcrumb-open-tab
-                    title="Feedcrumb'u sekmede aç"
-                    aria-label="Feedcrumb'u sekmede aç"
-                    disabled={openingFeedcrumbTab}
-                    onclick={() => void openFeedcrumbInTab()}
-                  >
-                    <svg
-                      viewBox="0 0 24 24"
-                      width="16"
-                      height="16"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="1.8"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      aria-hidden="true"><path d="M13 5h6v6M19 5l-9 9M19 13v6H5V5h6" /></svg
-                    >
-                  </button>
-                {:else if nitorelAppMode || isSidebarWebPage}
-                  <button
-                    type="button"
-                    class="feedcrumb-panel-action"
-                    data-sidebar-app-refresh
-                    title="Paneli yenile"
-                    aria-label="Paneli yenile"
-                    onclick={refreshSidebarPage}
-                  >
-                    <svg
-                      viewBox="0 0 24 24"
-                      width="16"
-                      height="16"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="1.8"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7" /></svg
-                    >
-                  </button>
-                  {#if !surfAssistantMode}
+              {#snippet rightChildren()}
+                <NavigationBarGroup slim>
+                  {#if feedcrumbMode}
                     <button
                       type="button"
                       class="feedcrumb-panel-action"
-                      data-sidebar-app-open-tab
-                      title="Yeni sekmede aç"
-                      aria-label="Yeni sekmede aç"
-                      disabled={openingSidebarTab}
-                      onclick={() => void openSidebarPageInTab()}
+                      data-feedcrumb-refresh
+                      title="Feedcrumb'u yenile"
+                      aria-label="Feedcrumb'u yenile"
+                      onclick={refreshFeedcrumb}
+                    >
+                      <svg
+                        viewBox="0 0 24 24"
+                        width="16"
+                        height="16"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.8"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7" /></svg
+                      >
+                    </button>
+                    <button
+                      type="button"
+                      class="feedcrumb-panel-action"
+                      data-feedcrumb-open-tab
+                      title="Feedcrumb'u sekmede aç"
+                      aria-label="Feedcrumb'u sekmede aç"
+                      disabled={openingFeedcrumbTab}
+                      onclick={() => void openFeedcrumbInTab()}
                     >
                       <svg
                         viewBox="0 0 24 24"
@@ -411,11 +444,55 @@
                         aria-hidden="true"><path d="M13 5h6v6M19 5l-9 9M19 13v6H5V5h6" /></svg
                       >
                     </button>
+                  {:else if nitorelAppMode || isSidebarWebPage}
+                    <button
+                      type="button"
+                      class="feedcrumb-panel-action"
+                      data-sidebar-app-refresh
+                      title="Paneli yenile"
+                      aria-label="Paneli yenile"
+                      onclick={refreshSidebarPage}
+                    >
+                      <svg
+                        viewBox="0 0 24 24"
+                        width="16"
+                        height="16"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.8"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7" /></svg
+                      >
+                    </button>
+                    {#if !surfAssistantMode}
+                      <button
+                        type="button"
+                        class="feedcrumb-panel-action"
+                        data-sidebar-app-open-tab
+                        title="Yeni sekmede aç"
+                        aria-label="Yeni sekmede aç"
+                        disabled={openingSidebarTab}
+                        onclick={() => void openSidebarPageInTab()}
+                      >
+                        <svg
+                          viewBox="0 0 24 24"
+                          width="16"
+                          height="16"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1.8"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          aria-hidden="true"><path d="M13 5h6v6M19 5l-9 9M19 13v6H5V5h6" /></svg
+                        >
+                      </button>
+                    {/if}
                   {/if}
-                {/if}
-              </NavigationBarGroup>
-            {/snippet}
-          </NavigationBar>
+                </NavigationBarGroup>
+              {/snippet}
+            </NavigationBar>
+          {/if}
           {#if feedcrumbMode && feedcrumbTabError}
             <p class="feedcrumb-panel-error" role="alert">{feedcrumbTabError}</p>
           {/if}
@@ -438,6 +515,34 @@
 {/if}
 
 <style lang="scss">
+  .assistant-sidebar-tools {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 4px 8px;
+  }
+  .assistant-context-buttons {
+    display: flex;
+    gap: 4px;
+  }
+  .assistant-context-buttons button {
+    border: 1px solid light-dark(#e0d6c6, #4a4236);
+    color: inherit;
+    background: transparent;
+    border-radius: 7px;
+    padding: 4px 10px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .assistant-context-buttons button:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+  .assistant-context-buttons button:focus-visible {
+    outline: 2px solid #c9853e;
+    outline-offset: 2px;
+  }
   .feedcrumb-panel-action {
     display: inline-grid;
     place-items: center;

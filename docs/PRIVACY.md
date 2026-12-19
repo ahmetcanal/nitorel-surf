@@ -29,8 +29,7 @@ The Sor toolbar opens `https://nitorel.surf/sor`, a normal first-party web page.
 The page checks whether the service is configured; no question is sent when opening it.
 On the first submission per page session, a consent dialog explains Google's free API data use.
 Only messages deliberately submitted and up to the two preceding question/answer pairs are sent
-to the Surf Worker and its fixed Google Gemma 4 endpoint. The Worker does not forward
-cookies, browser tab URLs, page contents, selection, files, browsing history or account data.
+to the Surf Worker and its fixed Google Gemma 4 endpoint. If the user explicitly clicks Page or Selection in the browser sidebar, up to 12,000 characters of readable page text or selected text are staged locally for review. The attachment is submitted only when the user sends a message; no automatic page transfer. The Worker does not forward cookies, tab URLs, files, browsing history or account data.
 Google may use free-tier inputs and outputs to improve its products. Do not submit personal data.
 Messages are kept in page memory (not local storage); the theme preference alone is stored locally.
 The service has its own key in a dedicated unbilled Google project and never switches to a paid model.

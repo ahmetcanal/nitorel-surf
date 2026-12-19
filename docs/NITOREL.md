@@ -51,7 +51,7 @@ yenileme ve gizleme kontrolleri korunur, sekmeye taşıma veya yeni sekmede açm
 Asistan Nitorel.com'daki Nito, Nitorel arama dizini, hesap veya kişisel veri hizmetlerine
 bağlı değildir. Surf'e özel ücretsiz Gemma 4 sohbeti, kendi Worker'ında ve ayrı bir Google
 projesinde çalışır. Yalnızca kullanıcının gönderdiği mesaj ve sohbetin son iki soru/yanıt
-çifti iletilir; sekme, seçim, çerez, URL, dosya veya geçmiş asla otomatik aktarılmaz.
+çifti iletilir. Sağ paneldeki **Sayfa** ve **Seçim** düğmeleri, aktif web sayfasının okunabilir metnini veya seçili metni en çok 12.000 karakter olarak yerelde önizlemeye ekler. Yalnız Gönder ile ve açık onay sonrası seçilen bağlam iletilir. Sekme URL'si, çerezler, dosya, hesap ve geçmiş aktarılmaz; sayfa metni otomatik olarak gönderilmez.
 Sohbet sayfa belleğinde kalır; yeni sohbet ve sayfa yenileme temizler. Google ücretsiz API
 girdi/çıktılarını ürün geliştirmede kullanabilir. Ücretli modele dönüş yoktur;
 kota veya servis hatasında kullanıcı bilgilendirilir. API anahtarı yalnız Worker'dadır.

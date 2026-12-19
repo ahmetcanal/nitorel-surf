@@ -803,6 +803,11 @@ const api = {
   nitorelSignIn: () => IPC_EVENTS_RENDERER.nitorelSignIn.invoke(),
   nitorelSignOut: () => IPC_EVENTS_RENDERER.nitorelSignOut.invoke(),
   nitorelSync: (req: NitorelSyncRequestPayload) => IPC_EVENTS_RENDERER.nitorelSync.invoke(req),
+  surfAssistantAttach: (
+    targetId: string,
+    kind: 'page' | 'selection'
+  ): Promise<{ ok: boolean; message: string }> =>
+    ipcRenderer.invoke('surf-assistant:attach', { targetId, kind }),
   nitorelClip: () => IPC_EVENTS_RENDERER.nitorelClip.invoke(),
   nitorelClipperSettings: () => IPC_EVENTS_RENDERER.nitorelClipperSettingsGet.invoke(),
   nitorelClipperSettingsUpdate: (patch: Partial<NitorelClipperSettings>) =>
