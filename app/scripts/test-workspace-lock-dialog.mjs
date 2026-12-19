@@ -30,3 +30,11 @@ test('the save button stays in view when the dialog scrolls', () => {
   assert.match(footer, /flex-wrap:\s*wrap/)
   assert.match(css, /footer button \{\s*white-space:\s*nowrap/)
 })
+
+test('an error or a focused field is never hidden behind the sticky button row', () => {
+  assert.match(rule('dialog'), /scroll-padding-bottom:\s*\d+px/)
+  const footer = modal.slice(modal.indexOf('<footer>'), modal.indexOf('</footer>'))
+  assert.match(footer, /\{#if error\}<p class="footer-error" role="alert">\{error\}<\/p>\{\/if\}/)
+  const form = modal.slice(modal.indexOf('<form'), modal.indexOf('<footer>'))
+  assert.doesNotMatch(form, /role="alert">\{error\}/)
+})

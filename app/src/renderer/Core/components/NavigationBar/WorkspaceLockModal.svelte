@@ -125,8 +125,9 @@
           /></label
         >
       {/if}
-      {#if error}<p role="alert">{error}</p>{/if}
       <footer>
+        <!-- Inside the sticky footer, so an error is never hidden behind it. -->
+        {#if error}<p class="footer-error" role="alert">{error}</p>{/if}
         {#if request.mode === 'manage' && status === 'locked'}<button
             type="button"
             disabled={busy || !password}
@@ -157,6 +158,8 @@
     width: min(440px, calc(100vw - 32px));
     max-height: min(80vh, calc(100vh - 32px));
     overflow: auto;
+    /* A focused field scrolls clear of the sticky button row. */
+    scroll-padding-bottom: 96px;
     padding: 20px;
     border: 1px solid light-dark(#d5cbbb, #544c43);
     border-radius: 12px;
@@ -220,5 +223,9 @@
   }
   footer button {
     white-space: nowrap;
+  }
+  .footer-error {
+    flex-basis: 100%;
+    margin: 0;
   }
 </style>
