@@ -59,3 +59,24 @@ export function filterPaletteCommands(
   scored.sort((a, b) => b.score - a.score)
   return scored.map((entry) => entry.cmd)
 }
+
+/**
+ * Mouse selection only follows a real pointer move. Chromium sends mouse events when the list
+ * re-renders under a still cursor (every keystroke changes the results), which used to move the
+ * selection onto whatever row was under the cursor, so Enter ran that row instead of the first
+ * match for what was typed. `reset()` after typing or arrow keys; the next pointer event only
+ * records the position, and a later one at a new position selects.
+ */
+export function createPointerSelectGuard() {
+  let last: { x: number; y: number } | null = null
+  return {
+    moved(x: number, y: number): boolean {
+      const moved = last !== null && (last.x !== x || last.y !== y)
+      last = { x, y }
+      return moved
+    },
+    reset() {
+      last = null
+    }
+  }
+}
