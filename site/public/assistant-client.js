@@ -43,7 +43,19 @@
       ? (attached.kind === 'page' ? 'Aktif sayfa' : 'Seçili metin') +
         ' · ' +
         attached.text.length +
-        ' karakter'
+        ' karakter' +
+        (attached.truncated ? ' · kısaltıldı' : '')
+      : ''
+    const note = $('attachment-note')
+    note.hidden = !attached?.truncated
+    note.textContent = attached?.truncated
+      ? attached.sourceLength
+        ? 'Sayfa ' +
+          attached.sourceLength.toLocaleString('tr-TR') +
+          ' karakter; yalnızca ilk ' +
+          attached.text.length.toLocaleString('tr-TR') +
+          ' karakter eklendi. Sayfanın sonu bağlamda yok.'
+        : 'Metin 12.000 karakter sınırında kısaltıldı. Sayfanın sonu bağlamda yok.'
       : ''
     $('attachment-text').textContent = attached?.text ?? ''
     $('context-label').textContent = attached ? 'Bağlam eklendi' : 'Yalnızca sohbet'
@@ -59,7 +71,12 @@
         data.text.length > 12000
       )
         return
-      attached = { kind: data.kind, text: data.text }
+      const truncated = data.truncated === true
+      const sourceLength =
+        truncated && Number.isInteger(data.sourceLength) && data.sourceLength > data.text.length
+          ? data.sourceLength
+          : null
+      attached = { kind: data.kind, text: data.text, truncated, sourceLength }
       contextBypass = ''
       contextPrompt.hidden = true
       attachment.open = true
@@ -247,7 +264,8 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           messages: [...history.slice(-4), { role: 'user', text }],
-          ...(context ? { context } : {})
+          // The server accepts only kind and text; truncation info stays in the local preview.
+          ...(context ? { context: { kind: context.kind, text: context.text } } : {})
         })
       })
       const result = await response.json()

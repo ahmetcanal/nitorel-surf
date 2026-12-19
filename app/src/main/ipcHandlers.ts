@@ -672,14 +672,21 @@ function setupIpcHandlers(backendRootPath: string) {
         getSurfAssistantSidebarContents(targetId) !== target
       )
         return invalid
-      const text = typeof rawText === 'string' ? rawText.trim().slice(0, 12000) : ''
+      const fullText = typeof rawText === 'string' ? rawText.trim() : ''
+      const text = fullText.slice(0, 12000).trim()
+      // Tell the panel when the cap cut the page, so the missing tail is not silent.
+      const truncated = fullText.length > 12000
       if (!text)
         return {
           ok: false,
           message:
             kind === 'selection' ? 'Önce sayfada metin seç.' : 'Okunabilir sayfa metni bulunamadı.'
         }
-      const payload = JSON.stringify(JSON.stringify({ kind, text }))
+      const payload = JSON.stringify(
+        JSON.stringify(
+          truncated ? { kind, text, truncated, sourceLength: fullText.length } : { kind, text }
+        )
+      )
       const staged = await target.executeJavaScriptInIsolatedWorld(1214, [
         {
           code: `(() => {
