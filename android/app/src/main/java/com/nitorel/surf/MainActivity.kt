@@ -1433,7 +1433,7 @@ class MainActivity : AppCompatActivity() {
             if (active?.start == true) active?.let(::showStart)
             return
         }
-        val outcome = problems.values.first()
+        val (part, outcome) = problems.entries.first().let { it.key to it.value }
         val message = when (outcome) {
             SyncEngine.Outcome.SIGNED_OUT -> R.string.sync_signed_out
             SyncEngine.Outcome.PRO_REQUIRED -> R.string.pro_required
@@ -1442,7 +1442,7 @@ class MainActivity : AppCompatActivity() {
             SyncEngine.Outcome.OFFLINE -> R.string.sync_offline
             else -> R.string.sync_failed
         }
-        val detail = sync.lastDetail?.takeIf { outcome == SyncEngine.Outcome.SIGNED_OUT }
+        val detail = sync.details[part]?.takeIf { outcome == SyncEngine.Outcome.SIGNED_OUT || outcome == SyncEngine.Outcome.ERROR }
         val text = getString(message) + (detail?.let { " ($it)" } ?: "")
         if (!quiet || outcome != SyncEngine.Outcome.OFFLINE) notify(text)
     }

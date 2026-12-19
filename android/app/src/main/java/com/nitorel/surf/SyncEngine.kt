@@ -60,21 +60,24 @@ class SyncEngine(
             prefs.edit { putString("account", account.userId) }
         }
         account.io.execute {
-            lastDetail = null
+            details.clear()
             val results = linkedMapOf<String, Outcome>()
-            if (collectionsEnabled) results["collections"] = guard { syncCollections() }
-            if (vaultEnabled) results["vault"] = guard { syncVault() }
+            if (collectionsEnabled) results["collections"] = guard("collections") { syncCollections() }
+            if (vaultEnabled) results["vault"] = guard("vault") { syncVault() }
             prefs.edit { putLong("last_run", System.currentTimeMillis()) }
             running = false
             main.post { done(results) }
         }
     }
 
-    private fun guard(block: () -> Outcome): Outcome = try {
-        block()
+    private fun guard(part: String, block: () -> Outcome): Outcome = try {
+        lastDetail = null
+        block().also { if (it != Outcome.OK) details[part] = "$part ${lastDetail.orEmpty()}".trim() }
     } catch (e: java.io.IOException) {
         Outcome.OFFLINE
     } catch (e: Exception) {
+        android.util.Log.w("NitorelSurf", "Sync failed", e)
+        details[part] = "$part ${e.javaClass.simpleName}: ${e.message.orEmpty().take(80)}".trimEnd(' ', ':')
         Outcome.ERROR
     }
 
@@ -91,19 +94,22 @@ class SyncEngine(
     }
 
     /** The last refusal from the sync server, such as "403 sync_scope_required", shown with the message. */
-    @Volatile var lastDetail: String? = null
-        private set
+    @Volatile private var lastDetail: String? = null
+
+    /** Why each sync part last failed, such as "vault 403 sync_scope_required", shown with the message. */
+    val details: MutableMap<String, String> = java.util.concurrent.ConcurrentHashMap()
 
     private fun statusOutcome(answer: NitorelAccount.Http): Outcome? {
-        val outcome = when (answer.status) {
-            401, 403 -> Outcome.SIGNED_OUT
-            402 -> Outcome.PRO_REQUIRED
-            else -> return null
-        }
+        if (answer.status in 200..299) return null
         val code = runCatching { JSONObject(answer.body).optString("error") }.getOrNull().orEmpty()
             .takeIf { it.matches(Regex("[a-z_]{1,40}")) }
+        // Any refusal is kept, so a later "failed" message can say which request and why.
         lastDetail = listOfNotNull(answer.status.toString(), code).joinToString(" ")
-        return outcome
+        return when (answer.status) {
+            401, 403 -> Outcome.SIGNED_OUT
+            402 -> Outcome.PRO_REQUIRED
+            else -> null
+        }
     }
 
     // region Collections
