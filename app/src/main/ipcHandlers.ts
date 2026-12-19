@@ -445,6 +445,9 @@ function setupIpcHandlers(backendRootPath: string) {
     ) {
       delete settings.site_customizations_enabled
     }
+    if (settings.use_system_proxy !== undefined && typeof settings.use_system_proxy !== 'boolean') {
+      delete settings.use_system_proxy
+    }
     if (settings.desk_customization !== undefined) {
       settings = {
         ...settings,

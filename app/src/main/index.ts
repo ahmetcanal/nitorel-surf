@@ -11,7 +11,7 @@ import { electronApp, is, optimizer } from '@electron-toolkit/utils'
 import { readdir, unlink, stat } from 'fs/promises'
 import { join, dirname } from 'path'
 import { existsSync, mkdirSync, renameSync } from 'fs'
-import { isDev, isLinux, isMac, isWindows } from '@deta/utils/system'
+import { isDev, isMac, isWindows } from '@deta/utils/system'
 import { IPC_EVENTS_MAIN } from '@deta/services/ipc'
 
 import { createWindow, getMainWindow } from './mainWindow'
@@ -22,6 +22,7 @@ import { ipcSenders, setupIpc } from './ipcHandlers'
 import { getUserConfig, updateUserConfig } from './config'
 import { isAppSetup, isDefaultBrowser, markAppAsSetup, normalizeElectronUserAgent } from './utils'
 import { SurfBackendServerManager } from './surfBackend'
+import { PROXY_ENV_KEYS, shouldBypassSystemProxy } from './proxyPolicy'
 import { CrashHandler } from './crashHandler'
 import { useLogScope } from '@deta/utils'
 import { initializeSFFSMain } from './sffs'
@@ -370,29 +371,22 @@ const initializeApp = async () => {
 }
 
 /*
- * Linux: Chromium picks up a system proxy from http_proxy/https_proxy/all_proxy or
- * gsettings. A stale or unreachable one (common on tiling setups like Omarchy) makes
- * every page fail with PROXY_CONNECTION_FAILED. Nitorel Surf connects directly unless
- * the user opts in with --use-system-proxy or NITOREL_SURF_SYSTEM_PROXY=1; an explicit
- * --proxy-server / --proxy-pac-url still wins.
+ * Linux: connect directly unless the user chose the system proxy (Settings → Gizlilik,
+ * --use-system-proxy or NITOREL_SURF_SYSTEM_PROXY=1). See proxyPolicy.ts for why.
  */
-const configureProxy = () => {
-  if (!isLinux()) return
+const configureProxy = (useSystemProxySetting: unknown) => {
   const cl = app.commandLine
-  const optIn =
-    process.argv.includes('--use-system-proxy') || process.env.NITOREL_SURF_SYSTEM_PROXY === '1'
-  if (optIn || cl.hasSwitch('proxy-server') || cl.hasSwitch('proxy-pac-url')) return
+  const bypass = shouldBypassSystemProxy({
+    platform: process.platform,
+    argv: process.argv,
+    env: process.env,
+    hasExplicitProxySwitch: cl.hasSwitch('proxy-server') || cl.hasSwitch('proxy-pac-url'),
+    useSystemProxySetting
+  })
+  if (!bypass) return
   cl.appendSwitch('no-proxy-server')
   // The Rust backend (reqwest) and the backend server read the same variables.
-  for (const key of [
-    'http_proxy',
-    'https_proxy',
-    'all_proxy',
-    'HTTP_PROXY',
-    'HTTPS_PROXY',
-    'ALL_PROXY'
-  ])
-    delete process.env[key]
+  for (const key of PROXY_ENV_KEYS) delete process.env[key]
 }
 
 const setupApplication = () => {
@@ -422,7 +416,8 @@ const setupApplication = () => {
   ) {
     app.commandLine.appendSwitch('password-store', 'gnome-libsecret')
   }
-  configureProxy()
+  // The bare diagnostic window keeps the direct connection; the profile's choice is read below.
+  if (process.env.NITOREL_SURF_BARE) configureProxy(false)
   // Diagnostic mode must configure its own paths before the normal profile is touched.
   if (runBareModeIfRequested()) return
   initializePaths()
@@ -432,6 +427,8 @@ const setupApplication = () => {
     app.quit()
     return
   }
+  // Read once the profile path is set; switches still apply because the app is not ready yet.
+  configureProxy(getUserConfig().settings?.use_system_proxy)
 
   appOpenedWithURL = extractLaunchUrl(process.argv)
   pendingLocalDocuments = extractLocalDocumentPaths(process.argv, process.cwd())
