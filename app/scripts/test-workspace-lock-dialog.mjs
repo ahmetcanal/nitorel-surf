@@ -32,9 +32,17 @@ test('the save button stays in view when the dialog scrolls', () => {
 })
 
 test('an error or a focused field is never hidden behind the sticky button row', () => {
-  assert.match(rule('dialog'), /scroll-padding-bottom:\s*\d+px/)
-  const footer = modal.slice(modal.indexOf('<footer>'), modal.indexOf('</footer>'))
-  assert.match(footer, /\{#if error\}<p class="footer-error" role="alert">\{error\}<\/p>\{\/if\}/)
-  const form = modal.slice(modal.indexOf('<form'), modal.indexOf('<footer>'))
-  assert.doesNotMatch(form, /role="alert">\{error\}/)
+  // The inset follows the button row's measured height, so a wrapped row is covered too.
+  assert.match(rule('dialog'), /scroll-padding-bottom:\s*var\(--footer-inset, \d+px\)/)
+  assert.match(modal, /new ResizeObserver\(sync\)[\s\S]*?observer\.observe\(footer\)/)
+  assert.match(modal, /setProperty\('--footer-inset', `\$\{footer\.offsetHeight \+ \d+\}px`\)/)
+  // The error stays out of the sticky row, so it never grows over a field, and scrolls into view.
+  const footer = modal.slice(modal.indexOf('<footer bind:this={footerEl}>'), modal.indexOf('</footer>'))
+  assert.doesNotMatch(footer, /\{error\}/)
+  assert.match(modal, /\{#if error\}<p bind:this=\{errorEl\} role="alert">\{error\}<\/p>\{\/if\}\s*<footer/)
+  assert.match(modal, /errorEl\?\.scrollIntoView\(\{ block: 'nearest' \}\)/)
+  // When the row grows, the inset is updated first and the error and focused field scroll again.
+  assert.match(modal, /const sync = \(\) => \{\s*panel\.style\.setProperty\('--footer-inset'[^\n]*\n\s*keepClearOfFooter\(\)/)
+  assert.match(modal, /focused\.scrollIntoView\(\{ block: 'nearest' \}\)/)
+  assert.match(modal, /if \(error && errorEl\) keepClearOfFooter\(\)/)
 })

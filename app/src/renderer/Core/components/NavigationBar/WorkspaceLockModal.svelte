@@ -11,6 +11,35 @@
   let busy = $state(false)
   let error = $state('')
   let panel: HTMLDialogElement
+  let footerEl = $state<HTMLElement>()
+  let errorEl = $state<HTMLParagraphElement>()
+  // Scroll the focused field, then the error line, clear of the sticky button
+  // row. The error goes last so it stays in view when both cannot fit.
+  function keepClearOfFooter() {
+    const focused = document.activeElement
+    if (focused instanceof HTMLElement && focused !== panel && panel.contains(focused)) {
+      focused.scrollIntoView({ block: 'nearest' })
+    }
+    errorEl?.scrollIntoView({ block: 'nearest' })
+  }
+  // The sticky button row can wrap to a second line; keep the scroll inset as
+  // tall as the row, and when the row grows, scroll what it would cover again.
+  $effect(() => {
+    const footer = footerEl
+    if (!footer) return undefined
+    const sync = () => {
+      panel.style.setProperty('--footer-inset', `${footer.offsetHeight + 8}px`)
+      keepClearOfFooter()
+    }
+    sync()
+    const observer = new ResizeObserver(sync)
+    observer.observe(footer)
+    return () => observer.disconnect()
+  })
+  // A new error scrolls into view above the button row.
+  $effect(() => {
+    if (error && errorEl) keepClearOfFooter()
+  })
   onMount(() => {
     let alive = true
     void viewManager.hideAll()
@@ -125,9 +154,8 @@
           /></label
         >
       {/if}
-      <footer>
-        <!-- Inside the sticky footer, so an error is never hidden behind it. -->
-        {#if error}<p class="footer-error" role="alert">{error}</p>{/if}
+      {#if error}<p bind:this={errorEl} role="alert">{error}</p>{/if}
+      <footer bind:this={footerEl}>
         {#if request.mode === 'manage' && status === 'locked'}<button
             type="button"
             disabled={busy || !password}
@@ -158,8 +186,9 @@
     width: min(440px, calc(100vw - 32px));
     max-height: min(80vh, calc(100vh - 32px));
     overflow: auto;
-    /* A focused field scrolls clear of the sticky button row. */
-    scroll-padding-bottom: 96px;
+    /* A focused field or the error line scrolls clear of the sticky button row;
+       --footer-inset follows the row's real height. */
+    scroll-padding-bottom: var(--footer-inset, 96px);
     padding: 20px;
     border: 1px solid light-dark(#d5cbbb, #544c43);
     border-radius: 12px;
@@ -223,9 +252,5 @@
   }
   footer button {
     white-space: nowrap;
-  }
-  .footer-error {
-    flex-basis: 100%;
-    margin: 0;
   }
 </style>

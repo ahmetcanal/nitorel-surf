@@ -153,6 +153,11 @@ test('the autofill popover and the settings page show the reason', () => {
   const popover = read('../src/renderer/Core/components/NavigationBar/PasswordAutofillModal.svelte')
   assert.match(popover, /cliMessage = info\.cliMessage \?\? null/)
   assert.match(popover, /\{#if cliMessage\}/)
+  // Only the newest read writes, and a failed read never shows the HTTPS-only note.
+  assert.match(popover, /const seq = \+\+refreshSeq[\s\S]*?if \(seq !== refreshSeq\) return\s*origin = info\.origin/)
+  assert.match(popover, /catch \{\s*if \(seq !== refreshSeq\) return/)
+  assert.match(popover, /finally \{\s*if \(seq === refreshSeq\) loading = false/)
+  assert.match(popover, /\{:else if readFailed\}[\s\S]*?\{:else if !origin\}/)
   // A failed read clears the earlier page's entries and CLI warning.
   assert.match(popover, /catch \{[\s\S]*?entries = \[\][\s\S]*?cliMessage = null[\s\S]*?errorMsg = /)
   const settings = read('../src/renderer/Settings/components/PasswordsAndMigrationSettings.svelte')

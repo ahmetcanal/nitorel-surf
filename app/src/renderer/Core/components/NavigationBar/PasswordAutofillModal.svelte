@@ -36,12 +36,19 @@
   let viewsHidden = false
   let dialogEl: HTMLDivElement | undefined = $state()
 
+  // Only the newest read may write: an older one, from an earlier open, must
+  // not replace or clear the result of the newer one.
+  let refreshSeq = 0
+  let readFailed = $state(false)
   async function refresh() {
+    const seq = ++refreshSeq
     loading = true
+    readFailed = false
     statusMsg = ''
     errorMsg = ''
     try {
       const info = await window.api.passwordVaultForActivePage()
+      if (seq !== refreshSeq) return
       origin = info.origin
       hostname = info.hostname
       entries = info.entries
@@ -49,15 +56,17 @@
       encryptionAvailable = info.encryptionAvailable
       cliMessage = info.cliMessage ?? null
     } catch {
+      if (seq !== refreshSeq) return
       // Clear what an earlier read left, so the error never sits next to a
       // previous page's entries or CLI warning.
       origin = null
       hostname = null
       entries = []
       cliMessage = null
+      readFailed = true
       errorMsg = 'Şifre kasası bilgisi okunamadı.'
     } finally {
-      loading = false
+      if (seq === refreshSeq) loading = false
     }
   }
 
@@ -171,6 +180,8 @@
 
         {#if loading}
           <p class="muted">Eşleşen kayıtlar kontrol ediliyor…</p>
+        {:else if readFailed}
+          <!-- The read error below says what happened; the HTTPS note would mislead. -->
         {:else if !origin}
           <p class="muted">
             Otomatik doldurma güvenlik gereği yalnızca <strong>HTTPS</strong> sayfalarda birebir origin
