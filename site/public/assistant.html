@@ -13,7 +13,7 @@
 <body>
   <main class="assistant">
     <header class="topbar">
-      <div class="brand"><img src="/img/nitorel-surf.svg" alt="" width="34" height="34"><div><h1>Surf</h1><span>Tarayıcı asistanı</span></div></div>
+      <div class="brand"><img id="brand-logo" src="/img/nitorel-surf.svg" alt="" width="34" height="34"><div id="mascot-dock" hidden></div><div><h1>Surf</h1><span>Tarayıcı asistanı</span></div></div>
       <div class="tools">
         <button type="button" id="theme" class="icon" aria-label="Temayı değiştir" title="Temayı değiştir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M20.9 13.4A9 9 0 0 1 10.6 3.1 9 9 0 1 0 20.9 13.4Z"/></svg></button>
         <button type="button" id="reset" class="icon" aria-label="Yeni sohbet" title="Yeni sohbet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 4v16M4 12h16"/></svg></button>
@@ -22,7 +22,7 @@
     <div class="model-bar"><span class="model-name"><span class="model-dot"></span> Gemma 4</span><span id="status" role="status">Bağlantı bekleniyor</span></div>
     <section class="conversation" id="conversation" aria-label="Sohbet" role="log">
       <div class="welcome" id="welcome">
-        <img class="mascot" src="/img/nitorel-surf.svg" alt="" width="88" height="88">
+        <div id="mascot-home"><!-- surf-chat-mascot --></div>
         <h2>Ne merak ediyorsun?</h2>
         <p>Bir fikir üzerine düşün, bir kavramı öğren veya kendi metnini incele.</p>
         <div class="suggestions" aria-label="Örnek sorular">

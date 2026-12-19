@@ -1,0 +1,60 @@
+<svg id="surf-mascot" class="mascot" xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none" role="img" aria-labelledby="sfc-title sfc-desc">
+  <title id="sfc-title">Köpük · Surf asistanı</title>
+  <desc id="sfc-desc">Köpük, Nitorel Surf'ün sohbet asistanı: okyanus başlık çubuklu kâğıt tarayıcı penceresi, dalga kıvrımı tepelik, küçük sörf tahtası ve "yazıyor" balonu.</desc>
+  <defs>
+    <pattern id="sfc-dots" width="4" height="4" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="0.5" fill="#cfc4b1"/></pattern>
+    <linearGradient id="sfc-paper" x1="0" y1="22" x2="0" y2="51" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fbf6ec"/><stop offset="1" stop-color="#efe4cf"/></linearGradient>
+    <linearGradient id="sfc-sea" x1="0" y1="4" x2="0" y2="23" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#d4f0fb"/><stop offset=".55" stop-color="#8fd3f2"/><stop offset="1" stop-color="#4fa9d6"/></linearGradient>
+    <clipPath id="sfc-win"><rect x="10" y="14.5" width="44" height="37" rx="11"/></clipPath>
+    <path id="sfc-board" d="M9 55.5c0-2.2 10-3.6 23-3.6s25 1.2 25 3.6-12 3.6-25 3.6S9 57.7 9 55.5z"/>
+    <path id="sfc-crest" d="M27 14.5c-.6-5.6 3.2-9.8 8.4-9.8 3.6 0 6 2.3 6 5 0 2.2-1.6 3.7-3.5 3.7-1.7 0-2.8-1.2-2.6-2.7-2 .4-3.2 2-3.4 3.8z"/>
+    <rect id="sfc-body" x="10" y="14.5" width="44" height="37" rx="11"/>
+    <path id="sfc-bubble" d="M48 2.5h9a4.5 4.5 0 0 1 4.5 4.5v1.6a4.5 4.5 0 0 1-4.5 4.5h-6.4l-3.6 3 .6-3.3A4.5 4.5 0 0 1 43.5 8.6V7A4.5 4.5 0 0 1 48 2.5z"/>
+  </defs>
+  <ellipse cx="32" cy="60.5" rx="20" ry="2" fill="#0b2a3a" opacity=".22"/>
+  <g class="sfc-motion">
+  <g transform="rotate(-5 32 40)">
+    <!-- koyu tema için krem hale -->
+    <g fill="#fbf6ec" stroke="#fbf6ec" stroke-width="4.2" stroke-linejoin="round">
+      <use href="#sfc-board"/><use href="#sfc-crest"/><use href="#sfc-body"/>
+      <path d="M22 50h6v4.5h-6zM36 50h6v4.5h-6z"/>
+    </g>
+    <!-- sörf tahtası -->
+    <use href="#sfc-board" fill="#f2c48d" stroke="#1b1712" stroke-width="1.6" stroke-linejoin="round"/>
+    <path d="M14 55.5h36" stroke="#4fa9d6" stroke-width="1.4" stroke-linecap="round"/>
+    <!-- ayaklar -->
+    <g fill="#f2c48d" stroke="#1b1712" stroke-width="1.3" stroke-linejoin="round">
+      <path d="M22 50h6v3.6q0 .9-.9.9h-4.2q-.9 0-.9-.9z"/>
+      <path d="M36 50h6v3.6q0 .9-.9.9h-4.2q-.9 0-.9-.9z"/>
+    </g>
+    <!-- dalga kıvrımı tepelik -->
+    <use href="#sfc-crest" fill="url(#sfc-sea)" stroke="#1b1712" stroke-width="1.4" stroke-linejoin="round"/>
+    <path d="M31.4 9.6c.8-1.6 2.4-2.6 4.2-2.6" stroke="#fff" stroke-width="1.2" stroke-linecap="round" opacity=".9"/>
+    <!-- tarayıcı penceresi gövde -->
+    <use href="#sfc-body" fill="url(#sfc-paper)"/>
+    <use href="#sfc-body" fill="url(#sfc-dots)"/>
+    <g clip-path="url(#sfc-win)">
+      <rect x="10" y="14.5" width="44" height="8.5" fill="url(#sfc-sea)"/>
+      <path d="M12 21.2c2.2-1.5 4.2-1.5 6.4 0" stroke="#fff" stroke-width="1" stroke-linecap="round" opacity=".7"/>
+      <path d="M10 23h44" stroke="#1b1712" stroke-width="1.4"/>
+    </g>
+    <g fill="#fff" stroke="#1b1712" stroke-width="1"><circle cx="17.6" cy="18.8" r="1.4"/><circle cx="22.2" cy="18.8" r="1.4"/></g>
+    <rect x="26.5" y="17.1" width="20" height="3.4" rx="1.7" fill="#fff" stroke="#1b1712" stroke-width="1"/>
+    <use href="#sfc-body" stroke="#1b1712" stroke-width="2.2"/>
+    <path d="M14.2 28a7 7 0 0 1 3.6-3.4" stroke="#fff" stroke-width="1.8" stroke-linecap="round" opacity=".85"/>
+    <!-- yüz -->
+    <g class="sfc-eyes">
+    <ellipse cx="23" cy="34.5" rx="4" ry="4.6" fill="#1b1712"/><ellipse cx="41" cy="34.5" rx="4" ry="4.6" fill="#1b1712"/>
+    <circle cx="24.6" cy="32.8" r="1.5" fill="#fff"/><circle cx="42.6" cy="32.8" r="1.5" fill="#fff"/>
+    </g>
+    <ellipse cx="16.2" cy="42.6" rx="3.3" ry="2" fill="#f0a9b0"/><ellipse cx="47.8" cy="42.6" rx="3.3" ry="2" fill="#f0a9b0"/>
+    <path d="M27.2 43c2.7 3.2 6.9 3.2 9.6 0" stroke="#1b1712" stroke-width="2.4" stroke-linecap="round"/>
+  </g>
+  </g>
+  <!-- sohbet balonu: "yazıyor" -->
+  <g class="sfc-bubble">
+  <use href="#sfc-bubble" stroke="#fbf6ec" stroke-width="3.6" stroke-linejoin="round"/>
+  <use href="#sfc-bubble" fill="#fff" stroke="#1b1712" stroke-width="1.4" stroke-linejoin="round"/>
+  <g class="sfc-dots" fill="#4fa9d6"><circle cx="48.4" cy="7.8" r="1.25"/><circle cx="52.5" cy="7.8" r="1.25"/><circle cx="56.6" cy="7.8" r="1.25"/></g>
+  </g>
+</svg>

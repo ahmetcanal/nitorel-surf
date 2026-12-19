@@ -7,6 +7,18 @@
   const conversation = $('conversation')
   const status = $('status')
   const notice = $('notice')
+  const mascot = $('surf-mascot')
+  const mascotHome = $('mascot-home')
+  const mascotDock = $('mascot-dock')
+  const brandLogo = $('brand-logo')
+  let mascotTimer
+  function setMascotState(state) {
+    clearTimeout(mascotTimer)
+    document.documentElement.dataset.mascotState = state
+    if (state === 'done') {
+      mascotTimer = setTimeout(() => setMascotState('idle'), 800)
+    }
+  }
   let history = []
   let current = null
   let consent = false
@@ -17,7 +29,12 @@
     send.disabled = !available || checking || !question.value.trim() || !!current
     send.hidden = !!current
     stop.hidden = !current
-    $('welcome').hidden = messages.childElementCount > 0
+    const inChat = messages.childElementCount > 0
+    const destination = inChat ? mascotDock : mascotHome
+    if (mascot && mascot.parentElement !== destination) destination.append(mascot)
+    mascotDock.hidden = !inChat
+    brandLogo.hidden = inChat
+    $('welcome').hidden = inChat
   }
   function showNotice(text = '') {
     notice.textContent = text
@@ -76,6 +93,7 @@
     }
     const request = new AbortController()
     current = request
+    setMascotState('thinking')
     showNotice()
     const user = add('user', text)
     question.value = ''
@@ -97,10 +115,12 @@
       history.push({ role: 'user', text }, { role: 'model', text: result.answer })
       history = history.slice(-4)
       add('model', result.answer)
+      setMascotState('done')
       status.textContent = 'Hazır'
     } catch (error) {
       if (current !== request) return
       user.remove()
+      setMascotState('idle')
       question.value = text
       status.textContent = 'Hazır'
       showNotice(error.name === 'AbortError' ? 'İstek durduruldu.' : error.message || 'Yanıt alınamadı.')
@@ -123,6 +143,7 @@
   $('reset').onclick = () => {
     if (current) current.abort()
     current = null
+    setMascotState('idle')
     history = []
     messages.replaceChildren()
     question.value = ''
@@ -139,6 +160,7 @@
       question.focus()
     }
   })
+  setMascotState('idle')
   update()
   void check()
 })()

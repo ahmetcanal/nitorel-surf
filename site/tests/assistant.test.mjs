@@ -124,7 +124,15 @@ test('Worker serves assistant with strict CSP and routes its bounded API', async
     assert.match(panel.headers.get('content-security-policy'), /script-src 'self';/)
     assert.doesNotMatch(panel.headers.get('content-security-policy'), /unsafe-inline/)
     assert.equal(panel.headers.get('x-frame-options'), 'DENY')
-    assert.match(await panel.text(), /<h1>Surf<\/h1>/)
+    const markup = await panel.text()
+    assert.match(markup, /<h1>Surf<\/h1>/)
+    assert.match(markup, /<svg id="surf-mascot" class="mascot"/)
+    assert.equal((markup.match(/id="surf-mascot"/g) || []).length, 1)
+    assert.doesNotMatch(markup, /<!-- surf-chat-mascot -->/)
+    const mascotAsset = await worker.fetch(new Request(origin + '/img/surf-chat-mascot.svg'), {})
+    assert.equal(mascotAsset.status, 200)
+    assert.match(mascotAsset.headers.get('content-type'), /image\/svg\+xml/)
+    assert.match(await mascotAsset.text(), /Köpük · Surf asistanı/)
     const script = await worker.fetch(new Request(origin + '/assistant-client.js'), {})
     assert.match(script.headers.get('content-type'), /text\/javascript/)
     assert.match(await script.text(), /consent = false/)
@@ -135,4 +143,102 @@ test('Worker serves assistant with strict CSP and routes its bounded API', async
   } finally {
     hook.deregister()
   }
+})
+
+
+test('Köpük animation is state-driven, CSP-safe and respects reduced motion', () => {
+  const svg = read('../public/img/surf-chat-mascot.svg')
+  const css = read('../public/assistant.css')
+  assert.match(svg, /viewBox="0 0 64 64"/)
+  for (const part of ['sfc-motion', 'sfc-eyes', 'sfc-dots']) assert.ok(svg.includes('class="' + part + '"'))
+  assert.doesNotMatch(svg, /<(?:script|style|foreignObject)\b|\son\w+=|\shref="(?!#)/i)
+  for (const state of ['thinking', 'done']) assert.ok(css.includes('data-mascot-state="' + state + '"'))
+  assert.match(css, /@keyframes surf-blink/)
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\)\s*\{\s*#surf-mascot, #surf-mascot \* \{ animation: none/)
+})
+
+test('Köpük stays visible during conversation and returns to idle on reply, stop and reset', async () => {
+  const { runInNewContext } = await import('node:vm')
+  class Element {
+    constructor() { this.children = []; this.dataset = {}; this.value = ''; this.hidden = false; this.textContent = '' }
+    get childElementCount() { return this.children.length }
+    append(...nodes) {
+      for (const node of nodes) {
+        node.remove()
+        this.children.push(node)
+        node.parentElement = this
+      }
+    }
+    remove() {
+      if (this.parentElement) {
+        this.parentElement.children = this.parentElement.children.filter((n) => n !== this)
+        this.parentElement = null
+      }
+    }
+    replaceChildren() {
+      for (const node of [...this.children]) node.remove()
+    }
+    setAttribute() {}
+    focus() {}
+  }
+  const ids = Object.fromEntries(['question', 'send', 'stop', 'messages', 'conversation', 'status', 'notice', 'surf-mascot',
+    'mascot-home', 'mascot-dock', 'brand-logo', 'welcome', 'theme', 'composer', 'reset'].map((id) => [id, new Element()]))
+  ids['mascot-home'].append(ids['surf-mascot'])
+  const root = new Element()
+  let pending
+  const timers = new Map()
+  let timer = 0
+  const settle = () => new Promise((resolve) => setImmediate(resolve))
+  runInNewContext(read('../public/assistant-client.js'), {
+    document: {
+      getElementById: (id) => ids[id], documentElement: root,
+      createElement: () => new Element(), querySelectorAll: () => []
+    },
+    localStorage: { getItem: () => null, setItem: () => {} },
+    matchMedia: () => ({ matches: false }),
+    confirm: () => true,
+    AbortController,
+    setTimeout: (fn) => { timers.set(++timer, fn); return timer },
+    clearTimeout: (id) => timers.delete(id),
+    fetch: async (url, opts) => {
+      if (opts.method !== 'POST') return { ok: true, json: async () => ({ available: true }) }
+      return new Promise((resolve, reject) => {
+        pending = { resolve, reject }
+        opts.signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true })
+      })
+    }
+  })
+  await settle()
+  assert.equal(root.dataset.mascotState, 'idle')
+  assert.equal(ids['surf-mascot'].parentElement, ids['mascot-home'])
+  function ask(text) {
+    ids.question.value = text
+    ids.question.oninput()
+    ids.composer.onsubmit({ preventDefault() {} })
+  }
+  ask('Merhaba')
+  assert.equal(root.dataset.mascotState, 'thinking')
+  assert.equal(ids['surf-mascot'].parentElement, ids['mascot-dock'])
+  assert.equal(ids['mascot-dock'].hidden, false)
+  assert.equal(ids['brand-logo'].hidden, true)
+  pending.resolve({ ok: true, json: async () => ({ answer: 'Merhaba!' }) })
+  await settle()
+  assert.equal(root.dataset.mascotState, 'done')
+  assert.equal(ids.messages.childElementCount, 2)
+  const callback = [...timers.values()][0]
+  callback()
+  assert.equal(root.dataset.mascotState, 'idle')
+  ask('İkinci soru')
+  assert.equal(root.dataset.mascotState, 'thinking')
+  ids.stop.onclick()
+  await settle()
+  assert.equal(root.dataset.mascotState, 'idle')
+  assert.equal(ids['surf-mascot'].parentElement, ids['mascot-dock'])
+  ids.reset.onclick()
+  await settle()
+  assert.equal(root.dataset.mascotState, 'idle')
+  assert.equal(ids.messages.childElementCount, 0)
+  assert.equal(ids['surf-mascot'].parentElement, ids['mascot-home'])
+  assert.equal(ids['brand-logo'].hidden, false)
+  assert.equal(ids['mascot-dock'].hidden, true)
 })

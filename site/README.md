@@ -49,3 +49,8 @@ istekleri için yukarıdaki iki ayrı ayar gerekir. Kullanıcı metinleri uygula
 kalıcı depolanmaz, Google'a giden veri yalnızca elle yazılan sohbet mesajları ve son
 iki soru/yanıt çiftidir; kullanıcı önceden onay verir. Google ücretsiz API içeriğini
 ürün geliştirmede kullanabilir. Bu nedenle özel bilgi gönderilmemelidir.
+
+Surf’ün Köpük maskotu `public/img/surf-chat-mascot.svg` dosyasındadır. Worker SVG'yi
+`/sor` belgesine tek örnek olarak yerleştirir; animasyonlar `assistant.css`,
+bekleme/düşünme/yanıt durumları `assistant-client.js` üzerinden yönetilir.
+Hareket azaltma tercihi etkin olduğunda animasyonlar çalışmaz.
