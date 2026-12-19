@@ -48,6 +48,6 @@ test('Surf assistant stays in the sidebar and cannot be opened as a tab via side
   assert.match(sidebar, /\{#if !surfAssistantMode\}\s*<button[\s\S]*?data-sidebar-app-open-tab[\s\S]*?<\/button>\s*\{\/if\}/)
   assert.match(sidebar, /data-sidebar-app-refresh/)
   const menu = read('../src/renderer/Core/components/NavigationBar/ResourceMenu.svelte')
-  assert.match(menu, /conditionalArrayItem<CtxItem>\(tab !== undefined \|\| !isNitoPanelUrl\(\$activeLocation\)/)
+  assert.match(menu, /conditionalArrayItem<CtxItem>\(\s*tab !== undefined\s*\|\|\s*!isNitoPanelUrl\(\$activeLocation\)/)
   assert.match(menu, /if \(!isNitoPanelUrl\(\$activeLocation\)\) browser\.moveSidebarViewToTab\(\)/)
 })
