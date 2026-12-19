@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="color-scheme" content="light dark">
+  <title>Surf · Sor</title>
+  <link rel="icon" href="/img/nitorel-surf.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assistant.css">
+  <script defer src="/assistant-client.js"></script>
+</head>
+<body>
+  <main class="assistant">
+    <header class="topbar">
+      <div class="brand"><img id="brand-logo" src="/img/nitorel-surf.svg" alt="" width="34" height="34"><div id="mascot-dock" hidden></div><div><h1>Surf</h1><span>Tarayıcı asistanı</span></div></div>
+      <div class="tools">
+        <button type="button" id="theme" class="icon" aria-label="Temayı değiştir" title="Temayı değiştir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M20.9 13.4A9 9 0 0 1 10.6 3.1 9 9 0 1 0 20.9 13.4Z"/></svg></button>
+        <button type="button" id="reset" class="icon" aria-label="Yeni sohbet" title="Yeni sohbet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 4v16M4 12h16"/></svg></button>
+      </div>
+    </header>
+    <div class="model-bar"><span class="model-name"><span class="model-dot"></span> Gemma 4</span><span id="status" role="status">Bağlantı bekleniyor</span></div>
+    <section class="conversation" id="conversation" aria-label="Sohbet" role="log">
+      <div class="welcome" id="welcome">
+        <div id="mascot-home"><!-- surf-chat-mascot --></div>
+        <h2>Ne merak ediyorsun?</h2>
+        <p>Bir fikir üzerine düşün, bir kavramı öğren veya kendi metnini incele.</p>
+        <div class="suggestions" aria-label="Örnek sorular">
+          <button type="button" data-prompt="Karmaşık bir konuyu öğrenirken nasıl not tutabilirim?">Bir konuyu öğren <span aria-hidden="true">↗</span></button>
+          <button type="button" data-prompt="Yeni bir proje için fikir üretmeye nasıl başlayabilirim?">Fikir üret <span aria-hidden="true">↗</span></button>
+          <button type="button" data-prompt="Bir metni daha açık ve anlaşılır yapmak için nelere dikkat etmeliyim?">Bir metni iyileştir <span aria-hidden="true">↗</span></button>
+        </div>
+      </div>
+      <div id="messages"></div>
+    </section>
+    <div class="bottom">
+      <div id="notice" class="notice" role="status" hidden></div>
+      <form id="composer">
+        <textarea id="question" maxlength="2000" rows="2" placeholder="Surf'e bir şey sor…" aria-label="Sorun"></textarea>
+        <div class="compose-actions">
+          <span class="context"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg> Yalnızca sohbet</span>
+          <button type="submit" id="send" aria-label="Gönder" title="Gönder"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+          <button type="button" id="stop" aria-label="Durdur" title="Durdur" hidden><svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button>
+        </div>
+      </form>
+      <p class="privacy">Sekmelerin ve geçmişin paylaşılmaz. Gönderdiğin sohbet Google'ın ücretsiz Gemma hizmetine iletilir; kişisel bilgi yazma. <a href="/gizlilik" target="_blank" rel="noopener noreferrer">Gizlilik</a></p>
+    </div>
+  </main>
+</body>
+</html>

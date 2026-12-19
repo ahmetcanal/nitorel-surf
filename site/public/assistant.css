@@ -1,0 +1,136 @@
+@font-face {
+  font-family: Inter;
+  src: url('/fonts/inter-latin-ext-wght-normal.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range: U+0100-02FF,U+0304,U+0308,U+0329,U+1E00-1E9F,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF
+}
+@font-face {
+  font-family: Inter;
+  src: url('/fonts/inter-latin-wght-normal.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD
+}
+:root {
+  color-scheme: light dark;
+  --paper: light-dark(#fbf6ec,#1c1915);
+  --card: light-dark(#fffdf8,#26221c);
+  --ink: light-dark(#1b1712,#f4eade);
+  --muted: light-dark(#655b4e,#c3b6a4);
+  --border: light-dark(#e0d6c6,#4a4236);
+  --accent: light-dark(#a15b23,#f2c48d);
+  --peach: #f2c48d;
+  --bubble: light-dark(#f1e5d1,#332b21);
+  --error: light-dark(#9b3025,#ffb6a2);
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--paper); color: var(--ink); font: 14px/1.6 Inter, system-ui, sans-serif; }
+button, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:focus-visible, a:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+[hidden] { display: none !important; }
+.assistant { display: flex; flex-direction: column; height: 100dvh; max-width: 720px; margin: auto; }
+.topbar { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid var(--border); gap: 8px; }
+.brand, .tools { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.brand img { flex: none; }
+.brand h1 { font-size: 17px; font-weight: 750; line-height: 1.15; margin: 0; letter-spacing: -.45px; }
+.brand span { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; }
+.icon { width: 34px; height: 34px; padding: 7px; background: transparent; border: 1px solid var(--border); border-radius: 9px; }
+.icon:hover { background: var(--bubble); }
+.icon svg { display: block; width: 18px; height: 18px; }
+.model-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 8px; padding: 9px 16px; border-bottom: 1px solid var(--border); font-size: 11px; color: var(--muted); }
+.model-name { display: flex; align-items: center; gap: 6px; font-weight: 650; font-size: 12px; color: var(--ink); }
+.model-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+.conversation { min-height: 0; flex: 1; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 18px 16px; }
+.welcome { padding: clamp(8px, 6vh, 46px) 0 16px; text-align: center; max-width: 360px; margin: auto; }
+.mascot { display: block; width: 76px; height: 76px; margin: 0 auto 12px; }
+.welcome h2 { margin: 0 0 6px; font-size: clamp(20px, 5.5vw, 28px); letter-spacing: -.8px; line-height: 1.25; font-weight: 700; }
+.welcome p { margin: 0 auto 22px; max-width: 275px; color: var(--muted); font-size: 13px; }
+.suggestions { display: grid; gap: 7px; text-align: left; }
+.suggestions button { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; text-align: left; font-size: 13px; }
+.suggestions button span { color: var(--accent); }
+.suggestions button:hover { border-color: var(--accent); }
+.message { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; margin-bottom: 20px; }
+.message.user { align-items: flex-end; }
+.message-label { font-size: 11px; font-weight: 650; color: var(--muted); }
+.message-text { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100%; }
+.user .message-text { background: var(--bubble); border-radius: 13px 13px 4px 13px; padding: 10px 12px; max-width: 92%; }
+.bottom { padding: 10px 13px 12px; border-top: 1px solid var(--border); background: var(--paper); }
+#composer { border: 1px solid var(--border); border-radius: 13px; padding: 8px; background: var(--card); }
+#composer:focus-within { border-color: var(--accent); }
+textarea { background: transparent; border: 0; width: 100%; min-height: 42px; max-height: 120px; resize: vertical; padding: 5px 4px; display: block; outline: none; }
+textarea:focus-visible { outline: none; }
+textarea::placeholder { color: var(--muted); }
+.compose-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.context { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); padding-left: 4px; }
+.context svg { width: 13px; height: 13px; }
+#send, #stop { width: 34px; height: 34px; border: 0; border-radius: 9px; padding: 7px; background: var(--peach); color: #1b1712; display: grid; place-items: center; flex: none; }
+#send svg, #stop svg { width: 20px; height: 20px; }
+#send:disabled { opacity: .5; cursor: not-allowed; }
+.privacy { margin: 8px 2px 0; text-align: center; font-size: 10.5px; line-height: 1.5; color: var(--muted); }
+.privacy a { color: inherit; text-underline-offset: 2px; }
+.notice { font-size: 12px; color: var(--error); margin: 0 2px 8px; overflow-wrap: anywhere; }
+@media (max-width: 300px) {
+  .topbar, .model-bar { padding-inline: 10px; }
+  .conversation { padding-inline: 10px; }
+  .bottom { padding-inline: 8px; }
+  .tools { gap: 4px; }
+}
+@media (max-height: 460px) {
+  .welcome { padding-top: 0; }
+  .mascot { width: 48px; height: 48px; margin-bottom: 6px; }
+  .welcome p { margin-bottom: 12px; }
+}
+
+/* Köpük: the supplied Surf mascot, alive in the welcome view and docked in chat.
+   No scripts or style attributes in the SVG; these state animations obey the panel CSP. */
+#mascot-home { display: flex; justify-content: center; }
+#mascot-dock { flex: none; line-height: 0; }
+#mascot-dock .mascot { width: 38px; height: 38px; margin: 0; }
+#surf-mascot { overflow: visible; }
+#surf-mascot .sfc-motion { transform-box: view-box; transform-origin: 32px 40px; }
+#surf-mascot .sfc-eyes {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: surf-blink 5.6s linear infinite;
+}
+#mascot-home #surf-mascot .sfc-motion { animation: surf-float 4s ease-in-out infinite; }
+:root[data-mascot-state="thinking"] #surf-mascot .sfc-motion { animation: surf-think 1.35s ease-in-out infinite; }
+:root[data-mascot-state="thinking"] #surf-mascot .sfc-dots circle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: surf-dot 1s ease-in-out infinite;
+}
+:root[data-mascot-state="thinking"] #surf-mascot .sfc-dots circle:nth-child(2) { animation-delay: .15s; }
+:root[data-mascot-state="thinking"] #surf-mascot .sfc-dots circle:nth-child(3) { animation-delay: .3s; }
+:root[data-mascot-state="done"] #surf-mascot .sfc-motion { animation: surf-cheer .75s ease-out both; }
+@keyframes surf-float {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  50% { transform: translateY(-2px) rotate(2deg); }
+}
+@keyframes surf-blink {
+  0%, 43%, 48%, 100% { transform: scaleY(1); }
+  45%, 46% { transform: scaleY(.09); }
+}
+@keyframes surf-think {
+  0%, 100% { transform: translateY(0) rotate(-2deg); }
+  50% { transform: translateY(-2px) rotate(3deg); }
+}
+@keyframes surf-dot {
+  0%, 65%, 100% { transform: translateY(0); opacity: .55; }
+  30% { transform: translateY(-1.6px); opacity: 1; }
+}
+@keyframes surf-cheer {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  32% { transform: translateY(-3px) rotate(3deg); }
+  65% { transform: translateY(0) rotate(-2deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #surf-mascot, #surf-mascot * { animation: none !important; }
+}

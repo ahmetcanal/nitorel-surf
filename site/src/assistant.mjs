@@ -1,0 +1,118 @@
+// Dedicated Surf service. No browser APIs, Nitorel account/data, shared credentials or paid fallback.
+const MODEL = 'gemma-4-26b-a4b-it'
+const MAX_BODY = 64000
+const MAX_TEXT = 2000
+const MAX_HISTORY = 5
+const PROMPT = 'Sen Surf tarayıcısının bağımsız sohbet asistanısın. Kullanıcının dilinde sade, doğru ve faydalı yanıt ver. İnternet, açık sekmeler, tarayıcı geçmişi veya kullanıcı hesabına erişimin yok. Gerekirse belirsizliği açıkça belirt. Erişimin olmayan bilgileri gördüğünü ya da bir işlem yaptığını iddia etme.'
+let windowStart = 0
+let used = 0
+let blockedUntil = 0
+let blockedStatus = 429
+
+function configured(env) {
+  return env?.SURF_FREE_TIER_CONFIRMED === 'true' && typeof env.SURF_GEMMA_KEY === 'string' && !!env.SURF_GEMMA_KEY.trim()
+}
+
+function json(body, status = 200, headers = {}) {
+  return Response.json(body, {
+    status,
+    headers: {
+      'cache-control': 'no-store',
+      'x-content-type-options': 'nosniff',
+      'referrer-policy': 'no-referrer',
+      ...headers
+    }
+  })
+}
+async function readBounded(request) {
+  const reader = request.body?.getReader()
+  if (!reader) return null
+  const decoder = new TextDecoder()
+  let bytes = 0
+  let raw = ''
+  try {
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      bytes += value.byteLength
+      if (bytes > MAX_BODY) {
+        await reader.cancel()
+        return null
+      }
+      raw += decoder.decode(value, { stream: true })
+    }
+    return JSON.parse(raw + decoder.decode())
+  } catch {
+    return null
+  }
+}
+function validatedMessages(data) {
+  if (!data || typeof data !== 'object' || Array.isArray(data) ||
+      Object.keys(data).length !== 1 || !Array.isArray(data.messages) ||
+      data.messages.length < 1 || data.messages.length > MAX_HISTORY ||
+      data.messages.length % 2 !== 1) return null
+  return data.messages.every((message, i) =>
+    message && typeof message === 'object' && !Array.isArray(message) &&
+    Object.keys(message).length === 2 &&
+    message.role === (i % 2 ? 'model' : 'user') &&
+    typeof message.text === 'string' && message.text.trim().length > 0 &&
+    message.text.length <= MAX_TEXT
+  ) ? data.messages.map(({ role, text }) => ({ role, parts: [{ text }] })) : null
+}
+
+export async function handleSurfAssistant(request, env, fetcher = fetch, now = Date.now()) {
+  const url = new URL(request.url)
+  // No CORS; API requests must come from the assistant's own origin.
+  if (request.method === 'GET') return json({ available: configured(env) })
+  if (request.method !== 'POST') return json({ error: 'method' }, 405, { allow: 'GET, POST' })
+  if (request.headers.get('origin') !== url.origin) return json({ error: 'origin' }, 403)
+  if (request.headers.get('content-type')?.split(';')[0].trim() !== 'application/json') {
+    return json({ error: 'type' }, 415)
+  }
+  if (!configured(env)) return json({ error: 'unavailable' }, 503)
+  const contents = validatedMessages(await readBounded(request))
+  if (!contents) return json({ error: 'input' }, 400)
+  // Per-isolate load shedding only. The dedicated unbilled project enforces the actual global quota.
+  if (now < blockedUntil) return json({ error: blockedStatus === 429 ? 'quota' : 'unavailable' }, blockedStatus)
+  if (now - windowStart >= 60000) {
+    windowStart = now
+    used = 0
+  }
+  if (used >= 5) return json({ error: 'quota' }, 429)
+  used++
+  try {
+    const response = await fetcher('https://generativelanguage.googleapis.com/v1beta/models/' + MODEL + ':generateContent', {
+      method: 'POST',
+      redirect: 'error',
+      signal: AbortSignal.timeout(20000),
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.SURF_GEMMA_KEY },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: PROMPT }] },
+        contents,
+        generationConfig: { maxOutputTokens: 600, thinkingConfig: { thinkingLevel: 'minimal' } }
+      })
+    })
+    if (!response.ok) {
+      if (response.status === 429) {
+        blockedStatus = 429
+        blockedUntil = now + 300000
+        return json({ error: 'quota' }, 429)
+      }
+      blockedStatus = 503
+      blockedUntil = now + 30000
+      return json({ error: 'unavailable' }, 503)
+    }
+    const candidate = (await response.json())?.candidates?.[0]
+    const answer = candidate?.content?.parts?.filter((part) => !part.thought)
+      .map((part) => typeof part.text === 'string' ? part.text : '').join('').trim()
+    if (!answer) return json({ error: 'no_answer' }, 502)
+    if (!['STOP', 'MAX_TOKENS'].includes(candidate.finishReason)) return json({ error: 'no_answer' }, 502)
+    // A bounded answer can be carried to the next turn without exceeding the request validator.
+    const bounded = answer.length > MAX_TEXT ? answer.slice(0, MAX_TEXT - 1) + '…' : answer
+    return json({ answer: bounded, model: MODEL })
+  } catch {
+    blockedStatus = 503
+    blockedUntil = now + 30000
+    return json({ error: 'unavailable' }, 503)
+  }
+}

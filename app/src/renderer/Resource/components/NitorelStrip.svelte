@@ -373,7 +373,7 @@
               onchange={(e) =>
                 patch((p) => ({ ...p, toolbar_nito: e.currentTarget.checked }))}
             />
-            <span>Nito’ya sor düğmesi</span>
+            <span>Surf’e sor düğmesi</span>
           </label>
           <label class="cust-check">
             <input

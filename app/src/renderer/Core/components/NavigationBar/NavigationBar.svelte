@@ -642,8 +642,8 @@
           data-nito-sidebar
           class:active={nitoOpen}
           aria-pressed={nitoOpen}
-          title="Nito’ya sor"
-          aria-label="Nito’ya sor — sağ paneli aç veya kapat"
+          title="Surf’e sor"
+          aria-label="Surf’e sor — sağ paneli aç veya kapat"
           onclick={handleOpenNito}
         >
           <svg

@@ -14,3 +14,43 @@ Yayın: Worker `nitorel-surf-web` (dosyalar `src/worker.js` içine gömülü; ye
 ```bash
 cd site && npx wrangler deploy
 ```
+
+## Surf asistanı
+
+`/sor` bağımsız Surf sohbetidir; `/api/surf-assistant` yalnız aynı origin'den
+isteğe bağlı, sınırlandırılmış sohbet mesajlarını kabul eder. Nitorel.com, Nito,
+hesap veya içerik arama API'sine bağlanmaz.
+
+Yalnız **faturalandırma hesabı bağlanmamış** ayrı bir Google AI Studio Free Tier
+projesinde `gemma-4-26b-a4b-it` kotasını doğrula. Ücretli proje kullanma.
+Surf Worker'ına (nitorel-surf-web) ayrı anahtarı secret olarak ekle:
+
+```bash
+cd site
+npx wrangler secret put SURF_GEMMA_KEY
+```
+
+Cloudflare Worker ayarlarında `SURF_FREE_TIER_CONFIRMED=true` metin değişkenini
+yalnız kota ve billing koşulu doğrulandıktan sonra ekle. Bu bayrak operatör onayıdır,
+billing'i otomatik denetlemez. Yoksa asistan gönderimi kapatır. API anahtarını hiçbir
+istemci dosyasına veya repoya koyma. Dakikada beş istek/Worker isolate sınırı ve
+upstream 429 bekleme noktası, küresel güvenlik kotası değildir; gerçek sınır Google'ın
+ücretsiz proje kotasıdır. API kamuya açık olduğundan kötüye kullanım kotayı tüketebilir.
+
+Yerel doğrulama (gerçek API anahtarı gerekmez):
+
+```bash
+node --test app/scripts/test-nito-panel.mjs site/tests/assistant.test.mjs site/tests/landing.test.mjs
+cd site && npx wrangler dev
+```
+
+Worker yerelde ya da canlıda açıldıktan sonra /sor görüntülenebilir; gerçek Gemma
+istekleri için yukarıdaki iki ayrı ayar gerekir. Kullanıcı metinleri uygulama tarafından
+kalıcı depolanmaz, Google'a giden veri yalnızca elle yazılan sohbet mesajları ve son
+iki soru/yanıt çiftidir; kullanıcı önceden onay verir. Google ücretsiz API içeriğini
+ürün geliştirmede kullanabilir. Bu nedenle özel bilgi gönderilmemelidir.
+
+Surf’ün Köpük maskotu `public/img/surf-chat-mascot.svg` dosyasındadır. Worker SVG'yi
+`/sor` belgesine tek örnek olarak yerleştirir; animasyonlar `assistant.css`,
+bekleme/düşünme/yanıt durumları `assistant-client.js` üzerinden yönetilir.
+Hareket azaltma tercihi etkin olduğunda animasyonlar çalışmaz.
