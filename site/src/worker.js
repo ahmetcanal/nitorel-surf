@@ -49,11 +49,7 @@ const INDEXNOW_KEY = indexnowKeyTxt.trim()
 
 const files = {
   '/': [html, HTML_TYPE, PAGE],
-  '/sor': [
-    assistantHtml.replace('<!-- surf-chat-mascot -->', assistantMascot),
-    HTML_TYPE,
-    'no-store'
-  ],
+  '/sor': [assistantHtml.replace('<!-- surf-chat-mascot -->', assistantMascot), HTML_TYPE, 'no-store'],
   '/assistant.css': [assistantCss, 'text/css; charset=utf-8', PAGE],
   '/assistant-client.js': [assistantClient, 'text/javascript; charset=utf-8', PAGE],
   '/gizlilik': [gizlilikHtml, HTML_TYPE, PAGE],
