@@ -126,9 +126,12 @@ class NitorelAccount(context: Context) {
     fun sync(method: String, pathAndQuery: String, body: String? = null, headers: Map<String, String> = emptyMap()): Http {
         for (force in listOf(false, true)) {
             val token = accessToken(force) ?: return Http(401, null, "")
-            val answer = call(method, "$SYNC$pathAndQuery", body, headers + ("authorization" to "Bearer $token"))
+            // Uncompressed, so Cloudflare keeps the strong ETag that If-Match must echo: a compressed
+            // answer carries a weak W/"…" tag, which sync.nitorel.com refuses with 428.
+            val sent = headers + ("authorization" to "Bearer $token") + ("accept-encoding" to "identity")
+            val answer = call(method, "$SYNC$pathAndQuery", body, sent)
             if (answer.status == 401 && !force) continue
-            return answer
+            return answer.copy(etag = answer.etag?.removePrefix("W/"))
         }
         return Http(401, null, "")
     }

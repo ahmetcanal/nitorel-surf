@@ -9,9 +9,11 @@
         android:id="@+id/top_bar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:background="@color/surf_paper"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingHorizontal="8dp"
+        android:paddingStart="10dp"
+        android:paddingEnd="4dp"
         android:paddingVertical="6dp">
 
         <ImageView
@@ -26,14 +28,17 @@
         <EditText
             android:id="@+id/address"
             android:layout_width="0dp"
-            android:layout_height="40dp"
+            android:layout_height="44dp"
             android:layout_weight="1"
             android:background="@drawable/address_field"
+            android:drawablePadding="10dp"
+            android:drawableTint="@color/surf_muted"
             android:hint="@string/address_hint"
             android:imeOptions="actionGo"
             android:importantForAutofill="no"
             android:inputType="textUri"
-            android:paddingHorizontal="16dp"
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp"
             android:selectAllOnFocus="true"
             android:singleLine="true"
             android:textColor="@color/surf_ink"
@@ -74,7 +79,8 @@
     <LinearLayout
         android:id="@+id/toolbar"
         android:layout_width="match_parent"
-        android:layout_height="52dp"
+        android:layout_height="56dp"
+        android:background="@drawable/toolbar_background"
         android:gravity="center"
         android:orientation="horizontal">
 

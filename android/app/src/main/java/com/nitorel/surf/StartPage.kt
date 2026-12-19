@@ -51,25 +51,46 @@ class StartPage(
         addView(column)
     }
     private val ink = ContextCompat.getColor(context, R.color.surf_ink)
+    private val muted = ContextCompat.getColor(context, R.color.surf_muted)
 
     fun render() {
         column.removeAllViews()
-        text(DateFormat.getDateInstance(DateFormat.FULL).format(Date()), 13f, alpha = 0.6f)
-        text(context.getString(if (actions.private()) R.string.private_tab_title else R.string.research_desk), 26f, bold = true)
-        if (actions.private()) text(context.getString(R.string.private_tab_body), 14f, alpha = 0.8f)
+        text(DateFormat.getDateInstance(DateFormat.FULL).format(Date()), 13f, muted = true)
         column.addView(
-            MaterialButton(context, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+            TextView(context).apply {
+                setText(if (actions.private()) R.string.private_tab_title else R.string.research_desk)
+                textSize = 32f
+                typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
+                setTextColor(ink)
+                setPadding(dp(2), dp(2), 0, dp(4))
+            },
+        )
+        if (actions.private()) text(context.getString(R.string.private_tab_body), 14f, muted = true)
+        column.addView(
+            MaterialButton(context).apply {
                 setText(R.string.address_hint)
                 gravity = Gravity.START or Gravity.CENTER_VERTICAL
                 isAllCaps = false
+                textSize = 16f
+                setTextColor(muted)
+                setIconResource(R.drawable.ic_search)
+                iconTint = android.content.res.ColorStateList.valueOf(muted)
+                iconPadding = dp(12)
+                setPaddingRelative(dp(18), 0, dp(18), 0)
+                cornerRadius = dp(28)
+                backgroundTintList = android.content.res.ColorStateList.valueOf(
+                    ContextCompat.getColor(context, if (actions.private()) R.color.surf_private_field else R.color.surf_field),
+                )
+                elevation = 0f
+                stateListAnimator = null
                 setOnClickListener { actions.focusAddress() }
             },
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56)).apply { topMargin = dp(16) },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56)).apply { topMargin = dp(20) },
         )
         if (actions.private()) return
 
         actions.queuedCount().takeIf { it > 0 }?.let { n ->
-            text(context.resources.getQuantityString(R.plurals.queued_captures, n, n), 13f, alpha = 0.8f, top = 12)
+            text(context.resources.getQuantityString(R.plurals.queued_captures, n, n), 13f, muted = true, top = 12)
         }
 
         val recent = history.recent(5)
@@ -81,7 +102,7 @@ class StartPage(
         val cs = collections.all()
         section(R.string.collections)
         if (cs.isEmpty()) {
-            text(context.getString(R.string.collections_empty), 14f, alpha = 0.7f)
+            text(context.getString(R.string.collections_empty), 14f, muted = true)
         } else {
             val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
             cs.forEach { c ->
@@ -100,8 +121,8 @@ class StartPage(
 
         section(R.string.marks)
         val marksRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
-        marksRow.addView(tonal(R.string.agenda) { actions.openMarks(false) })
-        marksRow.addView(tonal(R.string.library) { actions.openMarks(true) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(8) })
+        marksRow.addView(tonal(R.string.agenda, R.drawable.ic_check_circle) { actions.openMarks(false) })
+        marksRow.addView(tonal(R.string.library, R.drawable.ic_bookmark) { actions.openMarks(true) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(8) })
         column.addView(marksRow)
         val quotes = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         column.addView(quotes)
@@ -113,7 +134,8 @@ class StartPage(
                         text = context.getString(R.string.quote_line, quote, item.title)
                         textSize = 14f
                         setTextColor(ink)
-                        setPadding(dp(12), dp(10), dp(4), dp(10))
+                        setLineSpacing(0f, 1.15f)
+                        setPadding(dp(16), dp(12), dp(12), dp(12))
                         setBackgroundResource(R.drawable.tab_row)
                         setOnClickListener { actions.open(item.url) }
                     },
@@ -131,8 +153,8 @@ class StartPage(
             }
         }
         val noteRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
-        noteRow.addView(tonal(R.string.new_note) { actions.newNote() })
-        noteRow.addView(tonal(R.string.notebooks) { actions.openNotebooks() }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(8) })
+        noteRow.addView(tonal(R.string.new_note, R.drawable.ic_add) { actions.newNote() })
+        noteRow.addView(tonal(R.string.notebooks, R.drawable.ic_book) { actions.openNotebooks() }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(8) })
         column.addView(noteRow, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
     }
 
@@ -149,24 +171,25 @@ class StartPage(
         column.addView(row.root)
     }
 
-    private fun section(label: Int) = text(context.getString(label), 13f, bold = true, alpha = 0.7f, top = 24)
+    private fun section(label: Int) = text(context.getString(label), 13f, bold = true, muted = true, top = 28)
 
-    private fun text(value: String, size: Float, bold: Boolean = false, alpha: Float = 1f, top: Int = 0) {
+    private fun text(value: String, size: Float, bold: Boolean = false, muted: Boolean = false, top: Int = 0) {
         column.addView(
             TextView(context).apply {
                 text = value
                 textSize = size
-                this.alpha = alpha
-                setTextColor(ink)
-                if (bold) setTypeface(typeface, Typeface.BOLD)
-                setPadding(dp(2), dp(top), 0, dp(4))
+                setTextColor(if (muted) this@StartPage.muted else ink)
+                if (bold) typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                setPadding(dp(2), dp(top), 0, dp(6))
             },
         )
     }
 
-    private fun tonal(label: Int, onClick: () -> Unit) =
+    private fun tonal(label: Int, icon: Int, onClick: () -> Unit) =
         MaterialButton(context, null, com.google.android.material.R.attr.materialButtonTonalStyle).apply {
             setText(label)
+            setIconResource(icon)
+            iconSize = dp(18)
             setOnClickListener { onClick() }
         }
 

@@ -17,7 +17,6 @@
     <string name="close_tab">Close tab</string>
     <string name="tabs_title">Tabs (%1$d)</string>
     <string name="untitled_tab">New tab</string>
-    <string name="save_to_marks">Save to Marks</string>
     <string name="send_to_dump">Send to Dump</string>
     <string name="dump_selection">Send to Dump</string>
     <string name="marks_note_title">Save to Marks</string>
@@ -89,7 +88,6 @@
     <string name="blocker_turn_on">Turn on ad blocking</string>
     <string name="clear_history">Clear</string>
     <string name="clear_history_confirm">Clear your browsing history? Open tabs, collections and notebooks stay.</string>
-    <string name="clip_markdown">Clip as Markdown</string>
     <string name="clip_to_marks">Save to Marks with a summary</string>
     <string name="clip_to_phone">Save .md file to phone</string>
     <string name="clip_to_vault">Save to vault (Marks folder)</string>
@@ -143,7 +141,6 @@
     <string name="quote_line">“%1$s”\n— %2$s</string>
     <string name="quote_to_marks">Quote to Marks</string>
     <string name="read_saved_copy">Read saved copy</string>
-    <string name="reader_mode">Reading mode</string>
     <string name="reader_unavailable">No article found on this page.</string>
     <string name="reading_page">Reading the page…</string>
     <string name="rename">Rename</string>
@@ -157,7 +154,7 @@
     <string name="saved_to_vault">Saved to vault: %1$s</string>
     <string name="search_marks">Search Marks</string>
     <string name="suggest_collection">Collection · %1$s</string>
-    <string name="suggest_tab">Open tab · %1$s</string>
+    <string name="suggest_tab">Switch to tab · %1$s</string>
     <string name="sync_collections">Sync collections with Surf desktop</string>
     <string name="sync_collections_consent">Account: %1$s\n\nSurf reads and updates the collections in the cloud copy Surf desktop keeps (sync.nitorel.com). Titles and addresses can be private; cookies and passwords are never sent. It is not end-to-end encrypted. Turn on cloud saving in Surf desktop first.</string>
     <string name="sync_conflict">Surf desktop changed the cloud copy meanwhile; will merge next time.</string>
@@ -188,4 +185,13 @@
         <item quantity="one">%d waiting save was sent</item>
         <item quantity="other">%d waiting saves were sent</item>
     </plurals>
+    <string name="suggestion_fill">Put in the address bar</string>
+    <string name="save_sheet_title">Save page</string>
+    <string name="tile_dump">Dump</string>
+    <string name="tile_day">Day</string>
+    <string name="tile_private">Private tab</string>
+    <string name="tile_reader">Reader</string>
+    <string name="tile_clip">Clip</string>
+    <string name="blocker_status_on">Ads and trackers are blocked</string>
+    <string name="blocker_status_off">Ads and trackers load</string>
 </resources>
