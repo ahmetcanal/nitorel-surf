@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="address_hint">Ara veya adres yaz</string>
+    <string name="action_back">Geri</string>
+    <string name="action_forward">İleri</string>
+    <string name="action_reload">Yenile</string>
+    <string name="action_stop">Durdur</string>
+    <string name="action_home">Ana sayfa</string>
+    <string name="action_share">Paylaş</string>
+    <string name="share_via">Linki paylaş</string>
+    <string name="no_app_for_link">Bu linki açabilecek uygulama yok.</string>
+    <string name="download_started">%1$s indiriliyor</string>
+    <string name="page_error">Sayfa açılamadı.</string>
+</resources>

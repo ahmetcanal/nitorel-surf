@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Nitorel Surf</string>
+    <string name="address_hint">Search or enter address</string>
+    <string name="action_back">Back</string>
+    <string name="action_forward">Forward</string>
+    <string name="action_reload">Reload</string>
+    <string name="action_stop">Stop</string>
+    <string name="action_home">Home</string>
+    <string name="action_share">Share</string>
+    <string name="share_via">Share link</string>
+    <string name="no_app_for_link">No app can open this link.</string>
+    <string name="download_started">Downloading %1$s</string>
+    <string name="page_error">Could not open the page.</string>
+</resources>

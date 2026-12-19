@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="surf_paper">#FBF6EC</color>
+    <color name="surf_ink">#2B2620</color>
+    <color name="surf_wave">#3A8FC4</color>
+    <color name="surf_field">#EFE4CF</color>
+</resources>
