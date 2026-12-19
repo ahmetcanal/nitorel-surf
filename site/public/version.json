@@ -3,9 +3,9 @@
   "url": "https://nitorel.surf/#kurulum",
   "notes": "Surf açık sekme ve seçili metin bağlamını daha anlaşılır sunar; sayfaya yönelik sorularda bağlam önerir ve gönderim öncesi önizleme sağlar.",
   "windows": {
-    "version": "0.2.0-45",
-    "url": "https://github.com/chaoticbrainst-stack/nitorel-surf/releases/tag/0.2.0-45",
-    "sha256": "5a68b34e0ac9e19d1e7955766837ad41f37165d730e82085c23940057350f17e",
-    "notes": "Adres çubuğu öneri listesinde odak koruma ve Bellek Tasarrufu uyumu, üst çubuk araç ayarları IPC düzeltmesi ve nitorel.surf yeni özellik güncellemeleri."
+    "version": "0.2.0-49",
+    "url": "https://github.com/chaoticbrainst-stack/nitorel-surf/releases/tag/0.2.0-49",
+    "sha256": "5aeeb33aa66369cc23b99c24a27bd7ec2ee088cc037ef25e4d29a1eae7c495a6",
+    "notes": "Surf açık sekme ve seçili metin bağlamını daha anlaşılır sunar; sayfaya yönelik sorularda bağlam önerir ve gönderim öncesi önizleme sağlar."
   }
 }
