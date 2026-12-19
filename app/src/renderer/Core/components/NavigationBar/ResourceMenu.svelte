@@ -2,6 +2,7 @@
   import { fromStore, writable } from 'svelte/store'
   import { Icon } from '@deta/icons'
   import { useBrowser } from '@deta/services/browser'
+  import { isNitoPanelUrl } from '../../stores/nitoPanel'
   import { useConfig } from '@deta/services'
   import {
     forcedDarkForUrl,
@@ -107,19 +108,24 @@
   }
 
   const CTX_MENU_ITEMS: CtxItem[] = $derived([
-    tab !== undefined
-      ? {
-          type: 'action',
-          text: 'Kenar Çubuğunda Aç',
-          icon: 'sidebar.right',
-          action: () => browser.moveTabToSidebar(tab)
-        }
-      : {
-          type: 'action',
-          text: 'Sekme Olarak Aç',
-          icon: 'arrow.up.right',
-          action: () => browser.moveSidebarViewToTab()
-        },
+    ...conditionalArrayItem<CtxItem>(
+      tab !== undefined || !isNitoPanelUrl($activeLocation),
+      tab !== undefined
+        ? {
+            type: 'action',
+            text: 'Kenar Çubuğunda Aç',
+            icon: 'sidebar.right',
+            action: () => browser.moveTabToSidebar(tab)
+          }
+        : {
+            type: 'action',
+            text: 'Sekme Olarak Aç',
+            icon: 'arrow.up.right',
+            action: () => {
+              if (!isNitoPanelUrl($activeLocation)) browser.moveSidebarViewToTab()
+            }
+          }
+    ),
 
     {
       type: 'action',

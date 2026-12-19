@@ -45,8 +45,8 @@ geçmiş, yer imi ve şifre senkronu yok. Defterlerdeki desteklenen web kaynakla
 
 Tarayıcı araç çubuğundaki **Sor** düğmesi, Surf'ün kendi asistanını
 `https://nitorel.surf/sor` adresinde mevcut sağ panelde açar veya gizler.
-Araştırma Masası özelleştirmesinden düğme kapatılabilir. Mevcut yenileme ve yeni sekmede
-açma kontrolleri değişmez.
+Araştırma Masası özelleştirmesinden düğme kapatılabilir. Asistan yalnız sağ panelde açılır;
+yenileme ve gizleme kontrolleri korunur, sekmeye taşıma veya yeni sekmede açma seçenekleri gösterilmez.
 
 Asistan Nitorel.com'daki Nito, Nitorel arama dizini, hesap veya kişisel veri hizmetlerine
 bağlı değildir. Surf'e özel ücretsiz Gemma 4 sohbeti, kendi Worker'ında ve ayrı bir Google
