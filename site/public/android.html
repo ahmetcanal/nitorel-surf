@@ -55,7 +55,7 @@
     {
       "@type": "FAQPage",
       "mainEntity": [
-        { "@type": "Question", "name": "Nitorel Surf Android ücretsiz mi?", "acceptedAnswer": { "@type": "Answer", "text": "Evet. Uygulama ücretsizdir ve Apache 2.0 lisanslı açık kaynaktır. Nitorel hesabı isteğe bağlıdır; defterlerin kasa senkronu Nitorel Pro gerektirir." } },
+        { "@type": "Question", "name": "Nitorel Surf Android ücretsiz mi?", "acceptedAnswer": { "@type": "Answer", "text": "Evet. Uygulama ücretsizdir ve Apache 2.0 lisanslı açık kaynaktır. Nitorel hesabı isteğe bağlıdır. Dump, Marks ve Day'e kaydetmek ücretsizdir; koleksiyonların ve defterlerin masaüstüyle senkronu Nitorel Pro gerektirir." } },
         { "@type": "Question", "name": "Neden Google Play'de değil?", "acceptedAnswer": { "@type": "Answer", "text": "Uygulama şu an beta aşamasındadır. APK, GitHub Releases üzerinden ve her sürümde aynı imza anahtarıyla dağıtılır; sertifika parmak izi bu sayfada yayımlanır." } },
         { "@type": "Question", "name": "Güncellemeleri nasıl alırım?", "acceptedAnswer": { "@type": "Answer", "text": "Yeni APK'yı GitHub sürüm sayfasından indirip kurman yeterlidir. Her sürüm aynı anahtarla imzalandığı için mevcut uygulamanın üzerine kurulur; sekmelerin ve notların korunur." } }
       ]
@@ -584,9 +584,9 @@ html[data-theme="dark"] .theme-toggle .ic-sun { display: block; }
 /* Nitorel */
 .capture{display:grid;grid-template-columns:1fr 1fr;gap:22px}
 .sel{display:flex;flex-direction:column;padding:26px;border-radius:24px;background:#fbf6ec;color:#1b1712;border:1.6px solid var(--line);box-shadow:0 5px 0 var(--shadow);position:relative}
-.sel p{font-size:1.14rem;line-height:1.6;margin-top:60px}
+.sel p{font-size:1.14rem;line-height:1.6;margin-top:22px}
 .sel mark{background:rgba(159,203,230,.65);color:inherit;border-radius:3px}
-.amenu{position:absolute;left:22px;right:22px;top:20px;display:flex;flex-wrap:wrap;gap:5px;padding:6px;border-radius:12px;background:#fff;box-shadow:0 8px 24px -6px rgba(27,23,18,.35);font-family:"Inter",system-ui,sans-serif}
+.amenu{display:flex;flex-wrap:wrap;gap:5px;padding:6px;border-radius:12px;background:#fff;box-shadow:0 8px 24px -6px rgba(27,23,18,.35);font-family:"Inter",system-ui,sans-serif}
 .amenu span{font:600 .78rem/1 "Inter",system-ui,sans-serif;padding:8px 9px;border-radius:8px}
 .amenu span.on{background:#f2c48d}
 .toast{margin-top:28px;align-self:flex-start;display:flex;align-items:center;gap:8px;padding:10px 14px;border-radius:14px;background:#1b1712;color:#fbf6ec;font:600 .86rem/1 "Inter",system-ui,sans-serif}
@@ -598,6 +598,38 @@ html[data-theme="dark"] .theme-toggle .ic-sun { display: block; }
 .app strong{font:600 1.15rem/1.2 var(--display)}
 .app span{color:var(--ink-soft);font-size:.92rem}
 .app.off{background:transparent;border-style:dashed;box-shadow:none}
+
+/* sync */
+.sync{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;align-items:center;gap:0;max-width:980px;margin:0 auto}
+.node{display:grid;justify-items:center;gap:10px;text-align:center}
+.node b{display:grid;place-items:center;width:88px;height:88px;border-radius:26px;border:1.6px solid #1b1712;box-shadow:0 5px 0 var(--shadow);color:#1b1712}
+.node b .i{width:42px;height:42px}
+.node b img{width:54px;height:54px}
+.node strong{font:600 1.2rem/1.2 var(--display)}
+.node span{font-size:.86rem;color:var(--ink-soft);max-width:20ch}
+.wire{position:relative;width:min(16vw,150px);height:2px;background:repeating-linear-gradient(90deg,var(--line) 0 8px,transparent 8px 14px);margin-bottom:56px}
+.wire::before,.wire::after{content:"";position:absolute;top:50%;width:10px;height:10px;border-radius:50%;background:var(--sky);border:1.5px solid var(--line);transform:translateY(-50%)}
+.wire::before{left:0;animation:an-go 2.6s var(--ease) infinite}
+.wire::after{right:0;animation:an-back 2.6s var(--ease) infinite}
+@keyframes an-go{0%{left:0;opacity:0}15%{opacity:1}85%{opacity:1}100%{left:calc(100% - 10px);opacity:0}}
+@keyframes an-back{0%{right:0;opacity:0}15%{opacity:1}85%{opacity:1}100%{right:calc(100% - 10px);opacity:0}}
+@media (prefers-reduced-motion:reduce){.wire::before,.wire::after{animation:none}}
+.lanes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:44px}
+.lane{padding:20px;border-radius:20px;background:var(--card);border:1.5px solid var(--line);box-shadow:0 4px 0 var(--shadow)}
+.lane-h{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.lane-h b{display:grid;place-items:center;width:42px;height:42px;border-radius:13px;border:1.5px solid #1b1712;color:#1b1712}
+.lane-h b .i{width:22px;height:22px}
+.lane-h strong{font:600 1.15rem/1.2 var(--display)}
+.lane-h em{margin-left:auto;font:700 .66rem/1 var(--mono);font-style:normal;letter-spacing:.08em;text-transform:uppercase;padding:5px 7px;border-radius:6px;border:1.2px solid var(--line)}
+.lane-h em.pro{background:#1b1712;color:#f2c48d}
+.lane-h em.free{background:var(--sage-wash);color:var(--sage-deep)}
+.lane ul{list-style:none;display:grid;gap:8px}
+.lane li{position:relative;padding-left:16px;font-size:.92rem;color:var(--ink-soft);line-height:1.5;overflow-wrap:anywhere}
+.lane li::before{content:"";position:absolute;left:0;top:.6em;width:6px;height:6px;border-radius:50%;background:var(--sky-deep)}
+.how{margin-top:16px;display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.how span{display:inline-flex;align-items:center;gap:8px;font-size:.9rem;padding:8px 13px;border-radius:999px;background:var(--card);border:1.2px solid var(--line-mid)}
+.how span .i{width:16px;height:16px;color:var(--sky-deep)}
+@media (max-width:820px){.sync{grid-template-columns:1fr;gap:6px}.wire{width:2px;height:46px;margin:0 auto;background:repeating-linear-gradient(180deg,var(--line) 0 8px,transparent 8px 14px)}.wire::before,.wire::after{display:none}.lanes{grid-template-columns:minmax(0,1fr)}}
 
 /* tools */
 .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
@@ -846,6 +878,52 @@ code{font-family:var(--mono);font-size:.86em}
     </div>
   </section>
 
+  <section class="an-sec" id="senkron">
+    <div class="an-head">
+      <span class="section-kicker" style="--k-tone:var(--sky)"><i></i>Senkronizasyon</span>
+      <h2 class="sec-title">Telefonda başla, <em>masaüstünde</em> devam et</h2>
+      <p class="sec-sub">Koleksiyonların ve defterlerin Nitorel bulutu üzerinden masaüstü Surf ile eşitlenir. Senkron sen açmadıkça kapalıdır.</p>
+    </div>
+    <div class="sync" role="img" aria-label="Telefondaki Surf, Nitorel bulutu ve masaüstündeki Surf arasında iki yönlü eşitleme.">
+      <div class="node"><b style="background:#f2c48d"><img src="/img/nitorel-surf.svg" alt="" width="54" height="54" /></b><strong>Surf Android</strong><span>Telefonunda</span></div>
+      <div class="wire" aria-hidden="true"></div>
+      <div class="node"><b style="background:#9fcbe6"><svg class="i"><use href="#i-globe"/></svg></b><strong>Nitorel bulutu</strong><span>Hesabına bağlı kopyada</span></div>
+      <div class="wire" aria-hidden="true"></div>
+      <div class="node"><b style="background:#fbf6ec"><svg class="i"><use href="#i-tab"/></svg></b><strong>Surf masaüstü</strong><span>Linux ve Windows'ta</span></div>
+    </div>
+    <div class="lanes">
+      <div class="lane">
+        <div class="lane-h"><b style="background:#f4a6c0"><svg class="i"><use href="#i-folder"/></svg></b><strong>Koleksiyonlar</strong><em class="pro">Pro</em></div>
+        <ul>
+          <li>Telefonda eklediğin bağlantı masaüstünde de görünür.</li>
+          <li>Yalnızca koleksiyonlar eşitlenir; masaüstündeki sekmelerine ve çalışma alanlarına dokunulmaz.</li>
+          <li>Arada masaüstünde bir değişiklik olduysa üzerine yazılmaz, bir sonraki eşitlemede birleştirilir.</li>
+        </ul>
+      </div>
+      <div class="lane">
+        <div class="lane-h"><b style="background:#86d8b0"><svg class="i"><use href="#i-book"/></svg></b><strong>Defterler</strong><em class="pro">Pro</em></div>
+        <ul>
+          <li>Notların kasandaki <code>Surf/</code> klasörüne Markdown dosyası olarak yazılır; taslaklar <code>Surf/Taslaklar/</code> içinde durur.</li>
+          <li>Bir not iki tarafta birden değiştiyse iki sürüm de korunur; hiçbir şey kaybolmaz.</li>
+          <li>Kırpıcı bir sayfayı doğrudan kasanın <code>Marks/</code> klasörüne de yazabilir.</li>
+        </ul>
+      </div>
+      <div class="lane">
+        <div class="lane-h"><b style="background:#f2c48d"><svg class="i"><use href="#i-inbox"/></svg></b><strong>Dump, Marks ve Day</strong><em class="free">Ücretsiz</em></div>
+        <ul>
+          <li>Kaydettiğin her şey doğrudan uygulamaların kendisine gider; ayrıca senkron gerekmez.</li>
+          <li>Bağlantı yoksa kayıt telefonda sıraya girer ve internet gelince gönderilir.</li>
+          <li>Nitorel hesabına <code>nitorel.com/profil</code> adresinde e-posta koduyla girmen yeterlidir.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="how">
+      <span><svg class="i"><use href="#i-more_vert"/></svg>Menü → Nitorel hesabı ve senkron</span>
+      <span><svg class="i"><use href="#i-lock"/></svg>Anahtarlar Android Keystore'da şifreli</span>
+      <span><svg class="i"><use href="#i-check_circle"/></svg>İki senkron da ayrı ayrı açılıp kapatılır</span>
+    </div>
+  </section>
+
   <section class="an-sec" id="araclar">
     <div class="an-head">
       <span class="section-kicker" style="--k-tone:var(--sage)"><i></i>Araştırma araçları</span>
@@ -855,7 +933,7 @@ code{font-family:var(--mono);font-size:.86em}
       <div class="tile"><b><svg class="i"><use href="#i-article"/></svg></b><div><strong>Okuma modu</strong><span>Makaleyi reklamsız ve sakin bir sayfada oku.</span></div></div>
       <div class="tile"><b><svg class="i"><use href="#i-cut"/></svg></b><div><strong>Markdown kırpıcı</strong><span>Sayfayı temiz bir .md dosyası olarak kaydet.</span></div></div>
       <div class="tile"><b><svg class="i"><use href="#i-book"/></svg></b><div><strong>Defterler</strong><span>Notların ve kırptıkların bir arada durur.</span></div></div>
-      <div class="tile"><b><svg class="i"><use href="#i-folder"/></svg></b><div><strong>Koleksiyonlar</strong><span>Masaüstü Surf ile eşitlenir.</span></div></div>
+      <div class="tile"><b><svg class="i"><use href="#i-folder"/></svg></b><div><strong>Koleksiyonlar</strong><span>Bağlantıları konulara göre renkli klasörlerde topla.</span></div></div>
       <div class="tile"><b><svg class="i"><use href="#i-sparkle"/></svg></b><div><strong>Surf'e sor</strong><span>Sayfaya ya da seçtiğin metne soru sor.</span></div></div>
       <div class="tile"><b><svg class="i"><use href="#i-share"/></svg></b><div><strong>Paylaş ile aç</strong><span>Başka uygulamalardaki bağlantıları Surf'te aç.</span></div></div>
     </div>
@@ -906,8 +984,8 @@ code{font-family:var(--mono);font-size:.86em}
         <p><strong>Komutla doğrulama</strong><span class="code">apksigner verify --print-certs nitorel-surf-android-0.1.8.apk</span></p>
         <p>Paket adı <code>com.nitorel.surf</code>. Telefonunda başka bir anahtarla imzalanmış bir kopya varsa önce onu kaldırman gerekir.</p>
       </div></details>
-      <details><summary><svg class="i"><use href="#i-check_circle"/></svg>Ücretsiz mi?</summary><div class="body"><p>Evet. Uygulama ücretsizdir ve Apache 2.0 lisanslı açık kaynaktır. Nitorel hesabı isteğe bağlıdır; defterlerin kasa senkronu Nitorel Pro gerektirir.</p></div></details>
-      <details><summary><svg class="i"><use href="#i-globe"/></svg>Masaüstü Surf ile aynı uygulama mı?</summary><div class="body"><p>Aynı ailenin telefon üyesidir. Android'in kendi web motoru üzerinde, telefona özel olarak yazıldı. Koleksiyonlar ve defterler iki uygulama arasında eşitlenir.</p></div></details>
+      <details><summary><svg class="i"><use href="#i-check_circle"/></svg>Ücretsiz mi?</summary><div class="body"><p>Evet. Uygulama ücretsizdir ve Apache 2.0 lisanslı açık kaynaktır. Nitorel hesabı isteğe bağlıdır. Dump, Marks ve Day'e kaydetmek ücretsizdir; koleksiyonların ve defterlerin masaüstüyle senkronu Nitorel Pro gerektirir.</p></div></details>
+      <details><summary><svg class="i"><use href="#i-globe"/></svg>Masaüstü Surf ile aynı uygulama mı?</summary><div class="body"><p>Aynı ailenin telefon üyesidir. Android'in kendi web motoru üzerinde, telefona özel olarak yazıldı. Nitorel Pro ile koleksiyonlar ve defterler iki uygulama arasında eşitlenir.</p></div></details>
       <details><summary><svg class="i"><use href="#i-folder"/></svg>Verilerim nerede tutuluyor?</summary><div class="body"><p>Sekmeler, geçmiş, koleksiyonlar ve defterler telefonunda tutulur. Senkronu yalnızca sen açarsan Nitorel'e gönderilir. Ayrıntılar <a href="/gizlilik">gizlilik politikasında</a>.</p></div></details>
       <details><summary><svg class="i"><use href="#i-inbox"/></svg>Bir hata buldum, ne yapayım?</summary><div class="body"><p>Ekran görüntüsüyle birlikte <a href="mailto:hello@ahmetcanal.com?subject=Nitorel%20Surf%20Android%20beta">hello@ahmetcanal.com</a> adresine yaz ya da <a href="https://github.com/chaoticbrainst-stack/nitorel-surf/issues" target="_blank" rel="noopener">GitHub'da bildir</a>. Hatanın hangi sitede olduğunu da ekle.</p></div></details>
     </div>
