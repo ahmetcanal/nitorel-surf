@@ -52,6 +52,8 @@ Connecting the account uses the same OAuth flow as desktop (dynamic client regis
 - **Reading mode** and the **Markdown clipper** read the article with Defuddle (MIT, vendored in `assets/`). The clipper saves a `.md` file to the phone, to a notebook, to Marks with a summary, or to the vault.
 - **Ask Surf** opens `nitorel.surf/sor` with the page or selection attached.
 - **Content blocking**: plain host rules from EasyList, EasyPrivacy and Peter Lowe's list (refreshed weekly). It can be paused per site or turned off.
+- **Page tools** (⋮ on a page): find in page, translate the page (Google Translate, in a new tab), desktop site per tab, text size, add the page to the Home screen, print or save as PDF, and clear the site's cookies and stored data.
+- **Downloads** (⋮ → Downloads): Surf's downloads with their state; tap to open, × to delete, or open Android's Downloads folder.
 - **Launcher shortcuts** (long-press the icon): New tab, New private tab, Collections, Note to Dump. Surf asks a few times to become the default browser.
 
 ## Behavior

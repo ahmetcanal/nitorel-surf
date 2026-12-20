@@ -115,6 +115,11 @@ class MainActivity : AppCompatActivity() {
     private var shownNight = 0
 
     private val tabs = mutableListOf<Tab>()
+    private val findBack: OnBackPressedCallback = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() = findBar.hide()
+    }
+    private val findBar: FindBar by lazy { FindBar(this, binding.root) { shown -> findBack.isEnabled = shown } }
+    private val downloads by lazy { DownloadsList(this) }
     private var active: Tab? = null
     private var nextTabId = 1L
 
@@ -224,6 +229,8 @@ class MainActivity : AppCompatActivity() {
         marks = MarksPanel(this, bridge, favicons::get, openUrl = { openTab(it) }, signIn = ::signInToNitorel, notify = { notify(it) })
         buildChrome()
         onBackPressedDispatcher.addCallback(this, backCallback)
+        // Added last, so it is asked first: back closes the find bar before leaving the page.
+        onBackPressedDispatcher.addCallback(this, findBack)
 
         // A private profile left behind by a killed process is removed before anything can use it.
         clearPrivateData()
@@ -639,6 +646,7 @@ class MainActivity : AppCompatActivity() {
     private fun showTab(tab: Tab) {
         val previous = active
         if (previous !== tab) {
+            findBar.hide()
             previous?.webView?.let {
                 it.onPause()
                 binding.pageContainer.removeView(it)
@@ -813,6 +821,7 @@ class MainActivity : AppCompatActivity() {
             javaScriptCanOpenWindowsAutomatically = false
             setGeolocationEnabled(false)
             if (isPrivate) cacheMode = WebSettings.LOAD_NO_CACHE
+            textZoom = BrowserTools.textZoom(this@MainActivity)
         }
         CookieManager.getInstance().apply {
             setAcceptCookie(true)
@@ -1608,6 +1617,11 @@ class MainActivity : AppCompatActivity() {
         sheet.action(R.drawable.ic_folder, getString(R.string.collections)) { collections.show() }
         sheet.action(R.drawable.ic_book, getString(R.string.notebooks)) { notebooks.show() }
         sheet.action(R.drawable.ic_history, getString(R.string.history)) { showHistory() }
+        sheet.action(R.drawable.ic_download, getString(R.string.downloads)) { showDownloads() }
+        if (onPage && tab != null) {
+            sheet.divider()
+            pageToolActions(sheet, tab)
+        }
         sheet.divider()
         val host = tab?.pageHost?.takeIf { onPage }
         if (host != null && blocker.enabled) {
@@ -1939,6 +1953,99 @@ class MainActivity : AppCompatActivity() {
                 else -> notify(getString(R.string.ask_not_ready))
             }
         }
+    }
+
+    // endregion
+
+    // region Page tools (find, translate, desktop site, text size, home screen, print, site data)
+
+    private fun pageToolActions(sheet: Sheet, tab: Tab) {
+        val url = tab.displayUrl
+        sheet.action(R.drawable.ic_search, getString(R.string.find_in_page)) {
+            setChromeHidden(true)
+            findBar.show(tab.webView, binding.statusStrip.layoutParams.height)
+        }
+        sheet.action(R.drawable.ic_translate, getString(R.string.translate_page), getString(R.string.translate_page_body)) {
+            openTab(BrowserTools.translatedUrl(url), opener = tab, isPrivate = tab.isPrivate)
+        }
+        sheet.action(
+            if (tab.desktop) R.drawable.ic_check_circle else R.drawable.ic_desktop,
+            getString(R.string.desktop_site),
+            if (tab.desktop) getString(R.string.desktop_site_on) else null,
+        ) {
+            tab.desktop = !tab.desktop
+            BrowserTools.setDesktopMode(tab.webView, tab.desktop)
+            tab.webView.reload()
+        }
+        sheet.action(
+            R.drawable.ic_zoom_in,
+            getString(R.string.text_size),
+            getString(R.string.text_size_value, BrowserTools.textZoom(this)),
+        ) { showTextSize() }
+        sheet.action(R.drawable.ic_add_home, getString(R.string.add_to_home)) {
+            if (!BrowserTools.pinShortcut(this, url, tab.title, favicons.get(url))) {
+                notify(getString(R.string.add_to_home_unsupported))
+            }
+        }
+        sheet.action(R.drawable.ic_print, getString(R.string.print_page)) { BrowserTools.print(this, tab.webView, tab.title) }
+        val host = url.toUri().host?.removePrefix("www.")
+        if (host != null) {
+            sheet.action(R.drawable.ic_cleaning, getString(R.string.clear_site_data), host) {
+                MaterialAlertDialogBuilder(this)
+                    .setMessage(getString(R.string.clear_site_data_confirm, host))
+                    .setNegativeButton(R.string.action_cancel, null)
+                    .setPositiveButton(R.string.clear) { _, _ ->
+                        BrowserTools.clearSiteData(tab.webView, url) {
+                            tab.webView.reload()
+                            notify(getString(R.string.clear_site_data_done, host))
+                        }
+                    }
+                    .show()
+            }
+        }
+    }
+
+    private fun showTextSize() {
+        val sheet = Sheet(this)
+        sheet.title(getString(R.string.text_size))
+        val current = BrowserTools.textZoom(this)
+        BrowserTools.TEXT_ZOOMS.forEach { zoom ->
+            sheet.action(
+                if (zoom == current) R.drawable.ic_check_circle else R.drawable.ic_zoom_in,
+                getString(R.string.text_size_value, zoom),
+            ) {
+                BrowserTools.setTextZoom(this, zoom)
+                tabs.forEach { it.webView.settings.textZoom = zoom }
+            }
+        }
+        sheet.show()
+    }
+
+    private fun showDownloads() {
+        val sheet = Sheet(this)
+        sheet.title(getString(R.string.downloads))
+        sheet.headerView(
+            com.google.android.material.button.MaterialButton(sheet.context, null, com.google.android.material.R.attr.materialButtonTonalStyle).apply {
+                setText(R.string.downloads_open_folder)
+                setOnClickListener {
+                    sheet.dismiss()
+                    downloads.openSystemList()
+                }
+            },
+        )
+        val items = downloads.recent()
+        if (items.isEmpty()) sheet.message(getString(R.string.downloads_empty))
+        items.forEach { item ->
+            var row: ItemTabBinding? = null
+            row = sheet.row(item.title, downloads.describe(item), onRemove = {
+                downloads.remove(item)
+                row?.root?.isVisible = false
+                notify(getString(R.string.download_removed))
+            }) {
+                if (!downloads.open(item)) notify(getString(R.string.download_cant_open))
+            }
+        }
+        sheet.show()
     }
 
     // endregion
