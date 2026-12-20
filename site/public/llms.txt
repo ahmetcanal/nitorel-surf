@@ -2,7 +2,7 @@
 
 > Nitorel Surf, kişisel bilgi yönetimi (PKM) destekli, yerel öncelikli ve Apache 2.0 lisanslı açık kaynak masaüstü tarayıcıdır. Kırk açık sekme biriktirmek yerine okuduğun sayfaları, PDF'leri ve videoları yerel defterlere toplar; Defuddle ile temiz Markdown (.md) olarak kırpar ve tek tuşla Nitorel Dump, Marks ve Day'e gönderir.
 
-Nitorel Surf, Arch Linux ve Omarchy (Wayland / Hyprland) için resmî GPG imzalı Pacman paketi ve Windows 10/11 (x64) için GitHub Releases üzerinden .exe kurucusu (SHA-256 doğrulamalı; Authenticode yayıncı imzası henüz süreçte) olarak dağıtılır. Tasarım ve geliştirme: Ahmet Canal (Nitorel). Deta Surf (Apache 2.0) üzerine kurulmuş bir türev çalışmadır.
+Nitorel Surf, Arch Linux ve Omarchy (Wayland / Hyprland) için resmî GPG imzalı Pacman paketi ve Windows 10/11 (x64) için GitHub Releases üzerinden .exe kurucusu (SHA-256 ile doğrulanır) olarak dağıtılır. Android 10 ve üzeri için beta sürüm vardır. Tasarım ve geliştirme: Ahmet Canal (Nitorel). Deta Surf (Apache 2.0) üzerine kurulmuş bir türev çalışmadır.
 
 ## Ana sayfalar
 
@@ -19,7 +19,7 @@ Nitorel Surf, Arch Linux ve Omarchy (Wayland / Hyprland) için resmî GPG imzal�
 ## Hızlı özet
 
 - **Kurulum (Arch / Omarchy — GPG imzalı Pacman):** `curl -fsSL https://nitorel.com/linux/install.sh | sh -s nitorel-surf`
-- **Kurulum (Windows 10/11 x64 — .exe):** GitHub Releases (`https://github.com/chaoticbrainst-stack/nitorel-surf/releases/tag/0.2.0-51`, `SHA256SUMS.txt` doğrulamalı; Authenticode yayıncı imzası henüz süreçte)
+- **Kurulum (Windows 10/11 x64 — .exe):** GitHub Releases (`https://github.com/chaoticbrainst-stack/nitorel-surf/releases/tag/0.2.0-51`, `SHA256SUMS.txt` ile doğrulanır)
 - **Güncelleme:** Linux'ta `sudo pacman -Syu` (veya `omarchy update`), Windows'ta GitHub Releases üzerinden güncel `.exe`
 - **Motor & Lisans (Linux v0.2.0-51 / Windows v0.2.0-51 resmî paketler):** Electron 42.11.16 / Chromium 148.0.7778.280 · Apache License 2.0 (`@ghostery/adblocker-electron` yamaları MPL-2.0, gömülü Defuddle MIT; Nitorel adı ve logoları hariç). Resmî paketlerde `M_VITE_SENTRY_DSN` / `R_VITE_SENTRY_DSN` tanımlı değildir ve Sentry etkin değildir; ağ şeffaflığı için [docs/PRIVACY.md](https://github.com/chaoticbrainst-stack/nitorel-surf/blob/main/docs/PRIVACY.md).
 - **Surf asistanı (Linux v0.2.0-51):** Sağ panelde açık sekmenin okunabilir metnini veya seçili metni yerelde önizle ve açık onayla sohbet bağlamına ekle. Sayfa odaklı sorularda bağlam önerisi, biçimlendirilmiş yanıtlar; geçmiş ve çerez aktarımı yok.
