@@ -14,6 +14,7 @@ import kullanimHtml from '../public/kullanim-sartlari.html'
 import cerezHtml from '../public/cerez-politikasi.html'
 import guvenlikHtml from '../public/guvenlik.html'
 import lisansHtml from '../public/lisans.html'
+import destekHtml from '../public/destek.html'
 import notFoundHtml from '../public/404.html'
 import svg from '../public/img/nitorel-surf.svg'
 import favicon from '../public/favicon.ico'
@@ -61,6 +62,7 @@ const files = {
   '/cerez-politikasi': [cerezHtml, HTML_TYPE, PAGE],
   '/guvenlik': [guvenlikHtml, HTML_TYPE, PAGE],
   '/lisans': [lisansHtml, HTML_TYPE, PAGE],
+  '/destek': [destekHtml, HTML_TYPE, PAGE],
   '/favicon.ico': [favicon, 'image/x-icon', HOUR],
   '/apple-touch-icon.png': [appleTouchIcon, 'image/png', WEEK],
   '/og-image.png': [ogImage, 'image/png', WEEK],
@@ -104,7 +106,11 @@ const redirects = {
   '/terms': '/kullanim-sartlari',
   '/cookies': '/cerez-politikasi',
   '/security': '/guvenlik',
-  '/license': '/lisans'
+  '/license': '/lisans',
+  '/destek.html': '/destek',
+  '/sponsor': '/destek',
+  '/support': '/destek',
+  '/donate': '/destek'
 }
 
 // Cloudflare Web Analytics (cookieless) beacon: script host and report endpoint.

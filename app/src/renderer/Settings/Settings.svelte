@@ -15,6 +15,7 @@
 
   const REPO_URL = 'https://github.com/chaoticbrainst-stack/nitorel-surf'
   const SITE_URL = 'https://nitorel.surf'
+  const SUPPORT_URL = 'https://nitorel.surf/destek'
 
   const SEARCH_ENGINE_KEYS = ['google', 'duckduckgo', 'ecosia', 'brave', 'perplexity', 'kagi']
   const searchEngines = SEARCH_ENGINE_KEYS.map((key) =>
@@ -997,6 +998,13 @@
             <button class="btn" on:click={() => openExternal(REPO_URL)}>Kaynak kodu</button>
           </div>
 
+          <p class="support-note" data-settings-support>
+            Surf ücretsiz ve reklamsız. İşine yarıyorsa
+            <button type="button" class="link-btn" on:click={() => openExternal(SUPPORT_URL)}
+              >projeyi destekleyebilirsin</button
+            >.
+          </p>
+
           <div class="disclosure">
             <button
               class="disclosure-trigger"
@@ -1434,6 +1442,24 @@
       color: var(--sub);
       font-size: 0.85rem;
     }
+  }
+
+  .support-note {
+    margin: 10px 0 0;
+    color: var(--sub);
+    font-size: 0.85rem;
+  }
+
+  .link-btn {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    cursor: pointer;
   }
 
   .version-pill {
