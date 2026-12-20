@@ -94,6 +94,26 @@
             app:trackThickness="3dp" />
     </LinearLayout>
 
+    <!-- What the top bar folds into while reading: the site's name; a tap unfolds the bar. -->
+    <TextView
+        android:id="@+id/mini_host"
+        android:layout_width="wrap_content"
+        android:layout_height="26dp"
+        android:layout_gravity="top|center_horizontal"
+        android:alpha="0"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:drawablePadding="5dp"
+        android:elevation="3dp"
+        android:ellipsize="end"
+        android:gravity="center"
+        android:maxWidth="260dp"
+        android:paddingHorizontal="12dp"
+        android:singleLine="true"
+        android:textColor="@color/surf_ink"
+        android:textSize="13sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
+
     <LinearLayout
         android:id="@+id/toolbar"
         android:layout_width="match_parent"
