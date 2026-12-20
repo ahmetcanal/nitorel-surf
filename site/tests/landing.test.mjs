@@ -226,9 +226,10 @@ test('every feature card carries a Canlı or Planlanan badge and avoids unexpose
     })
   }
 
-  // Pro plan constraints explicitly stated for vault sync and R2 layout
-  assert.match(html, /Pro Kasa Senkronu[\s\S]*Nitorel Pro/i)
-  assert.match(html, /id="bulut"[\s\S]*Nitorel Pro/i)
+  // Surf has no paid tier: vault sync and R2 layout need only a free account
+  assert.match(html, /Kasa Senkronu[\s\S]*ücretsiz bir Nitorel hesabı/i)
+  assert.match(html, /id="bulut"[\s\S]*ücretsiz Nitorel hesabınla/i)
+  assert.doesNotMatch(html, /Nitorel Pro/)
 
   // No unexposed AI feature claims
   for (const [name, content] of [
@@ -313,7 +314,7 @@ test('android beta page is routed, listed and points to GitHub', () => {
   for (const id of ['id="theme-toggle"', 'id="hd-burger"', 'class="nf-giant"', 'nitorel-surf-theme']) assert.ok(android.includes(id), id)
   assert.ok(!android.includes('/subpage.css'))
   assert.match(android, /id="senkron"/)
-  assert.match(android, /href="https:\/\/github\.com\/chaoticbrainst-stack\/nitorel-surf\/releases\/tag\/android-0\.1\.8"/)
+  assert.match(android, /href="https:\/\/github\.com\/chaoticbrainst-stack\/nitorel-surf\/releases\/tag\/android-0\.1\.9"/)
   const ld = JSON.parse(android.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1])
   assert.ok(ld['@graph'].some((x) => x['@type'] === 'SoftwareApplication' && /Android/.test(x.operatingSystem)))
 })

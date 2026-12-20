@@ -18,7 +18,7 @@ import {
 } from './sourceMarkdown'
 
 /*
- * Nitorel Surf notes <-> the Nitorel vault (sync.nitorel.com, Nitorel Pro).
+ * Nitorel Surf notes <-> the Nitorel vault (sync.nitorel.com, free with a Nitorel account).
  *
  * Every note becomes `Surf/<notebook>/<title>.md` (notes outside a notebook: `Surf/Taslaklar/`),
  * so it also shows up in Nitorel's web and Linux apps. Writes are etag-checked; the sync proxy in

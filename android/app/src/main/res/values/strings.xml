@@ -63,7 +63,7 @@
         <item quantity="other">Delete %1$s and the %2$d links in it? This can’t be undone.</item>
     </plurals>
     <string name="more_actions">More</string>
-    <string name="account_explainer">Connect Surf to your Nitorel account to sync collections with Surf on your computer and notebooks with your vault (Nitorel Pro). Saving to Dump, Marks and Day only needs you signed in at nitorel.com in Surf.</string>
+    <string name="account_explainer">Connect Surf to your Nitorel account to sync collections with Surf on your computer and notebooks with your vault. It is free. Saving to Dump, Marks and Day only needs you signed in at nitorel.com in Surf.</string>
     <string name="action_close">Close</string>
     <string name="add_to_day">Add to Day</string>
     <string name="agenda">Agenda</string>
@@ -135,7 +135,7 @@
     <string name="private_tab_body">Pages you open here leave no history, and their cookies and site data are deleted when you close the last private tab.</string>
     <string name="private_tab_title">Private tab</string>
     <string name="private_title_prefix">Private · %1$s</string>
-    <string name="pro_required">The vault needs Nitorel Pro.</string>
+    <string name="pro_required">The vault is not open for this account yet.</string>
     <string name="queued_offline">No connection: saved, will be sent when you\'re online</string>
     <string name="quote_line">“%1$s”\n— %2$s</string>
     <string name="quote_to_marks">Quote to Marks</string>
@@ -164,7 +164,7 @@
     <string name="sync_now">Sync now</string>
     <string name="sync_offline">Sync: no connection</string>
     <string name="sync_signed_out">Sync: connect your Nitorel account again</string>
-    <string name="sync_vault">Sync notebooks with the vault (Pro)</string>
+    <string name="sync_vault">Sync notebooks with the vault</string>
     <string name="sync_vault_consent">Notes become Markdown files in your vault\'s Surf folder (Surf/&lt;notebook&gt;/&lt;title&gt;.md), the same files Surf desktop and Nitorel\'s apps use. Changes go both ways and every write is checked, so nothing is overwritten: if a note changed on both sides, both versions are kept. Saved pages go one way.</string>
     <string name="syncing">Syncing…</string>
     <string name="text_larger">Larger text</string>

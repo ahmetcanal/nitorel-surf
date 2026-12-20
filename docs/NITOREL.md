@@ -10,7 +10,7 @@ Sağ üstteki **Nitorel ile giriş** düğmesi (ya da `Nitorel` menüsü → "Ni
    yalnız onay ekranı gelir; yoksa Google ya da e-posta koduyla giriş yapılır.
 2. Onaydan sonra sağ üstte avatar (baş harfler) ve senkron rozeti görünür.
 3. Aynı pencere `.nitorel.com` çerezini de yazar: Dump/Marks gönderimi ayrı giriş istemez.
-4. Avatar menüsü: şimdi senkronla, Profil, Pro'ya geç (Pro yoksa), çıkış.
+4. Avatar menüsü: şimdi senkronla, Profil, çıkış.
 
 | Parça           | Nerede                                 | Not                                                                                                          |
 | --------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
@@ -18,7 +18,7 @@ Sağ üstteki **Nitorel ile giriş** düğmesi (ya da `Nitorel` menüsü → "Ni
 | Yönlendirme     | `http://127.0.0.1:47824/surf-callback` | Port açılmaz: giriş penceresi yönlendirmeyi yakalar. Sunucu tam eşleşme ister, değiştirme                    |
 | Token           | `userData/nitorel-account.bin`         | `safeStorage` ile şifreli (yoksa 0600 dosya). Erişim 1 sa, yenileme 30 gün. Arayüze hiç gitmez               |
 
-## Not senkronu (Nitorel Pro)
+## Not senkronu (ücretsiz hesapla)
 
 Surf notları Nitorel kasasına Markdown olarak gider: `Surf/<defter>/<not>.md`, defteri olmayan
 notlar `Surf/Taslaklar/`. Nitorel web ve Linux uygulamasında `Surf` klasörü olarak görünür.
@@ -36,7 +36,7 @@ notlar `Surf/Taslaklar/`. Nitorel web ve Linux uygulamasında `Surf` klasörü o
 | Kasada silindi, Surf'te değişmedi   | Not Surf'te kalır, bağı kopar, tekrar yüklenmez                                      |
 | Surf'te silindi, kasada değişmedi   | Kasadan silinir                                                                      |
 | Kasada yeni dosya (`Surf/` altında) | Surf'te not olur, klasör adındaki deftere girer                                      |
-| Pro yok                             | Rozet "Senkron Pro ile", tıklayınca fiyatlandırma                                    |
+| Sunucu 402 döner (eski sunucu)     | Rozet "Senkron kapalı", tıklayınca yeniden dener                                     |
 
 Sınırlar: not başına 2 MB (aşan notlar atlanır ve uyarı gösterir); resim gömmeleri Markdown'a çevrilen kadarıyla gider; sekme,
 geçmiş, yer imi ve şifre senkronu yok. Defterlerdeki desteklenen web kaynakları, YouTube videoları ve PDF/belge kaynakları ayrıca tek yönlü (Surf → kasa) Markdown olarak dışa aktarılır; video transkripti yalnız erişilebildiğinde eklenir, ikili PDF dosyalarının kendisi yerelde kalırken metin/meta veri kaydı kasaya yazılır.
@@ -78,7 +78,7 @@ Nereden: üst çubuktaki **Marks'a ekle** düğmesi · avatar menüsü · sağ t
 
 | Hedef (Ayarlar → Nitorel'den aç/kapat) | Nereye                                                       | Koşul                                                                       |
 | -------------------------------------- | ------------------------------------------------------------ | --------------------------------------------------------------------------- |
-| Nitorel kasası                         | `Marks/<başlık>.md`                                          | Surf'te Nitorel girişi + Pro. Ana süreç yazar; renderer'lar bu yolu göremez |
+| Nitorel kasası                         | `Marks/<başlık>.md`                                          | Surf'te ücretsiz Nitorel girişi. Ana süreç yazar; renderer'lar bu yolu göremez |
 | Bilgisayar                             | `Belgeler/Nitorel Surf/Marks/<başlık>.md` (değiştirilebilir) | Yok                                                                         |
 | Marks gelen kutusu                     | yer imi: URL + başlık + kısa özet + `.md` adı                | nitorel.com çerezi                                                          |
 

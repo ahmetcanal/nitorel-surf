@@ -20,4 +20,4 @@ See the [contribution guide](../CONTRIBUTING.md) and the [Omarchy development in
 
 ## Nitorel integration
 
-See [NITOREL.md](NITOREL.md) for account connection, Dump and Marks capture, Markdown clipping, and optional Nitorel Pro vault sync. Local Markdown clipping does not require an account.
+See [NITOREL.md](NITOREL.md) for account connection, Dump and Marks capture, Markdown clipping, and optional vault sync (free with a Nitorel account). Local Markdown clipping does not require an account.

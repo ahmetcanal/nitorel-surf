@@ -104,7 +104,7 @@
         "Yerel sekme koleksiyonları, sekme klasörleri ve isteğe bağlı arşiv",
         "Kompakt kenar çubuğu, izole çalışma alanları ve sürükle-bırak destekli 4'lü Split View",
         "Yerel Defter, Profiller ve Arşiv için üç sütunlu açılır paneller",
-        "İsteğe bağlı R2 tarayıcı düzeni kaydı ve çakışma denetimli otomatik eşitleme (Nitorel Pro)",
+        "İsteğe bağlı R2 tarayıcı düzeni kaydı ve çakışma denetimli otomatik eşitleme (ücretsiz Nitorel hesabıyla)",
         "GitHub ve Feedcrumb sağ panelleri, Glance önizleme ve bölgesel ekran görüntüsü",
         "Linux: Surf sağ panel asistanı, açık sekme veya seçili metin bağlamı, gönderim öncesi önizleme ve Markdown yanıtları",
         "Yeniden yüklemesiz canlı Zorla Koyu Mod, düzenlenebilir kısayollar ve izole Extension Lab",
@@ -118,7 +118,7 @@
         "Tek tuşla Nitorel Dump, Marks Yeni Yazı, Day, geniş yan panel, yeni sekmede açma, otomatik tarayıcı tema senkronu ve çevrimdışı yakalama kuyruğu",
         "Sağ tıkla sayfa ve seçili metin özeti (isteğe bağlı şifreli ücretsiz Gemini API anahtarı + anahtarsız anında yerel özet)",
         "Özelleştirilebilir Araştırma Masası (çark ayarı, hızlı tanıtım, özel kısayollar, üst çubuk araçlarını aç/kapa) ve Yer İmlerin klasör dili",
-        "Nitorel Pro ile Surf defterleri, PDF/belge kayıtları ve Marks için Markdown kasa senkronu",
+        "Ücretsiz Nitorel hesabıyla Surf defterleri, PDF/belge kayıtları ve Marks için Markdown kasa senkronu",
         "Varsayılan kapalı çerezsiz canlı arama önerileri, engellenmiş arka plan Google sözlük istekleri, doğrudan siteden favicon ve HTTPS-önce gizlilik"
       ]
     },
@@ -131,7 +131,7 @@
           "name": "Nitorel Surf ücretsiz ve açık kaynak mı? Hesap şart mı?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Evet, ücretsizdir ve Apache License 2.0 altında açık kaynak yayınlanır. Yerel defterler, sekme koleksiyonları, Split View ve bilgisayara .md kırpma için Nitorel hesabı gerekmez. İsteğe bağlı hesap Dump/Marks/Day köprüsünü, Nitorel Pro ise kasa Markdown senkronunu açar."
+            "text": "Evet, ücretsizdir ve Apache License 2.0 altında açık kaynak yayınlanır. Yerel defterler, sekme koleksiyonları, Split View ve bilgisayara .md kırpma için Nitorel hesabı gerekmez. Ücretli sürümü yoktur: isteğe bağlı ücretsiz Nitorel hesabı Dump/Marks/Day köprüsünü ve kasa Markdown senkronunu açar."
           }
         },
         {
@@ -147,7 +147,7 @@
           "name": "Nitorel Dump, Marks, Day ve kasa senkronu nasıl çalışır?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Nitorel hesabınla giriş yaptığında Ctrl+Shift+D seçili alıntıyı kaynağıyla Dump'a gönderir, Ctrl+Shift+M sayfayı Markdown olarak kaydeder ve Ctrl+Shift+A Nitorel yan panelini açar. Ağ kesintisinde gönderimler yerel çevrimdışı kuyruğa alınır ve bağlantı gelince otomatik iletilir. Pro ile Surf notları, sayfalar, videolar ve belge kayıtları Markdown olarak kasaya eşitlenir."
+            "text": "Nitorel hesabınla giriş yaptığında Ctrl+Shift+D seçili alıntıyı kaynağıyla Dump'a gönderir, Ctrl+Shift+M sayfayı Markdown olarak kaydeder ve Ctrl+Shift+A Nitorel yan panelini açar. Ağ kesintisinde gönderimler yerel çevrimdışı kuyruğa alınır ve bağlantı gelince otomatik iletilir. Ücretsiz hesapla Surf notları, sayfalar, videolar ve belge kayıtları Markdown olarak kasaya eşitlenir."
           }
         },
         {
@@ -2215,7 +2215,7 @@ html[data-theme="dark"] .hero::before {
               <div id="sa-nitorel-demo" class="sa-nitorel-demo" hidden>
               <div class="sa-n-head">
                 <span>Nitorel Paneli</span>
-                <span class="sync-pill">● Yerel + Pro</span>
+                <span class="sync-pill">● Yerel + Bulut</span>
               </div>
               <div class="sa-n-cards">
                 <div class="sa-n-stat" id="stat-dump" style="--st-bg:var(--peach)"><b id="cnt-dump">4</b><span>Dump</span></div>
@@ -2342,7 +2342,7 @@ html[data-theme="dark"] .hero::before {
               <h3>Defuddle .md Web Kırpıcı</h3>
               <span class="status-badge status-live">Canlı</span>
             </div>
-            <p>Reklam, menü ve yan sütunları izole dünyada ayıklar; YAML özellikli, Obsidian uyumlu tertemiz bir Markdown dosyası yazar (<code>Ctrl+Shift+M</code>). Yerel klasöre kayıt hesap gerektirmez; Nitorel kasası hedefi için Nitorel hesabı ve Pro gerekir.</p>
+            <p>Reklam, menü ve yan sütunları izole dünyada ayıklar; YAML özellikli, Obsidian uyumlu tertemiz bir Markdown dosyası yazar (<code>Ctrl+Shift+M</code>). Yerel klasöre kayıt hesap gerektirmez; Nitorel kasası hedefi için ücretsiz Nitorel hesabı yeter.</p>
           </button>
           <button type="button" class="feat-btn" role="tab" aria-selected="false" data-stage="1" style="--f-bg:var(--peach-wash)">
             <div class="feat-btn-top">
@@ -2360,10 +2360,10 @@ html[data-theme="dark"] .hero::before {
           </button>
           <button type="button" class="feat-btn" role="tab" aria-selected="false" data-stage="2" style="--f-bg:var(--sage-wash)">
             <div class="feat-btn-top">
-              <h3>Yerel Defter & Pro Kasa Senkronu</h3>
+              <h3>Yerel Defter & Kasa Senkronu</h3>
               <span class="status-badge status-live">Canlı</span>
             </div>
-            <p>Yerel defterler ve kırpılan dosyalar hesap olmadan bilgisayarında kalır. Bulut Markdown kasa senkronu (<code>Surf/</code>, ETag korumalı, not başına 2 MB sınırı) Nitorel hesabı ve <strong>Nitorel Pro</strong> aboneliği gerektirir.</p>
+            <p>Yerel defterler ve kırpılan dosyalar hesap olmadan bilgisayarında kalır. Bulut Markdown kasa senkronu (<code>Surf/</code>, ETag korumalı, not başına 2 MB sınırı) yalnızca ücretsiz bir Nitorel hesabı ister.</p>
           </button>
         </div>
 
@@ -2428,7 +2428,7 @@ html[data-theme="dark"] .hero::before {
           <!-- Stage 2: Bidirectional Sync -->
           <div class="stage-panel" data-panel="2" data-active="false">
             <div class="stage-bar">
-              <span>Nitorel Pro · Kasa Markdown Senkronu</span>
+              <span>Ücretsiz · Kasa Markdown Senkronu</span>
               <span>Surf/&lt;defter&gt;/&lt;not&gt;.md</span>
             </div>
             <div class="sync-flow">
@@ -2496,7 +2496,7 @@ html[data-theme="dark"] .hero::before {
           <span class="status-badge status-live">Canlı</span>
         </div>
         <h2 id="bulut-title">Düzenin.<br />Cihazların.</h2>
-        <p>İstersen Nitorel hesabın ve <strong>Nitorel Pro</strong> ile R2'ye tarayıcı düzenini kaydet; başka cihazda koleksiyonlarını, sabit sekmelerini ve çalışma alanlarını geri yükle.</p>
+        <p>İstersen ücretsiz Nitorel hesabınla R2'ye tarayıcı düzenini kaydet; başka cihazda koleksiyonlarını, sabit sekmelerini ve çalışma alanlarını geri yükle.</p>
         <div class="cloud-steps">
           <div class="cloud-step">
             <strong>Elle kaydet · JSON yedeği</strong>
@@ -2725,8 +2725,8 @@ html[data-theme="dark"] .hero::before {
             <h3>Yerel PDF & Belge Görüntüleyici</h3>
             <span class="status-badge status-live">Canlı</span>
           </div>
-          <p>Dosya yöneticisinden veya terminalden yerel PDF ve belgelerini izole oturumla Surf içinde aç; Nitorel Pro ile Markdown özetini kasaya aktar.</p>
-          <span class="bento-meta">İzole oturum · Kasa aktarımı Pro</span>
+          <p>Dosya yöneticisinden veya terminalden yerel PDF ve belgelerini izole oturumla Surf içinde aç; Markdown özetini kasaya aktar.</p>
+          <span class="bento-meta">İzole oturum · Kasaya aktarım</span>
         </article>
 
         <article class="bento-card reveal" style="--d:2">
@@ -2896,7 +2896,7 @@ html[data-theme="dark"] .hero::before {
       <div class="faq-list">
         <details class="faq-item reveal" open>
           <summary>Nitorel Surf ücretsiz ve açık kaynak mı? Hesap şart mı?</summary>
-          <p>Evet, ücretsizdir ve <a href="/lisans" style="text-decoration:underline;text-underline-offset:3px">Apache License 2.0</a> altında açık kaynak yayınlanır. Yerel defterler, sekme koleksiyonları, Split View ve bilgisayara <code>.md</code> kırpma için Nitorel hesabı gerekmez. İsteğe bağlı hesap Dump/Marks/Day köprüsünü, Nitorel Pro ise kasa Markdown senkronunu açar.</p>
+          <p>Evet, ücretsizdir ve <a href="/lisans" style="text-decoration:underline;text-underline-offset:3px">Apache License 2.0</a> altında açık kaynak yayınlanır. Yerel defterler, sekme koleksiyonları, Split View ve bilgisayara <code>.md</code> kırpma için Nitorel hesabı gerekmez. Ücretli sürümü yoktur: isteğe bağlı ücretsiz Nitorel hesabı Dump/Marks/Day köprüsünü ve kasa Markdown senkronunu açar.</p>
         </details>
         <details class="faq-item reveal">
           <summary>Deta Surf ile ilişkisi nedir?</summary>
@@ -2904,7 +2904,7 @@ html[data-theme="dark"] .hero::before {
         </details>
         <details class="faq-item reveal">
           <summary>Nitorel Dump, Marks, Day ve kasa senkronu nasıl çalışır?</summary>
-          <p>Nitorel hesabınla giriş yaptığında <code>Ctrl+Shift+D</code> seçili alıntıyı kaynağıyla Dump'a gönderir, <code>Ctrl+Shift+M</code> sayfayı Markdown olarak kaydeder ve <code>Ctrl+Shift+A</code> Nitorel yan panelini açar. Ağ kesintisinde gönderimler yerel çevrimdışı kuyruğa alınır ve bağlantı gelince otomatik iletilir. Pro ile Surf notları, sayfalar, videolar ve belge kayıtları Markdown olarak kasaya eşitlenir.</p>
+          <p>Nitorel hesabınla giriş yaptığında <code>Ctrl+Shift+D</code> seçili alıntıyı kaynağıyla Dump'a gönderir, <code>Ctrl+Shift+M</code> sayfayı Markdown olarak kaydeder ve <code>Ctrl+Shift+A</code> Nitorel yan panelini açar. Ağ kesintisinde gönderimler yerel çevrimdışı kuyruğa alınır ve bağlantı gelince otomatik iletilir. Ücretsiz hesapla Surf notları, sayfalar, videolar ve belge kayıtları Markdown olarak kasaya eşitlenir.</p>
         </details>
         <details class="faq-item reveal">
           <summary>Verilerim nerede tutulur?</summary>
