@@ -1,6 +1,5 @@
 # Shows the "Sponsor" button on the repository page.
 # nitorel.surf/destek is the single hub: budget, goals and every way to give.
-# When a payment account is ready, uncomment its line (GitHub lists up to 4 custom links).
+# Once GitHub Sponsors approves the account and payouts are set up, uncomment:
 # github: chaoticbrainst-stack
-# polar: chaoticbrainst-stack
 custom: ['https://nitorel.surf/destek']
