@@ -298,3 +298,18 @@ test('local hero assistant toggles panels, page and selection without any provid
   ids['sa-demo-send'].click()
   assert.match(ids['sa-demo-answer'].textContent, /^Alan adına/)
 })
+
+test('android beta page is routed, listed and points to GitHub', () => {
+  const android = read('android.html')
+  const worker = readFileSync(new URL('../src/worker.js', import.meta.url), 'utf8')
+  assert.match(worker, /'\/android': \[androidHtml/)
+  assert.match(read('sitemap.xml'), /https:\/\/nitorel\.surf\/android</)
+  assert.ok(llms.includes('https://nitorel.surf/android'))
+  assert.ok(html.includes('href="/android"'))
+  assert.match(android, /<link rel="canonical" href="https:\/\/nitorel\.surf\/android"/)
+  assert.ok((android.match(/Beta/g) || []).length >= 5)
+  assert.match(android, /class="an-herobeta"/)
+  assert.ok(android.includes('https://github.com/chaoticbrainst-stack/nitorel-surf/releases/tag/android-0.1.7'))
+  const ld = JSON.parse(android.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1])
+  assert.ok(ld['@graph'].some((x) => x['@type'] === 'SoftwareApplication' && /Android/.test(x.operatingSystem)))
+})
