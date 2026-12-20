@@ -309,7 +309,7 @@ test('android beta page is routed, listed and points to GitHub', () => {
   assert.match(android, /<link rel="canonical" href="https:\/\/nitorel\.surf\/android"/)
   assert.ok((android.match(/Beta/g) || []).length >= 5)
   assert.match(android, /class="an-herobeta"/)
-  assert.match(android, /href="https:\/\/github\.com\/chaoticbrainst-stack\/nitorel-surf\/releases\/tag\/android-0\.1\.7"/)
+  assert.match(android, /href="https:\/\/github\.com\/chaoticbrainst-stack\/nitorel-surf\/releases\/tag\/android-0\.1\.8"/)
   const ld = JSON.parse(android.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1])
   assert.ok(ld['@graph'].some((x) => x['@type'] === 'SoftwareApplication' && /Android/.test(x.operatingSystem)))
 })
