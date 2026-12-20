@@ -29,10 +29,6 @@ import android.os.Bundle
 import android.os.Environment
 import android.os.Message
 import android.os.SystemClock
-import android.animation.Animator
-import android.animation.AnimatorListenerAdapter
-import android.animation.ValueAnimator
-import android.view.animation.PathInterpolator
 import androidx.core.view.updateLayoutParams
 import android.util.Log
 import android.view.ActionMode
@@ -128,7 +124,12 @@ class MainActivity : AppCompatActivity() {
     private var chromeHidden = false
     /** 0 with the bars shown, 1 with them hidden; the slide in between is drawn from this. */
     private var chromeProgress = 0f
-    private var chromeAnimator: ValueAnimator? = null
+    /** Where the fold is heading; [chromeProgress] follows it frame by frame (see chaseChrome). */
+    private var chromeTarget = 0f
+    private var chaseRunning = false
+    private var chaseLastNanos = 0L
+    private var chaseTau = 0f
+    private val choreographer by lazy { android.view.Choreographer.getInstance() }
     /** How far the page has been scrolled back up since it last moved down. */
     private var revealTravel = 0
     private var touchVelocity: VelocityTracker? = null
@@ -962,10 +963,8 @@ class MainActivity : AppCompatActivity() {
     /** Folds the dock by a scroll of [dy] (positive: the page moved up). */
     private fun foldBy(dy: Int) {
         if (binding.address.hasFocus() || dy == 0) return
-        chromeAnimator?.cancel()
-        chromeAnimator = null
         val fold = dp(FOLD_DISTANCE_DP).toFloat()
-        var p = chromeProgress
+        var p = chromeTarget
         if (dy > 0) {
             revealTravel = 0
             p += dy / fold
@@ -973,7 +972,7 @@ class MainActivity : AppCompatActivity() {
             revealTravel -= dy
             if (revealTravel > dp(REVEAL_DISTANCE_DP)) p += dy / fold
         }
-        setChromeProgress(p.coerceIn(0f, 1f))
+        chaseChrome(p.coerceIn(0f, 1f), CHASE_SCROLL_MS)
         binding.root.removeCallbacks(settleChrome)
         binding.root.postDelayed(settleChrome, SETTLE_DELAY_MS)
     }
@@ -1005,33 +1004,59 @@ class MainActivity : AppCompatActivity() {
     /** After the finger and any fling rest, a half-folded dock finishes the way it was going. */
     private val settleChrome = Runnable {
         val p = chromeProgress
-        if (p <= 0f || p >= 1f || chromeAnimator != null) return@Runnable
-        setChromeHidden(p >= 0.5f)
+        val t = chromeTarget
+        if (t <= 0f || t >= 1f) return@Runnable
+        setChromeHidden(t >= 0.5f)
     }
 
-    /** Folds the dock into the pill (hidden = true) or opens it, with Material motion. */
+    /** Folds the dock into the pill (hidden = true) or opens it. */
     private fun setChromeHidden(hidden: Boolean, animate: Boolean = true) {
         if (hidden && binding.address.hasFocus()) return
         binding.root.removeCallbacks(settleChrome)
         revealTravel = 0
         val target = if (hidden) 1f else 0f
-        chromeAnimator?.cancel()
-        chromeAnimator = null
-        if (!animate || chromeProgress == target) {
+        if (!animate) {
+            chromeTarget = target
+            chaseRunning = false
+            choreographer.removeFrameCallback(chaseFrame)
             setChromeProgress(target)
-            return
+        } else {
+            chaseChrome(target, CHASE_SETTLE_MS)
         }
-        val distance = kotlin.math.abs(target - chromeProgress)
-        chromeAnimator = ValueAnimator.ofFloat(chromeProgress, target).apply {
-            duration = ((if (hidden) CHROME_HIDE_MS else CHROME_SHOW_MS) * distance).toLong().coerceAtLeast(1)
-            interpolator = EMPHASIZED_DECELERATE
-            addUpdateListener { setChromeProgress(it.animatedValue as Float) }
-            addListener(object : AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: Animator) {
-                    if (chromeAnimator === animation) chromeAnimator = null
-                }
-            })
-            start()
+    }
+
+    /**
+     * Every fold, by the finger or by a settle, goes through one per-frame chase: the drawn
+     * position eases towards [chromeTarget] on the display's own frames. Scroll positions reach
+     * the app in uneven batches; chasing them instead of jumping to them keeps the fold moving
+     * without freezes or jumps, and a new target never fights a running animation.
+     */
+    private fun chaseChrome(target: Float, timeConstantMs: Float) {
+        chromeTarget = target
+        chaseTau = timeConstantMs
+        if (!chaseRunning) {
+            chaseRunning = true
+            chaseLastNanos = 0L
+            choreographer.postFrameCallback(chaseFrame)
+        }
+    }
+
+    private val chaseFrame = object : android.view.Choreographer.FrameCallback {
+        override fun doFrame(frameTimeNanos: Long) {
+            val dt = if (chaseLastNanos == 0L) 16.6f else ((frameTimeNanos - chaseLastNanos) / 1_000_000f).coerceIn(1f, 64f)
+            chaseLastNanos = frameTimeNanos
+            val gap = chromeTarget - chromeProgress
+            val next = if (kotlin.math.abs(gap) < 0.002f) {
+                chromeTarget
+            } else {
+                chromeProgress + gap * (1f - kotlin.math.exp(-dt / chaseTau))
+            }
+            setChromeProgress(next)
+            if (next == chromeTarget) {
+                chaseRunning = false
+            } else {
+                choreographer.postFrameCallback(this)
+            }
         }
     }
 
@@ -1053,25 +1078,33 @@ class MainActivity : AppCompatActivity() {
         val dockH = dock.height.toFloat().coerceAtLeast(1f)
         val pillW = pill.width.toFloat().coerceAtLeast(1f)
         val pillH = pill.height.toFloat().coerceAtLeast(1f)
+        // The dock sinks a little and fades while the pill rises out of the same spot. Both keep
+        // their proportions: stretching them made text and outlines smear mid-fold.
+        val sink = (dockH - pillH) * 0.35f
         dock.pivotX = dockW / 2f
         dock.pivotY = dockH
-        dock.scaleX = lerp(1f, pillW / dockW, p)
-        dock.scaleY = lerp(1f, pillH / dockH, p)
-        dock.alpha = 1f - smooth(0.55f, 0.95f, p)
-        val contents = (1f - p * 2.4f).coerceIn(0f, 1f)
+        val dockScale = lerp(1f, 0.9f, smooth(0f, 1f, p))
+        dock.scaleX = dockScale
+        dock.scaleY = dockScale
+        dock.translationY = sink * smooth(0f, 1f, p)
+        dock.alpha = 1f - smooth(0.15f, 0.7f, p)
+        val contents = 1f - smooth(0f, 0.45f, p)
         binding.addressRow.alpha = contents
         binding.progress.alpha = contents
         val buttons = binding.toolbar
         for (i in 0 until buttons.childCount) {
             buttons.getChildAt(i).let { it.alpha = contents * (if (it.isEnabled) 1f else 0.35f) }
         }
-        dock.isInvisible = p >= 1f
+        dock.isInvisible = p >= 0.99f
         pill.pivotX = pillW / 2f
         pill.pivotY = pillH
-        pill.scaleX = lerp(dockW / pillW, 1f, p)
-        pill.scaleY = lerp(dockH / pillH, 1f, p)
-        pill.alpha = smooth(0.45f, 0.9f, p)
-        pill.isInvisible = p <= 0.4f
+        val pillIn = smooth(0.35f, 1f, p)
+        val pillScale = lerp(1.18f, 1f, pillIn)
+        pill.scaleX = pillScale
+        pill.scaleY = pillScale
+        pill.translationY = -sink * (1f - pillIn) * 0.6f
+        pill.alpha = pillIn
+        pill.isInvisible = p <= 0.35f
         pill.isClickable = p >= 0.5f
     }
 
@@ -1841,11 +1874,10 @@ class MainActivity : AppCompatActivity() {
         /** A flick down (page scrolling up) faster than this, in dp per second, unfolds the bars. */
         const val REVEAL_VELOCITY_DP = 900f
         const val SETTLE_DELAY_MS = 140L
-        const val CHROME_HIDE_MS = 260f
-        const val CHROME_SHOW_MS = 360f
+        /** Time constants of the chase: close behind the finger, softer when settling. */
+        const val CHASE_SCROLL_MS = 45f
+        const val CHASE_SETTLE_MS = 75f
         const val TOOLBAR_GAP_DP = 12
 
-        // Material 3 emphasized decelerate: settles softly.
-        val EMPHASIZED_DECELERATE = PathInterpolator(0.05f, 0.7f, 0.1f, 1f)
     }
 }

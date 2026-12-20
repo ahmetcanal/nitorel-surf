@@ -12,6 +12,17 @@ cd android
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
+A signed release build needs `android/keystore.properties` (never committed; `*.jks` and `*.keystore` are ignored too):
+
+```properties
+storeFile=nitorel-surf-release.jks
+storePassword=...
+keyAlias=nitorel-surf
+keyPassword=...
+```
+
+`storeFile` is relative to `android/`. With it, `./gradlew assembleRelease` writes `app-release.apk` signed with that key; without it the release build stays unsigned. Every update must be signed with the same key, or Android refuses to install it over the old one.
+
 The debug build installs as `com.nitorel.surf.debug` next to a release build. Debug builds can be inspected from `chrome://inspect`.
 
 ## Nitorel
