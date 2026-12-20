@@ -335,5 +335,7 @@ test('support page is routed, listed and wired to FUNDING.yml and README', () =>
   for (const id of ['id="theme-toggle"', 'id="hd-burger"', 'class="nf-giant"', 'nitorel-surf-theme']) assert.ok(destek.includes(id), id)
   assert.ok(!destek.includes('/subpage.css'))
   assert.match(readRoot('.github/FUNDING.yml'), /https:\/\/nitorel\.surf\/destek/)
+  assert.match(readRoot('.github/FUNDING.yml'), /^github: chaoticbrainst-stack$/m)
+  assert.match(destek, /href="https:\/\/github\.com\/sponsors\/chaoticbrainst-stack"/)
   assert.match(readme, /\]\(https:\/\/nitorel\.surf\/destek\)/)
 })
