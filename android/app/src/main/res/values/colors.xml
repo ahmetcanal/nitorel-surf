@@ -1,27 +1,38 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Paper and ink: the Nitorel look. values-night holds the dark counterparts. -->
+    <!-- Paper, ink and peach: the Nitorel Surf look (desktop: app/src/renderer/assets/nitorel-theme.css).
+         values-night holds the dark counterparts. -->
     <color name="surf_paper">#FBF6EC</color>
+    <color name="surf_paper_2">#EFE4CF</color>
     <color name="surf_sheet">#FDF9F2</color>
-    <color name="surf_raised">#FFFDF8</color>
-    <color name="surf_ink">#2B2620</color>
-    <color name="surf_muted">#6E655A</color>
-    <color name="surf_line">#E6DBC8</color>
-    <color name="surf_outline">#B9AD99</color>
-    <color name="surf_wave">#2F7FB3</color>
-    <color name="surf_on_wave">#FFFFFF</color>
-    <color name="surf_wave_soft">#D9EAF5</color>
-    <color name="surf_on_wave_soft">#123247</color>
-    <color name="surf_field">#F0E6D3</color>
-    <color name="surf_field_strong">#E7DAC2</color>
-    <color name="surf_private_field">#E2D9EC</color>
-    <color name="surf_inverse">#34302A</color>
-    <color name="surf_on_inverse">#F6EFE3</color>
+    <color name="surf_raised">#FFFFFF</color>
+    <color name="surf_ink">#1B1712</color>
+    <color name="surf_muted">#5B544A</color>
+    <color name="surf_dot">#D9CFBD</color>
+    <color name="surf_line">#E2D6C1</color>
+    <color name="surf_stroke">#1B1712</color>
+    <color name="surf_shadow">#1B1712</color>
+    <color name="surf_outline">#8C8172</color>
+    <!-- "wave" is the primary: ink buttons with paper text, like desktop's Ask button. -->
+    <color name="surf_wave">#1B1712</color>
+    <color name="surf_on_wave">#FBF6EC</color>
+    <color name="surf_wave_soft">#F2C48D</color>
+    <color name="surf_on_wave_soft">#1B1712</color>
+    <color name="surf_peach">#F2C48D</color>
+    <color name="surf_peach_strong">#C9853E</color>
+    <color name="surf_pink">#F0A9B0</color>
+    <color name="surf_field">#F3EADA</color>
+    <color name="surf_field_strong">#EFE4CF</color>
+    <color name="surf_private_field">#E6DCEF</color>
+    <color name="surf_inverse">#1B1712</color>
+    <color name="surf_on_inverse">#FBF6EC</color>
     <color name="surf_error">#B3261E</color>
     <!-- Frosted glass for the floating bars: the page shows through, softened. -->
-    <color name="surf_glass">#DBFBF6EC</color>
-    <color name="surf_glass_edge">#99FFFFFF</color>
-    <color name="surf_glass_line">#33B9AD99</color>
-    <color name="surf_glass_field">#E8F0E6D3</color>
-    <color name="surf_glass_shadow">#1F2B2620</color>
+    <color name="surf_glass">#E0FBF6EC</color>
+    <color name="surf_glass_edge">#1B1712</color>
+    <color name="surf_glass_line">#2E1B1712</color>
+    <color name="surf_glass_field">#F2FFFFFF</color>
+    <color name="surf_glass_shadow">#401B1712</color>
+    <color name="surf_on_peach">#1B1712</color>
+    <color name="surf_dock">#F2FBF6EC</color>
 </resources>

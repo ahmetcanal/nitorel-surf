@@ -1,26 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="surf_paper">#171513</color>
-    <color name="surf_sheet">#1F1C19</color>
-    <color name="surf_raised">#26221E</color>
-    <color name="surf_ink">#EEE7DB</color>
-    <color name="surf_muted">#A89F92</color>
-    <color name="surf_line">#36302A</color>
+    <color name="surf_paper">#1C1915</color>
+    <color name="surf_paper_2">#24201A</color>
+    <color name="surf_sheet">#211D18</color>
+    <color name="surf_raised">#26221C</color>
+    <color name="surf_ink">#EFE4CF</color>
+    <color name="surf_muted">#B9AE9C</color>
+    <color name="surf_dot">#3A342B</color>
+    <color name="surf_line">#3A342B</color>
+    <color name="surf_stroke">#5A5042</color>
+    <color name="surf_shadow">#000000</color>
     <color name="surf_outline">#6A6157</color>
-    <color name="surf_wave">#7DBAE2</color>
-    <color name="surf_on_wave">#0D2A3C</color>
-    <color name="surf_wave_soft">#1E3B4F</color>
-    <color name="surf_on_wave_soft">#D4E8F6</color>
-    <color name="surf_field">#2A2622</color>
-    <color name="surf_field_strong">#353029</color>
+    <color name="surf_wave">#F2C48D</color>
+    <color name="surf_on_wave">#1B1712</color>
+    <color name="surf_wave_soft">#3A2E1F</color>
+    <color name="surf_on_wave_soft">#F2C48D</color>
+    <color name="surf_peach">#F2C48D</color>
+    <color name="surf_peach_strong">#F2C48D</color>
+    <color name="surf_pink">#F0A9B0</color>
+    <color name="surf_field">#2A251F</color>
+    <color name="surf_field_strong">#332D25</color>
     <color name="surf_private_field">#352D41</color>
-    <color name="surf_inverse">#EEE7DB</color>
-    <color name="surf_on_inverse">#2B2620</color>
+    <color name="surf_inverse">#EFE4CF</color>
+    <color name="surf_on_inverse">#1B1712</color>
     <color name="surf_error">#F2B8B5</color>
-    <!-- Frosted glass for the floating bars: the page shows through, softened. -->
-    <color name="surf_glass">#D6171513</color>
-    <color name="surf_glass_edge">#1FFFFFFF</color>
-    <color name="surf_glass_line">#40000000</color>
-    <color name="surf_glass_field">#E62A2622</color>
-    <color name="surf_glass_shadow">#66000000</color>
+    <color name="surf_glass">#D61C1915</color>
+    <color name="surf_glass_edge">#5A5042</color>
+    <color name="surf_glass_line">#33EFE4CF</color>
+    <color name="surf_glass_field">#E626221C</color>
+    <color name="surf_glass_shadow">#80000000</color>
+    <color name="surf_dock">#F21C1915</color>
 </resources>
