@@ -155,7 +155,8 @@ test('Windows .exe is never claimed to be Authenticode signed without verificati
   ]) {
     assert.doesNotMatch(content, /imzalı\s+(?:Windows\s+)?(?:\.exe|NSIS|kurucu)/i, name)
     assert.doesNotMatch(content, /Windows[^.\n]{0,80}(?:Authenticode\s+imzalı|imzalı\s+\.exe)/i, name)
-    assert.match(content, /Authenticode[^.\n]{0,60}süreçte/i, name)
+    assert.doesNotMatch(content, /Authenticode[^.\n]{0,60}süreçte/i, name)
+    assert.match(content, /SHA-?256/i, name)
   }
 })
 

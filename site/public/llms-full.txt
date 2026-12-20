@@ -12,7 +12,7 @@ Nitorel Surf, sıradan tarayıcılardaki sekme yığını sorununu çözmek ve o
 - **Lisans:** Apache License 2.0 (Deta Surf türev çalışması; `@ghostery/adblocker-electron` yamaları MPL-2.0, gömülü Defuddle MIT; Nitorel adı ve logoları Apache-2.0 kapsamı dışındadır; ayrıntılar: `https://nitorel.surf/lisans`)
 - **Telemetri ve ağ şeffaflığı:** Resmî paketlerde `M_VITE_SENTRY_DSN` / `R_VITE_SENTRY_DSN` tanımlı değildir ve Sentry etkin değildir; dahili ürün telemetrisi gönderilmez. Ağ isteklerinin dökümü: `https://github.com/chaoticbrainst-stack/nitorel-surf/blob/main/docs/PRIVACY.md` ve `https://nitorel.surf/gizlilik`.
 - **Fiyatlandırma:** Ücretsiz ve açık kaynak. Hesap zorunluluğu ve ücretli sürüm yok. İsteğe bağlı ücretsiz Nitorel hesabı bulut Markdown kasa ve R2 tarayıcı düzeni senkronunu açar.
-- **Desteklenen platformlar:** Arch Linux ve Omarchy (Wayland / Hyprland, x86_64) için resmî GPG imzalı Pacman deposu (`https://packages.nitorel.com/arch/x86_64`) ve Windows 10/11 (x64) için GitHub Releases üzerinden NSIS `.exe` kurucusu (`SHA256SUMS.txt` doğrulamalı; Authenticode yayıncı imzası henüz süreçte). macOS ve mobil platformlar desteklenmiyor.
+- **Desteklenen platformlar:** Arch Linux ve Omarchy (Wayland / Hyprland, x86_64) için resmî GPG imzalı Pacman deposu (`https://packages.nitorel.com/arch/x86_64`) ve Windows 10/11 (x64) için GitHub Releases üzerinden NSIS `.exe` kurucusu (`SHA256SUMS.txt` ile doğrulanır). Android 10 ve üzeri için beta sürüm var (https://nitorel.surf/android). macOS ve iOS desteklenmiyor.
 
 ## 2. Öne çıkan çalışan özellikler
 
@@ -83,7 +83,7 @@ Resmi Linux paket imzalama anahtarı:
 ### Windows 10/11 (x64)
 
 - GitHub Releases (`https://github.com/chaoticbrainst-stack/nitorel-surf/releases/tag/0.2.0-51`) üzerinden `Nitorel.Surf-0.2.0-51-setup.exe` kurucusunu indir ve `SHA256SUMS.txt` ile bütünlüğünü doğrula.
-- Windows Authenticode yayıncı imzası henüz süreçtedir (SignPath Foundation başvurusu devam etmektedir); `.exe` kurucusu şu aşamada SHA-256 doğrulamalıdır.
+- Windows `.exe` kurucusunda Authenticode yayıncı imzası yoktur; kurucuyu sürümdeki `SHA256SUMS.txt` ile doğrula.
 
 ## 4. Gizlilik ve güvenlik varsayılanları
 
@@ -104,7 +104,7 @@ Evet, Apache License 2.0 altında ücretsiz ve açık kaynaklıdır. Ücretli s�
 Evet. Yerel defterler, sekme koleksiyonları, sabit sekmeler, Araştırma Masası ve bilgisayara `.md` kırpma için hesap gerekmez.
 
 **Hangi işletim sistemleri destekleniyor?**
-Arch Linux ve Omarchy (Wayland / Hyprland) için resmî GPG imzalı Pacman paketi ve Windows 10/11 x64 için GitHub Releases üzerinden `.exe` kurucusu (SHA-256 doğrulamalı; Authenticode yayıncı imzası henüz süreçte) sunuluyor. macOS ve mobil platformlar desteklenmiyor.
+Arch Linux ve Omarchy (Wayland / Hyprland) için resmî GPG imzalı Pacman paketi ve Windows 10/11 x64 için GitHub Releases üzerinden `.exe` kurucusu sunuluyor. Windows kurucusunu SHA-256 ile doğrulayabilirsin. Android 10 ve üzeri için beta sürüm var. macOS ve iOS desteklenmiyor.
 
 **nitorel.surf takip çerezi kullanıyor mu?**
 Tanıtım sitesi reklam çerezi kullanmaz. Cloudflare Web Analytics çerezsiz çalışır. Google Analytics 4 yalnızca ana sayfada ve ziyaretçi açıkça izin verirse yüklenir; Surf asistanı (/sor) bu ölçüme dahil değildir.
