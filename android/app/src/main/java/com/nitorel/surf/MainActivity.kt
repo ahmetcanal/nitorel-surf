@@ -2024,16 +2024,20 @@ class MainActivity : AppCompatActivity() {
         val ASIDE_AFTER_LOAD_MS = listOf(300L, 1_500L, 4_000L)
 
         /**
-         * True when an element of the page's own, fixed or stuck to the bottom edge and not a
-         * full-screen backdrop or app shell, sits under the bottom of the viewport.
+         * True when an element of the page's own sits on the bottom edge and stays there while the
+         * page scrolls: fixed or stuck itself, or placed inside something fixed (a game or map
+         * whose panels sit in a full-screen shell). Full-screen backdrops and shells alone do not
+         * count, so app-like pages keep the dock.
          */
         const val ASIDE_PROBE = "(function(){var w=innerWidth,h=innerHeight,xs=[.08,.5,.92],ys=[4,40,90];" +
             "for(var i=0;i<ys.length;i++)for(var j=0;j<xs.length;j++){" +
-            "var n=document.elementFromPoint(w*xs[j],h-ys[i]);" +
-            "for(var d=0;n&&d<30&&n!==document.documentElement;n=n.parentElement,d++){" +
-            "var s=getComputedStyle(n);if(s.position!=='fixed'&&s.position!=='sticky')continue;" +
-            "var r=n.getBoundingClientRect();if(r.width>=w-2&&r.height>=h-2)continue;" +
-            "if(r.bottom>=h-2&&r.height>=24&&parseFloat(s.opacity)>0.05)return true;break}}" +
+            "var c=null,n=document.elementFromPoint(w*xs[j],h-ys[i]);" +
+            "for(var d=0;n&&d<40&&n!==document.documentElement;n=n.parentElement,d++){" +
+            "var s=getComputedStyle(n),p=s.position;if(p==='static'||p==='relative')continue;" +
+            "if(parseFloat(s.opacity)<=0.05)break;var r=n.getBoundingClientRect();" +
+            "var full=r.width>=w-2&&r.height>=h-2,low=!full&&r.bottom>=h-2&&r.height>=24;" +
+            "if(low&&(p==='fixed'||p==='sticky'))return true;" +
+            "if(low&&!c)c=n;if(p==='fixed'){if(c)return true;break}}}" +
             "return false})()"
         const val TOOLBAR_GAP_DP = 12
 
