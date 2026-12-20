@@ -124,6 +124,9 @@ class MainActivity : AppCompatActivity() {
 
     /** True while the bars are hidden for reading; scrolling up or a new page brings them back. */
     private var chromeHidden = false
+
+    /** The keyboard is up for a field in the page: the dock and the pill both step aside. */
+    private var typingInPage = false
     /** 0 with the bars shown, 1 with them hidden; the slide in between is drawn from this. */
     private var chromeProgress = 0f
     /** Where the fold is heading; [chromeProgress] follows it frame by frame (see chaseChrome). */
@@ -377,6 +380,14 @@ class MainActivity : AppCompatActivity() {
                 binding.pageContainer.updateLayoutParams<ViewGroup.MarginLayoutParams> { topMargin = top }
             }
             bottomInset = if (ime.bottom > 0) 0 else stable.bottom
+            // Typing into a page (a login form, a comment box) needs every pixel above the
+            // keyboard, so the dock folds away for as long as the keyboard stays up.
+            val typing = ime.bottom > 0 && !binding.address.hasFocus()
+            if (typing != typingInPage) {
+                typingInPage = typing
+                setChromeHidden(typing)
+                drawChrome()
+            }
             val dockMargin = bottomInset + dp(TOOLBAR_GAP_DP)
             if ((binding.dock.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin != dockMargin) {
                 binding.dock.updateLayoutParams<ViewGroup.MarginLayoutParams> { bottomMargin = dockMargin }
@@ -435,6 +446,8 @@ class MainActivity : AppCompatActivity() {
             },
         )
         binding.address.setOnFocusChangeListener { _, focused ->
+            // Leaving the address for a page field keeps the keyboard up; the dock then steps aside.
+            if (!focused) ViewCompat.requestApplyInsets(binding.root)
             val tab = active
             if (focused) {
                 setAddressIcon(R.drawable.ic_search)
@@ -1011,7 +1024,7 @@ class MainActivity : AppCompatActivity() {
      * of the page, so the page itself never moves or changes size.
      */
     private fun onPageScrolled(tab: Tab, y: Int, oldY: Int) {
-        if (tab !== active || fullscreenView != null) return
+        if (tab !== active || fullscreenView != null || typingInPage) return
         val dy = y - oldY
         if (dy == 0) return
         if (y <= 0 && oldY > 0) {
@@ -1073,6 +1086,7 @@ class MainActivity : AppCompatActivity() {
     /** Folds the dock into the pill (hidden = true) or opens it. */
     private fun setChromeHidden(hidden: Boolean, animate: Boolean = true) {
         if (hidden && binding.address.hasFocus()) return
+        if (!hidden && typingInPage) return
         binding.root.removeCallbacks(settleChrome)
         revealTravel = 0
         val target = if (hidden) 1f else 0f
@@ -1165,8 +1179,8 @@ class MainActivity : AppCompatActivity() {
         pill.scaleY = pillScale
         pill.translationY = -sink * (1f - pillIn) * 0.6f
         pill.alpha = pillIn
-        pill.isInvisible = p <= 0.35f
-        pill.isClickable = p >= 0.5f
+        pill.isInvisible = p <= 0.35f || typingInPage
+        pill.isClickable = p >= 0.5f && !typingInPage
     }
 
     private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
