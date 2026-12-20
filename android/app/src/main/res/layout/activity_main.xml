@@ -15,12 +15,13 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
 
-    <LinearLayout
+    <com.nitorel.surf.GlassLayout
         android:id="@+id/top_bar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="top"
         android:background="@drawable/glass_top_bar"
+        android:clipToOutline="false"
         android:elevation="2dp"
         android:orientation="vertical"
         android:outlineProvider="bounds">
@@ -92,29 +93,9 @@
             app:trackColor="@android:color/transparent"
             app:trackCornerRadius="2dp"
             app:trackThickness="3dp" />
-    </LinearLayout>
+    </com.nitorel.surf.GlassLayout>
 
-    <!-- What the top bar folds into while reading: the site's name; a tap unfolds the bar. -->
-    <TextView
-        android:id="@+id/mini_host"
-        android:layout_width="wrap_content"
-        android:layout_height="26dp"
-        android:layout_gravity="top|center_horizontal"
-        android:alpha="0"
-        android:background="?attr/selectableItemBackgroundBorderless"
-        android:drawablePadding="5dp"
-        android:elevation="3dp"
-        android:ellipsize="end"
-        android:gravity="center"
-        android:maxWidth="260dp"
-        android:paddingHorizontal="12dp"
-        android:singleLine="true"
-        android:textColor="@color/surf_ink"
-        android:textSize="13sp"
-        android:textStyle="bold"
-        android:visibility="gone" />
-
-    <LinearLayout
+    <com.nitorel.surf.GlassLayout
         android:id="@+id/toolbar"
         android:layout_width="match_parent"
         android:layout_height="60dp"
@@ -122,6 +103,7 @@
         android:layout_marginHorizontal="14dp"
         android:layout_marginBottom="10dp"
         android:background="@drawable/glass_bottom_bar"
+        android:clipToOutline="true"
         android:elevation="6dp"
         android:gravity="center"
         android:orientation="horizontal"
@@ -177,5 +159,27 @@
                 android:textSize="12sp"
                 android:textStyle="bold" />
         </FrameLayout>
-    </LinearLayout>
+    </com.nitorel.surf.GlassLayout>
+
+    <!-- What the toolbar folds into while reading: the site's name; a tap unfolds the bars. -->
+    <com.nitorel.surf.GlassText
+        android:id="@+id/mini_host"
+        android:layout_width="wrap_content"
+        android:layout_height="36dp"
+        android:layout_gravity="bottom|center_horizontal"
+        android:layout_marginBottom="10dp"
+        android:background="@drawable/glass_mini_pill"
+        android:clipToOutline="true"
+        android:drawablePadding="6dp"
+        android:elevation="6dp"
+        android:ellipsize="end"
+        android:gravity="center"
+        android:maxWidth="240dp"
+        android:minWidth="132dp"
+        android:paddingHorizontal="16dp"
+        android:singleLine="true"
+        android:textColor="@color/surf_ink"
+        android:textSize="13sp"
+        android:textStyle="bold"
+        android:visibility="invisible" />
 </FrameLayout>
