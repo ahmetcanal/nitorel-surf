@@ -88,7 +88,7 @@
             android:layout_marginTop="-3dp"
             android:indeterminate="false"
             android:visibility="invisible"
-            app:indicatorColor="@color/surf_wave"
+            app:indicatorColor="@color/surf_peach_strong"
             app:trackColor="@android:color/transparent"
             app:trackCornerRadius="2dp"
             app:trackThickness="3dp" />
@@ -153,7 +153,7 @@
                 android:duplicateParentState="true"
                 android:gravity="center"
                 android:importantForAccessibility="no"
-                android:textColor="@color/surf_ink"
+                android:textColor="@color/surf_on_peach"
                 android:textSize="12sp"
                 android:textStyle="bold" />
         </FrameLayout>

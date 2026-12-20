@@ -11,7 +11,6 @@ import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.core.widget.NestedScrollView
-import com.google.android.material.button.MaterialButton
 import com.google.android.material.chip.Chip
 import java.text.DateFormat
 import java.util.Date
@@ -46,46 +45,56 @@ class StartPage(
         setPadding(dp(20), dp(24), dp(20), dp(48))
     }
     val view = NestedScrollView(context).apply {
-        setBackgroundColor(ContextCompat.getColor(context, R.color.surf_paper))
+        background = DotGrid(context)
         isFillViewport = true
         addView(column)
     }
     private val ink = ContextCompat.getColor(context, R.color.surf_ink)
     private val muted = ContextCompat.getColor(context, R.color.surf_muted)
+    private val onPeach = ContextCompat.getColor(context, R.color.surf_on_peach)
 
     fun render() {
         column.removeAllViews()
-        text(DateFormat.getDateInstance(DateFormat.FULL).format(Date()), 13f, muted = true)
+        // Date as a small peach tag, then the serif title: desktop Surf's library header.
+        column.addView(
+            TextView(context).apply {
+                text = DateFormat.getDateInstance(DateFormat.FULL).format(Date())
+                textSize = 12f
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                setTextColor(onPeach)
+                setBackgroundResource(R.drawable.tag_peach)
+                setPadding(dp(10), dp(4), dp(10), dp(4))
+            },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT),
+        )
         column.addView(
             TextView(context).apply {
                 setText(if (actions.private()) R.string.private_tab_title else R.string.research_desk)
-                textSize = 32f
+                textSize = 34f
                 typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
+                letterSpacing = -0.02f
                 setTextColor(ink)
-                setPadding(dp(2), dp(2), 0, dp(4))
+                setPadding(dp(2), dp(12), 0, dp(4))
             },
         )
         if (actions.private()) text(context.getString(R.string.private_tab_body), 14f, muted = true)
         column.addView(
-            MaterialButton(context).apply {
+            TextView(context).apply {
                 setText(R.string.address_hint)
                 gravity = Gravity.START or Gravity.CENTER_VERTICAL
-                isAllCaps = false
                 textSize = 16f
                 setTextColor(muted)
-                setIconResource(R.drawable.ic_search)
-                iconTint = android.content.res.ColorStateList.valueOf(muted)
-                iconPadding = dp(12)
-                setPaddingRelative(dp(18), 0, dp(18), 0)
-                cornerRadius = dp(28)
-                backgroundTintList = android.content.res.ColorStateList.valueOf(
-                    ContextCompat.getColor(context, if (actions.private()) R.color.surf_private_field else R.color.surf_field),
-                )
-                elevation = 0f
-                stateListAnimator = null
+                val icon = ContextCompat.getDrawable(context, R.drawable.ic_search)?.mutate()?.apply { setTint(ink) }
+                setCompoundDrawablesRelativeWithIntrinsicBounds(icon, null, null, null)
+                compoundDrawablePadding = dp(12)
+                // The right and bottom 3dp hold the card's hard shadow.
+                setPaddingRelative(dp(20), 0, dp(23), dp(3))
+                setBackgroundResource(if (actions.private()) R.drawable.search_card_private else R.drawable.search_card)
+                isClickable = true
+                isFocusable = true
                 setOnClickListener { actions.focusAddress() }
             },
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56)).apply { topMargin = dp(20) },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(60)).apply { topMargin = dp(20) },
         )
         if (actions.private()) return
 
@@ -109,6 +118,10 @@ class StartPage(
                 row.addView(
                     Chip(context).apply {
                         text = context.getString(R.string.collection_chip, c.name, collections.count(c.id))
+                        chipStrokeWidth = 1.5f * context.resources.displayMetrics.density
+                        chipStrokeColor = android.content.res.ColorStateList.valueOf(ContextCompat.getColor(context, R.color.surf_stroke))
+                        chipBackgroundColor = android.content.res.ColorStateList.valueOf(ContextCompat.getColor(context, R.color.surf_raised))
+                        setTextColor(ink)
                         chipIconTint = android.content.res.ColorStateList.valueOf(c.color.argb)
                         setChipIconResource(R.drawable.ic_folder)
                         setOnClickListener { actions.openCollection(c.id) }
@@ -135,8 +148,8 @@ class StartPage(
                         textSize = 14f
                         setTextColor(ink)
                         setLineSpacing(0f, 1.15f)
-                        setPadding(dp(16), dp(12), dp(12), dp(12))
-                        setBackgroundResource(R.drawable.tab_row)
+                        setPadding(dp(16), dp(12), dp(15), dp(15))
+                        setBackgroundResource(R.drawable.card_ink)
                         setOnClickListener { actions.open(item.url) }
                     },
                     LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) },
@@ -171,7 +184,18 @@ class StartPage(
         column.addView(row.root)
     }
 
-    private fun section(label: Int) = text(context.getString(label), 13f, bold = true, muted = true, top = 28)
+    private fun section(label: Int) {
+        column.addView(
+            TextView(context).apply {
+                text = context.getString(label).uppercase()
+                textSize = 11.5f
+                letterSpacing = 0.12f
+                typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+                setTextColor(muted)
+                setPadding(dp(2), dp(30), 0, dp(8))
+            },
+        )
+    }
 
     private fun text(value: String, size: Float, bold: Boolean = false, muted: Boolean = false, top: Int = 0) {
         column.addView(
@@ -185,11 +209,25 @@ class StartPage(
         )
     }
 
+    /** Desktop Surf's peach button: ink outline, hard 2dp shadow. */
     private fun tonal(label: Int, icon: Int, onClick: () -> Unit) =
-        MaterialButton(context, null, com.google.android.material.R.attr.materialButtonTonalStyle).apply {
+        TextView(context).apply {
             setText(label)
-            setIconResource(icon)
-            iconSize = dp(18)
+            textSize = 14f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setTextColor(onPeach)
+            gravity = Gravity.CENTER_VERTICAL
+            val d = ContextCompat.getDrawable(context, icon)?.mutate()?.apply {
+                setTint(onPeach)
+                setBounds(0, 0, dp(18), dp(18))
+            }
+            setCompoundDrawablesRelative(d, null, null, null)
+            compoundDrawablePadding = dp(8)
+            minHeight = dp(44)
+            setPaddingRelative(dp(14), 0, dp(16), dp(2))
+            setBackgroundResource(R.drawable.peach_button)
+            isClickable = true
+            isFocusable = true
             setOnClickListener { onClick() }
         }
 

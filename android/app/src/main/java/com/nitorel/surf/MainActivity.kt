@@ -318,8 +318,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun applyInsets() {
         WindowInsetsControllerCompat(window, binding.root).apply {
-            isAppearanceLightStatusBars = true
-            isAppearanceLightNavigationBars = true
+            // Dark icons on paper, light ones on the night palette.
+            val light = resources.getBoolean(R.bool.light_system_bars)
+            isAppearanceLightStatusBars = light
+            isAppearanceLightNavigationBars = light
         }
         // The bars are padded by the system bars' stable size, so hiding the status and navigation
         // bars while reading moves nothing: the page simply gets the freed space.
@@ -327,16 +329,25 @@ class MainActivity : AppCompatActivity() {
             val stable = insets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.systemBars())
             val cutout = insets.getInsets(WindowInsetsCompat.Type.displayCutout())
             val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
-            view.setPadding(maxOf(stable.left, cutout.left), 0, maxOf(stable.right, cutout.right), ime.bottom)
-            binding.topBar.setPadding(0, maxOf(stable.top, cutout.top), 0, 0)
+            // Insets arrive on every frame of the system bars' own animation: only a real change may
+            // cause a layout pass, or the bars' slide would stutter.
+            val left = maxOf(stable.left, cutout.left)
+            val right = maxOf(stable.right, cutout.right)
+            if (view.paddingLeft != left || view.paddingRight != right || view.paddingBottom != ime.bottom) {
+                view.setPadding(left, 0, right, ime.bottom)
+            }
+            val top = maxOf(stable.top, cutout.top)
+            if (binding.topBar.paddingTop != top) binding.topBar.setPadding(0, top, 0, 0)
             bottomInset = if (ime.bottom > 0) 0 else stable.bottom
-            binding.toolbar.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-                bottomMargin = bottomInset + dp(TOOLBAR_GAP_DP)
+            val toolbarMargin = bottomInset + dp(TOOLBAR_GAP_DP)
+            if ((binding.toolbar.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin != toolbarMargin) {
+                binding.toolbar.updateLayoutParams<ViewGroup.MarginLayoutParams> { bottomMargin = toolbarMargin }
             }
             // The start page scrolls under the floating toolbar; its last row stays reachable.
             if (::startPage.isInitialized) {
+                val pad = bottomInset + dp(TOOLBAR_GAP_DP + 72)
                 startPage.view.clipToPadding = false
-                startPage.view.setPadding(0, 0, 0, bottomInset + dp(TOOLBAR_GAP_DP + 60))
+                if (startPage.view.paddingBottom != pad) startPage.view.setPadding(0, 0, 0, pad)
             }
             WindowInsetsCompat.CONSUMED
         }
@@ -927,6 +938,11 @@ class MainActivity : AppCompatActivity() {
         val web = tab.webView
         val range = (web.contentHeight * resources.displayMetrics.density).toInt() - web.height
         if (!chromeHidden && range < binding.topBar.height + dp(SCROLL_THRESHOLD_DP) * 2) return
+        // The page is resized only at the edges of a gesture, never while the bars move: it grows
+        // (out of sight, below the window) when scrolling starts and fits again once it rests.
+        extendPageForSlide()
+        binding.root.removeCallbacks(fitPage)
+        binding.root.postDelayed(fitPage, PAGE_FIT_DELAY_MS)
         val dy = y - oldY
         if ((dy > 0) != (scrollTravel > 0)) scrollTravel = 0
         scrollTravel += dy
@@ -952,6 +968,7 @@ class MainActivity : AppCompatActivity() {
         val target = if (hidden) 1f else 0f
         // The page stays as tall as the window while the bars move, so no edge opens up.
         if (hidden) extendPageForSlide()
+        binding.root.removeCallbacks(fitPage)
         if (!animate) {
             chromeProgress = target
             drawChrome(settle = true)
@@ -968,10 +985,13 @@ class MainActivity : AppCompatActivity() {
                 }
                 addListener(object : AnimatorListenerAdapter() {
                     private var cancelled = false
+                    // The translucent bars fade while they move: draw them from GPU layers.
+                    override fun onAnimationStart(animation: Animator) = setBarLayers(View.LAYER_TYPE_HARDWARE)
                     override fun onAnimationCancel(animation: Animator) { cancelled = true }
                     override fun onAnimationEnd(animation: Animator) {
                         if (cancelled) return
                         chromeAnimator = null
+                        setBarLayers(View.LAYER_TYPE_NONE)
                         drawChrome(settle = true)
                     }
                 })
@@ -989,40 +1009,65 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * Draws the bars and the page for [chromeProgress]. The page is moved, never resized, while
-     * the bars slide (a resize would reflow it every frame); once they settle it gets its final
-     * place: under the top bar when shown, the whole window when hidden.
+     * Draws the bars and the page for [chromeProgress]. The page only moves while the bars slide:
+     * it is as tall as the window throughout (see [extendPageForSlide]), so settling changes its
+     * place but never its size, and nothing reflows mid-motion.
      */
     private fun drawChrome(settle: Boolean) {
         val p = chromeProgress
-        val topHeight = binding.topBar.height.toFloat()
+        val topHeight = binding.topBar.height
         val bottomTravel = (binding.toolbar.height + bottomInset + dp(TOOLBAR_GAP_DP) * 2).toFloat()
         binding.topBar.translationY = -topHeight * p
         binding.toolbar.translationY = bottomTravel * p
         // Fades a little as it leaves, so the glass seems to sink into the page.
-        binding.toolbar.alpha = 1f - 0.6f * p
-        binding.topBar.alpha = 1f - 0.4f * p
+        binding.toolbar.alpha = 1f - 0.5f * p
+        binding.topBar.alpha = 1f - 0.3f * p
         binding.topBar.isInvisible = p >= 1f
         binding.toolbar.isInvisible = p >= 1f
-        val pageTop = (topHeight * (1f - p))
         val page = binding.pageContainer
-        if (settle && (p == 0f || p == 1f)) {
-            page.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-                topMargin = pageTop.toInt()
-                bottomMargin = 0
+        val params = page.layoutParams as ViewGroup.MarginLayoutParams
+        when {
+            settle && p >= 1f -> {
+                setPageBounds(0, 0)
+                page.translationY = 0f
             }
-            page.translationY = 0f
-        } else {
-            page.translationY = pageTop - (page.layoutParams as ViewGroup.MarginLayoutParams).topMargin
+            settle && p <= 0f -> {
+                // Back from hidden the page keeps the window's height (no resize) until it rests.
+                val bottom = if (params.topMargin == 0 || params.bottomMargin < 0) -topHeight else 0
+                setPageBounds(topHeight, bottom)
+                page.translationY = 0f
+                binding.root.removeCallbacks(fitPage)
+                if (bottom < 0) binding.root.postDelayed(fitPage, PAGE_FIT_DELAY_MS)
+            }
+            else -> page.translationY = topHeight * (1f - p) - params.topMargin
         }
     }
 
-    /** Before the bars slide away the page grows downwards, out of sight, by the top bar's height. */
+    private fun setBarLayers(type: Int) {
+        binding.topBar.setLayerType(type, null)
+        binding.toolbar.setLayerType(type, null)
+    }
+
+    private fun setPageBounds(top: Int, bottom: Int) {
+        val params = binding.pageContainer.layoutParams as ViewGroup.MarginLayoutParams
+        if (params.topMargin == top && params.bottomMargin == bottom) return
+        binding.pageContainer.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+            topMargin = top
+            bottomMargin = bottom
+        }
+    }
+
+    /** Lets the page grow downwards, out of sight, by the top bar's height so it fills the window. */
     private fun extendPageForSlide() {
         val params = binding.pageContainer.layoutParams as ViewGroup.MarginLayoutParams
-        if (params.topMargin > 0 && params.bottomMargin != -params.topMargin) {
-            binding.pageContainer.updateLayoutParams<ViewGroup.MarginLayoutParams> { bottomMargin = -topMargin }
-        }
+        if (params.topMargin > 0) setPageBounds(params.topMargin, -params.topMargin)
+    }
+
+    /** Once scrolling rests with the bars shown, the page fits between them again. */
+    private val fitPage = Runnable {
+        if (chromeHidden || chromeAnimator != null) return@Runnable
+        val params = binding.pageContainer.layoutParams as ViewGroup.MarginLayoutParams
+        if (params.topMargin > 0) setPageBounds(params.topMargin, 0)
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
@@ -1772,9 +1817,10 @@ class MainActivity : AppCompatActivity() {
         const val ACTION_COLLECTIONS = "com.nitorel.surf.action.COLLECTIONS"
         const val ACTION_DUMP_NOTE = "com.nitorel.surf.action.DUMP_NOTE"
         const val LOG_TAG = "NitorelSurf"
-        const val SCROLL_THRESHOLD_DP = 48
+        const val SCROLL_THRESHOLD_DP = 28
+        const val PAGE_FIT_DELAY_MS = 700L
         const val TOP_SLOP_DP = 8
-        const val CHROME_SETTLE_MS = 350L
+        const val CHROME_SETTLE_MS = 80L
         const val CHROME_HIDE_MS = 220f
         const val CHROME_SHOW_MS = 340f
         const val TOOLBAR_GAP_DP = 10
