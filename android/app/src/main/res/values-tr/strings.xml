@@ -62,7 +62,7 @@
         <item quantity="other">%1$s ve içindeki %2$d link silinsin mi? Bu geri alınamaz.</item>
     </plurals>
     <string name="more_actions">Diğer</string>
-    <string name="account_explainer">Koleksiyonları bilgisayardaki Surf ile, defterleri vault ile (Nitorel Pro) eşitlemek için Surf\'ü Nitorel hesabına bağla. Dump, Marks ve Day\'e kaydetmek için Surf\'te nitorel.com\'da oturum açık olması yeter.</string>
+    <string name="account_explainer">Koleksiyonları bilgisayardaki Surf ile, defterleri vault ile ücretsiz eşitlemek için Surf\'ü Nitorel hesabına bağla. Dump, Marks ve Day\'e kaydetmek için Surf\'te nitorel.com\'da oturum açık olması yeter.</string>
     <string name="action_close">Kapat</string>
     <string name="add_to_day">Day\'e ekle</string>
     <string name="agenda">Ajanda</string>
@@ -134,7 +134,7 @@
     <string name="private_tab_body">Burada açtığın sayfalar geçmişe yazılmaz; son gizli sekmeyi kapatınca çerezleri ve site verileri silinir.</string>
     <string name="private_tab_title">Gizli sekme</string>
     <string name="private_title_prefix">Gizli · %1$s</string>
-    <string name="pro_required">Vault için Nitorel Pro gerekli.</string>
+    <string name="pro_required">Vault bu hesap için henüz açık değil.</string>
     <string name="queued_offline">Bağlantı yok: sıraya alındı, internet gelince gönderilecek</string>
     <string name="quote_line">“%1$s”\n— %2$s</string>
     <string name="quote_to_marks">Marks\'a alıntı</string>
@@ -163,7 +163,7 @@
     <string name="sync_now">Şimdi eşitle</string>
     <string name="sync_offline">Eşitleme: bağlantı yok</string>
     <string name="sync_signed_out">Eşitleme: Nitorel hesabını yeniden bağla</string>
-    <string name="sync_vault">Defterleri vault ile eşitle (Pro)</string>
+    <string name="sync_vault">Defterleri vault ile eşitle</string>
     <string name="sync_vault_consent">Notlar vault\'unun Surf klasöründe Markdown dosyası olur (Surf/&lt;defter&gt;/&lt;başlık&gt;.md); masaüstü Surf ve Nitorel uygulamaları da aynı dosyaları kullanır. Değişiklikler iki yönde gider ve her yazma kontrol edilir; hiçbir şeyin üzerine yazılmaz: iki tarafta değişen notun iki sürümü de kalır. Kaydedilen sayfalar tek yönlü gider.</string>
     <string name="syncing">Eşitleniyor…</string>
     <string name="text_larger">Büyük yazı</string>

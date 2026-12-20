@@ -40,7 +40,7 @@ Dump, Marks and Day use the browser's own sign-in: sign in at `nitorel.com/profi
 Connecting the account uses the same OAuth flow as desktop (dynamic client registration, PKCE, consent screen). Tokens are encrypted with an Android Keystore key. Both syncs are off until turned on:
 
 - **Collections** sync with the cloud copy Surf desktop keeps (`sync.nitorel.com`, surf-state). Only its collections change; desktop's tabs and workspaces stay as they are. Writes use `If-Match`, so a desktop change in between is merged on the next run, never overwritten. Desktop must have created the cloud copy first.
-- **Notebooks** sync with the vault's `Surf/` folder (Nitorel Pro), with desktop's rules: `Surf/<notebook>/<title>.md`, drafts in `Surf/Taslaklar/`, etag-checked writes, both versions kept when a note changed on both sides, saved pages written one way as `surf: sayfa` files.
+- **Notebooks** sync with the vault's `Surf/` folder (free with a Nitorel account), with desktop's rules: `Surf/<notebook>/<title>.md`, drafts in `Surf/Taslaklar/`, etag-checked writes, both versions kept when a note changed on both sides, saved pages written one way as `surf: sayfa` files.
 - The clipper can also write a page to the vault's `Marks/` folder.
 
 ## Browsing

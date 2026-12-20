@@ -1876,7 +1876,7 @@ class MainActivity : AppCompatActivity() {
         notify(getString(R.string.saved_to_notebook, name))
     }
 
-    /** Writes the clip into the vault's `Marks/` folder (Nitorel Pro), never over an existing file. */
+    /** Writes the clip into the vault's `Marks/` folder (free with an account), never over an existing file. */
     private fun saveClipToVault(clip: Clip) {
         notify(getString(R.string.saving))
         val base = PageTools.fileName(clip.title)
