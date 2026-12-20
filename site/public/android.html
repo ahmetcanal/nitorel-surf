@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Nitorel Surf Android (Beta) · Cebindeki araştırma tarayıcısı</title>
+<meta name="description" content="Nitorel Surf artık Android'de, beta olarak. Yüzen dock, parmakla katlanan araç çubuğu, sitenin önünden çekilen kontroller, Dump/Marks/Day'e tek dokunuşla kaydetme, okuma modu, Markdown kırpıcı ve reklam engelleme. Ücretsiz, açık kaynak." />
+<meta name="robots" content="index, follow, max-image-preview:large" />
+<meta name="author" content="Ahmet Canal · Nitorel" />
+<meta name="theme-color" content="#11131c" />
+<link rel="canonical" href="https://nitorel.surf/android" />
+<link rel="icon" href="/favicon.ico" sizes="any" />
+<link rel="icon" href="/img/nitorel-surf.svg" type="image/svg+xml" sizes="any" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+<link rel="manifest" href="/manifest.webmanifest" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="Nitorel Surf" />
+<meta property="og:locale" content="tr_TR" />
+<meta property="og:url" content="https://nitorel.surf/android" />
+<meta property="og:title" content="Nitorel Surf Android (Beta)" />
+<meta property="og:description" content="Okumayı bölmeyen yüzen dock, tek dokunuşla Nitorel'e kaydetme ve gizlilik öncelikli gezinme. Android için Nitorel Surf beta yayında." />
+<meta property="og:image" content="https://nitorel.surf/og-image.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content="Nitorel Surf — Açık kaynak PKM tarayıcısı" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="Nitorel Surf Android (Beta)" />
+<meta name="twitter:description" content="Yüzen dock, parmakla katlanan araç çubuğu ve Dump/Marks/Day ile Android için Nitorel Surf beta." />
+<meta name="twitter:image" content="https://nitorel.surf/og-image.png" />
+<link rel="stylesheet" href="/subpage.css" />
+<link rel="stylesheet" href="/nitorel-footer.css" />
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://nitorel.surf/android#app",
+      "name": "Nitorel Surf for Android",
+      "alternateName": "Nitorel Surf Android Beta",
+      "applicationCategory": "BrowserApplication",
+      "operatingSystem": "Android 10+",
+      "softwareVersion": "0.1.8 (beta)",
+      "fileSize": "2.5MB",
+      "downloadUrl": "https://github.com/chaoticbrainst-stack/nitorel-surf/releases/tag/android-0.1.8",
+      "url": "https://nitorel.surf/android",
+      "inLanguage": "tr-TR",
+      "license": "https://www.apache.org/licenses/LICENSE-2.0",
+      "isAccessibleForFree": true,
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "TRY" },
+      "author": { "@type": "Person", "name": "Ahmet Canal", "url": "https://ahmetcanal.com" },
+      "publisher": { "@type": "Organization", "name": "Nitorel", "url": "https://nitorel.com" },
+      "isPartOf": { "@id": "https://nitorel.surf/#website" }
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        { "@type": "Question", "name": "Nitorel Surf Android ücretsiz mi?", "acceptedAnswer": { "@type": "Answer", "text": "Evet. Uygulama ücretsiz ve Apache 2.0 lisanslı açık kaynaktır. Nitorel hesabı isteğe bağlıdır; kasa senkronu Nitorel Pro gerektirir." } },
+        { "@type": "Question", "name": "Neden Google Play'de değil?", "acceptedAnswer": { "@type": "Answer", "text": "Uygulama şu an beta. APK doğrudan GitHub Releases üzerinden, sabit bir imza anahtarıyla dağıtılıyor; sertifika parmak izi bu sayfada yayımlanır." } },
+        { "@type": "Question", "name": "Güncellemeleri nasıl alırım?", "acceptedAnswer": { "@type": "Answer", "text": "Yeni APK'yı GitHub sürüm sayfasından indirip kurman yeterli. Her sürüm aynı anahtarla imzalandığı için mevcut uygulamanın üzerine kurulur, sekmelerin ve notların korunur." } }
+      ]
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "Nitorel Surf", "item": "https://nitorel.surf/" },
+        { "@type": "ListItem", "position": 2, "name": "Android (Beta)", "item": "https://nitorel.surf/android" }
+      ]
+    }
+  ]
+}
+</script>
+<style>
+  /* Android page: the site's dark shell, with the app's own paper, ink and peach inside the phones. */
+  :root{--paper:#fbf6ec;--paper2:#efe4cf;--ink:#1b1712;--peach:#f2c48d;--amberink:#c9853e;--muted2:#7a7064}
+  .an-main{width:min(100% - 40px,1060px);margin:34px auto 96px;flex:1}
+  .an-beta{display:inline-flex;align-items:center;gap:8px;font:600 .74rem/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--ink);background:var(--peach);border:1.5px solid var(--ink);box-shadow:3px 3px 0 var(--ink);border-radius:999px;padding:7px 12px 6px}
+  .an-beta i{width:7px;height:7px;border-radius:50%;background:var(--ink);font-style:normal}
+  .an-hero{display:grid;grid-template-columns:1.15fr .85fr;gap:48px;align-items:center;margin-bottom:72px}
+  .an-hero h1{font-family:var(--display);font-weight:420;font-size:clamp(2.5rem,6vw,4.3rem);line-height:1.02;letter-spacing:-.03em;margin:18px 0 18px}
+  .an-hero h1 em{font-style:italic;color:var(--peach)}
+  .an-herobeta{margin:-4px 0 16px;padding:10px 14px;border-left:3px solid var(--peach);background:color-mix(in oklab,var(--peach) 10%,transparent);border-radius:0 12px 12px 0;color:var(--fg);max-width:56ch}
+  .an-herobeta strong{color:var(--peach)}
+  .an-lead{font-size:1.14rem;color:var(--muted);max-width:56ch}
+  .an-cta{display:flex;flex-wrap:wrap;gap:12px;margin:28px 0 14px}
+  .an-btn{display:inline-flex;align-items:center;gap:10px;font:600 1rem/1 var(--sans);padding:15px 20px 14px;border-radius:16px;border:1.5px solid var(--ink);transition:transform .15s var(--ease),box-shadow .15s var(--ease)}
+  .an-btn.primary{background:var(--peach);color:var(--ink);box-shadow:4px 4px 0 var(--ink)}
+  .an-btn.primary:hover{transform:translate(-1px,-1px);box-shadow:5px 5px 0 var(--ink)}
+  .an-btn.ghost{color:var(--fg);border-color:color-mix(in oklab,var(--fg) 30%,transparent)}
+  .an-btn.ghost:hover{background:oklch(1 0 0 / 7%)}
+  .an-btn svg{width:18px;height:18px}
+  .an-facts{display:flex;flex-wrap:wrap;gap:8px 18px;font:500 .8rem/1.4 var(--mono);color:var(--faint)}
+  .an-note{margin:0 0 64px;display:grid;grid-template-columns:auto 1fr;gap:18px;align-items:start;padding:22px 24px;border-radius:22px;background:color-mix(in oklab,var(--peach) 12%,var(--card));border:1.5px solid color-mix(in oklab,var(--peach) 55%,transparent)}
+  .an-note b.tag{font:700 .78rem/1 var(--mono);letter-spacing:.1em;color:var(--ink);background:var(--peach);border-radius:8px;padding:7px 9px}
+  .an-note p{color:var(--fg)}
+  .an-note p+p{color:var(--muted);margin-top:6px;font-size:.95rem}
+  .an-note a{color:var(--peach);text-decoration:underline}
+
+  /* Phone */
+  .an-phone{position:relative;width:min(300px,78vw);aspect-ratio:9/19;margin:0 auto;border-radius:44px;background:#0b0c12;padding:11px;box-shadow:0 0 0 1.5px oklch(1 0 0 / 14%),0 40px 80px -30px oklch(0 0 0 / 90%)}
+  .an-screen{position:relative;height:100%;border-radius:34px;overflow:hidden;background:var(--paper)}
+  .an-status{position:absolute;inset:0 0 auto;height:26px;background:color-mix(in srgb,var(--paper) 92%,transparent);z-index:3}
+  .an-page{position:absolute;inset:26px 0 auto;padding:16px 16px 0;animation:an-scroll 9s var(--ease) infinite}
+  .an-page .h{height:14px;width:70%;border-radius:4px;background:var(--ink);margin:6px 0 14px}
+  .an-page .l{height:8px;border-radius:4px;background:color-mix(in srgb,var(--ink) 22%,var(--paper));margin:0 0 9px}
+  .an-page .img{height:96px;border-radius:14px;background:linear-gradient(135deg,var(--peach),#e9a8b8 60%,#9fcbe6);margin:12px 0 14px;border:1.5px solid var(--ink)}
+  .an-dock{position:absolute;left:10px;right:10px;bottom:14px;z-index:4;height:92px;border-radius:24px;background:color-mix(in srgb,var(--paper) 94%,transparent);border:1.5px solid var(--ink);box-shadow:3px 3px 0 var(--ink);transform-origin:50% 100%;animation:an-dock 9s var(--ease) infinite;padding:9px}
+  .an-addr{height:34px;border-radius:17px;background:color-mix(in srgb,var(--peach) 35%,var(--paper));display:flex;align-items:center;gap:8px;padding:0 12px;font:600 11px/1 var(--sans);color:var(--ink)}
+  .an-addr::before{content:"";width:9px;height:11px;border-radius:2px;background:var(--ink)}
+  .an-tools{display:flex;justify-content:space-around;align-items:center;margin-top:12px}
+  .an-tools i{width:18px;height:18px;border-radius:5px;background:var(--ink);opacity:.85}
+  .an-tools i:last-child{background:var(--peach);border:1.5px solid var(--ink);opacity:1}
+  .an-pill{position:absolute;left:50%;bottom:16px;z-index:5;transform:translateX(-50%);height:30px;padding:0 16px;display:flex;align-items:center;gap:6px;border-radius:15px;background:var(--paper);border:1.5px solid var(--ink);box-shadow:3px 3px 0 var(--ink);font:700 11px/1 var(--sans);color:var(--ink);white-space:nowrap;animation:an-pill 9s var(--ease) infinite}
+  .an-pill::before{content:"";width:7px;height:9px;border-radius:2px;background:var(--muted2)}
+  @keyframes an-scroll{0%,12%{transform:translateY(0)}45%,62%{transform:translateY(-170px)}82%,100%{transform:translateY(0)}}
+  @keyframes an-dock{0%,14%{opacity:1;transform:translateY(0) scale(1)}34%,70%{opacity:0;transform:translateY(22px) scale(.9)}86%,100%{opacity:1;transform:translateY(0) scale(1)}}
+  @keyframes an-pill{0%,22%{opacity:0;transform:translateX(-50%) translateY(-14px) scale(1.18)}38%,66%{opacity:1;transform:translateX(-50%) translateY(0) scale(1)}80%,100%{opacity:0;transform:translateX(-50%) translateY(-14px) scale(1.18)}}
+
+  /* Second phone: the page's own banner, the dock aside, the dock key on the edge. */
+  .an-banner{position:absolute;left:0;right:0;bottom:0;z-index:4;background:#fff;border-top:1.5px solid var(--ink);padding:14px 14px 18px;font:600 11px/1.35 var(--sans);color:var(--ink)}
+  .an-banner span{display:block;font-weight:400;color:var(--muted2);margin:4px 0 10px}
+  .an-banner b{display:block;text-align:center;background:var(--ink);color:var(--paper);border-radius:10px;padding:10px 0}
+  .an-key{position:absolute;right:10px;top:58%;z-index:6;width:46px;height:52px;border-radius:16px;background:var(--paper);border:1.5px solid var(--ink);box-shadow:3px 3px 0 var(--ink);display:grid;place-items:center;padding-top:4px;animation:an-key 3.2s ease-in-out infinite}
+  .an-key img{width:26px;height:26px;border-radius:7px}
+  .an-key i{display:block;width:20px;height:6px;border-radius:3px;background:var(--amberink);border:1.5px solid var(--ink);margin-top:-6px}
+  @keyframes an-key{0%,100%{opacity:1}50%{opacity:.6}}
+  @media (prefers-reduced-motion:reduce){.an-page,.an-dock,.an-pill,.an-key{animation:none}.an-pill{opacity:0}}
+
+  .an-sec{margin:0 0 76px}
+  .an-sec>.sp-eyebrow{margin-bottom:8px}
+  .an-sec h2{font-family:var(--display);font-weight:420;font-size:clamp(1.9rem,4vw,2.8rem);line-height:1.08;letter-spacing:-.02em;margin-bottom:12px}
+  .an-sec>p{color:var(--muted);max-width:66ch;margin-bottom:26px}
+  .an-split{display:grid;grid-template-columns:.8fr 1.2fr;gap:44px;align-items:center}
+  .an-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}
+  .an-card{padding:20px 20px 18px;border-radius:20px;background:var(--card);border:1px solid var(--border)}
+  .an-card h3{font:600 1.02rem/1.3 var(--sans);margin-bottom:6px;display:flex;gap:10px;align-items:center}
+  .an-card h3 b{font:700 .72rem/1 var(--mono);color:var(--ink);background:var(--peach);border-radius:7px;padding:5px 6px}
+  .an-card p{color:var(--muted);font-size:.94rem;line-height:1.6}
+  .an-list{display:grid;gap:10px}
+  .an-list li{list-style:none;padding:14px 16px;border-radius:16px;background:var(--card);border:1px solid var(--border);color:var(--muted)}
+  .an-list li strong{color:var(--fg)}
+  .an-steps{counter-reset:s;display:grid;gap:12px}
+  .an-steps li{list-style:none;counter-increment:s;display:grid;grid-template-columns:42px 1fr;gap:14px;align-items:start;padding:16px;border-radius:18px;background:var(--card);border:1px solid var(--border);color:var(--muted)}
+  .an-steps li::before{content:counter(s);display:grid;place-items:center;width:42px;height:42px;border-radius:13px;background:var(--peach);color:var(--ink);border:1.5px solid var(--ink);box-shadow:3px 3px 0 var(--ink);font:700 1.05rem/1 var(--mono)}
+  .an-steps strong{color:var(--fg)}
+  .an-code{display:block;margin-top:8px;font:500 .78rem/1.5 var(--mono);color:var(--fg);background:oklch(0 0 0 / 30%);border:1px solid var(--border);border-radius:12px;padding:10px 12px;word-break:break-all}
+  .an-faq details{padding:16px 18px;border-radius:16px;background:var(--card);border:1px solid var(--border);margin-bottom:10px}
+  .an-faq summary{cursor:pointer;font-weight:600}
+  .an-faq details p{color:var(--muted);margin-top:8px}
+  .an-final{text-align:center;padding:48px 24px;border-radius:28px;background:radial-gradient(circle at 50% 0%,color-mix(in oklab,var(--peach) 22%,transparent),transparent 70%),var(--card);border:1px solid var(--border)}
+  .an-final h2{font-family:var(--display);font-weight:420;font-size:clamp(2rem,4.5vw,3rem);letter-spacing:-.02em;margin:14px 0 10px}
+  .an-final p{color:var(--muted);max-width:52ch;margin:0 auto}
+  .an-final .an-cta{justify-content:center}
+  @media (max-width:820px){.an-hero,.an-split{grid-template-columns:1fr}.an-hero{gap:36px}.an-split .an-phone{order:-1}}
+</style>
+</head>
+<body>
+<div class="sp-hd-wrap">
+  <header class="sp-hd">
+    <a class="sp-brand" href="/" aria-label="Nitorel Surf ana sayfa">
+      <img src="/img/nitorel-surf.svg" alt="" width="34" height="34" />
+      <span class="sp-wordmark">nitorel<b>surf</b></span>
+    </a>
+    <nav class="sp-nav" aria-label="Sayfa gezintisi">
+      <a href="/">Masaüstü</a>
+      <a href="/android" aria-current="page">Android</a>
+      <a href="#kurulum">Kurulum</a>
+      <a href="#sss">SSS</a>
+    </nav>
+  </header>
+</div>
+
+<main class="an-main">
+  <nav class="sp-crumb" aria-label="Konum">
+    <a href="/">Nitorel Surf</a>
+    <span aria-hidden="true">/</span>
+    <span>Android (Beta)</span>
+  </nav>
+
+  <section class="an-hero">
+    <div>
+      <span class="an-beta"><i></i>Beta · 0.1.8</span>
+      <h1>Araştırma tarayıcın artık <em>cebinde.</em></h1>
+      <p class="an-herobeta"><strong>Şu an beta.</strong> Günlük kullanıma hazır, ama hâlâ cilalanıyor; ilk kullananlardan biri ol, geri bildirimin sürümü şekillendirsin.</p>
+      <p class="an-lead">Nitorel Surf Android'de. Okurken araç çubuğu parmağınla birlikte küçük bir hapa katlanır, sitenin kendi düğmelerinin önünden çekilir ve okuduğun her şeyi tek dokunuşla Dump, Marks ve Day'e gönderir. Masaüstündeki Surf'ün düşünme biçimi, telefonun avucuna göre yeniden tasarlandı.</p>
+      <div class="an-cta">
+        <a class="an-btn primary" href="https://github.com/chaoticbrainst-stack/nitorel-surf/releases/tag/android-0.1.8" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
+          GitHub'dan indir (Beta)
+        </a>
+        <a class="an-btn ghost" href="#kurulum">Nasıl kurulur?</a>
+      </div>
+      <div class="an-facts">
+        <span>Android 10 ve üstü</span><span>2,5 MB</span><span>Ücretsiz · Apache 2.0</span><span>Hesap isteğe bağlı</span>
+      </div>
+    </div>
+    <div class="an-phone" role="img" aria-label="Telefonda Nitorel Surf: sayfa aşağı kaydırıldıkça alttaki dock küçük bir hapa katlanıyor, sayfa başına dönünce geri açılıyor.">
+      <div class="an-screen">
+        <div class="an-status"></div>
+        <div class="an-page">
+          <div class="h"></div>
+          <div class="l" style="width:92%"></div><div class="l" style="width:86%"></div><div class="l" style="width:64%"></div>
+          <div class="img"></div>
+          <div class="l" style="width:95%"></div><div class="l" style="width:88%"></div><div class="l" style="width:91%"></div><div class="l" style="width:58%"></div>
+          <div class="l" style="width:93%"></div><div class="l" style="width:84%"></div><div class="l" style="width:89%"></div><div class="l" style="width:72%"></div>
+          <div class="img" style="background:linear-gradient(135deg,#9fcbe6,#86e8b8)"></div>
+          <div class="l" style="width:90%"></div><div class="l" style="width:80%"></div><div class="l" style="width:94%"></div><div class="l" style="width:61%"></div>
+          <div class="l" style="width:88%"></div><div class="l" style="width:92%"></div><div class="l" style="width:70%"></div>
+        </div>
+        <div class="an-dock"><div class="an-addr">nitorel.com/yazilar</div><div class="an-tools"><i></i><i></i><i></i><i></i><i></i></div></div>
+        <div class="an-pill">nitorel.com</div>
+      </div>
+    </div>
+  </section>
+
+  <aside class="an-note" aria-label="Beta uyarısı">
+    <b class="tag">BETA</b>
+    <div>
+      <p><strong>Bu bir beta sürüm.</strong> Her gün kullanılıyor ve hızla gelişiyor, ama pürüzler olabilir: bazı sitelerde davranış farklı olabilir, güncellemeler henüz elle kurulur ve uygulama Google Play'de değil.</p>
+      <p>Bir aksaklık gördüğünde ekran görüntüsüyle <a href="mailto:hello@ahmetcanal.com?subject=Nitorel%20Surf%20Android%20beta">hello@ahmetcanal.com</a> adresine yaz ya da <a href="https://github.com/chaoticbrainst-stack/nitorel-surf/issues" target="_blank" rel="noopener">GitHub'da bildir</a>. Her geri bildirim bir sonraki sürüme girer.</p>
+    </div>
+  </aside>
+
+  <section class="an-sec" id="dock">
+    <span class="sp-eyebrow">Yüzen dock</span>
+    <h2>Okumanı bölmeyen araç çubuğu</h2>
+    <p>Telefon tarayıcılarında üst çubuk sitenin başlığını örter, alt çubuk sitenin düğmelerini. Surf'te ikisi yok: adres ve araçlar ekranın altında yüzen tek bir kartta durur, sayfanın kendisi hiç kaymaz, hiç yeniden boyutlanmaz.</p>
+    <div class="an-grid">
+      <article class="an-card"><h3><b>01</b>Parmakla katlanır</h3><p>Aşağı kaydırdıkça dock, parmağının hızıyla küçülüp sitenin adını gösteren bir hapa dönüşür. Ani sıçrama yok; her kare ekranın kendi ritmiyle çizilir.</p></article>
+      <article class="an-card"><h3><b>02</b>Kendiliğinden fırlamaz</h3><p>Bir milim yukarı kaydırmak dock'u geri getirmez. Hızlı bir aşağı fiske, uzun bir yukarı kaydırma, sayfa başı ya da hapa dokunmak getirir.</p></article>
+      <article class="an-card"><h3><b>03</b>Site başlığını örtmez</h3><p>Üstte yalnız durum çubuğunun arkasında ince bir şerit var. Sitenin kendi sabit başlığı her zaman görünür kalır.</p></article>
+      <article class="an-card"><h3><b>04</b>Yazarken çekilir</h3><p>Bir giriş formuna ya da yorum kutusuna yazarken dock tamamen kenara çekilir, klavyenin üstündeki her piksel senindir. Klavye kapanınca geri gelir.</p></article>
+      <article class="an-card"><h3><b>05</b>Adres çubuğu klavyenin üstünde</h3><p>Adres çubuğuna dokunduğunda dock klavyenin hemen üstüne oturur; açık sekmelerden, koleksiyonlardan ve geçmişten öneriler gelir.</p></article>
+      <article class="an-card"><h3><b>06</b>Gerçek buzlu cam</h3><p>Android 12 ve üstünde, Surf'ün başlangıç sayfası dock'un arkasından bulanık cam gibi görünür.</p></article>
+    </div>
+  </section>
+
+  <section class="an-sec an-split" id="dock-tusu">
+    <div class="an-phone" role="img" aria-label="Sitenin çerez penceresi ekranın altını kaplarken Surf'ün dock'u çekilmiş, sağ kenarda Surf logolu küçük dock tuşu duruyor.">
+      <div class="an-screen">
+        <div class="an-status"></div>
+        <div class="an-page" style="animation:none">
+          <div class="h"></div>
+          <div class="l" style="width:90%"></div><div class="l" style="width:82%"></div><div class="l" style="width:66%"></div>
+          <div class="img"></div>
+          <div class="l" style="width:94%"></div><div class="l" style="width:87%"></div><div class="l" style="width:90%"></div><div class="l" style="width:62%"></div>
+        </div>
+        <div class="an-key"><img src="/apple-touch-icon.png" alt="" width="26" height="26" /><i></i></div>
+        <div class="an-banner">Gizlilik tercihlerin<span>Bu site deneyimini iyileştirmek için çerez kullanır.</span><b>Kabul et</b></div>
+      </div>
+    </div>
+    <div>
+      <span class="sp-eyebrow">Sitenin önünden çekilir</span>
+      <h2>Çerez penceresi, yan menü, oyun paneli: hepsi erişilebilir</h2>
+      <p>Bir sitenin kendi öğesi ekranın altına oturduğunda Surf bunu fark eder ve dock'u kenara çeker. Pencere kapanınca dock geri gelir.</p>
+      <ul class="an-list">
+        <li><strong>Çerez ve gizlilik pencereleri:</strong> "Kabul et" düğmesi hiçbir zaman dock'un altında kalmaz.</li>
+        <li><strong>Yan menüler ve alt sayfalar:</strong> menünün en altındaki profil ve arama düğmeleri açıkta kalır.</li>
+        <li><strong>Oyunlar ve haritalar:</strong> tam ekran uygulamaların alt panelleri de algılanır.</li>
+        <li><strong>Dock tuşu:</strong> dock çekildiğinde ekranın kenarında Surf logolu küçük bir tuş belirir. Eski iPhone'lardaki yüzen düğme gibi istediğin yere sürüklersin, kenara yapışır, boşta yarı saydam olur; dokununca dock geri gelir.</li>
+        <li><strong>Küçült tuşu:</strong> dock'u istediğin an tuşa küçültürsün. Sen dokunana kadar sayfadan sayfaya küçük kalır.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="an-sec" id="nitorel">
+    <span class="sp-eyebrow">Nitorel ile</span>
+    <h2>Okuduğun şey kaybolmaz</h2>
+    <p>Surf, Nitorel'in tarayıcısı. Okurken aklına gelen her şey tek dokunuşla doğru yere gider; bağlantı yoksa sıraya girer ve internet gelince kendisi gönderilir.</p>
+    <div class="an-grid">
+      <article class="an-card"><h3>Sayfayı kaydet</h3><p>⋮ menüsünden sayfayı notuyla Marks'a, Dump'a ya da Day'e gönder; bir koleksiyona ya da deftere ekle veya paylaş.</p></article>
+      <article class="an-card"><h3>Seçili metin</h3><p>Bir cümleyi seç: Dump'a gönder, Marks'a alıntı olarak ekle, Day'e yaz ya da Surf'e sor. Hepsi Android'in kendi seçim menüsünde.</p></article>
+      <article class="an-card"><h3>Başlangıç sayfasından yakala</h3><p>"Yakala" bölümünden Dump'a ya da Day'e doğrudan yaz. Kaldığın yer, koleksiyonlar, Marks alıntıları ve son notlar aynı sayfada.</p></article>
+      <article class="an-card"><h3>Marks paneli</h3><p>Görev ajandanı gör, işleri tamamla; kütüphanede ara, koleksiyonlarına ve yer imlerine göz at.</p></article>
+      <article class="an-card"><h3>Çevrimdışı sıra</h3><p>Metroda, uçakta ya da zayıf bağlantıda kaydettiklerin kaybolmaz; bağlantı gelince sırayla gönderilir.</p></article>
+      <article class="an-card"><h3>Masaüstüyle senkron</h3><p>Koleksiyonların masaüstü Surf'le eşitlenir. Nitorel Pro ile defterlerin kasandaki <code>Surf/</code> klasörüne yazılır; iki tarafta değişen not iki sürümüyle korunur.</p></article>
+    </div>
+  </section>
+
+  <section class="an-sec" id="arastirma">
+    <span class="sp-eyebrow">Araştırma araçları</span>
+    <h2>Sekme biriktirme, not al</h2>
+    <div class="an-grid">
+      <article class="an-card"><h3>Okuma modu</h3><p>Makaleyi reklamsız, sakin bir sayfada oku; yazı boyutunu büyüt küçült.</p></article>
+      <article class="an-card"><h3>Markdown kırpıcı</h3><p>Sayfayı temiz <code>.md</code> olarak telefona, bir deftere, özetiyle Marks'a ya da kasana kaydet.</p></article>
+      <article class="an-card"><h3>Defterler</h3><p>Notlarını ve kaydettiğin sayfaları defterlerde topla, taslakların kaybolmasın.</p></article>
+      <article class="an-card"><h3>Koleksiyonlar</h3><p>Bağlantıları konulara göre renkli klasörlerde sakla, hepsini tek dokunuşla aç.</p></article>
+      <article class="an-card"><h3>Surf'e sor</h3><p>Sayfayı ya da seçtiğin metni <a href="/sor" style="text-decoration:underline">Surf asistanına</a> götür ve soru sor.</p></article>
+      <article class="an-card"><h3>Sekmeler</h3><p>Yeni pencere açan bağlantılar sekme olur, geri tuşu seni geldiğin sekmeye döndürür. Sekmeler bir sonraki açılışta kaldığı yerden gelir.</p></article>
+    </div>
+  </section>
+
+  <section class="an-sec" id="gizlilik">
+    <span class="sp-eyebrow">Gizlilik ve güvenlik</span>
+    <h2>Sessiz, temiz, senin</h2>
+    <ul class="an-list">
+      <li><strong>Yalnız internet izni:</strong> uygulama kamera, mikrofon, konum ya da rehber izni istemez; sitelerin bu istekleri reddedilir.</li>
+      <li><strong>Reklam ve izleyici engelleme:</strong> EasyList, EasyPrivacy ve Peter Lowe listeleri haftalık yenilenir; bir sitede duraklatabilir ya da tamamen kapatabilirsin.</li>
+      <li><strong>Gizli sekmeler:</strong> geçmiş tutulmaz, kaydedilmez; destekleyen sistemlerde çerezleri ayrı bir profilde durur ve son gizli sekme kapanınca silinir.</li>
+      <li><strong>Güvenli varsayılanlar:</strong> Safe Browsing açık, üçüncü taraf çerezleri kapalı, karışık içerik ve dosya erişimi kapalı, uygulama yedeği kapalı.</li>
+      <li><strong>Hesap isteğe bağlı:</strong> Surf'ü hesap açmadan kullanabilirsin. Bağlarsan erişim anahtarları Android Keystore ile şifrelenir.</li>
+      <li><strong>Açık kaynak:</strong> kodun tamamı <a href="https://github.com/chaoticbrainst-stack/nitorel-surf/tree/main/android" target="_blank" rel="noopener" style="text-decoration:underline">GitHub'da</a>. Ayrıntılar için <a href="/gizlilik" style="text-decoration:underline">gizlilik politikası</a>.</li>
+    </ul>
+  </section>
+
+  <section class="an-sec" id="tasarim">
+    <span class="sp-eyebrow">Tasarım</span>
+    <h2>Nitorel ailesinin kağıdı ve mürekkebi</h2>
+    <div class="an-grid">
+      <article class="an-card"><h3>Kağıt, mürekkep, şeftali</h3><p>Masaüstü Surf'ün dili: noktalı kağıt zemin, mürekkep çerçeveler ve sert gölgeler, şeftali vurgular.</p></article>
+      <article class="an-card"><h3>Açık ve koyu</h3><p>Sistem temasını izler ya da sen seçersin. Tema değişince açık sayfaların yeniden yüklenmez, yarım yazdığın form yerinde kalır.</p></article>
+      <article class="an-card"><h3>Dayanıklı</h3><p>Ağır bir site çökse bile Surf kapanmaz; sekme aynı adresle geri gelir.</p></article>
+      <article class="an-card"><h3>Kısayollar ve paylaşım</h3><p>Simgeye uzun bas: yeni sekme, gizli sekme, koleksiyonlar, Dump'a not. Başka uygulamalardan "Paylaş → Nitorel Surf" ile bağlantı aç.</p></article>
+    </div>
+  </section>
+
+  <section class="an-sec" id="kurulum">
+    <span class="sp-eyebrow">Kurulum</span>
+    <h2>Üç dakikada kurulur</h2>
+    <ol class="an-steps">
+      <li><div><strong>GitHub'dan indir.</strong> Düğme seni <a href="https://github.com/chaoticbrainst-stack/nitorel-surf/releases/tag/android-0.1.8" target="_blank" rel="noopener" style="text-decoration:underline">GitHub sürüm sayfasına</a> götürür. "Assets" altındaki <code>nitorel-surf-android-0.1.8.apk</code> dosyasına dokun.</div></li>
+      <li><div><strong>Kurulum iznini ver.</strong> Dosyayı açtığında Android, tarayıcına ya da dosya yöneticine "bilinmeyen uygulamaları yükleme" izni vermeni isteyebilir. Bu izin yalnız o uygulama içindir; kurulumdan sonra kapatabilirsin.</div></li>
+      <li><div><strong>Kur ve aç.</strong> Surf birkaç açılışta varsayılan tarayıcı olmayı teklif eder; istersen Ayarlar → Varsayılan uygulamalar → Tarayıcı'dan da seçebilirsin.</div></li>
+      <li><div><strong>İstersen Nitorel'e bağlan.</strong> Bir Surf sekmesinde <code>nitorel.com/profil</code> adresinde e-posta koduyla giriş yap; Dump, Marks ve Day kaydetme bununla çalışır. Senkron için ⋮ → Nitorel hesabı ve senkron.</div></li>
+    </ol>
+  </section>
+
+  <section class="an-sec" id="dogrulama">
+    <span class="sp-eyebrow">Doğrulama</span>
+    <h2>İndirdiğin dosya gerçekten bizim mi?</h2>
+    <p>Her sürüm aynı anahtarla imzalanır; bu yüzden güncellemeler mevcut uygulamanın üzerine kurulur ve verilerin korunur. İmzayı kendin doğrulamak istersen:</p>
+    <ul class="an-list">
+      <li><strong>İmza sertifikası (SHA-256):</strong><span class="an-code">FB:61:04:CB:AD:66:D2:7C:D5:B1:6C:6C:3D:10:A5:36:C8:B4:BB:E5:E9:64:A0:80:04:F0:4E:66:D5:81:F3:BC</span></li>
+      <li><strong>0.1.8 APK dosyası (SHA-256):</strong><span class="an-code">188b897eaf731a585855833d624fcf476dc345252412e4cfd0c36f8e443628f9</span></li>
+      <li><strong>Komutla kontrol:</strong><span class="an-code">apksigner verify --print-certs nitorel-surf-android-0.1.8.apk</span></li>
+      <li><strong>Paket adı:</strong> <code>com.nitorel.surf</code>. Aynı adla farklı bir anahtarla imzalanmış bir sürüm kuruluysa Android "paket çakışıyor" der; önce onu kaldırman gerekir.</li>
+    </ul>
+  </section>
+
+  <section class="an-sec" id="sinirlar">
+    <span class="sp-eyebrow">Beta'da bilinen sınırlar</span>
+    <h2>Dürüst liste</h2>
+    <ul class="an-list">
+      <li><strong>Google Play'de değil:</strong> şimdilik APK olarak dağıtılıyor; güncellemeler elle kurulur, uygulama içi güncelleme bildirimi henüz yok.</li>
+      <li><strong>Google ile giriş:</strong> Google, uygulama içi web görünümünde girişe izin vermiyor. Nitorel'e e-posta koduyla giriş yap.</li>
+      <li><strong>Kamera ve mikrofon:</strong> web'den görüntülü görüşme (Meet, Zoom web) bu sürümde çalışmaz; izin istekleri bilinçli olarak reddediliyor.</li>
+      <li><strong>Tam ekran video:</strong> yatay videolarda ekran yönü kendiliğinden dönmüyor.</li>
+      <li><strong>Site uyumu:</strong> dock'un sitenin alt öğelerinden çekilmesi otomatik algılamaya dayanır; nadiren bir siteyi yanlış okuyabilir. Dock'u her zaman hızlı bir aşağı fiske ya da dock tuşuyla geri getirebilirsin.</li>
+    </ul>
+  </section>
+
+  <section class="an-sec an-faq" id="sss">
+    <span class="sp-eyebrow">Sık sorulanlar</span>
+    <h2>Merak edilenler</h2>
+    <details><summary>Ücretsiz mi?</summary><p>Evet. Uygulama ücretsiz ve Apache 2.0 lisanslı açık kaynak. Nitorel hesabı isteğe bağlı; defterlerin kasa senkronu Nitorel Pro gerektirir.</p></details>
+    <details><summary>Masaüstü Surf ile aynı şey mi?</summary><p>Aynı ailenin telefon üyesi. Masaüstü Surf Electron/Chromium üzerinde çalışır; Android sürümü telefonun kendi web motoru (Android System WebView) üzerinde yerel olarak yazıldı. Koleksiyonlar ve defterler iki taraf arasında eşitlenir.</p></details>
+    <details><summary>Güncellemeleri nasıl alırım?</summary><p>Bu sayfadaki düğmeyle GitHub'daki en yeni sürümü indirip kur. Her sürüm aynı anahtarla imzalandığı için mevcut uygulamanın üzerine kurulur; sekmelerin, notların ve koleksiyonların yerinde kalır.</p></details>
+    <details><summary>Verilerim nerede tutuluyor?</summary><p>Sekmeler, geçmiş, koleksiyonlar ve defterler telefonunda tutulur. Senkronu yalnız sen açarsan Nitorel'e gider. Ayrıntılar <a href="/gizlilik" style="text-decoration:underline">gizlilik politikasında</a>.</p></details>
+    <details><summary>iPhone sürümü olacak mı?</summary><p>Şu an odak Android. iOS için bir tarih vermiyoruz.</p></details>
+    <details><summary>Bir hata buldum, ne yapayım?</summary><p>Ekran görüntüsü ya da kısa bir ekran kaydıyla <a href="mailto:hello@ahmetcanal.com?subject=Nitorel%20Surf%20Android%20beta" style="text-decoration:underline">hello@ahmetcanal.com</a> adresine yaz ya da <a href="https://github.com/chaoticbrainst-stack/nitorel-surf/issues" target="_blank" rel="noopener" style="text-decoration:underline">GitHub'da bildir</a>. Hangi sitede olduğunu da ekle.</p></details>
+  </section>
+
+  <section class="an-final">
+    <span class="an-beta"><i></i>Beta · 0.1.8</span>
+    <h2>Telefonunda da düşünerek gez.</h2>
+    <p>Kur, bir hafta günlük tarayıcın yap, ne hissettirdiğini bize yaz.</p>
+    <div class="an-cta">
+      <a class="an-btn primary" href="https://github.com/chaoticbrainst-stack/nitorel-surf/releases/tag/android-0.1.8" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
+        GitHub'dan indir (Beta)
+      </a>
+      <a class="an-btn ghost" href="/">Masaüstü Surf'ü keşfet</a>
+    </div>
+  </section>
+</main>
+
+<footer class="nf" id="nf" data-seen="true" style="--nf-brand:#8fd0f2;--nf-chars:11">
+  <div class="nf-shell">
+    <div class="nf-bottom">
+      <small>© <span id="nf-year">2026</span> Nitorel · nitorelsurf açık kaynak PKM tarayıcısıdır. <span class="nf-credit"><a href="https://ahmetcanal.com" target="_blank" rel="noopener">Ahmet Canal</a> tarafından tasarlanmıştır.</span></small>
+      <nav class="nf-legal" aria-label="Yasal">
+        <a href="/gizlilik">Gizlilik</a>
+        <a href="/cerez-politikasi">Çerezler</a>
+        <a href="/kullanim-sartlari">Koşullar</a>
+        <a href="/guvenlik">Güvenlik</a>
+        <a href="/lisans">Lisans</a>
+      </nav>
+    </div>
+  </div>
+</footer>
+<script>document.getElementById("nf-year").textContent=new Date().getFullYear();</script>
+</body>
+</html>

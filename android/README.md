@@ -27,7 +27,8 @@ The debug build installs as `com.nitorel.surf.debug` next to a release build. De
 
 ## Nitorel
 
-- **Save menu** (bookmark button): Marks (with a note), Dump, Day, a collection, a notebook, or share.
+- **Save menu** (⋮ → Save to Nitorel): Marks (with a note), Dump, Day, a collection, a notebook, or share. The start page's "Capture" section writes straight to Dump or Day.
+- **Floating dock**: folds into a pill as you scroll, steps aside while you type and for the page's own bottom UI (cookie banners, drawers, game panels); a draggable dock key with Surf's logo brings it back, and the shrink button folds it into the key on demand. Past 600dp (tablets, landscape) it keeps a phone's width, centred.
 - **Selected text**: Send to Dump, Quote to Marks (the quote goes on the page's bookmark, on top of its note when the bookmark exists), Add to Day, Ask Surf.
 - **Offline**: a save that can't reach Nitorel (no connection, timeout, server busy) waits in a queue and is sent when the network comes back, like on desktop.
 - **Marks panel** (⋮ → Marks): the task agenda (tick tasks done) and the library shelf (search, collections, bookmarks).

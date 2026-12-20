@@ -32,6 +32,7 @@ import android.os.SystemClock
 import androidx.core.view.updateLayoutParams
 import android.util.Log
 import android.view.ActionMode
+import android.view.Gravity
 import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.Menu
@@ -252,14 +253,29 @@ class MainActivity : AppCompatActivity() {
      */
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
+        fitDock(newConfig.screenWidthDp)
         val night = newConfig.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK
         if (night == shownNight) return
         shownNight = night
         restyle()
     }
 
+    /**
+     * On a phone the dock spans the screen less its margins; on a tablet, or a phone held
+     * sideways, that would spread five buttons across a metre of glass, so past 600dp it keeps
+     * a phone's width and sits centred above the pill.
+     */
+    private fun fitDock(screenWidthDp: Int) {
+        val wide = screenWidthDp >= 600
+        binding.dock.updateLayoutParams<FrameLayout.LayoutParams> {
+            width = if (wide) dp(DOCK_MAX_WIDTH_DP) else ViewGroup.LayoutParams.MATCH_PARENT
+            gravity = if (wide) Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL else Gravity.BOTTOM
+        }
+    }
+
     /** Surf's views: the dock, the pill, the status strip and the start page. */
     private fun buildChrome() {
+        fitDock(resources.configuration.screenWidthDp)
         bindDockKey()
         startPage = StartPage(this, history, collectionStore, notebooks.store, favicons::get, startActions)
         binding.pageContainer.addView(startPage.view)
@@ -2164,6 +2180,8 @@ class MainActivity : AppCompatActivity() {
 
     private companion object {
         val BLOCKED_SCHEMES = setOf("javascript", "file", "content", "data", "about", "chrome")
+        /** The dock's width past 600dp: a large phone's, so the buttons stay within a thumb. */
+        const val DOCK_MAX_WIDTH_DP = 520
         const val MENU_DUMP_SELECTION = 0x5f01
         const val MENU_QUOTE_SELECTION = 0x5f02
         const val MENU_DAY_SELECTION = 0x5f03

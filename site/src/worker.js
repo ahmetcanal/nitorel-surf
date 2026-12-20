@@ -9,6 +9,7 @@ import analyticsClient from '../public/analytics-client.js'
 import assistantClient from '../public/assistant-client.js'
 import { handleSurfAssistant } from './assistant.mjs'
 import gizlilikHtml from '../public/gizlilik.html'
+import androidHtml from '../public/android.html'
 import kullanimHtml from '../public/kullanim-sartlari.html'
 import cerezHtml from '../public/cerez-politikasi.html'
 import guvenlikHtml from '../public/guvenlik.html'
@@ -54,6 +55,7 @@ const files = {
   '/assistant.css': [assistantCss, 'text/css; charset=utf-8', PAGE],
   '/analytics-client.js': [analyticsClient, 'text/javascript; charset=utf-8', PAGE],
   '/assistant-client.js': [assistantClient, 'text/javascript; charset=utf-8', PAGE],
+  '/android': [androidHtml, HTML_TYPE, PAGE],
   '/gizlilik': [gizlilikHtml, HTML_TYPE, PAGE],
   '/kullanim-sartlari': [kullanimHtml, HTML_TYPE, PAGE],
   '/cerez-politikasi': [cerezHtml, HTML_TYPE, PAGE],
@@ -90,6 +92,7 @@ const files = {
 
 const redirects = {
   '/index.html': '/',
+  '/android.html': '/android',
   '/gizlilik.html': '/gizlilik',
   '/kullanim-sartlari.html': '/kullanim-sartlari',
   '/kullanim-kosullari': '/kullanim-sartlari',
