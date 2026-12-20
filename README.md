@@ -47,6 +47,10 @@ Built with Electron, Chromium, and Rust. Local-first does not make ordinary web 
 
 Nitorel Surf is in active development. Feedback and reproducible bug reports are welcome. For security vulnerabilities, please follow [SECURITY.md](./SECURITY.md) rather than opening a public issue. Contributions are governed by our [Code of Conduct](./CODE_OF_CONDUCT.md).
 
+## Support the project
+
+Nitorel Surf is free, ad-free and has no paid tier. If it saves you time, you can [support its development](https://nitorel.surf/destek): see where the money goes, the sponsor goals, and ways to help without paying (a star, a reproducible bug report, a contribution). Sponsors get a thank-you here, never a say in what the browser does with your data.
+
 ## License and upstream attribution
 
 The source code is licensed under Apache License 2.0, except where otherwise indicated. The patch for @ghostery/adblocker-electron is licensed under MPL-2.0; individual files and third-party components may have their own licenses. The Nitorel name and logos are not covered by the Apache 2.0 license.

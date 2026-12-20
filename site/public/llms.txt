@@ -14,6 +14,7 @@ Nitorel Surf, Arch Linux ve Omarchy (Wayland / Hyprland) için resmî GPG imzal�
 - [Çerez Politikası](https://nitorel.surf/cerez-politikasi): Çerezsiz Cloudflare Web Analytics ve ana sayfada açık izne bağlı Google Analytics 4. Reklam çerezi kullanılmaz.
 - [Güvenlik Politikası](https://nitorel.surf/guvenlik): Desteklenen sürümler (0.2.x), sandbox mimarisi, imzalı paket GPG anahtarı ve güvenlik açığı bildirme kanalı.
 - [Açık Kaynak Lisansı ve Bildirimler](https://nitorel.surf/lisans): Apache License 2.0, Deta Surf türev çalışma bildirimi (NOTICE) ve üçüncü taraf lisansları.
+- [Projeyi Destekle](https://nitorel.surf/destek): Bağış, şeffaf bütçe, sponsor hedefleri ve para gerektirmeyen destek yolları. Tarayıcıda ücretli plan yok; sponsorlar tarayıcı davranışını değiştiremez.
 
 ## Hızlı özet
 
