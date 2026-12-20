@@ -23,7 +23,7 @@ import java.util.concurrent.atomic.AtomicReference
  * desktop change in between is never overwritten: the next run merges again. Changes on either side
  * win over an unchanged other side; deletions on either side are carried over.
  *
- * Notebooks <-> the vault's `Surf/` folder (Nitorel Pro), with desktop's rules: notes become
+ * Notebooks <-> the vault's `Surf/` folder (free with an account), with desktop's rules: notes become
  * `Surf/<notebook>/<title>.md` (drafts: `Surf/Taslaklar/`), every write is etag-checked, a note
  * changed on both sides keeps both (Surf's copy as "… (çakışma Surf <time>).md"), new vault files
  * become notes, and saved pages go one way as `surf: sayfa` files.

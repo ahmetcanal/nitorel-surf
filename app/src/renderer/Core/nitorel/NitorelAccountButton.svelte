@@ -6,7 +6,6 @@
 
   const MENU_KEY = '_nitorel-account'
   const PROFILE = 'https://nitorel.com/profil'
-  const PRICING = 'https://nitorel.com/fiyatlandirma'
 
   let avatar = $state<HTMLButtonElement>()
   let busy = $state(false)
@@ -78,7 +77,7 @@
       case 'conflict':
         return { tone: 'warn', text: `${sync.conflicts} çakışma kopyası` }
       case 'pro-required':
-        return { tone: 'muted', text: 'Senkron Pro ile' }
+        return { tone: 'muted', text: 'Senkron kapalı' }
       case 'offline':
         return { tone: 'muted', text: 'Çevrimdışı' }
       case 'error':
@@ -123,14 +122,6 @@
         action: () => sync.sync()
       }
     ]
-    if (sync.status === 'pro-required') {
-      items.push({
-        type: 'action',
-        text: "Nitorel Pro'ya geç",
-        icon: 'sparkles',
-        action: () => window.api.openURL(PRICING, true)
-      })
-    }
     items.push(
       {
         type: 'action',
@@ -212,8 +203,7 @@
         class="sync-badge"
         data-tone={badge.tone}
         title={sync.lastError ?? 'Notlar Nitorel kasasındaki Surf klasörüyle eşitlenir'}
-        onclick={() =>
-          sync.status === 'pro-required' ? window.api.openURL(PRICING, true) : sync.sync()}
+        onclick={() => sync.sync()}
       >
         <span class="dot"></span><span class="label">{badge.text}</span>
       </button>

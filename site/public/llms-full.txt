@@ -11,7 +11,7 @@ Nitorel Surf, sıradan tarayıcılardaki sekme yığını sorununu çözmek ve o
 - **Motor (Linux v0.2.0-51 / Windows v0.2.0-51 resmî paketler):** Electron 42.11.16 · Chromium 148.0.7778.280
 - **Lisans:** Apache License 2.0 (Deta Surf türev çalışması; `@ghostery/adblocker-electron` yamaları MPL-2.0, gömülü Defuddle MIT; Nitorel adı ve logoları Apache-2.0 kapsamı dışındadır; ayrıntılar: `https://nitorel.surf/lisans`)
 - **Telemetri ve ağ şeffaflığı:** Resmî paketlerde `M_VITE_SENTRY_DSN` / `R_VITE_SENTRY_DSN` tanımlı değildir ve Sentry etkin değildir; dahili ürün telemetrisi gönderilmez. Ağ isteklerinin dökümü: `https://github.com/chaoticbrainst-stack/nitorel-surf/blob/main/docs/PRIVACY.md` ve `https://nitorel.surf/gizlilik`.
-- **Fiyatlandırma:** Ücretsiz ve açık kaynak. Hesap zorunluluğu yok. İsteğe bağlı Nitorel Pro aboneliği bulut Markdown kasa ve R2 tarayıcı düzeni senkronunu açar.
+- **Fiyatlandırma:** Ücretsiz ve açık kaynak. Hesap zorunluluğu ve ücretli sürüm yok. İsteğe bağlı ücretsiz Nitorel hesabı bulut Markdown kasa ve R2 tarayıcı düzeni senkronunu açar.
 - **Desteklenen platformlar:** Arch Linux ve Omarchy (Wayland / Hyprland, x86_64) için resmî GPG imzalı Pacman deposu (`https://packages.nitorel.com/arch/x86_64`) ve Windows 10/11 (x64) için GitHub Releases üzerinden NSIS `.exe` kurucusu (`SHA256SUMS.txt` doğrulamalı; Authenticode yayıncı imzası henüz süreçte). macOS ve mobil platformlar desteklenmiyor.
 
 ## 2. Öne çıkan çalışan özellikler
@@ -52,14 +52,14 @@ Nitorel Surf, sıradan tarayıcılardaki sekme yığını sorununu çözmek ve o
 - Hedefler (Ayarlar → Nitorel'den bağımsız açılıp kapatılabilir):
   1. Bilgisayarda yerel klasör (`Belgeler/Nitorel Surf/Marks/<başlık>.md` — hesap gerekmez).
   2. Nitorel Marks gelen kutusu (yer imi + özet).
-  3. Nitorel kasası (`Marks/<başlık>.md` — Nitorel girişi + Pro).
+  3. Nitorel kasası (`Marks/<başlık>.md`, Nitorel girişiyle).
 
 ### Nitorel ekosistemi köprüsü ve yan panel
 - **Dump (`Ctrl+Shift+D`):** Seçili metni kaynak başlığı ve URL'siyle Nitorel Dump gelen kutusuna gönderir.
 - **Marks (`Ctrl+Shift+M`):** Sayfayı temiz Markdown'a çevirir, yerel/kasa/Marks hedeflerine kaydeder; sağ tıkla bağlantıyı doğrudan Marks'a ekler.
 - **Yan panel (`Ctrl+Shift+A`) ve Marks Yeni Yazı:** Haftalık ajanda, Dump, Marks ve Day sekmeleri mevcut sayfanın yanında geniş yan panelde (`600px`, dar pencerede uyumlu) açılır. Üst çubuktaki kısayol doğrudan Marks **Yeni Yazı** düzenleyicisini açar. Ağ kesintisinde veya geçici servis hatalarında Dump/Marks/Day yakalamaları yerel kalıcı kuyruğa alınır ve bağlantı gelince otomatik iletilir.
 - **Profil (`Ctrl+Shift+N`):** `https://nitorel.com/profil` sayfasını yeni sekmede açar.
-- **Pro kasa senkronu:** Surf defterleri (`Surf/<defter>/<not>.md`, deftersizler `Surf/Taslaklar/`), desteklenen web/YouTube kaynakları (transkript erişilebilir olduğunda transkriptiyle) ve PDF/yerel belge kayıtları (`surf: belge`) Nitorel kasasına ETag korumalı olarak eşitlenir; çakışmada veri kaybı olmaz. Sınırlar: Markdown notu başına 2 MB (aşan notlar kullanıcıya uyarı ile bildirilir). Ayrı R2 tarayıcı düzeni özelliği açık ve sabit sekmeleri, çalışma alanlarını, grupları, arşivi, koleksiyonları ve seçili kenar çubuğu tercihlerini kapsar. Çerez, parola ve erişim belirteçleri gönderilmez. Otomatik kayıt oturum boyunca isteğe bağlıdır ve ETag değişiminde duraklar. Tam otomatik çakışma birleştirme desteklenmez.
+- **Kasa senkronu (ücretsiz hesapla):** Surf defterleri (`Surf/<defter>/<not>.md`, deftersizler `Surf/Taslaklar/`), desteklenen web/YouTube kaynakları (transkript erişilebilir olduğunda transkriptiyle) ve PDF/yerel belge kayıtları (`surf: belge`) Nitorel kasasına ETag korumalı olarak eşitlenir; çakışmada veri kaybı olmaz. Sınırlar: Markdown notu başına 2 MB (aşan notlar kullanıcıya uyarı ile bildirilir). Ayrı R2 tarayıcı düzeni özelliği açık ve sabit sekmeleri, çalışma alanlarını, grupları, arşivi, koleksiyonları ve seçili kenar çubuğu tercihlerini kapsar. Çerez, parola ve erişim belirteçleri gönderilmez. Otomatik kayıt oturum boyunca isteğe bağlıdır ve ETag değişiminde duraklar. Tam otomatik çakışma birleştirme desteklenmez.
 
 ## 3. Kurulum ve güncelleme (Arch Linux / Omarchy ve Windows 10/11 x64)
 
@@ -98,7 +98,7 @@ Resmi Linux paket imzalama anahtarı:
 ## 5. Sık sorulan sorular
 
 **Nitorel Surf ücretsiz mi?**
-Evet, Apache License 2.0 altında ücretsiz ve açık kaynaklıdır. İsteğe bağlı Nitorel Pro aboneliği Nitorel bulut kasa Markdown ve R2 tarayıcı düzeni senkronunu açar.
+Evet, Apache License 2.0 altında ücretsiz ve açık kaynaklıdır. Ücretli sürümü yoktur; isteğe bağlı ücretsiz Nitorel hesabı Nitorel bulut kasa Markdown ve R2 tarayıcı düzeni senkronunu açar.
 
 **Nitorel hesabı olmadan kullanılabilir mi?**
 Evet. Yerel defterler, sekme koleksiyonları, sabit sekmeler, Araştırma Masası ve bilgisayara `.md` kırpma için hesap gerekmez.

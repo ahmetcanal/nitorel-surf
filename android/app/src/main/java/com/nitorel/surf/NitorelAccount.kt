@@ -23,7 +23,7 @@ import javax.crypto.spec.GCMParameterSpec
 
 /*
  * The Nitorel account for Surf's own features that need a token: collection sync and the vault
- * (Nitorel Pro). Same OAuth server, scopes and flow as Surf desktop: dynamic client registration,
+ * (free; Surf has no paid tier). Same OAuth server, scopes and flow as Surf desktop: dynamic client registration,
  * PKCE, consent screen always shown. The authorize page opens in a Custom Tab of the phone's browser,
  * because Google refuses its sign-in inside an app's WebView; the browser returns to Surf through
  * the app's own redirect scheme (`<package>:/oauth-callback`, RFC 8252), caught by

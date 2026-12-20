@@ -147,8 +147,8 @@
         <span>
           <strong>Nitorel kasasına .md</strong>
           <small>
-            <code>Marks/&lt;başlık&gt;.md</code> · Nitorel web ve Linux uygulamasında görünür. Nitorel
-            Pro ve Surf'te giriş gerekir.
+            <code>Marks/&lt;başlık&gt;.md</code> · Nitorel web ve Linux uygulamasında görünür. Surf'te
+            ücretsiz Nitorel girişi yeter.
           </small>
         </span>
       </label>
@@ -231,9 +231,6 @@
     <div class="nt-apps">
       <button onclick={() => api().openURL('https://marks.nitorel.com/app', true)}>Marks</button>
       <button onclick={() => api().openURL('https://nitorel.com/profil', true)}>Profil</button>
-      <button onclick={() => api().openURL('https://nitorel.com/fiyatlandirma', true)}>
-        Nitorel Pro
-      </button>
     </div>
   </section>
 

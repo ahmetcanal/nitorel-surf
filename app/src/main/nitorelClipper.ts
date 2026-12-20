@@ -23,7 +23,7 @@ import {
  * "Marks'a ekle": a web clipper in the defuddle.md way. Defuddle runs inside the page, in an
  * isolated world (like an extension's content script: the page's own scripts never see it), finds
  * the main content and turns it into Markdown. The result is saved as a .md file:
- *   - in the Nitorel vault, `Marks/<title>.md` (Nitorel Pro, signed in with the Nitorel account),
+ *   - in the Nitorel vault, `Marks/<title>.md` (free, signed in with the Nitorel account),
  *   - on this computer, in the folder picked in Settings → Nitorel,
  * and the link goes to the Marks inbox with a short note pointing at the .md.
  */
@@ -39,7 +39,7 @@ const MAX_NAME_TRIES = 20
 export type ClipperSettings = {
   /** Link + note in the Marks inbox. */
   marks: boolean
-  /** `Marks/<title>.md` in the Nitorel vault (Pro). */
+  /** `Marks/<title>.md` in the Nitorel vault. */
   vault: boolean
   /** `<localFolder>/<title>.md` on this computer. */
   local: boolean
@@ -236,7 +236,7 @@ export async function clipToMarks(contents: WebContents): Promise<ClipOutcome> {
           ok: false,
           text:
             reason === 'pro-required'
-              ? 'Kasa: Nitorel Pro gerekli'
+              ? 'Kasa: bu hesap için henüz açık değil'
               : reason === 'signed-out'
                 ? 'Kasa: oturum süresi doldu, tekrar giriş yap'
                 : `Kasa: yazılamadı (${reason})`
