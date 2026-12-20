@@ -49,7 +49,7 @@ Nitorel Surf is in active development. Feedback and reproducible bug reports are
 
 ## Support the project
 
-Nitorel Surf is free, ad-free and has no paid tier. If it saves you time, you can [support its development](https://nitorel.surf/destek): see where the money goes, the sponsor goals, and ways to help without paying (a star, a reproducible bug report, a contribution). Sponsors get a thank-you here, never a say in what the browser does with your data.
+Nitorel Surf is free, ad-free and has no paid tier. If it saves you time, you can [sponsor it on GitHub](https://github.com/sponsors/chaoticbrainst-stack) (monthly or one-time). See [nitorel.surf/destek](https://nitorel.surf/destek) for where the money goes, the sponsor goals, and ways to help without paying (a star, a reproducible bug report, a contribution). Sponsors get a thank-you here, never a say in what the browser does with your data.
 
 ## License and upstream attribution
 
