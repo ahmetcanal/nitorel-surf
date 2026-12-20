@@ -185,4 +185,37 @@
         android:textSize="13sp"
         android:textStyle="bold"
         android:visibility="invisible" />
+
+    <!--
+      The dock key: while the page's own bottom UI keeps the dock aside, this small copy of the
+      dock (Surf's logo over a little dock) floats at a screen edge; drag it anywhere, tap to bring
+      the dock back. Placed by MainActivity with translations from the top start corner.
+    -->
+    <LinearLayout
+        android:id="@+id/dock_key"
+        android:layout_width="58dp"
+        android:layout_height="64dp"
+        android:layout_gravity="top|start"
+        android:background="@drawable/dock_key"
+        android:clickable="true"
+        android:contentDescription="@string/show_dock"
+        android:focusable="true"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:paddingEnd="3dp"
+        android:paddingBottom="3dp"
+        android:visibility="gone">
+
+        <ImageView
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:importantForAccessibility="no"
+            android:src="@mipmap/ic_launcher" />
+
+        <View
+            android:layout_width="26dp"
+            android:layout_height="7dp"
+            android:layout_marginTop="5dp"
+            android:background="@drawable/dock_key_bar" />
+    </LinearLayout>
 </FrameLayout>

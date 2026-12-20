@@ -198,4 +198,5 @@
     <string name="appearance_light">Açık</string>
     <string name="appearance_dark">Koyu</string>
     <string name="page_crashed">Bu sayfa çöktü</string>
+    <string name="show_dock">Araç çubuğunu göster</string>
 </resources>

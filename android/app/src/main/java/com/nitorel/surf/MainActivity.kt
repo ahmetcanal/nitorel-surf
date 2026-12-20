@@ -257,6 +257,7 @@ class MainActivity : AppCompatActivity() {
 
     /** Surf's views: the dock, the pill, the status strip and the start page. */
     private fun buildChrome() {
+        bindDockKey()
         startPage = StartPage(this, history, collectionStore, notebooks.store, favicons::get, startActions)
         binding.pageContainer.addView(startPage.view)
         ViewCompat.requestApplyInsets(binding.root)
@@ -398,6 +399,7 @@ class MainActivity : AppCompatActivity() {
                 typingInPage = typing
                 setChromeHidden(typing || pageAside)
                 drawChrome()
+                updateDockKey()
             }
             val dockMargin = bottomInset + dp(TOOLBAR_GAP_DP)
             if ((binding.dock.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin != dockMargin) {
@@ -1027,6 +1029,7 @@ class MainActivity : AppCompatActivity() {
         WindowInsetsControllerCompat(window, binding.root).show(WindowInsetsCompat.Type.systemBars())
         setChromeHidden(false, animate = false)
         updateNavigation()
+        updateDockKey()
     }
 
     /**
@@ -1085,11 +1088,7 @@ class MainActivity : AppCompatActivity() {
                 tracker.recycle()
                 if (!touchMulti && vy > REVEAL_VELOCITY_DP && vy > kotlin.math.abs(vx) * 1.5f) {
                     // A flick down asks for the dock even over the page's own bottom bar.
-                    if (pageAside) {
-                        asideOverride = true
-                        pageAside = false
-                    }
-                    setChromeHidden(false)
+                    if (pageAside) bringDockBack() else setChromeHidden(false)
                 }
                 // A tap can open a menu or close a banner; look again once it has moved.
                 checkAside(ASIDE_AFTER_TAP_MS)
@@ -1228,7 +1227,149 @@ class MainActivity : AppCompatActivity() {
         pageAside = on
         setChromeHidden(on || typingInPage)
         drawChrome()
+        updateDockKey()
     }
+
+    /** The dock key, or a flick: the dock comes back over the page's own bottom UI for this page. */
+    private fun bringDockBack() {
+        asideOverride = true
+        pageAside = false
+        updateDockKey()
+        setChromeHidden(false)
+        drawChrome()
+    }
+
+    // region Dock key
+
+    private val keyPrefs by lazy { getSharedPreferences("dock_key", MODE_PRIVATE) }
+    private var keyDownX = 0f
+    private var keyDownY = 0f
+    private var keyStartX = 0f
+    private var keyStartY = 0f
+    private var keyDragging = false
+    private val keyRest = Runnable { binding.dockKey.animate().alpha(KEY_REST_ALPHA).setDuration(400).start() }
+
+    /**
+     * Like the old floating home button on iPhones: a small key that can be dragged anywhere,
+     * settles against the nearer side, fades while left alone and brings the dock back on a tap.
+     */
+    @SuppressLint("ClickableViewAccessibility")
+    private fun bindDockKey() {
+        val key = binding.dockKey
+        val slop = android.view.ViewConfiguration.get(this).scaledTouchSlop
+        key.setOnClickListener { bringDockBack() }
+        key.setOnTouchListener { v, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    keyDownX = e.rawX
+                    keyDownY = e.rawY
+                    keyStartX = v.translationX
+                    keyStartY = v.translationY
+                    keyDragging = false
+                    v.drawableHotspotChanged(e.x, e.y)
+                    v.isPressed = true
+                    wakeKey()
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = e.rawX - keyDownX
+                    val dy = e.rawY - keyDownY
+                    if (!keyDragging && kotlin.math.hypot(dx, dy) > slop) {
+                        keyDragging = true
+                        v.isPressed = false
+                        v.animate().scaleX(1.08f).scaleY(1.08f).setDuration(120).start()
+                    }
+                    if (keyDragging) {
+                        v.translationX = keyStartX + dx
+                        v.translationY = keyStartY + dy
+                    }
+                }
+                MotionEvent.ACTION_UP -> {
+                    v.isPressed = false
+                    if (keyDragging) snapKey() else v.performClick()
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    v.isPressed = false
+                    if (keyDragging) snapKey()
+                }
+            }
+            true
+        }
+        // A turned phone or a new window size: the key keeps its side and height.
+        binding.root.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob ->
+            if (key.isVisible && (r - l != or - ol || b - t != ob - ot)) key.post { placeKey(animate = false) }
+        }
+    }
+
+    private fun updateDockKey() {
+        val show = pageAside && !typingInPage && fullscreenView == null
+        val key = binding.dockKey
+        ui.removeCallbacks(keyRest)
+        key.animate().cancel()
+        if (show) {
+            if (key.isVisible && key.alpha > 0f) return
+            key.isVisible = true
+            key.alpha = 0f
+            key.scaleX = 0.6f
+            key.scaleY = 0.6f
+            key.post {
+                placeKey(animate = false)
+                key.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(240)
+                    .setInterpolator(android.view.animation.OvershootInterpolator(1.6f)).start()
+                ui.postDelayed(keyRest, KEY_REST_DELAY_MS)
+            }
+        } else if (key.isVisible) {
+            key.animate().alpha(0f).scaleX(0.6f).scaleY(0.6f).setDuration(160)
+                .withEndAction { if (!pageAside) key.isVisible = false }.start()
+        }
+    }
+
+    private fun wakeKey() {
+        ui.removeCallbacks(keyRest)
+        binding.dockKey.animate().alpha(1f).setDuration(120).start()
+        ui.postDelayed(keyRest, KEY_REST_DELAY_MS)
+    }
+
+    /** Where the key may sit: inside the screen, below the status strip, above the nav bar. */
+    private fun keyBounds(): android.graphics.RectF {
+        val root = binding.root
+        val key = binding.dockKey
+        val m = dp(10).toFloat()
+        val width = (root.width - root.paddingLeft - root.paddingRight).toFloat()
+        val height = (root.height - root.paddingBottom).toFloat()
+        val top = binding.statusStrip.height + m
+        return android.graphics.RectF(m, top, (width - key.width - m).coerceAtLeast(m), (height - bottomInset - key.height - m).coerceAtLeast(top))
+    }
+
+    /** Puts the key at its kept side and height (the end side, a little below the middle at first). */
+    private fun placeKey(animate: Boolean) {
+        val b = keyBounds()
+        val x = if (keyPrefs.getBoolean(KEY_START, false)) b.left else b.right
+        val y = b.top + keyPrefs.getFloat(KEY_Y, 0.62f).coerceIn(0f, 1f) * (b.bottom - b.top)
+        val key = binding.dockKey
+        if (animate) {
+            key.animate().translationX(x).translationY(y).scaleX(1f).scaleY(1f).setDuration(260)
+                .setInterpolator(android.view.animation.OvershootInterpolator(1.1f)).start()
+        } else {
+            key.translationX = x
+            key.translationY = y
+        }
+    }
+
+    /** A dropped key settles against the nearer side, and keeps that side and height. */
+    private fun snapKey() {
+        keyDragging = false
+        val b = keyBounds()
+        val key = binding.dockKey
+        val centre = key.translationX + key.width / 2f
+        val start = centre < binding.root.width / 2f
+        val y = key.translationY.coerceIn(b.top, b.bottom)
+        val fraction = if (b.bottom > b.top) (y - b.top) / (b.bottom - b.top) else 0f
+        keyPrefs.edit().putBoolean(KEY_START, start).putFloat(KEY_Y, fraction).apply()
+        placeKey(animate = true)
+        wakeKey()
+    }
+
+    // endregion
 
     /** A new page or another tab: what covered the old one no longer counts. */
     private fun resetAside() {
@@ -1238,6 +1379,7 @@ class MainActivity : AppCompatActivity() {
         if (pageAside) {
             pageAside = false
             drawChrome()
+            updateDockKey()
         }
     }
 
@@ -1365,6 +1507,7 @@ class MainActivity : AppCompatActivity() {
                 return
             }
             fullscreenView = view
+            updateDockKey()
             fullscreenCallback = callback
             (window.decorView as ViewGroup).addView(
                 view,
@@ -2020,6 +2163,10 @@ class MainActivity : AppCompatActivity() {
         const val CHASE_SCROLL_MS = 45f
         const val CHASE_SETTLE_MS = 75f
         const val ASIDE_AFTER_TAP_MS = 350L
+        const val KEY_REST_ALPHA = 0.55f
+        const val KEY_REST_DELAY_MS = 2_500L
+        const val KEY_START = "start_side"
+        const val KEY_Y = "height"
         const val ASIDE_POLL_MS = 2_000L
         val ASIDE_AFTER_LOAD_MS = listOf(300L, 1_500L, 4_000L)
 
