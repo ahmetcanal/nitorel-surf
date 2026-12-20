@@ -199,4 +199,9 @@
     <string name="appearance_dark">Koyu</string>
     <string name="page_crashed">Bu sayfa çöktü</string>
     <string name="show_dock">Araç çubuğunu göster</string>
+    <string name="minimize_dock">Araç çubuğunu tuşa küçült</string>
+    <string name="capture">Yakala</string>
+    <string name="write_to_dump">Dump\'a yaz</string>
+    <string name="write_to_day">Day\'e yaz</string>
+    <string name="all_collections">Tüm koleksiyonlar</string>
 </resources>

@@ -200,4 +200,9 @@
     <string name="appearance_dark">Dark</string>
     <string name="page_crashed">This page stopped working</string>
     <string name="show_dock">Show the toolbar</string>
+    <string name="minimize_dock">Shrink the toolbar into its key</string>
+    <string name="capture">Capture</string>
+    <string name="write_to_dump">Write to Dump</string>
+    <string name="write_to_day">Write to Day</string>
+    <string name="all_collections">All collections</string>
 </resources>

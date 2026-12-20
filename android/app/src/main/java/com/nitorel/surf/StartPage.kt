@@ -35,6 +35,8 @@ class StartPage(
         fun openNote(id: String, notebookId: String?)
         fun newNote()
         fun openNotebooks()
+        fun openCollections()
+        fun writeNote(toDay: Boolean)
         fun loadQuotes(done: (List<Pair<String, NitorelBridge.MarksItem>>) -> Unit)
         fun queuedCount(): Int
         fun private(): Boolean
@@ -108,6 +110,13 @@ class StartPage(
             recent.forEach { v -> link(v.title.ifBlank { v.url }, host(v.url), v.url) }
         }
 
+        // Quick capture into Nitorel, which the dock no longer carries.
+        section(R.string.capture)
+        val captureRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+        captureRow.addView(tonal(R.string.write_to_dump, R.drawable.ic_inbox) { actions.writeNote(toDay = false) })
+        captureRow.addView(tonal(R.string.write_to_day, R.drawable.ic_today) { actions.writeNote(toDay = true) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(8) })
+        column.addView(captureRow)
+
         val cs = collections.all()
         section(R.string.collections)
         if (cs.isEmpty()) {
@@ -131,6 +140,10 @@ class StartPage(
             }
             column.addView(HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false; addView(row) })
         }
+        column.addView(
+            tonal(R.string.all_collections, R.drawable.ic_folder) { actions.openCollections() },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) },
+        )
 
         section(R.string.marks)
         val marksRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }

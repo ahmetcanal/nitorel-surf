@@ -130,16 +130,10 @@
                 android:src="@drawable/ic_home" />
 
             <ImageButton
-                android:id="@+id/collections"
+                android:id="@+id/minimize"
                 style="@style/SurfBarButton"
-                android:contentDescription="@string/collections"
-                android:src="@drawable/ic_folder" />
-
-            <ImageButton
-                android:id="@+id/save"
-                style="@style/SurfBarButton"
-                android:contentDescription="@string/action_save"
-                android:src="@drawable/ic_bookmark" />
+                android:contentDescription="@string/minimize_dock"
+                android:src="@drawable/ic_dock_minimize" />
 
             <FrameLayout
                 android:id="@+id/tabs"

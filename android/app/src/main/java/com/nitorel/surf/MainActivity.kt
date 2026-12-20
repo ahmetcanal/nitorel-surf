@@ -134,6 +134,9 @@ class MainActivity : AppCompatActivity() {
      */
     private var pageAside = false
     private var asideOverride = false
+
+    /** The dock was shrunk into its key by hand: it stays there, page after page, until tapped. */
+    private var dockMinimized = false
     private var asideGen = 0
     private val ui = android.os.Handler(android.os.Looper.getMainLooper())
     private val asidePoll = Runnable { checkAside(0) }
@@ -440,8 +443,7 @@ class MainActivity : AppCompatActivity() {
             openTab(null, isPrivate = true)
             true
         }
-        binding.save.setOnClickListener { showSaveMenu() }
-        binding.collections.setOnClickListener { collections.show() }
+        binding.minimize.setOnClickListener { minimizeDock() }
         binding.menu.setOnClickListener { showMoreMenu() }
         binding.tabs.setOnClickListener { showTabSheet() }
         binding.tabs.setOnLongClickListener {
@@ -1108,7 +1110,7 @@ class MainActivity : AppCompatActivity() {
     /** Folds the dock into the pill (hidden = true) or opens it. */
     private fun setChromeHidden(hidden: Boolean, animate: Boolean = true) {
         if (hidden && binding.address.hasFocus()) return
-        if (!hidden && typingInPage) return
+        if (!hidden && (typingInPage || pageAside)) return
         binding.root.removeCallbacks(settleChrome)
         revealTravel = 0
         val target = if (hidden) 1f else 0f
@@ -1207,6 +1209,7 @@ class MainActivity : AppCompatActivity() {
 
     /** Asks the active page, after [delayMs], whether something of its own covers the bottom edge. */
     private fun checkAside(delayMs: Long) {
+        if (dockMinimized) return
         val tab = active ?: return
         val gen = asideGen
         ui.postDelayed({
@@ -1222,6 +1225,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setPageAside(on: Boolean) {
+        if (dockMinimized) return
         if (on == pageAside) return
         if (on && (asideOverride || binding.address.hasFocus())) return
         pageAside = on
@@ -1232,11 +1236,24 @@ class MainActivity : AppCompatActivity() {
 
     /** The dock key, or a flick: the dock comes back over the page's own bottom UI for this page. */
     private fun bringDockBack() {
-        asideOverride = true
+        // Brought back over a page's own bottom UI: it stays for that page. Brought back from a
+        // hand-shrunk key: the page may still be checked.
+        asideOverride = !dockMinimized || asideOverride
+        dockMinimized = false
         pageAside = false
         updateDockKey()
         setChromeHidden(false)
         drawChrome()
+    }
+
+    /** The dock's own shrink button: the dock folds into its key until the key is tapped. */
+    private fun minimizeDock() {
+        binding.address.clearFocus()
+        dockMinimized = true
+        pageAside = true
+        setChromeHidden(true)
+        drawChrome()
+        updateDockKey()
     }
 
     // region Dock key
@@ -1376,7 +1393,7 @@ class MainActivity : AppCompatActivity() {
         asideGen++
         ui.removeCallbacks(asidePoll)
         asideOverride = false
-        if (pageAside) {
+        if (pageAside && !dockMinimized) {
             pageAside = false
             drawChrome()
             updateDockKey()
@@ -1569,8 +1586,10 @@ class MainActivity : AppCompatActivity() {
         } else {
             sheet.action(R.drawable.ic_private, getString(R.string.new_private_tab)) { openTab(null, isPrivate = true); focusAddress() }
         }
+        if (onPage) sheet.action(R.drawable.ic_inbox, getString(R.string.action_save)) { showSaveMenu() }
         sheet.divider()
         sheet.action(R.drawable.ic_bookmark, getString(R.string.marks)) { marks.show() }
+        sheet.action(R.drawable.ic_folder, getString(R.string.collections)) { collections.show() }
         sheet.action(R.drawable.ic_book, getString(R.string.notebooks)) { notebooks.show() }
         sheet.action(R.drawable.ic_history, getString(R.string.history)) { showHistory() }
         sheet.divider()
@@ -1736,6 +1755,8 @@ class MainActivity : AppCompatActivity() {
         override fun openNote(id: String, notebookId: String?) = notebooks.edit(id, notebookId)
         override fun newNote() = notebooks.edit(null, null)
         override fun openNotebooks() = notebooks.show()
+        override fun openCollections() = collections.show()
+        override fun writeNote(toDay: Boolean) = askFreeNote(toDay)
         override fun queuedCount() = queue.size
         override fun private() = active?.isPrivate == true
         override fun loadQuotes(done: (List<Pair<String, NitorelBridge.MarksItem>>) -> Unit) {
@@ -1776,6 +1797,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun focusAddress() {
+        if (pageAside) bringDockBack()
         setChromeHidden(false)
         binding.address.requestFocus()
         showKeyboard()
