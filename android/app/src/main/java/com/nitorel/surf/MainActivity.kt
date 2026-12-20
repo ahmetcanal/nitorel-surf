@@ -29,8 +29,11 @@ import android.os.Bundle
 import android.os.Environment
 import android.os.Message
 import android.os.SystemClock
-import android.transition.Fade
-import android.transition.TransitionManager
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
+import android.view.animation.PathInterpolator
+import androidx.core.view.updateLayoutParams
 import android.util.Log
 import android.view.ActionMode
 import android.view.KeyEvent
@@ -63,6 +66,7 @@ import android.widget.TextView
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -119,6 +123,11 @@ class MainActivity : AppCompatActivity() {
 
     /** True while the bars are hidden for reading; scrolling up or a new page brings them back. */
     private var chromeHidden = false
+    /** 0 with the bars shown, 1 with them hidden; the slide in between is drawn from this. */
+    private var chromeProgress = 0f
+    private var chromeAnimator: ValueAnimator? = null
+    /** Bottom of the window the bars keep clear of (navigation bar, or the keyboard). */
+    private var bottomInset = 0
     private var scrollTravel = 0
     private var ignoreScrollUntil = 0L
 
@@ -190,6 +199,7 @@ class MainActivity : AppCompatActivity() {
         marks = MarksPanel(this, bridge, favicons::get, openUrl = { openTab(it) }, signIn = ::signInToNitorel, notify = { notify(it) })
         startPage = StartPage(this, history, collectionStore, notebooks.store, favicons::get, startActions)
         binding.pageContainer.addView(startPage.view)
+        ViewCompat.requestApplyInsets(binding.root)
         startPage.view.isVisible = false
         bindControls()
         onBackPressedDispatcher.addCallback(this, backCallback)
@@ -311,14 +321,28 @@ class MainActivity : AppCompatActivity() {
             isAppearanceLightStatusBars = true
             isAppearanceLightNavigationBars = true
         }
+        // The bars are padded by the system bars' stable size, so hiding the status and navigation
+        // bars while reading moves nothing: the page simply gets the freed space.
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { view, insets ->
-            val bars = insets.getInsets(
-                WindowInsetsCompat.Type.systemBars() or
-                    WindowInsetsCompat.Type.displayCutout() or
-                    WindowInsetsCompat.Type.ime(),
-            )
-            view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            val stable = insets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.systemBars())
+            val cutout = insets.getInsets(WindowInsetsCompat.Type.displayCutout())
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+            view.setPadding(maxOf(stable.left, cutout.left), 0, maxOf(stable.right, cutout.right), ime.bottom)
+            binding.topBar.setPadding(0, maxOf(stable.top, cutout.top), 0, 0)
+            bottomInset = if (ime.bottom > 0) 0 else stable.bottom
+            binding.toolbar.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                bottomMargin = bottomInset + dp(TOOLBAR_GAP_DP)
+            }
+            // The start page scrolls under the floating toolbar; its last row stays reachable.
+            if (::startPage.isInitialized) {
+                startPage.view.clipToPadding = false
+                startPage.view.setPadding(0, 0, 0, bottomInset + dp(TOOLBAR_GAP_DP + 60))
+            }
             WindowInsetsCompat.CONSUMED
+        }
+        // The page starts under the top bar; keep that true when the bar's height changes.
+        binding.topBar.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
+            if (bottom - top != oldBottom - oldTop && chromeAnimator == null) drawChrome(settle = true)
         }
     }
 
@@ -885,7 +909,7 @@ class MainActivity : AppCompatActivity() {
         fullscreenCallback = null
         WindowInsetsControllerCompat(window, binding.root).show(WindowInsetsCompat.Type.systemBars())
         chromeHidden = true
-        setChromeHidden(false)
+        setChromeHidden(false, animate = false)
         updateNavigation()
     }
 
@@ -902,7 +926,7 @@ class MainActivity : AppCompatActivity() {
         // so the bars would flicker and the page would seem stuck: keep them for short pages.
         val web = tab.webView
         val range = (web.contentHeight * resources.displayMetrics.density).toInt() - web.height
-        if (!chromeHidden && range < binding.topBar.height + binding.toolbar.height + dp(SCROLL_THRESHOLD_DP) * 2) return
+        if (!chromeHidden && range < binding.topBar.height + dp(SCROLL_THRESHOLD_DP) * 2) return
         val dy = y - oldY
         if ((dy > 0) != (scrollTravel > 0)) scrollTravel = 0
         scrollTravel += dy
@@ -914,16 +938,46 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun setChromeHidden(hidden: Boolean) {
+    /**
+     * Slides the bars away or back with Material motion: hiding accelerates out, showing
+     * decelerates in, and a change of mind mid-way reverses from where the bars are.
+     */
+    private fun setChromeHidden(hidden: Boolean, animate: Boolean = true) {
         if (hidden == chromeHidden) return
         if (hidden && binding.address.hasFocus()) return
         chromeHidden = hidden
         scrollTravel = 0
-        ignoreScrollUntil = SystemClock.uptimeMillis() + CHROME_SETTLE_MS
-        val fade = Fade().setDuration(150).excludeTarget(binding.pageContainer, true)
-        TransitionManager.beginDelayedTransition(binding.root, fade)
-        binding.topBar.isVisible = !hidden
-        binding.toolbar.isVisible = !hidden
+        chromeAnimator?.cancel()
+        chromeAnimator = null
+        val target = if (hidden) 1f else 0f
+        // The page stays as tall as the window while the bars move, so no edge opens up.
+        if (hidden) extendPageForSlide()
+        if (!animate) {
+            chromeProgress = target
+            drawChrome(settle = true)
+        } else {
+            val duration = (if (hidden) CHROME_HIDE_MS else CHROME_SHOW_MS) *
+                kotlin.math.abs(target - chromeProgress)
+            ignoreScrollUntil = SystemClock.uptimeMillis() + duration.toLong() + CHROME_SETTLE_MS
+            chromeAnimator = ValueAnimator.ofFloat(chromeProgress, target).apply {
+                this.duration = duration.toLong().coerceAtLeast(1)
+                interpolator = if (hidden) EMPHASIZED_ACCELERATE else EMPHASIZED_DECELERATE
+                addUpdateListener {
+                    chromeProgress = it.animatedValue as Float
+                    drawChrome(settle = false)
+                }
+                addListener(object : AnimatorListenerAdapter() {
+                    private var cancelled = false
+                    override fun onAnimationCancel(animation: Animator) { cancelled = true }
+                    override fun onAnimationEnd(animation: Animator) {
+                        if (cancelled) return
+                        chromeAnimator = null
+                        drawChrome(settle = true)
+                    }
+                })
+                start()
+            }
+        }
         WindowInsetsControllerCompat(window, binding.root).apply {
             if (hidden) {
                 systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
@@ -931,6 +985,43 @@ class MainActivity : AppCompatActivity() {
             } else {
                 show(WindowInsetsCompat.Type.systemBars())
             }
+        }
+    }
+
+    /**
+     * Draws the bars and the page for [chromeProgress]. The page is moved, never resized, while
+     * the bars slide (a resize would reflow it every frame); once they settle it gets its final
+     * place: under the top bar when shown, the whole window when hidden.
+     */
+    private fun drawChrome(settle: Boolean) {
+        val p = chromeProgress
+        val topHeight = binding.topBar.height.toFloat()
+        val bottomTravel = (binding.toolbar.height + bottomInset + dp(TOOLBAR_GAP_DP) * 2).toFloat()
+        binding.topBar.translationY = -topHeight * p
+        binding.toolbar.translationY = bottomTravel * p
+        // Fades a little as it leaves, so the glass seems to sink into the page.
+        binding.toolbar.alpha = 1f - 0.6f * p
+        binding.topBar.alpha = 1f - 0.4f * p
+        binding.topBar.isInvisible = p >= 1f
+        binding.toolbar.isInvisible = p >= 1f
+        val pageTop = (topHeight * (1f - p))
+        val page = binding.pageContainer
+        if (settle && (p == 0f || p == 1f)) {
+            page.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                topMargin = pageTop.toInt()
+                bottomMargin = 0
+            }
+            page.translationY = 0f
+        } else {
+            page.translationY = pageTop - (page.layoutParams as ViewGroup.MarginLayoutParams).topMargin
+        }
+    }
+
+    /** Before the bars slide away the page grows downwards, out of sight, by the top bar's height. */
+    private fun extendPageForSlide() {
+        val params = binding.pageContainer.layoutParams as ViewGroup.MarginLayoutParams
+        if (params.topMargin > 0 && params.bottomMargin != -params.topMargin) {
+            binding.pageContainer.updateLayoutParams<ViewGroup.MarginLayoutParams> { bottomMargin = -topMargin }
         }
     }
 
@@ -1662,7 +1753,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun notify(message: String, action: Int? = null, onAction: (() -> Unit)? = null) {
         val bar = Snackbar.make(binding.root, message, Snackbar.LENGTH_LONG)
-        if (binding.toolbar.isVisible) bar.setAnchorView(binding.toolbar)
+        if (!chromeHidden) bar.setAnchorView(binding.toolbar)
         if (action != null && onAction != null) bar.setAction(action) { onAction() }
         bar.show()
     }
@@ -1684,5 +1775,12 @@ class MainActivity : AppCompatActivity() {
         const val SCROLL_THRESHOLD_DP = 48
         const val TOP_SLOP_DP = 8
         const val CHROME_SETTLE_MS = 350L
+        const val CHROME_HIDE_MS = 220f
+        const val CHROME_SHOW_MS = 340f
+        const val TOOLBAR_GAP_DP = 10
+
+        // Material 3 emphasized easing: leaves quickly, arrives softly.
+        val EMPHASIZED_ACCELERATE = PathInterpolator(0.3f, 0f, 0.8f, 0.15f)
+        val EMPHASIZED_DECELERATE = PathInterpolator(0.05f, 0.7f, 0.1f, 1f)
     }
 }

@@ -18,4 +18,10 @@
     <color name="surf_inverse">#34302A</color>
     <color name="surf_on_inverse">#F6EFE3</color>
     <color name="surf_error">#B3261E</color>
+    <!-- Frosted glass for the floating bars: the page shows through, softened. -->
+    <color name="surf_glass">#DBFBF6EC</color>
+    <color name="surf_glass_edge">#99FFFFFF</color>
+    <color name="surf_glass_line">#33B9AD99</color>
+    <color name="surf_glass_field">#E8F0E6D3</color>
+    <color name="surf_glass_shadow">#1F2B2620</color>
 </resources>
