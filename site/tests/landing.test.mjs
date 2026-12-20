@@ -331,6 +331,9 @@ test('support page is routed, listed and wired to FUNDING.yml and README', () =>
   JSON.parse(destek.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1])
   for (const id of ['id="bagis"', 'id="butce"', 'id="hedefler"', 'id="parasiz"', 'id="kurumsal"']) assert.ok(destek.includes(id), id)
   assert.ok(!destek.includes('\u2014'))
+  // Same header, theme and footer as the home page, not the legal subpage shell
+  for (const id of ['id="theme-toggle"', 'id="hd-burger"', 'class="nf-giant"', 'nitorel-surf-theme']) assert.ok(destek.includes(id), id)
+  assert.ok(!destek.includes('/subpage.css'))
   assert.match(readRoot('.github/FUNDING.yml'), /https:\/\/nitorel\.surf\/destek/)
   assert.match(readme, /\]\(https:\/\/nitorel\.surf\/destek\)/)
 })
