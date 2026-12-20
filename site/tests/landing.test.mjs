@@ -331,5 +331,5 @@ test('support page is routed, listed and wired to FUNDING.yml and README', () =>
   for (const id of ['id="bagis"', 'id="butce"', 'id="hedefler"', 'id="parasiz"', 'id="kurumsal"']) assert.ok(destek.includes(id), id)
   assert.ok(!destek.includes('\u2014'))
   assert.match(readRoot('.github/FUNDING.yml'), /https:\/\/nitorel\.surf\/destek/)
-  assert.ok(readme.includes('https://nitorel.surf/destek'))
+  assert.match(readme, /\]\(https:\/\/nitorel\.surf\/destek\)/)
 })
