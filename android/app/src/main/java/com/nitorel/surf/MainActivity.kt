@@ -44,6 +44,7 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.webkit.CookieManager
 import android.webkit.PermissionRequest
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.URLUtil
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -59,6 +60,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.net.toUri
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.drawable.toDrawable
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.TextView
@@ -122,6 +124,19 @@ class MainActivity : AppCompatActivity() {
 
     /** True while the bars are hidden for reading; scrolling up or a new page brings them back. */
     private var chromeHidden = false
+
+    /** The keyboard is up for a field in the page: the dock and the pill both step aside. */
+    private var typingInPage = false
+
+    /**
+     * Something of the page's own sits on the bottom edge (a cookie banner, a side menu, a bottom
+     * sheet): the dock and the pill step aside until it goes, or until a flick asks for the dock.
+     */
+    private var pageAside = false
+    private var asideOverride = false
+    private var asideGen = 0
+    private val ui = android.os.Handler(android.os.Looper.getMainLooper())
+    private val asidePoll = Runnable { checkAside(0) }
     /** 0 with the bars shown, 1 with them hidden; the slide in between is drawn from this. */
     private var chromeProgress = 0f
     /** Where the fold is heading; [chromeProgress] follows it frame by frame (see chaseChrome). */
@@ -203,17 +218,7 @@ class MainActivity : AppCompatActivity() {
         notebooks = NotebooksController(this, NotebookStore(this), openUrl = { openTab(it) }, notify = { notify(it) })
         sync = SyncEngine(this, account, collectionStore, notebooks.store)
         marks = MarksPanel(this, bridge, favicons::get, openUrl = { openTab(it) }, signIn = ::signInToNitorel, notify = { notify(it) })
-        startPage = StartPage(this, history, collectionStore, notebooks.store, favicons::get, startActions)
-        binding.pageContainer.addView(startPage.view)
-        ViewCompat.requestApplyInsets(binding.root)
-        startPage.view.isVisible = false
-        bindControls()
-        binding.miniHost.setOnClickListener { setChromeHidden(false) }
-        ContextCompat.getDrawable(this, R.drawable.ic_lock)?.mutate()?.let { lock ->
-            lock.setTint(ContextCompat.getColor(this, R.color.surf_muted))
-            lock.setBounds(0, 0, dp(12), dp(12))
-            binding.miniHost.setCompoundDrawablesRelative(lock, null, null, null)
-        }
+        buildChrome()
         onBackPressedDispatcher.addCallback(this, backCallback)
 
         // A private profile left behind by a killed process is removed before anything can use it.
@@ -238,20 +243,52 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * The activity keeps running through a light/dark switch (uiMode is in configChanges, so tabs
-     * stay loaded), so the views are rebuilt in the new colours here. Private tabs would not
-     * survive that, so while one is open the switch waits for the next launch.
+     * The activity keeps running through a light/dark switch (uiMode is in configChanges). Only
+     * Surf's own views are rebuilt in the new colours; the tabs' WebViews, private ones included,
+     * move over as they are, so pages are not reloaded and keep their scroll position and forms.
      */
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
         val night = newConfig.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK
         if (night == shownNight) return
-        if (tabs.any { it.isPrivate }) {
-            notify(getString(R.string.appearance_after_private))
-            return
-        }
         shownNight = night
-        recreate()
+        restyle()
+    }
+
+    /** Surf's views: the dock, the pill, the status strip and the start page. */
+    private fun buildChrome() {
+        bindDockKey()
+        startPage = StartPage(this, history, collectionStore, notebooks.store, favicons::get, startActions)
+        binding.pageContainer.addView(startPage.view)
+        ViewCompat.requestApplyInsets(binding.root)
+        startPage.view.isVisible = false
+        bindControls()
+        binding.miniHost.setOnClickListener { setChromeHidden(false) }
+        ContextCompat.getDrawable(this, R.drawable.ic_lock)?.mutate()?.let { lock ->
+            lock.setTint(ContextCompat.getColor(this, R.color.surf_muted))
+            lock.setBounds(0, 0, dp(12), dp(12))
+            binding.miniHost.setCompoundDrawablesRelative(lock, null, null, null)
+        }
+    }
+
+    /** Rebuilds Surf's views in the current light/dark colours and puts the open tab back in them. */
+    private fun restyle() {
+        exitFullscreen()
+        tabSheet?.dismiss()
+        suggestions?.dismiss()
+        collections.dismiss()
+        notebooks.dismiss()
+        marks.dismiss()
+        val shown = active
+        binding.pageContainer.removeAllViews()
+        window.setBackgroundDrawable(ContextCompat.getColor(this, R.color.surf_paper).toDrawable())
+        binding = ActivityMainBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+        // Sets the status and navigation bar icons for the new palette too.
+        applyInsets()
+        buildChrome()
+        active = null
+        shown?.let(::showTab) ?: tabs.lastOrNull()?.let(::showTab)
     }
 
     override fun onPause() {
@@ -263,6 +300,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        ui.removeCallbacksAndMessages(null)
         fileChooserCallback?.onReceiveValue(null)
         tabSheet?.dismiss()
         collections.dismiss()
@@ -354,6 +392,15 @@ class MainActivity : AppCompatActivity() {
                 binding.pageContainer.updateLayoutParams<ViewGroup.MarginLayoutParams> { topMargin = top }
             }
             bottomInset = if (ime.bottom > 0) 0 else stable.bottom
+            // Typing into a page (a login form, a comment box) needs every pixel above the
+            // keyboard, so the dock folds away for as long as the keyboard stays up.
+            val typing = ime.bottom > 0 && !binding.address.hasFocus()
+            if (typing != typingInPage) {
+                typingInPage = typing
+                setChromeHidden(typing || pageAside)
+                drawChrome()
+                updateDockKey()
+            }
             val dockMargin = bottomInset + dp(TOOLBAR_GAP_DP)
             if ((binding.dock.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin != dockMargin) {
                 binding.dock.updateLayoutParams<ViewGroup.MarginLayoutParams> { bottomMargin = dockMargin }
@@ -412,6 +459,8 @@ class MainActivity : AppCompatActivity() {
             },
         )
         binding.address.setOnFocusChangeListener { _, focused ->
+            // Leaving the address for a page field keeps the keyboard up; the dock then steps aside.
+            if (!focused) ViewCompat.requestApplyInsets(binding.root)
             val tab = active
             if (focused) {
                 setAddressIcon(R.drawable.ic_search)
@@ -582,6 +631,8 @@ class MainActivity : AppCompatActivity() {
             )
             tab.webView.onResume()
             active = tab
+            resetAside()
+            checkAside(ASIDE_AFTER_TAP_MS)
         }
         tab.pendingUrl?.let { url ->
             tab.pendingUrl = null
@@ -620,6 +671,44 @@ class MainActivity : AppCompatActivity() {
         updateTabCount()
         updateNavigation()
         saveTabs()
+    }
+
+    /**
+     * WebView's page process went away: the system reclaimed it, or a page crashed it. Its WebViews
+     * are dead, so the tab gets a new one on the same address. A page the system dropped reloads
+     * at once; one that crashed waits for a tap, so a page that crashes every time cannot loop.
+     */
+    private fun revive(tab: Tab, crashed: Boolean) {
+        val index = tabs.indexOf(tab)
+        val dead = tab.webView
+        if (index < 0) {
+            dead.destroy()
+            return
+        }
+        val wasActive = active === tab
+        if (wasActive) {
+            exitFullscreen()
+            tabSheet?.dismiss()
+        }
+        val url = (tab.pendingUrl ?: tab.url).takeIf(AddressInput::isWebUrl)
+        val fresh = createTab(tab.openerId, tab.isPrivate, id = tab.id)
+        fresh.title = tab.title
+        fresh.url = url.orEmpty()
+        fresh.start = tab.start
+        // A tab in the background loads when it is next opened, as a restored tab does.
+        if (!wasActive || !crashed) fresh.pendingUrl = url.takeUnless { tab.start }
+        tabs[index] = fresh
+        binding.pageContainer.removeView(dead)
+        dead.destroy()
+        if (wasActive) {
+            active = null
+            showTab(fresh)
+            if (crashed && url != null && !fresh.start) {
+                notify(getString(R.string.page_crashed), R.string.action_reload) {
+                    if (tabs.contains(fresh)) fresh.webView.loadUrl(url)
+                }
+            }
+        }
     }
 
     /** Saved on every change, not only on pause, so tabs survive the process being killed. */
@@ -680,7 +769,7 @@ class MainActivity : AppCompatActivity() {
 
     // RequiresFeature: MULTI_PROFILE is checked in privateProfileSupported().
     @SuppressLint("SetJavaScriptEnabled", "RequiresFeature")
-    private fun createTab(openerId: Long?, isPrivate: Boolean): Tab {
+    private fun createTab(openerId: Long?, isPrivate: Boolean, id: Long = nextTabId++): Tab {
         val web = WebView(this)
         Appearance.restore(this)
         // A private tab gets its own cookie and storage profile, deleted when the last one closes.
@@ -688,7 +777,7 @@ class MainActivity : AppCompatActivity() {
             ProfileStore.getInstance().getOrCreateProfile(PRIVATE_PROFILE)
             WebViewCompat.setProfile(web, PRIVATE_PROFILE)
         }
-        val tab = Tab(nextTabId++, web, openerId, isPrivate)
+        val tab = Tab(id, web, openerId, isPrivate)
         web.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
@@ -940,6 +1029,7 @@ class MainActivity : AppCompatActivity() {
         WindowInsetsControllerCompat(window, binding.root).show(WindowInsetsCompat.Type.systemBars())
         setChromeHidden(false, animate = false)
         updateNavigation()
+        updateDockKey()
     }
 
     /**
@@ -950,7 +1040,7 @@ class MainActivity : AppCompatActivity() {
      * of the page, so the page itself never moves or changes size.
      */
     private fun onPageScrolled(tab: Tab, y: Int, oldY: Int) {
-        if (tab !== active || fullscreenView != null) return
+        if (tab !== active || fullscreenView != null || typingInPage || pageAside) return
         val dy = y - oldY
         if (dy == 0) return
         if (y <= 0 && oldY > 0) {
@@ -996,7 +1086,13 @@ class MainActivity : AppCompatActivity() {
                 val vy = tracker.yVelocity / resources.displayMetrics.density
                 val vx = tracker.xVelocity / resources.displayMetrics.density
                 tracker.recycle()
-                if (!touchMulti && vy > REVEAL_VELOCITY_DP && vy > kotlin.math.abs(vx) * 1.5f) setChromeHidden(false)
+                if (!touchMulti && vy > REVEAL_VELOCITY_DP && vy > kotlin.math.abs(vx) * 1.5f) {
+                    // A flick down asks for the dock even over the page's own bottom bar.
+                    if (pageAside) bringDockBack() else setChromeHidden(false)
+                }
+                // A tap can open a menu or close a banner; look again once it has moved.
+                checkAside(ASIDE_AFTER_TAP_MS)
+                checkAside(ASIDE_AFTER_TAP_MS * 3)
             }
         }
     }
@@ -1012,6 +1108,7 @@ class MainActivity : AppCompatActivity() {
     /** Folds the dock into the pill (hidden = true) or opens it. */
     private fun setChromeHidden(hidden: Boolean, animate: Boolean = true) {
         if (hidden && binding.address.hasFocus()) return
+        if (!hidden && typingInPage) return
         binding.root.removeCallbacks(settleChrome)
         revealTravel = 0
         val target = if (hidden) 1f else 0f
@@ -1104,8 +1201,186 @@ class MainActivity : AppCompatActivity() {
         pill.scaleY = pillScale
         pill.translationY = -sink * (1f - pillIn) * 0.6f
         pill.alpha = pillIn
-        pill.isInvisible = p <= 0.35f
-        pill.isClickable = p >= 0.5f
+        pill.isInvisible = p <= 0.35f || typingInPage || pageAside
+        pill.isClickable = p >= 0.5f && !typingInPage && !pageAside
+    }
+
+    /** Asks the active page, after [delayMs], whether something of its own covers the bottom edge. */
+    private fun checkAside(delayMs: Long) {
+        val tab = active ?: return
+        val gen = asideGen
+        ui.postDelayed({
+            if (gen != asideGen || tab !== active || tab.start || fullscreenView != null) return@postDelayed
+            tab.webView.evaluateJavascript(ASIDE_PROBE) { result ->
+                if (gen != asideGen || tab !== active) return@evaluateJavascript
+                setPageAside(result == "true")
+                // Watched while it shows, so the dock returns when it goes.
+                ui.removeCallbacks(asidePoll)
+                if (pageAside) ui.postDelayed(asidePoll, ASIDE_POLL_MS)
+            }
+        }, delayMs)
+    }
+
+    private fun setPageAside(on: Boolean) {
+        if (on == pageAside) return
+        if (on && (asideOverride || binding.address.hasFocus())) return
+        pageAside = on
+        setChromeHidden(on || typingInPage)
+        drawChrome()
+        updateDockKey()
+    }
+
+    /** The dock key, or a flick: the dock comes back over the page's own bottom UI for this page. */
+    private fun bringDockBack() {
+        asideOverride = true
+        pageAside = false
+        updateDockKey()
+        setChromeHidden(false)
+        drawChrome()
+    }
+
+    // region Dock key
+
+    private val keyPrefs by lazy { getSharedPreferences("dock_key", MODE_PRIVATE) }
+    private var keyDownX = 0f
+    private var keyDownY = 0f
+    private var keyStartX = 0f
+    private var keyStartY = 0f
+    private var keyDragging = false
+    private val keyRest = Runnable { binding.dockKey.animate().alpha(KEY_REST_ALPHA).setDuration(400).start() }
+
+    /**
+     * Like the old floating home button on iPhones: a small key that can be dragged anywhere,
+     * settles against the nearer side, fades while left alone and brings the dock back on a tap.
+     */
+    @SuppressLint("ClickableViewAccessibility")
+    private fun bindDockKey() {
+        val key = binding.dockKey
+        val slop = android.view.ViewConfiguration.get(this).scaledTouchSlop
+        key.setOnClickListener { bringDockBack() }
+        key.setOnTouchListener { v, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    keyDownX = e.rawX
+                    keyDownY = e.rawY
+                    keyStartX = v.translationX
+                    keyStartY = v.translationY
+                    keyDragging = false
+                    v.drawableHotspotChanged(e.x, e.y)
+                    v.isPressed = true
+                    wakeKey()
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = e.rawX - keyDownX
+                    val dy = e.rawY - keyDownY
+                    if (!keyDragging && kotlin.math.hypot(dx, dy) > slop) {
+                        keyDragging = true
+                        v.isPressed = false
+                        v.animate().scaleX(1.08f).scaleY(1.08f).setDuration(120).start()
+                    }
+                    if (keyDragging) {
+                        v.translationX = keyStartX + dx
+                        v.translationY = keyStartY + dy
+                    }
+                }
+                MotionEvent.ACTION_UP -> {
+                    v.isPressed = false
+                    if (keyDragging) snapKey() else v.performClick()
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    v.isPressed = false
+                    if (keyDragging) snapKey()
+                }
+            }
+            true
+        }
+        // A turned phone or a new window size: the key keeps its side and height.
+        binding.root.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob ->
+            if (key.isVisible && (r - l != or - ol || b - t != ob - ot)) key.post { placeKey(animate = false) }
+        }
+    }
+
+    private fun updateDockKey() {
+        val show = pageAside && !typingInPage && fullscreenView == null
+        val key = binding.dockKey
+        ui.removeCallbacks(keyRest)
+        key.animate().cancel()
+        if (show) {
+            if (key.isVisible && key.alpha > 0f) return
+            key.isVisible = true
+            key.alpha = 0f
+            key.scaleX = 0.6f
+            key.scaleY = 0.6f
+            key.post {
+                placeKey(animate = false)
+                key.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(240)
+                    .setInterpolator(android.view.animation.OvershootInterpolator(1.6f)).start()
+                ui.postDelayed(keyRest, KEY_REST_DELAY_MS)
+            }
+        } else if (key.isVisible) {
+            key.animate().alpha(0f).scaleX(0.6f).scaleY(0.6f).setDuration(160)
+                .withEndAction { if (!pageAside) key.isVisible = false }.start()
+        }
+    }
+
+    private fun wakeKey() {
+        ui.removeCallbacks(keyRest)
+        binding.dockKey.animate().alpha(1f).setDuration(120).start()
+        ui.postDelayed(keyRest, KEY_REST_DELAY_MS)
+    }
+
+    /** Where the key may sit: inside the screen, below the status strip, above the nav bar. */
+    private fun keyBounds(): android.graphics.RectF {
+        val root = binding.root
+        val key = binding.dockKey
+        val m = dp(10).toFloat()
+        val width = (root.width - root.paddingLeft - root.paddingRight).toFloat()
+        val height = (root.height - root.paddingBottom).toFloat()
+        val top = binding.statusStrip.height + m
+        return android.graphics.RectF(m, top, (width - key.width - m).coerceAtLeast(m), (height - bottomInset - key.height - m).coerceAtLeast(top))
+    }
+
+    /** Puts the key at its kept side and height (the end side, a little below the middle at first). */
+    private fun placeKey(animate: Boolean) {
+        val b = keyBounds()
+        val x = if (keyPrefs.getBoolean(KEY_START, false)) b.left else b.right
+        val y = b.top + keyPrefs.getFloat(KEY_Y, 0.62f).coerceIn(0f, 1f) * (b.bottom - b.top)
+        val key = binding.dockKey
+        if (animate) {
+            key.animate().translationX(x).translationY(y).scaleX(1f).scaleY(1f).setDuration(260)
+                .setInterpolator(android.view.animation.OvershootInterpolator(1.1f)).start()
+        } else {
+            key.translationX = x
+            key.translationY = y
+        }
+    }
+
+    /** A dropped key settles against the nearer side, and keeps that side and height. */
+    private fun snapKey() {
+        keyDragging = false
+        val b = keyBounds()
+        val key = binding.dockKey
+        val centre = key.translationX + key.width / 2f
+        val start = centre < binding.root.width / 2f
+        val y = key.translationY.coerceIn(b.top, b.bottom)
+        val fraction = if (b.bottom > b.top) (y - b.top) / (b.bottom - b.top) else 0f
+        keyPrefs.edit().putBoolean(KEY_START, start).putFloat(KEY_Y, fraction).apply()
+        placeKey(animate = true)
+        wakeKey()
+    }
+
+    // endregion
+
+    /** A new page or another tab: what covered the old one no longer counts. */
+    private fun resetAside() {
+        asideGen++
+        ui.removeCallbacks(asidePoll)
+        asideOverride = false
+        if (pageAside) {
+            pageAside = false
+            drawChrome()
+            updateDockKey()
+        }
     }
 
     private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
@@ -1118,6 +1393,12 @@ class MainActivity : AppCompatActivity() {
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private inner class PageClient(private val tab: Tab) : WebViewClient() {
+        // Without this the whole app is ended with the page process.
+        override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+            if (view === tab.webView) revive(tab, detail.didCrash()) else view.destroy()
+            return true
+        }
+
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
             val uri = request.url
             return if (AddressInput.isWebUrl(uri.toString())) false else openExternally(tab, uri)
@@ -1132,6 +1413,7 @@ class MainActivity : AppCompatActivity() {
             tab.progress = 0
             if (tab.start) setStart(tab, false)
             if (tab === active) {
+                resetAside()
                 setChromeHidden(false)
                 showAddress(url)
                 setLoading(true, 0)
@@ -1150,6 +1432,8 @@ class MainActivity : AppCompatActivity() {
                 showAddress(url)
                 setLoading(false, 100)
                 updateNavigation()
+                // Banners and sheets often arrive after the page itself.
+                ASIDE_AFTER_LOAD_MS.forEach(::checkAside)
             }
         }
 
@@ -1223,6 +1507,7 @@ class MainActivity : AppCompatActivity() {
                 return
             }
             fullscreenView = view
+            updateDockKey()
             fullscreenCallback = callback
             (window.decorView as ViewGroup).addView(
                 view,
@@ -1877,6 +2162,30 @@ class MainActivity : AppCompatActivity() {
         /** Time constants of the chase: close behind the finger, softer when settling. */
         const val CHASE_SCROLL_MS = 45f
         const val CHASE_SETTLE_MS = 75f
+        const val ASIDE_AFTER_TAP_MS = 350L
+        const val KEY_REST_ALPHA = 0.55f
+        const val KEY_REST_DELAY_MS = 2_500L
+        const val KEY_START = "start_side"
+        const val KEY_Y = "height"
+        const val ASIDE_POLL_MS = 2_000L
+        val ASIDE_AFTER_LOAD_MS = listOf(300L, 1_500L, 4_000L)
+
+        /**
+         * True when an element of the page's own sits on the bottom edge and stays there while the
+         * page scrolls: fixed or stuck itself, or placed inside something fixed (a game or map
+         * whose panels sit in a full-screen shell). Full-screen backdrops and shells alone do not
+         * count, so app-like pages keep the dock.
+         */
+        const val ASIDE_PROBE = "(function(){var w=innerWidth,h=innerHeight,xs=[.08,.5,.92],ys=[4,40,90];" +
+            "for(var i=0;i<ys.length;i++)for(var j=0;j<xs.length;j++){" +
+            "var c=null,n=document.elementFromPoint(w*xs[j],h-ys[i]);" +
+            "for(var d=0;n&&d<40&&n!==document.documentElement;n=n.parentElement,d++){" +
+            "var s=getComputedStyle(n),p=s.position;if(p==='static'||p==='relative')continue;" +
+            "if(parseFloat(s.opacity)<=0.05)break;var r=n.getBoundingClientRect();" +
+            "var full=r.width>=w-2&&r.height>=h-2,low=!full&&r.bottom>=h-2&&r.height>=24;" +
+            "if(low&&(p==='fixed'||p==='sticky'))return true;" +
+            "if(low&&!c)c=n;if(p==='fixed'){if(c)return true;break}}}" +
+            "return false})()"
         const val TOOLBAR_GAP_DP = 12
 
     }
