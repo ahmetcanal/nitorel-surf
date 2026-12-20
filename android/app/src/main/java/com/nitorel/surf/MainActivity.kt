@@ -216,9 +216,6 @@ class MainActivity : AppCompatActivity() {
         startPage.view.isVisible = false
         bindControls()
         binding.miniHost.setOnClickListener { setChromeHidden(false) }
-        binding.topBar.glass.source = binding.pageContainer
-        binding.toolbar.glass.source = binding.pageContainer
-        binding.miniHost.glass.source = binding.pageContainer
         ContextCompat.getDrawable(this, R.drawable.ic_lock)?.mutate()?.let { lock ->
             lock.setTint(ContextCompat.getColor(this, R.color.surf_muted))
             lock.setBounds(0, 0, dp(12), dp(12))
@@ -1565,6 +1562,12 @@ class MainActivity : AppCompatActivity() {
         }
         startPage.view.isVisible = show
         tab.webView.isVisible = !show
+        // Real blur only over Surf's own start page: drawing a web page a second time for the blur
+        // makes WebView render just the part under the bars, leaving the rest of the page blank.
+        val glassSource = if (show) startPage.view else null
+        binding.topBar.glass.source = glassSource
+        binding.toolbar.glass.source = glassSource
+        binding.miniHost.glass.source = glassSource
         placePage(if (show) 0 else tab.webView.scrollY)
     }
 

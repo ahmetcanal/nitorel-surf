@@ -13,10 +13,11 @@ import android.widget.LinearLayout
 import androidx.appcompat.widget.AppCompatTextView
 
 /**
- * Real frosted glass on Android 12+: the view draws a blurred copy of [source] (the page) under
+ * Real frosted glass on Android 12+: the view draws a blurred copy of [source] under
  * its own translucent background, every frame the page changes. Older phones keep the plain
  * translucent tint. The view must be unscaled for the copy to line up; while it is scaled (the
- * toolbar shrinking into the pill) only the tint is drawn.
+ * toolbar shrinking into the pill) only the tint is drawn. Never give it a WebView: a second
+ * draw of a web page makes WebView render only the part under the bar.
  */
 class GlassBackdrop(private val view: View) {
     var source: View? = null

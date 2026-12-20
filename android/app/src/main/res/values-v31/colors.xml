@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <!-- Android 12+ blurs the page under the bars (Glass.kt), so the tint can be lighter. -->
-    <color name="surf_glass">#B3FBF6EC</color>
-</resources>
