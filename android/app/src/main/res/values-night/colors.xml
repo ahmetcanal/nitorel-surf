@@ -29,4 +29,5 @@
     <color name="surf_glass_line">#33EFE4CF</color>
     <color name="surf_glass_field">#E626221C</color>
     <color name="surf_glass_shadow">#80000000</color>
+    <color name="surf_dock">#F21C1915</color>
 </resources>

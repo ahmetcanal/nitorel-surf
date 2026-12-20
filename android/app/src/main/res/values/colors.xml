@@ -34,4 +34,5 @@
     <color name="surf_glass_field">#F2FFFFFF</color>
     <color name="surf_glass_shadow">#401B1712</color>
     <color name="surf_on_peach">#1B1712</color>
+    <color name="surf_dock">#F2FBF6EC</color>
 </resources>

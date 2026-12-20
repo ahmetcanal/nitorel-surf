@@ -131,16 +131,8 @@ class MainActivity : AppCompatActivity() {
     private var chromeAnimator: ValueAnimator? = null
     /** How far the page has been scrolled back up since it last moved down. */
     private var revealTravel = 0
-    /** How far the page is pushed down below the open top bar (at the top of a page). */
-    private var pageOffset = 0f
-    private var pageAnimator: ValueAnimator? = null
     private var touchVelocity: VelocityTracker? = null
-    private var touchLastY = 0f
-    private var touchDownX = 0f
-    private var touchDownY = 0f
-    /** 0 undecided, 1 vertical drag, -1 sideways or several fingers. */
-    private var touchAxis = 0
-    private var touchTaken = 0f
+    private var touchMulti = false
     /** Bottom of the window the bars keep clear of (navigation bar, or the keyboard). */
     private var bottomInset = 0
 
@@ -342,43 +334,40 @@ class MainActivity : AppCompatActivity() {
             isAppearanceLightStatusBars = light
             isAppearanceLightNavigationBars = light
         }
-        // The bars are padded by the system bars' stable size, so hiding the status and navigation
-        // bars while reading moves nothing: the page simply gets the freed space.
+        // Laid out by the system bars' stable size, so nothing moves when they change.
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { view, insets ->
             val stable = insets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.systemBars())
             val cutout = insets.getInsets(WindowInsetsCompat.Type.displayCutout())
             val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
-            // Insets arrive on every frame of the system bars' own animation: only a real change may
-            // cause a layout pass, or the bars' slide would stutter.
+            // Insets can arrive on every frame of a system animation: only a real change may cause
+            // a layout pass, or the dock's fold would stutter.
             val left = maxOf(stable.left, cutout.left)
             val right = maxOf(stable.right, cutout.right)
             if (view.paddingLeft != left || view.paddingRight != right || view.paddingBottom != ime.bottom) {
                 view.setPadding(left, 0, right, ime.bottom)
             }
+            // Only a glass strip sits behind the status bar; the page starts below it.
             val top = maxOf(stable.top, cutout.top)
-            if (binding.topBar.paddingTop != top) {
-                binding.topBar.setPadding(0, top, 0, 0)
-                binding.root.post { layoutChrome() }
+            if (binding.statusStrip.layoutParams.height != top) {
+                binding.statusStrip.updateLayoutParams<ViewGroup.LayoutParams> { height = top }
+                binding.pageContainer.updateLayoutParams<ViewGroup.MarginLayoutParams> { topMargin = top }
             }
             bottomInset = if (ime.bottom > 0) 0 else stable.bottom
-            val toolbarMargin = bottomInset + dp(TOOLBAR_GAP_DP)
-            if ((binding.toolbar.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin != toolbarMargin) {
-                binding.toolbar.updateLayoutParams<ViewGroup.MarginLayoutParams> { bottomMargin = toolbarMargin }
-                binding.miniHost.updateLayoutParams<ViewGroup.MarginLayoutParams> { bottomMargin = toolbarMargin }
+            val dockMargin = bottomInset + dp(TOOLBAR_GAP_DP)
+            if ((binding.dock.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin != dockMargin) {
+                binding.dock.updateLayoutParams<ViewGroup.MarginLayoutParams> { bottomMargin = dockMargin }
+                binding.miniHost.updateLayoutParams<ViewGroup.MarginLayoutParams> { bottomMargin = dockMargin }
             }
             // The start page scrolls under the floating toolbar; its last row stays reachable.
             if (::startPage.isInitialized) {
-                val pad = bottomInset + dp(TOOLBAR_GAP_DP + 72)
+                val pad = bottomInset + dp(TOOLBAR_GAP_DP + 132)
                 startPage.view.clipToPadding = false
                 if (startPage.view.paddingBottom != pad) startPage.view.setPadding(0, 0, 0, pad)
             }
             WindowInsetsCompat.CONSUMED
         }
-        // The page starts under the top bar; keep that true when the bar's height changes.
-        binding.topBar.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
-            if (bottom - top != oldBottom - oldTop) layoutChrome()
-        }
-        binding.toolbar.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> drawChrome() }
+        // The fold is drawn from the dock's and the pill's sizes.
+        binding.dock.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> drawChrome() }
         binding.miniHost.addOnLayoutChangeListener { _, l, _, r, _, ol, _, or, _ -> if (r - l != or - ol) drawChrome() }
     }
 
@@ -488,7 +477,7 @@ class MainActivity : AppCompatActivity() {
         }
         suggestionItems = list
         val popup = suggestions ?: ListPopupWindow(this).also { p ->
-            p.anchorView = binding.topBar
+            p.anchorView = binding.addressRow
             p.isModal = false
             p.inputMethodMode = ListPopupWindow.INPUT_METHOD_NEEDED
             p.setBackgroundDrawable(ContextCompat.getDrawable(this, R.drawable.popup_background))
@@ -953,25 +942,24 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * The bars fold with the finger, like Safari on iPhone: scrolling down slides the top bar away
-     * (a glass strip stays behind the status bar) and shrinks the toolbar into a small pill with
-     * the site's name, exactly as far as the page moves. A small scroll back up does nothing; a
-     * quick flick down, a long scroll back up, the top of the page or a tap on the pill unfolds
-     * them. When the finger and fling rest, a half-folded bar settles to the nearer end.
+     * The dock folds with the finger: scrolling down shrinks it into a small pill with the site's
+     * name, exactly as far as the page moves. A small scroll back up does nothing; a quick flick
+     * down, a long scroll back up, the top of the page or a tap on the pill unfolds it. When the
+     * finger and fling rest, a half-folded dock settles to the nearer end. Nothing covers the top
+     * of the page, so the page itself never moves or changes size.
      */
     private fun onPageScrolled(tab: Tab, y: Int, oldY: Int) {
         if (tab !== active || fullscreenView != null) return
         val dy = y - oldY
         if (dy == 0) return
         if (y <= 0 && oldY > 0) {
-            // Back at the top of the page: open up, with the page's head below the bar again.
             setChromeHidden(false)
             return
         }
         foldBy(dy)
     }
 
-    /** Folds the bars by a scroll of [dy] (positive: the page moved up). */
+    /** Folds the dock by a scroll of [dy] (positive: the page moved up). */
     private fun foldBy(dy: Int) {
         if (binding.address.hasFocus() || dy == 0) return
         chromeAnimator?.cancel()
@@ -985,131 +973,48 @@ class MainActivity : AppCompatActivity() {
             revealTravel -= dy
             if (revealTravel > dp(REVEAL_DISTANCE_DP)) p += dy / fold
         }
-        // While the page's head is below the bar, the bar is as open as the head is uncovered.
-        val gap = foldGap()
-        if (gap > 0 && pageOffset > 0f) p = minOf(p, 1f - pageOffset / gap)
         setChromeProgress(p.coerceIn(0f, 1f))
         binding.root.removeCallbacks(settleChrome)
         binding.root.postDelayed(settleChrome, SETTLE_DELAY_MS)
     }
 
-    /**
-     * At the top of a page the first part of a scroll moves the page itself out from under the
-     * bar, 1:1 with the finger, before the page starts scrolling; the touch is shifted by what
-     * was taken so the page sees only the rest. Also measures the flick that unfolds the bars.
-     */
+    /** Measures the flick that unfolds the dock. The page gets every touch unchanged. */
     private fun onPageTouch(tab: Tab, e: MotionEvent) {
         if (tab !== active || fullscreenView != null) return
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                touchLastY = e.rawY
-                touchDownX = e.rawX
-                touchDownY = e.rawY
-                touchAxis = 0
-                touchTaken = 0f
-                pageAnimator?.cancel()
                 touchVelocity?.recycle()
-                touchVelocity = VelocityTracker.obtain()
-                trackVelocity(e)
+                touchVelocity = VelocityTracker.obtain().also { it.addMovement(e) }
+                touchMulti = false
             }
-            MotionEvent.ACTION_POINTER_DOWN -> touchAxis = -1
-            MotionEvent.ACTION_MOVE -> {
-                trackVelocity(e)
-                val slop = ViewConfiguration.get(this).scaledTouchSlop
-                if (touchAxis == 0) {
-                    val ax = kotlin.math.abs(e.rawX - touchDownX)
-                    val ay = kotlin.math.abs(e.rawY - touchDownY)
-                    if (ax > slop || ay > slop) touchAxis = if (ay > ax) 1 else -1
-                }
-                val d = e.rawY - touchLastY
-                touchLastY = e.rawY
-                if (touchAxis != 1 || e.pointerCount > 1) return
-                val gap = foldGap().toFloat()
-                val take = when {
-                    d < 0 && pageOffset > 0f -> maxOf(d, -pageOffset)
-                    d > 0 && tab.webView.scrollY <= 0 && pageOffset < gap -> minOf(d, gap - pageOffset)
-                    else -> 0f
-                }
-                if (take == 0f) return
-                setPageOffset(pageOffset + take)
-                e.offsetLocation(0f, -take)
-                touchTaken += kotlin.math.abs(take)
-                foldBy(-take.toInt())
-            }
+            MotionEvent.ACTION_POINTER_DOWN -> touchMulti = true
+            MotionEvent.ACTION_MOVE -> touchVelocity?.addMovement(e)
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                trackVelocity(e)
-                val tracker = touchVelocity
+                val tracker = touchVelocity ?: return
                 touchVelocity = null
-                tracker?.computeCurrentVelocity(1000)
-                val vy = (tracker?.yVelocity ?: 0f) / resources.displayMetrics.density
-                tracker?.recycle()
-                // A drag the page never saw must not end in a tap on whatever is under the finger.
-                if (e.actionMasked == MotionEvent.ACTION_UP && touchTaken > ViewConfiguration.get(this).scaledTouchSlop) {
-                    e.action = MotionEvent.ACTION_CANCEL
-                }
-                val gap = foldGap().toFloat()
-                if (pageOffset > 0f && pageOffset < gap) {
-                    val open = tab.webView.scrollY <= 0 && (vy > 0f || pageOffset > gap / 2)
-                    animatePageOffset(if (open) gap else 0f)
-                }
-                if (touchAxis == 1 && vy > REVEAL_VELOCITY_DP) setChromeHidden(false)
+                tracker.addMovement(e)
+                tracker.computeCurrentVelocity(1000)
+                val vy = tracker.yVelocity / resources.displayMetrics.density
+                val vx = tracker.xVelocity / resources.displayMetrics.density
+                tracker.recycle()
+                if (!touchMulti && vy > REVEAL_VELOCITY_DP && vy > kotlin.math.abs(vx) * 1.5f) setChromeHidden(false)
             }
         }
     }
 
-    private fun trackVelocity(e: MotionEvent) {
-        val tracker = touchVelocity ?: return
-        // Raw coordinates: the page itself moves under the finger while it is taken.
-        val copy = MotionEvent.obtain(e)
-        copy.setLocation(e.rawX, e.rawY)
-        tracker.addMovement(copy)
-        copy.recycle()
-    }
-
-    /** After the finger and any fling rest, a half-folded bar finishes the way it was going. */
+    /** After the finger and any fling rest, a half-folded dock finishes the way it was going. */
     private val settleChrome = Runnable {
         val p = chromeProgress
         if (p <= 0f || p >= 1f || chromeAnimator != null) return@Runnable
-        setChromeHidden(pageOffset <= 0f && p >= 0.5f)
+        setChromeHidden(p >= 0.5f)
     }
 
-    /** How far the top bar slides: everything above the status bar's strip. */
-    private fun foldGap() = (binding.topBar.height - binding.topBar.paddingTop).coerceAtLeast(0)
-
-    /**
-     * The page sits under the status bar's strip and never changes size. [pageOffset] pushes it
-     * down below the open top bar at the top of a page; lower down the open bars float over it.
-     */
-    private fun setPageOffset(value: Float) {
-        pageOffset = value.coerceIn(0f, foldGap().toFloat())
-        binding.pageContainer.translationY = pageOffset
-    }
-
-    private fun animatePageOffset(target: Float) {
-        pageAnimator?.cancel()
-        pageAnimator = ValueAnimator.ofFloat(pageOffset, target).apply {
-            duration = CHROME_SHOW_MS.toLong()
-            interpolator = EMPHASIZED_DECELERATE
-            addUpdateListener { setPageOffset(it.animatedValue as Float) }
-            start()
-        }
-    }
-
-    /** Puts a page that has just appeared below the open bar if it is at its top. */
-    private fun placePage(scrollY: Int) {
-        pageAnimator?.cancel()
-        setPageOffset(if (scrollY <= 0) foldGap().toFloat() else 0f)
-    }
-
-    /** Folds the bars (hidden = true) or unfolds them, with Material motion. */
+    /** Folds the dock into the pill (hidden = true) or opens it, with Material motion. */
     private fun setChromeHidden(hidden: Boolean, animate: Boolean = true) {
         if (hidden && binding.address.hasFocus()) return
         binding.root.removeCallbacks(settleChrome)
         revealTravel = 0
         val target = if (hidden) 1f else 0f
-        if (!hidden && active?.let { it.start || it.webView.scrollY <= 0 } != false) {
-            if (animate) animatePageOffset(foldGap().toFloat()) else placePage(0)
-        }
         chromeAnimator?.cancel()
         chromeAnimator = null
         if (!animate || chromeProgress == target) {
@@ -1137,34 +1042,34 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * Draws the bars for [chromeProgress]: 0 open, 1 folded. The top bar slides up behind the
-     * status bar's strip; the toolbar shrinks towards the pill, its buttons fading first, and the
-     * pill grows out of it.
+     * Draws the dock for [chromeProgress]: 0 open, 1 folded. The dock shrinks towards the pill
+     * from its bottom centre, its contents fading first, and the pill grows out of it.
      */
     private fun drawChrome() {
         val p = chromeProgress
-        binding.topBar.translationY = -foldGap() * p
-        binding.addressRow.alpha = (1f - p * 1.4f).coerceIn(0f, 1f)
-        binding.addressRow.isInvisible = p >= 1f
-
-        val bar = binding.toolbar
+        val dock = binding.dock
         val pill = binding.miniHost
-        val barW = bar.width.toFloat().coerceAtLeast(1f)
-        val barH = bar.height.toFloat().coerceAtLeast(1f)
+        val dockW = dock.width.toFloat().coerceAtLeast(1f)
+        val dockH = dock.height.toFloat().coerceAtLeast(1f)
         val pillW = pill.width.toFloat().coerceAtLeast(1f)
         val pillH = pill.height.toFloat().coerceAtLeast(1f)
-        bar.pivotX = barW / 2f
-        bar.pivotY = barH
-        bar.scaleX = lerp(1f, pillW / barW, p)
-        bar.scaleY = lerp(1f, pillH / barH, p)
-        bar.alpha = 1f - smooth(0.55f, 0.95f, p)
-        val buttons = (1f - p * 2.2f).coerceIn(0f, 1f)
-        for (i in 0 until bar.childCount) bar.getChildAt(i).let { it.alpha = buttons * (if (it.isEnabled) 1f else 0.35f) }
-        bar.isInvisible = p >= 1f
+        dock.pivotX = dockW / 2f
+        dock.pivotY = dockH
+        dock.scaleX = lerp(1f, pillW / dockW, p)
+        dock.scaleY = lerp(1f, pillH / dockH, p)
+        dock.alpha = 1f - smooth(0.55f, 0.95f, p)
+        val contents = (1f - p * 2.4f).coerceIn(0f, 1f)
+        binding.addressRow.alpha = contents
+        binding.progress.alpha = contents
+        val buttons = binding.toolbar
+        for (i in 0 until buttons.childCount) {
+            buttons.getChildAt(i).let { it.alpha = contents * (if (it.isEnabled) 1f else 0.35f) }
+        }
+        dock.isInvisible = p >= 1f
         pill.pivotX = pillW / 2f
         pill.pivotY = pillH
-        pill.scaleX = lerp(barW / pillW, 1f, p)
-        pill.scaleY = lerp(barH / pillH, 1f, p)
+        pill.scaleX = lerp(dockW / pillW, 1f, p)
+        pill.scaleY = lerp(dockH / pillH, 1f, p)
         pill.alpha = smooth(0.45f, 0.9f, p)
         pill.isInvisible = p <= 0.4f
         pill.isClickable = p >= 0.5f
@@ -1175,21 +1080,6 @@ class MainActivity : AppCompatActivity() {
     private fun smooth(from: Float, to: Float, t: Float): Float {
         val x = ((t - from) / (to - from)).coerceIn(0f, 1f)
         return x * x * (3f - 2f * x)
-    }
-
-    /** Keeps the page under the status bar's strip when the bar's height or the status bar changes. */
-    private fun layoutChrome() {
-        val top = binding.topBar.paddingTop
-        val params = binding.pageContainer.layoutParams as ViewGroup.MarginLayoutParams
-        if (params.topMargin != top || params.bottomMargin != 0) {
-            binding.pageContainer.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-                topMargin = top
-                bottomMargin = 0
-            }
-        }
-        val tab = active
-        placePage(if (tab == null || tab.start) 0 else tab.webView.scrollY)
-        drawChrome()
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
@@ -1224,8 +1114,6 @@ class MainActivity : AppCompatActivity() {
             saveTabs()
             tab.pendingAsk?.takeIf { url == PageTools.ASK_URL }?.let { stageAsk(tab, it, attempt = 0) }
             if (tab === active) {
-                // A new page starts at its top: give it back the room under the open bar.
-                if (!tab.start) placePage(view.scrollY)
                 showAddress(url)
                 setLoading(false, 100)
                 updateNavigation()
@@ -1565,10 +1453,8 @@ class MainActivity : AppCompatActivity() {
         // Real blur only over Surf's own start page: drawing a web page a second time for the blur
         // makes WebView render just the part under the bars, leaving the rest of the page blank.
         val glassSource = if (show) startPage.view else null
-        binding.topBar.glass.source = glassSource
-        binding.toolbar.glass.source = glassSource
+        binding.dock.glass.source = glassSource
         binding.miniHost.glass.source = glassSource
-        placePage(if (show) 0 else tab.webView.scrollY)
     }
 
     private fun focusAddress() {
@@ -1929,7 +1815,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun notify(message: String, action: Int? = null, onAction: (() -> Unit)? = null) {
         val bar = Snackbar.make(binding.root, message, Snackbar.LENGTH_LONG)
-        if (!chromeHidden) bar.setAnchorView(binding.toolbar)
+        if (!chromeHidden) bar.setAnchorView(binding.dock) else bar.setAnchorView(binding.miniHost)
         if (action != null && onAction != null) bar.setAction(action) { onAction() }
         bar.show()
     }
@@ -1957,7 +1843,7 @@ class MainActivity : AppCompatActivity() {
         const val SETTLE_DELAY_MS = 140L
         const val CHROME_HIDE_MS = 260f
         const val CHROME_SHOW_MS = 360f
-        const val TOOLBAR_GAP_DP = 10
+        const val TOOLBAR_GAP_DP = 12
 
         // Material 3 emphasized decelerate: settles softly.
         val EMPHASIZED_DECELERATE = PathInterpolator(0.05f, 0.7f, 0.1f, 1f)

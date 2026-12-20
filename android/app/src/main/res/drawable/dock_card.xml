@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The floating dock: Nitorel's card (ink outline, hard 3dp shadow) in frosted paper. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:left="3dp" android:top="3dp">
+        <shape android:shape="rectangle"><solid android:color="@color/surf_shadow" /><corners android:radius="26dp" /></shape>
+    </item>
+    <item android:right="3dp" android:bottom="3dp">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/surf_dock" />
+            <stroke android:width="1.5dp" android:color="@color/surf_stroke" />
+            <corners android:radius="26dp" />
+        </shape>
+    </item>
+</layer-list>
