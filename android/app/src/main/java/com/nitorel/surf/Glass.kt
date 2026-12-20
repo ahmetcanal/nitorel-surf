@@ -19,7 +19,7 @@ import androidx.appcompat.widget.AppCompatTextView
  * toolbar shrinking into the pill) only the tint is drawn. Never give it a WebView: a second
  * draw of a web page makes WebView render only the part under the bar.
  */
-class GlassBackdrop(private val view: View) {
+class GlassBackdrop(private val view: View, cornerDp: Float) {
     var source: View? = null
         set(value) {
             field = value
@@ -29,6 +29,13 @@ class GlassBackdrop(private val view: View) {
     private val mine = IntArray(2)
     private val theirs = IntArray(2)
     private val radius = 22f * view.resources.displayMetrics.density
+    private val corner = cornerDp * view.resources.displayMetrics.density
+
+    /** The card's own shape (inside its 3dp hard shadow): the blur must not show past its corners. */
+    private val shadow = 3f * view.resources.displayMetrics.density
+    private val clip = android.graphics.Path()
+    private var clipW = -1
+    private var clipH = -1
     private val redraw = ViewTreeObserver.OnPreDrawListener {
         if (view.isShown && view.alpha > 0f) view.invalidate()
         true
@@ -50,12 +57,21 @@ class GlassBackdrop(private val view: View) {
         src.draw(rec)
         node.endRecording()
         node.setRenderEffect(RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP))
+        if (clipW != view.width || clipH != view.height) {
+            clipW = view.width
+            clipH = view.height
+            clip.reset()
+            clip.addRoundRect(0f, 0f, clipW - shadow, clipH - shadow, corner, corner, android.graphics.Path.Direction.CW)
+        }
+        val saved = canvas.save()
+        canvas.clipPath(clip)
         canvas.drawRenderNode(node)
+        canvas.restoreToCount(saved)
     }
 }
 
 class GlassLayout @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) : LinearLayout(context, attrs) {
-    val glass = GlassBackdrop(this)
+    val glass = GlassBackdrop(this, cornerDp = 26f)
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
@@ -74,7 +90,7 @@ class GlassLayout @JvmOverloads constructor(context: Context, attrs: AttributeSe
 }
 
 class GlassText @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) : AppCompatTextView(context, attrs) {
-    val glass = GlassBackdrop(this)
+    val glass = GlassBackdrop(this, cornerDp = 18f)
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
