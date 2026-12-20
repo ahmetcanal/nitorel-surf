@@ -2171,8 +2171,9 @@ class MainActivity : AppCompatActivity() {
         val ASIDE_AFTER_LOAD_MS = listOf(300L, 1_500L, 4_000L)
 
         /**
-         * True when an element of the page's own sits on the bottom edge and stays there while the
-         * page scrolls: fixed or stuck itself, or placed inside something fixed (a game or map
+         * True when an element of the page's own sits where the dock floats (sampled up to 90px
+         * above the bottom edge, so panels that stop a little short count too) and stays there
+         * while the page scrolls: fixed or stuck itself, or placed inside something fixed (a game or map
          * whose panels sit in a full-screen shell). Full-screen backdrops and shells alone do not
          * count, so app-like pages keep the dock.
          */
@@ -2182,7 +2183,7 @@ class MainActivity : AppCompatActivity() {
             "for(var d=0;n&&d<40&&n!==document.documentElement;n=n.parentElement,d++){" +
             "var s=getComputedStyle(n),p=s.position;if(p==='static'||p==='relative')continue;" +
             "if(parseFloat(s.opacity)<=0.05)break;var r=n.getBoundingClientRect();" +
-            "var full=r.width>=w-2&&r.height>=h-2,low=!full&&r.bottom>=h-2&&r.height>=24;" +
+            "var full=r.width>=w-2&&r.height>=h-2,low=!full&&r.height>=24;" +
             "if(low&&(p==='fixed'||p==='sticky'))return true;" +
             "if(low&&!c)c=n;if(p==='fixed'){if(c)return true;break}}}" +
             "return false})()"
