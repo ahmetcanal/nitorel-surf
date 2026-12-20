@@ -127,6 +127,16 @@ class MainActivity : AppCompatActivity() {
 
     /** The keyboard is up for a field in the page: the dock and the pill both step aside. */
     private var typingInPage = false
+
+    /**
+     * Something of the page's own sits on the bottom edge (a cookie banner, a side menu, a bottom
+     * sheet): the dock and the pill step aside until it goes, or until a flick asks for the dock.
+     */
+    private var pageAside = false
+    private var asideOverride = false
+    private var asideGen = 0
+    private val ui = android.os.Handler(android.os.Looper.getMainLooper())
+    private val asidePoll = Runnable { checkAside(0) }
     /** 0 with the bars shown, 1 with them hidden; the slide in between is drawn from this. */
     private var chromeProgress = 0f
     /** Where the fold is heading; [chromeProgress] follows it frame by frame (see chaseChrome). */
@@ -289,6 +299,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        ui.removeCallbacksAndMessages(null)
         fileChooserCallback?.onReceiveValue(null)
         tabSheet?.dismiss()
         collections.dismiss()
@@ -385,7 +396,7 @@ class MainActivity : AppCompatActivity() {
             val typing = ime.bottom > 0 && !binding.address.hasFocus()
             if (typing != typingInPage) {
                 typingInPage = typing
-                setChromeHidden(typing)
+                setChromeHidden(typing || pageAside)
                 drawChrome()
             }
             val dockMargin = bottomInset + dp(TOOLBAR_GAP_DP)
@@ -618,6 +629,8 @@ class MainActivity : AppCompatActivity() {
             )
             tab.webView.onResume()
             active = tab
+            resetAside()
+            checkAside(ASIDE_AFTER_TAP_MS)
         }
         tab.pendingUrl?.let { url ->
             tab.pendingUrl = null
@@ -1024,7 +1037,7 @@ class MainActivity : AppCompatActivity() {
      * of the page, so the page itself never moves or changes size.
      */
     private fun onPageScrolled(tab: Tab, y: Int, oldY: Int) {
-        if (tab !== active || fullscreenView != null || typingInPage) return
+        if (tab !== active || fullscreenView != null || typingInPage || pageAside) return
         val dy = y - oldY
         if (dy == 0) return
         if (y <= 0 && oldY > 0) {
@@ -1070,7 +1083,17 @@ class MainActivity : AppCompatActivity() {
                 val vy = tracker.yVelocity / resources.displayMetrics.density
                 val vx = tracker.xVelocity / resources.displayMetrics.density
                 tracker.recycle()
-                if (!touchMulti && vy > REVEAL_VELOCITY_DP && vy > kotlin.math.abs(vx) * 1.5f) setChromeHidden(false)
+                if (!touchMulti && vy > REVEAL_VELOCITY_DP && vy > kotlin.math.abs(vx) * 1.5f) {
+                    // A flick down asks for the dock even over the page's own bottom bar.
+                    if (pageAside) {
+                        asideOverride = true
+                        pageAside = false
+                    }
+                    setChromeHidden(false)
+                }
+                // A tap can open a menu or close a banner; look again once it has moved.
+                checkAside(ASIDE_AFTER_TAP_MS)
+                checkAside(ASIDE_AFTER_TAP_MS * 3)
             }
         }
     }
@@ -1179,8 +1202,43 @@ class MainActivity : AppCompatActivity() {
         pill.scaleY = pillScale
         pill.translationY = -sink * (1f - pillIn) * 0.6f
         pill.alpha = pillIn
-        pill.isInvisible = p <= 0.35f || typingInPage
-        pill.isClickable = p >= 0.5f && !typingInPage
+        pill.isInvisible = p <= 0.35f || typingInPage || pageAside
+        pill.isClickable = p >= 0.5f && !typingInPage && !pageAside
+    }
+
+    /** Asks the active page, after [delayMs], whether something of its own covers the bottom edge. */
+    private fun checkAside(delayMs: Long) {
+        val tab = active ?: return
+        val gen = asideGen
+        ui.postDelayed({
+            if (gen != asideGen || tab !== active || tab.start || fullscreenView != null) return@postDelayed
+            tab.webView.evaluateJavascript(ASIDE_PROBE) { result ->
+                if (gen != asideGen || tab !== active) return@evaluateJavascript
+                setPageAside(result == "true")
+                // Watched while it shows, so the dock returns when it goes.
+                ui.removeCallbacks(asidePoll)
+                if (pageAside) ui.postDelayed(asidePoll, ASIDE_POLL_MS)
+            }
+        }, delayMs)
+    }
+
+    private fun setPageAside(on: Boolean) {
+        if (on == pageAside) return
+        if (on && (asideOverride || binding.address.hasFocus())) return
+        pageAside = on
+        setChromeHidden(on || typingInPage)
+        drawChrome()
+    }
+
+    /** A new page or another tab: what covered the old one no longer counts. */
+    private fun resetAside() {
+        asideGen++
+        ui.removeCallbacks(asidePoll)
+        asideOverride = false
+        if (pageAside) {
+            pageAside = false
+            drawChrome()
+        }
     }
 
     private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
@@ -1213,6 +1271,7 @@ class MainActivity : AppCompatActivity() {
             tab.progress = 0
             if (tab.start) setStart(tab, false)
             if (tab === active) {
+                resetAside()
                 setChromeHidden(false)
                 showAddress(url)
                 setLoading(true, 0)
@@ -1231,6 +1290,8 @@ class MainActivity : AppCompatActivity() {
                 showAddress(url)
                 setLoading(false, 100)
                 updateNavigation()
+                // Banners and sheets often arrive after the page itself.
+                ASIDE_AFTER_LOAD_MS.forEach(::checkAside)
             }
         }
 
@@ -1958,6 +2019,22 @@ class MainActivity : AppCompatActivity() {
         /** Time constants of the chase: close behind the finger, softer when settling. */
         const val CHASE_SCROLL_MS = 45f
         const val CHASE_SETTLE_MS = 75f
+        const val ASIDE_AFTER_TAP_MS = 350L
+        const val ASIDE_POLL_MS = 2_000L
+        val ASIDE_AFTER_LOAD_MS = listOf(300L, 1_500L, 4_000L)
+
+        /**
+         * True when an element of the page's own, fixed or stuck to the bottom edge and not a
+         * full-screen backdrop or app shell, sits under the bottom of the viewport.
+         */
+        const val ASIDE_PROBE = "(function(){var w=innerWidth,h=innerHeight,xs=[.08,.5,.92],ys=[4,40,90];" +
+            "for(var i=0;i<ys.length;i++)for(var j=0;j<xs.length;j++){" +
+            "var n=document.elementFromPoint(w*xs[j],h-ys[i]);" +
+            "for(var d=0;n&&d<30&&n!==document.documentElement;n=n.parentElement,d++){" +
+            "var s=getComputedStyle(n);if(s.position!=='fixed'&&s.position!=='sticky')continue;" +
+            "var r=n.getBoundingClientRect();if(r.width>=w-2&&r.height>=h-2)continue;" +
+            "if(r.bottom>=h-2&&r.height>=24&&parseFloat(s.opacity)>0.05)return true;break}}" +
+            "return false})()"
         const val TOOLBAR_GAP_DP = 12
 
     }
