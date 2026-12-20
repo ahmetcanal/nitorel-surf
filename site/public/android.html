@@ -1,13 +1,13 @@
 <!doctype html>
-<html lang="tr">
+<html lang="tr" data-theme="light">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Nitorel Surf Android (Beta) · Cebindeki araştırma tarayıcısı</title>
-<meta name="description" content="Nitorel Surf artık Android'de, beta olarak. Okurken hapa katlanan yüzen dock, sitenin önünden çekilen kontroller, Dump/Marks/Day'e tek dokunuşla kaydetme, okuma modu, Markdown kırpıcı ve reklam engelleme. Ücretsiz, açık kaynak." />
+<meta name="description" content="Nitorel Surf artık Android'de, beta olarak. Okurken küçülen yüzen dock, sitenin önünden çekilen kontroller, Dump, Marks ve Day'e tek dokunuşla kaydetme, okuma modu, Markdown kırpıcı ve reklam engelleme. Ücretsiz ve açık kaynak." />
 <meta name="robots" content="index, follow, max-image-preview:large" />
 <meta name="author" content="Ahmet Canal · Nitorel" />
-<meta name="theme-color" content="#11131c" />
+<meta name="theme-color" content="#fbf6ec" id="meta-theme-color" />
 <link rel="canonical" href="https://nitorel.surf/android" />
 <link rel="icon" href="/favicon.ico" sizes="any" />
 <link rel="icon" href="/img/nitorel-surf.svg" type="image/svg+xml" sizes="any" />
@@ -25,9 +25,9 @@
 <meta property="og:image:alt" content="Nitorel Surf, açık kaynak PKM tarayıcısı" />
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content="Nitorel Surf Android (Beta)" />
-<meta name="twitter:description" content="Yüzen dock, sitenin önünden çekilen kontroller ve Dump/Marks/Day ile Android için Nitorel Surf beta." />
+<meta name="twitter:description" content="Yüzen dock, sitenin önünden çekilen kontroller ve Dump, Marks, Day ile Android için Nitorel Surf beta." />
 <meta name="twitter:image" content="https://nitorel.surf/og-image.png" />
-<link rel="stylesheet" href="/subpage.css" />
+<script>try{var t=localStorage.getItem("nitorel-surf-theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="stylesheet" href="/nitorel-footer.css" />
 <script type="application/ld+json">
 {
@@ -55,9 +55,9 @@
     {
       "@type": "FAQPage",
       "mainEntity": [
-        { "@type": "Question", "name": "Nitorel Surf Android ücretsiz mi?", "acceptedAnswer": { "@type": "Answer", "text": "Evet. Uygulama ücretsiz ve Apache 2.0 lisanslı açık kaynaktır. Nitorel hesabı isteğe bağlıdır; kasa senkronu Nitorel Pro gerektirir." } },
-        { "@type": "Question", "name": "Neden Google Play'de değil?", "acceptedAnswer": { "@type": "Answer", "text": "Uygulama şu an beta. APK doğrudan GitHub Releases üzerinden, sabit bir imza anahtarıyla dağıtılıyor; sertifika parmak izi bu sayfada yayımlanır." } },
-        { "@type": "Question", "name": "Güncellemeleri nasıl alırım?", "acceptedAnswer": { "@type": "Answer", "text": "Yeni APK'yı GitHub sürüm sayfasından indirip kurman yeterli. Her sürüm aynı anahtarla imzalandığı için mevcut uygulamanın üzerine kurulur, sekmelerin ve notların korunur." } }
+        { "@type": "Question", "name": "Nitorel Surf Android ücretsiz mi?", "acceptedAnswer": { "@type": "Answer", "text": "Evet. Uygulama ücretsizdir ve Apache 2.0 lisanslı açık kaynaktır. Nitorel hesabı isteğe bağlıdır. Dump, Marks ve Day'e kaydetmek ücretsizdir; koleksiyonların ve defterlerin masaüstüyle senkronu Nitorel Pro gerektirir." } },
+        { "@type": "Question", "name": "Neden Google Play'de değil?", "acceptedAnswer": { "@type": "Answer", "text": "Uygulama şu an beta aşamasındadır. APK, GitHub Releases üzerinden ve her sürümde aynı imza anahtarıyla dağıtılır; sertifika parmak izi bu sayfada yayımlanır." } },
+        { "@type": "Question", "name": "Güncellemeleri nasıl alırım?", "acceptedAnswer": { "@type": "Answer", "text": "Yeni APK'yı GitHub sürüm sayfasından indirip kurman yeterlidir. Her sürüm aynı anahtarla imzalandığı için mevcut uygulamanın üzerine kurulur; sekmelerin ve notların korunur." } }
       ]
     },
     {
@@ -71,215 +71,692 @@
 }
 </script>
 <style>
-  :root{--paper:#fbf6ec;--paper2:#efe4cf;--field:#f3eada;--ink:#1b1712;--muted2:#5b544a;--peach:#f2c48d;--amber:#c9853e;--pink:#f4a6c0;--skyp:#9fcbe6;--mint:#86e8b8;--dot:#d9cfbd}
-  .an-main{width:min(100% - 40px,1080px);margin:30px auto 96px;flex:1}
-  .i{width:1em;height:1em;flex:none;display:block}
-  .an-beta{display:inline-flex;align-items:center;gap:8px;font:700 .74rem/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--ink);background:var(--peach);border:1.5px solid var(--ink);box-shadow:3px 3px 0 var(--ink);border-radius:999px;padding:7px 12px 6px}
-  .an-beta i{width:7px;height:7px;border-radius:50%;background:var(--ink)}
+@font-face{font-family:"Fraunces";src:url(/fonts/fraunces-latin-opsz-normal.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Fraunces";src:url(/fonts/fraunces-latin-ext-opsz-normal.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Fraunces";font-style:italic;src:url(/fonts/fraunces-latin-opsz-italic.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Fraunces";font-style:italic;src:url(/fonts/fraunces-latin-ext-opsz-italic.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Inter";src:url(/fonts/inter-latin-wght-normal.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2122}
+@font-face{font-family:"Inter";src:url(/fonts/inter-latin-ext-wght-normal.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0100-024F,U+1E00-1EFF}
+@font-face{font-family:"Outfit";src:url(/fonts/outfit-latin-wght-normal.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2122}
+@font-face{font-family:"Outfit";src:url(/fonts/outfit-latin-ext-wght-normal.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0100-024F,U+1E00-1EFF}
+@font-face{font-family:"JetBrains Mono";src:url(/fonts/jetbrains-mono-latin-wght-normal.woff2) format("woff2");font-weight:100 900;font-display:swap}
 
-  /* ---------- hero ---------- */
-  .an-hero{display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:center;margin-bottom:84px}
-  .an-hero h1{font-family:var(--display);font-weight:420;font-size:clamp(2.6rem,6vw,4.4rem);line-height:1;letter-spacing:-.03em;margin:20px 0 16px}
-  .an-hero h1 em{font-style:italic;color:var(--peach)}
-  .an-lead{font-size:1.15rem;color:var(--muted);max-width:44ch}
-  .an-herobeta{display:flex;gap:10px;align-items:center;margin:18px 0 0;font-size:.95rem;color:var(--fg)}
-  .an-herobeta strong{color:var(--peach)}
-  .an-cta{display:flex;flex-wrap:wrap;gap:12px;margin:26px 0 16px}
-  .an-btn{display:inline-flex;align-items:center;gap:10px;font:600 1rem/1 var(--sans);padding:15px 20px 14px;border-radius:16px;border:1.5px solid var(--ink);transition:transform .15s var(--ease),box-shadow .15s var(--ease)}
-  .an-btn.primary{background:var(--peach);color:var(--ink);box-shadow:4px 4px 0 var(--ink)}
-  .an-btn.primary:hover{transform:translate(-1px,-1px);box-shadow:5px 5px 0 var(--ink)}
-  .an-btn.ghost{color:var(--fg);border-color:color-mix(in oklab,var(--fg) 30%,transparent)}
-  .an-btn.ghost:hover{background:oklch(1 0 0 / 7%)}
-  .an-btn .i{width:19px;height:19px}
-  .an-facts{display:flex;flex-wrap:wrap;gap:8px}
-  .an-facts span{font:500 .76rem/1 var(--mono);color:var(--muted);border:1px solid var(--border);border-radius:999px;padding:7px 10px}
+/* ==========================================================================
+   NITOREL SURF · CANLI ARAŞTIRMA MASASI (PAPER, INK, PEACH, SKY WAVE)
+   Mirrors nitorel-theme.css (#fbf6ec paper, #1b1712 ink, #f2c48d peach)
+   and img/nitorel-surf.svg (#8fd0f2 / #5aa9dc wave).
+   ========================================================================== */
+:root {
+  --paper: #fbf6ec;
+  --paper-2: #f1e6d2;
+  --paper-3: #e7d9be;
+  --card: #fffdf8;
+  --card-soft: #faf3e5;
+  --ink: #1b1712;
+  --ink-soft: #544d43;
+  --ink-faint: #847a6c;
+  --dot: #d6cbb8;
+  --line: #1b1712;
+  --line-soft: rgba(27, 23, 18, 0.14);
+  --line-mid: rgba(27, 23, 18, 0.26);
+  --shadow: #1b1712;
+  --shadow-soft: rgba(27, 23, 18, 0.12);
 
-  /* ---------- phone ---------- */
-  .ph{position:relative;width:var(--w,300px);aspect-ratio:9/19.2;margin:0 auto;border-radius:calc(var(--w,300px) * .15);background:#07080d;padding:calc(var(--w,300px) * .035);box-shadow:0 0 0 1.5px oklch(1 0 0 / 14%),0 50px 90px -40px oklch(0 0 0 / 95%)}
-  .ph-s{position:relative;height:100%;border-radius:calc(var(--w,300px) * .115);overflow:hidden;background:var(--paper);background-image:radial-gradient(var(--dot) 1px,transparent 1.2px);background-size:14px 14px;color:var(--ink);font-family:var(--sans)}
-  .ph-s::before{content:"";position:absolute;inset:0 0 auto;height:22px;background:var(--paper);z-index:6}
-  .pg{position:absolute;inset:22px 0 auto;padding:14px 14px 0}
-  .pg .t{height:13px;width:72%;border-radius:4px;background:var(--ink);margin:6px 0 12px}
-  .pg .l{height:7px;border-radius:4px;background:color-mix(in srgb,var(--ink) 20%,var(--paper));margin:0 0 8px}
-  .pg .im{height:86px;border-radius:13px;border:1.5px solid var(--ink);background:linear-gradient(135deg,var(--peach),var(--pink) 55%,var(--skyp));margin:10px 0 12px}
-  .pg .im.b{background:linear-gradient(135deg,var(--skyp),var(--mint))}
+  /* Brand accents from nitorel-surf.svg & nitorel-theme.css */
+  --sky: #5aa9dc;
+  --sky-light: #8fd0f2;
+  --sky-wash: #dff1fc;
+  --sky-deep: #246ea0;
+  --peach: #f2c48d;
+  --peach-wash: #fcecd6;
+  --peach-deep: #a45e16;
+  --blush: #f0a9b0;
+  --blush-wash: #fce6e8;
+  --blush-deep: #9c3d48;
+  --sage: #86d8b0;
+  --sage-wash: #e1f6ec;
+  --sage-deep: #1e6c4b;
 
-  /* the dock, as in the app */
-  .dk{position:absolute;left:8px;right:8px;bottom:12px;z-index:5;border-radius:22px;background:rgba(251,246,236,.95);border:1.5px solid var(--ink);box-shadow:3px 3px 0 var(--ink);padding:7px 8px 6px;transform-origin:50% 100%}
-  .dk-addr{display:flex;align-items:center;gap:4px}
-  .dk-f{flex:1;min-width:0;display:flex;align-items:center;gap:6px;height:32px;padding:0 11px;border-radius:16px;background:var(--field);font:600 11.5px/1 var(--sans);white-space:nowrap;overflow:hidden}
-  .dk-f .i{width:12px;height:12px;color:var(--muted2)}
-  .dk-b{display:grid;place-items:center;width:30px;height:32px;color:var(--ink)}
-  .dk-b .i{width:19px;height:19px}
-  .dk-bar{display:flex;justify-content:space-around;align-items:center;height:36px;margin-top:3px}
-  .dk-bar .i{width:21px;height:21px}
-  .dk-tabs{display:grid;place-items:center;min-width:21px;height:21px;padding:0 4px;border-radius:7px;background:var(--peach);border:1.5px solid var(--ink);font:700 11px/1 var(--sans)}
-  .pill{position:absolute;left:50%;bottom:14px;z-index:5;transform:translateX(-50%);display:flex;align-items:center;gap:6px;height:30px;padding:0 15px;border-radius:15px;background:var(--paper);border:1.5px solid var(--ink);box-shadow:3px 3px 0 var(--ink);font:700 11px/1 var(--sans);white-space:nowrap}
-  .pill .i{width:11px;height:11px;color:var(--muted2)}
-  .key{position:absolute;z-index:7;right:9px;top:56%;width:44px;height:50px;border-radius:15px;background:var(--paper);border:1.5px solid var(--ink);box-shadow:3px 3px 0 var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
-  .key img{width:26px;height:26px}
-  .key i{width:20px;height:6px;border-radius:3px;background:var(--amber);border:1.5px solid var(--ink)}
+  --hd-bg: rgba(255, 253, 248, 0.86);
+  --hd-bg-scrolled: rgba(255, 253, 248, 0.96);
+  --hd-border: #1b1712;
 
-  /* hero animation: scroll, fold into the pill, unfold */
-  .hero-ph .pg{animation:an-scroll 9s var(--ease) infinite}
-  .hero-ph .dk{animation:an-fold 9s var(--ease) infinite}
-  .hero-ph .pill{animation:an-pill 9s var(--ease) infinite}
-  @keyframes an-scroll{0%,12%{transform:translateY(0)}45%,62%{transform:translateY(-170px)}82%,100%{transform:translateY(0)}}
-  @keyframes an-fold{0%,14%{opacity:1;transform:translateY(0) scale(1)}34%,70%{opacity:0;transform:translateY(20px) scale(.88,.5)}86%,100%{opacity:1;transform:none}}
-  @keyframes an-pill{0%,22%{opacity:0;transform:translateX(-50%) translateY(-16px) scale(1.25)}38%,66%{opacity:1;transform:translateX(-50%)}80%,100%{opacity:0;transform:translateX(-50%) translateY(-16px) scale(1.25)}}
-  @media (prefers-reduced-motion:reduce){.hero-ph .pg,.hero-ph .dk,.hero-ph .pill{animation:none}.hero-ph .pill{opacity:0}}
+  --display: "Fraunces", Georgia, serif;
+  --sans: "Fraunces", Georgia, serif;
+  --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --brand: "Fraunces", Georgia, serif;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
 
-  /* ---------- sections ---------- */
-  .an-sec{margin:0 0 96px}
-  .an-head{text-align:center;max-width:640px;margin:0 auto 34px}
-  .an-head h2{font-family:var(--display);font-weight:420;font-size:clamp(2rem,4.4vw,3rem);line-height:1.05;letter-spacing:-.02em;margin:10px 0 10px}
-  .an-head h2 em{font-style:italic;color:var(--peach)}
-  .an-head p{color:var(--muted)}
+html[data-theme="dark"] {
+  --paper: #191612;
+  --paper-2: #221e18;
+  --paper-3: #2b261f;
+  --card: #24201a;
+  --card-soft: #1f1b16;
+  --ink: #f3eadb;
+  --ink-soft: #bfb4a2;
+  --ink-faint: #8e8372;
+  --dot: #383127;
+  --line: #544a3c;
+  --line-soft: rgba(243, 234, 219, 0.12);
+  --line-mid: rgba(243, 234, 219, 0.24);
+  --shadow: #090806;
+  --shadow-soft: rgba(0, 0, 0, 0.45);
 
-  /* anatomy: the big dock with numbered controls */
-  .anat{position:relative;max-width:620px;margin:0 auto;padding:46px 0 10px}
-  .anat .dk{position:relative;left:auto;right:auto;bottom:auto;padding:12px 14px 10px;border-radius:30px;box-shadow:5px 5px 0 var(--ink),0 30px 70px -30px oklch(0 0 0 / 80%);color:var(--ink)}
-  .anat .dk-f{height:48px;border-radius:24px;font-size:16px;padding:0 18px;gap:9px}
-  .anat .dk-f .i{width:16px;height:16px}
-  .anat .dk-b{width:46px;height:48px}.anat .dk-b .i{width:26px;height:26px}
-  .anat .dk-bar{height:54px;margin-top:6px}.anat .dk-bar .i{width:28px;height:28px}
-  .anat .dk-tabs{min-width:28px;height:28px;font-size:14px;border-radius:9px}
-  .n{position:relative}
-  .n::after{content:attr(data-n);position:absolute;left:50%;top:-34px;transform:translateX(-50%);display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--peach);color:var(--ink);border:1.5px solid var(--ink);font:700 12px/1 var(--mono)}
-  .n.low::after{top:auto;bottom:-36px}
-  .legend{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;max-width:900px;margin:58px auto 0}
-  .lg{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;align-items:center;padding:14px;border-radius:18px;background:var(--card);border:1px solid var(--border)}
-  .lg b{grid-row:span 2;display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:var(--paper);color:var(--ink);border:1.5px solid var(--ink);box-shadow:2px 2px 0 var(--ink);position:relative}
-  .lg b .i{width:22px;height:22px}
-  .lg b em{position:absolute;top:-8px;left:-8px;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;background:var(--peach);border:1.5px solid var(--ink);font:700 10px/1 var(--mono);font-style:normal}
-  .lg b .dk-tabs{color:var(--ink);font-size:12px;line-height:1}
-  .lg strong{font-size:.95rem}
-  .lg span{font-size:.82rem;color:var(--muted);line-height:1.35}
+  --sky: #8fd0f2;
+  --sky-light: #a6dcf7;
+  --sky-wash: rgba(143, 208, 242, 0.15);
+  --sky-deep: #8fd0f2;
+  --peach: #f2c48d;
+  --peach-wash: rgba(242, 196, 141, 0.15);
+  --peach-deep: #f2c48d;
+  --blush: #f0a9b0;
+  --blush-wash: rgba(240, 169, 176, 0.15);
+  --blush-deep: #f0a9b0;
+  --sage: #86d8b0;
+  --sage-wash: rgba(134, 216, 176, 0.15);
+  --sage-deep: #86d8b0;
 
-  /* four states */
-  .states{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
-  .st{--w:200px;text-align:center}
-  .st h3{font:600 1.02rem/1.3 var(--sans);margin:18px 0 4px}
-  .st p{font-size:.86rem;color:var(--muted);line-height:1.45;max-width:24ch;margin:0 auto}
-  .st .tag{display:inline-block;margin-top:10px;font:600 .7rem/1.5 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--peach)}
-  .kb{position:absolute;left:0;right:0;bottom:0;z-index:5;height:38%;background:#d6d2cc;padding:8px 5px;display:grid;grid-template-rows:repeat(4,1fr);gap:5px}
-  .kb div{display:flex;gap:4px;justify-content:center}
-  .kb i{flex:1;max-width:15px;border-radius:4px;background:#fff;box-shadow:0 1px 0 #9e978d}
-  .kb div:last-child i:nth-child(2){max-width:none;flex:5}
-  .inp{margin:12px 0;height:32px;border-radius:10px;border:2px solid var(--amber);background:#fff;display:flex;align-items:center;padding:0 9px}
-  .inp::after{content:"";width:1.5px;height:15px;background:var(--ink);animation:an-caret 1s steps(1) infinite}
-  @keyframes an-caret{50%{opacity:0}}
-  .bnr{position:absolute;left:0;right:0;bottom:0;z-index:5;background:#fff;border-top:1.5px solid var(--ink);padding:12px 12px 16px;font:700 10.5px/1.35 var(--sans);text-align:left}
-  .bnr span{display:block;font-weight:400;color:var(--muted2);margin:3px 0 9px}
-  .bnr b{display:block;text-align:center;background:var(--ink);color:var(--paper);border-radius:9px;padding:9px 0}
-  .tap{position:absolute;z-index:8;width:26px;height:26px;border-radius:50%;background:rgba(242,196,141,.55);border:2px solid var(--amber);right:18px;top:calc(56% + 12px);animation:an-tap 1.8s ease-out infinite}
-  @keyframes an-tap{0%{transform:scale(.6);opacity:1}100%{transform:scale(1.6);opacity:0}}
+  --hd-bg: rgba(34, 30, 24, 0.84);
+  --hd-bg-scrolled: rgba(34, 30, 24, 0.96);
+  --hd-border: #544a3c;
+}
 
-  /* Nitorel */
-  .capture{display:grid;grid-template-columns:1fr 1fr;gap:22px;align-items:stretch}
-  .sel{display:flex;flex-direction:column;padding:26px;border-radius:24px;background:var(--paper);color:var(--ink);border:1.5px solid var(--ink);box-shadow:5px 5px 0 var(--ink);position:relative}
-  .sel p{font-family:var(--display);font-size:1.12rem;line-height:1.6;margin-top:56px}
-  .toast{margin-top:auto;align-self:flex-start;display:flex;align-items:center;gap:8px;padding:10px 14px;border-radius:14px;background:var(--ink);color:var(--paper);font:600 .86rem/1 var(--sans)}
-  .toast .i{width:18px;height:18px;color:var(--mint)}
-  .sel mark{background:color-mix(in srgb,var(--skyp) 60%,transparent);color:inherit;border-radius:3px;padding:1px 0}
-  .amenu{position:absolute;left:22px;right:22px;top:20px;display:flex;flex-wrap:wrap;gap:5px;padding:6px;border-radius:12px;background:#fff;box-shadow:0 8px 24px -6px rgba(27,23,18,.35)}
-  .amenu span{font:600 .78rem/1 var(--sans);padding:8px 9px;border-radius:8px}
-  .amenu span.on{background:var(--peach)}
-  .apps{display:grid;gap:12px}
-  .app{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;align-items:center;padding:18px;border-radius:20px;background:var(--card);border:1px solid var(--border)}
-  .app b{grid-row:span 2;display:grid;place-items:center;width:52px;height:52px;border-radius:16px;color:var(--ink);border:1.5px solid var(--ink);box-shadow:3px 3px 0 var(--ink)}
-  .app b .i{width:26px;height:26px}
-  .app strong{font-size:1.05rem}
-  .app span{color:var(--muted);font-size:.9rem}
-  .app.off{background:transparent;border-style:dashed}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html {
+  scroll-behavior: smooth;
+  overflow-x: clip;
+  background: var(--paper);
+}
+body {
+  background-color: var(--paper);
+  background-image: radial-gradient(var(--dot) 1.05px, transparent 1.3px);
+  background-size: 20px 20px;
+  color: var(--ink);
+  font: 400 1rem/1.6 var(--sans);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+  transition: background-color 0.35s var(--ease), color 0.35s var(--ease);
+}
 
-  /* tiles */
-  .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
-  .tile{display:flex;gap:14px;align-items:center;padding:18px;border-radius:20px;background:var(--card);border:1px solid var(--border)}
-  .tile b{display:grid;place-items:center;flex:none;width:46px;height:46px;border-radius:14px;background:color-mix(in oklab,var(--peach) 16%,transparent);color:var(--peach)}
-  .tile b .i{width:24px;height:24px}
-  .tile strong{display:block;font-size:.98rem}
-  .tile span{font-size:.86rem;color:var(--muted)}
+/* Signature Nitorel Surf paper-arrow cursor with peach dot (desktop fine pointers only) */
+@media (pointer: fine) {
+  body {
+    cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M5 3l14 8-6 1.5L10 19z' fill='%23fbf6ec' stroke='%231b1712' stroke-width='1.7' stroke-linejoin='round'/%3E%3Ccircle cx='17.5' cy='17.5' r='2.8' fill='%23f2c48d' stroke='%231b1712' stroke-width='1.2'/%3E%3C/svg%3E") 5 3, default;
+  }
+}
 
-  /* privacy */
-  .priv{display:grid;grid-template-columns:auto 1fr;gap:34px;align-items:center;padding:34px;border-radius:28px;background:radial-gradient(circle at 0% 50%,color-mix(in oklab,var(--mint) 14%,transparent),transparent 60%),var(--card);border:1px solid var(--border)}
-  .priv>b{display:grid;place-items:center;width:110px;height:110px;border-radius:32px;background:var(--mint);color:var(--ink);border:1.5px solid var(--ink);box-shadow:5px 5px 0 var(--ink)}
-  .priv>b .i{width:56px;height:56px}
-  .priv h2{font-family:var(--display);font-weight:420;font-size:clamp(1.7rem,3.6vw,2.4rem);letter-spacing:-.02em;margin-bottom:14px}
-  .chips{display:flex;flex-wrap:wrap;gap:8px}
-  .chips span{display:inline-flex;align-items:center;gap:7px;font-size:.9rem;padding:9px 13px;border-radius:999px;background:oklch(1 0 0 / 5%);border:1px solid var(--border)}
-  .chips span::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--mint)}
+a { color: inherit; text-decoration: none; }
+img { max-width: 100%; display: block; }
+button, input, textarea { font: inherit; color: inherit; }
 
-  /* install */
-  .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;counter-reset:s}
-  .step{position:relative;padding:26px 22px 22px;border-radius:24px;background:var(--card);border:1px solid var(--border);counter-increment:s}
-  .step::before{content:counter(s);position:absolute;right:18px;top:12px;font:420 3.6rem/1 var(--display);color:color-mix(in oklab,var(--fg) 10%,transparent)}
-  .step b{display:grid;place-items:center;width:48px;height:48px;border-radius:15px;background:var(--peach);color:var(--ink);border:1.5px solid var(--ink);box-shadow:3px 3px 0 var(--ink);margin-bottom:16px}
-  .step b .i{width:24px;height:24px}
-  .step strong{display:block;font-size:1.05rem;margin-bottom:4px}
-  .step span{font-size:.9rem;color:var(--muted)}
-  .step a{color:var(--peach);text-decoration:underline}
+.shell { width: min(100% - 48px, 1140px); margin-inline: auto; }
+@media (max-width: 640px) { .shell { width: calc(100% - 28px); } }
 
-  /* more: accordions */
-  .more{display:grid;gap:10px;max-width:820px;margin:0 auto}
-  .more details{border-radius:18px;background:var(--card);border:1px solid var(--border);padding:0 20px}
-  .more summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:12px;padding:18px 0;font-weight:600}
-  .more summary::-webkit-details-marker{display:none}
-  .more summary::after{content:"+";margin-left:auto;font:400 1.4rem/1 var(--sans);color:var(--muted)}
-  .more details[open] summary::after{content:"–"}
-  .more summary .i{width:20px;height:20px;color:var(--peach)}
-  .more .body{padding:0 0 18px;color:var(--muted);display:grid;gap:10px}
-  .more .body strong{color:var(--fg)}
-  .more .body a{color:var(--peach);text-decoration:underline}
-  .code{display:block;font:500 .76rem/1.5 var(--mono);color:var(--fg);background:oklch(0 0 0 / 30%);border:1px solid var(--border);border-radius:10px;padding:9px 11px;word-break:break-all;margin-top:4px}
+/* Typography */
+h1, h2, h3 { font-family: var(--display); font-weight: 460; letter-spacing: -0.025em; }
+.mono { font-family: var(--mono); }
+.eyebrow-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 13px;
+  border-radius: 999px;
+  border: 1.5px solid var(--line);
+  background: var(--card);
+  box-shadow: 0 2.5px 0 var(--shadow);
+  font: 500 0.74rem/1 var(--mono);
+  letter-spacing: 0.04em;
+  color: var(--ink-soft);
+}
+.eyebrow-tag .dot-live {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--sage);
+  border: 1.2px solid #1b1712;
+  box-shadow: 0 0 0 0 rgba(134, 216, 176, 0.7);
+  animation: pulseDot 2.2s infinite;
+}
+@keyframes pulseDot {
+  0% { box-shadow: 0 0 0 0 rgba(134, 216, 176, 0.75); }
+  70%, 100% { box-shadow: 0 0 0 8px transparent; }
+}
 
-  .an-final{text-align:center;padding:52px 24px;border-radius:30px;background:radial-gradient(circle at 50% 0%,color-mix(in oklab,var(--peach) 24%,transparent),transparent 70%),var(--card);border:1px solid var(--border)}
-  .an-final h2{font-family:var(--display);font-weight:420;font-size:clamp(2rem,4.5vw,3rem);letter-spacing:-.02em;margin:16px 0 8px}
-  .an-final p{color:var(--muted)}
-  .an-final .an-cta{justify-content:center}
+.section-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font: 600 0.74rem/1 var(--mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  padding: 6px 11px;
+  border-radius: 8px;
+  background: var(--paper-2);
+  border: 1px solid var(--line-mid);
+}
+.section-kicker i {
+  display: inline-block;
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--k-tone, var(--sky));
+  border: 1px solid var(--line);
+}
 
-  @media (max-width:900px){.states{grid-template-columns:repeat(2,1fr);row-gap:40px}.legend{grid-template-columns:repeat(2,1fr)}.tiles{grid-template-columns:repeat(2,1fr)}}
-  @media (max-width:820px){.an-hero,.capture{grid-template-columns:1fr}.steps{grid-template-columns:1fr}.priv{grid-template-columns:1fr;text-align:center}.priv>b{margin:0 auto}.chips{justify-content:center}}
-  @media (max-width:560px){.tiles{grid-template-columns:1fr}.st{--w:160px}.anat .dk-f{font-size:13px;height:42px}.anat .dk-b{width:36px}.anat .dk-bar .i{width:24px;height:24px}.legend{gap:8px}.lg{grid-template-columns:1fr;text-align:center;justify-items:center}.lg b{grid-row:auto}}
+.sec-title {
+  margin-top: 16px;
+  font-size: clamp(2.2rem, 5.2vw, 3.85rem);
+  line-height: 1.04;
+  letter-spacing: -0.032em;
+  font-variation-settings: "opsz" 72;
+}
+.sec-title em {
+  font-style: italic;
+  font-weight: 420;
+}
+
+.sec-sub {
+  margin-top: 14px;
+  color: var(--ink-soft);
+  font-size: 1.06rem;
+  line-height: 1.65;
+  max-width: none; width: 100%;
+}
+
+.kbd {
+  display: inline-flex;
+  align-items: center;
+  font: 600 0.74rem/1 var(--mono);
+  padding: 5px 8px;
+  border-radius: 7px;
+  border: 1.5px solid var(--line);
+  background: var(--card);
+  box-shadow: 0 2px 0 var(--shadow);
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+/* Tactile Pressable Buttons (deta.surf press physics × Nitorel ink craft) */
+.btn-tactile {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 14px 24px;
+  border-radius: 15px;
+  border: 1.8px solid var(--line);
+  font: 600 0.98rem/1 var(--sans);
+  cursor: pointer;
+  transition: transform 0.16s var(--ease), box-shadow 0.16s var(--ease), background 0.2s;
+  user-select: none;
+}
+.btn-tactile:focus-visible { outline: 2.5px solid var(--sky); outline-offset: 3px; }
+
+.btn-wave {
+  background: linear-gradient(180deg, #98d7f7 0%, #6cbbe9 100%);
+  color: #141a20;
+  box-shadow: 0 4.5px 0 #1b1712, inset 0 1.5px 0 rgba(255, 255, 255, 0.7);
+}
+.btn-wave:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6.5px 0 #1b1712, 0 10px 24px -8px rgba(90, 169, 220, 0.55), inset 0 1.5px 0 rgba(255, 255, 255, 0.8);
+}
+.btn-wave:active {
+  transform: translateY(3px);
+  box-shadow: 0 1.5px 0 #1b1712, inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+.btn-wave::after {
+  content: "";
+  position: absolute;
+  top: -60%; left: -40%;
+  width: 55%; height: 220%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent);
+  transform: rotate(22deg) translateX(-160%);
+  transition: transform 0.65s var(--ease);
+  pointer-events: none;
+}
+.btn-wave:hover::after { transform: rotate(22deg) translateX(360%); }
+
+.btn-paper {
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: 0 4px 0 var(--shadow);
+}
+.btn-paper:hover {
+  transform: translateY(-2px);
+  background: var(--peach-wash);
+  box-shadow: 0 6px 0 var(--shadow);
+}
+.btn-paper:active {
+  transform: translateY(2.5px);
+  box-shadow: 0 1.5px 0 var(--shadow);
+}
+
+.btn-ink {
+  background: var(--ink);
+  color: var(--paper);
+  box-shadow: 0 4px 0 var(--sky);
+}
+.btn-ink:hover { transform: translateY(-2px); box-shadow: 0 6px 0 var(--sky); }
+.btn-ink:active { transform: translateY(2.5px); box-shadow: 0 1.5px 0 var(--sky); }
+
+/* Scroll reveal */
+.reveal {
+  opacity: 0;
+  transform: translateY(22px);
+  transition: opacity 0.7s var(--ease), transform 0.75s var(--ease);
+  transition-delay: calc(var(--d, 0) * 70ms);
+}
+.reveal.in { opacity: 1; transform: none; }
+
+/* ==========================================================================
+   SHARED NITOREL HEADER (Dump SiteHeader contract, adapted for Paper & Ink)
+   ========================================================================== */
+@keyframes drop { from { opacity: 0; transform: translateY(-14px); } to { opacity: 1; transform: none; } }
+.hd-wrap {
+  position: fixed; top: 14px; left: 0; right: 0; z-index: 70;
+  display: flex; justify-content: center; padding-inline: 14px; pointer-events: none;
+}
+.hd-spacer { height: 84px; }
+.hd {
+  pointer-events: auto;
+  width: min(100%, 492px);
+  overflow: hidden;
+  color: var(--ink);
+  background: var(--hd-bg);
+  border: 1.6px solid var(--hd-border);
+  border-radius: 22px;
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  box-shadow: 0 4px 0 var(--shadow), 0 16px 36px -18px var(--shadow-soft);
+  transition: background 0.3s, border-radius 0.4s var(--ease), box-shadow 0.25s;
+  animation: drop 0.75s var(--ease) both;
+}
+.hd[data-scrolled="true"] { background: var(--hd-bg-scrolled); }
+.hd[data-open="true"] {
+  background: var(--card);
+  border-radius: 24px;
+  box-shadow: 0 6px 0 var(--shadow), 0 28px 60px -20px rgba(27, 23, 18, 0.35);
+}
+.hd-bar {
+  display: flex; align-items: center; gap: 6px;
+  height: 56px; padding: 0 8px 0 12px;
+}
+.hd-brand { display: inline-flex; align-items: center; gap: 10px; min-width: 0; margin-right: auto; }
+.hd-brand img { width: 38px; height: 38px; flex: none; transition: transform 0.5s var(--spring); }
+.hd-brand:hover img { transform: translateY(-3px) rotate(-6deg); }
+.wordmark { font: 550 1.44rem/1 var(--brand); letter-spacing: -0.03em; color: var(--ink); white-space: nowrap; }
+.wordmark b { font-weight: 700; color: var(--sky-deep); }
+.hd a:focus-visible, .hd button:focus-visible { outline: 2px solid var(--sky); outline-offset: 2px; }
+
+.hd-icon, .hd-burger {
+  position: relative;
+  display: inline-grid; place-items: center;
+  width: 40px; height: 40px;
+  border-radius: 12px;
+  border: 1.5px solid transparent;
+  background: none;
+  color: var(--ink-soft);
+  cursor: pointer;
+  transition: background 0.18s, color 0.18s, border-color 0.18s, transform 0.15s;
+}
+.hd-icon:hover, .hd-burger:hover {
+  color: var(--ink);
+  background: var(--paper-2);
+  border-color: var(--line-mid);
+}
+.hd-icon:active, .hd-burger:active { transform: scale(0.95); }
+.theme-toggle .ic-sun { display: none; }
+html[data-theme="dark"] .theme-toggle .ic-moon { display: none; }
+html[data-theme="dark"] .theme-toggle .ic-sun { display: block; }
+
+.hd-burger span {
+  position: absolute; left: 11px; height: 1.8px; width: 16px; border-radius: 2px;
+  background: var(--ink);
+  transition: transform 0.32s var(--ease), top 0.32s var(--ease), width 0.32s var(--ease);
+}
+.hd-burger span:first-child { top: 15.5px; }
+.hd-burger span:last-child { top: 22.5px; width: 11px; }
+.hd[data-open="true"] .hd-burger span:first-child { top: 19px; transform: rotate(45deg); }
+.hd[data-open="true"] .hd-burger span:last-child { top: 19px; width: 16px; transform: rotate(-45deg); }
+
+.hd-menu { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.42s var(--ease); }
+.hd[data-open="true"] .hd-menu { grid-template-rows: 1fr; }
+.hd-menu-inner { min-height: 0; overflow: hidden; }
+.hd[data-open="true"] .hd-menu-inner { max-height: calc(100dvh - 96px); overflow-y: auto; overscroll-behavior: contain; }
+.hd-menu nav { display: grid; gap: 16px; padding: 14px; border-top: 1.5px solid var(--line-soft); }
+.hd-feature, .hd-group { opacity: 0; transform: translateY(-6px); transition: opacity 0.3s, transform 0.4s var(--ease); }
+.hd[data-open="true"] .hd-feature, .hd[data-open="true"] .hd-group { opacity: 1; transform: none; transition-delay: calc(40ms + var(--i) * 55ms); }
+.hd-feature {
+  display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px;
+  background: var(--sky-wash);
+  border: 1.5px solid var(--line);
+  box-shadow: 0 3px 0 var(--shadow);
+  transition: transform 0.16s, box-shadow 0.16s;
+}
+.hd-feature:hover { transform: translateY(-1.5px); box-shadow: 0 4.5px 0 var(--shadow); }
+.hd-badge {
+  flex: none; padding: 5px 7px; border-radius: 7px;
+  background: var(--ink); color: var(--paper);
+  font: 600 0.66rem/1 var(--mono); letter-spacing: 0.05em;
+}
+.hd-feature > span:not(.hd-badge) { display: grid; gap: 2px; min-width: 0; }
+.hd-feature strong { font: 600 1.12rem/1.1 var(--display); color: var(--ink); }
+.hd-feature small { color: var(--ink-soft); font-size: 0.78rem; }
+.hd-feature svg { margin-left: auto; flex: none; color: var(--ink); }
+
+.hd-label { display: block; margin: 0 0 8px 2px; color: var(--ink-faint); font: 600 0.66rem/1 var(--mono); letter-spacing: 0.14em; text-transform: uppercase; }
+.hd-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.hd-group a {
+  display: grid; align-content: start; gap: 2px; min-width: 0; padding: 10px 12px;
+  border-radius: 12px; border: 1.2px solid var(--line-soft);
+  background: var(--paper); transition: border-color 0.18s, background 0.18s, transform 0.15s;
+}
+.hd-group a:hover { border-color: var(--line); background: var(--peach-wash); transform: translateY(-1px); }
+.hd-group a span { font: 550 1.02rem/1.15 var(--display); color: var(--ink); }
+.hd-group a small { color: var(--ink-faint); font-size: 0.72rem; line-height: 1.35; }
+.hd-foot {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 6px 10px; border-top: 1.5px solid var(--line-soft);
+}
+.hd-foot a {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 10px;
+  border-radius: 10px; color: var(--ink-soft); font-size: 0.84rem; font-weight: 500;
+}
+.hd-foot a:hover { color: var(--ink); background: var(--paper-2); }
+.hd-scrim { position: fixed; inset: 0; z-index: 65; background: rgba(27, 23, 18, 0.25); backdrop-filter: blur(2px); }
+.hd-scrim[hidden] { display: none; }
+@media (max-width: 640px) {
+  .hd-wrap { top: 10px; padding-inline: 10px; }
+  .hd-bar { height: 52px; }
+  .hd-spacer { height: 74px; }
+  .wordmark { font-size: 1.25rem; }
+}
+@media (max-width: 440px) {
+  .hd-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+
+/* ==========================================================================
+   ANDROID PAGE (follows the home page's paper/charcoal theme)
+   The phones and the dock keep the app's own paper and ink in both themes.
+   ========================================================================== */
+:root{--a-paper:#fbf6ec;--a-field:#f3eada;--a-ink:#1b1712;--a-muted:#5b544a;--a-peach:#f2c48d;--a-amber:#c9853e;--a-pink:#f4a6c0;--a-sky:#9fcbe6;--a-mint:#86e8b8;--a-dot:#d9cfbd;--hl:var(--sky-deep)}
+.i{width:1em;height:1em;flex:none;display:block}
+.an{padding:10px 0 96px}
+.crumb{display:flex;gap:8px;font:500 .78rem/1 var(--mono);color:var(--ink-faint);margin-bottom:26px}
+.crumb a{color:var(--sky-deep)}
+.beta{display:inline-flex;align-items:center;gap:8px;font:700 .72rem/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:#1b1712;background:#f2c48d;border:1.5px solid var(--line);box-shadow:0 3px 0 var(--shadow);border-radius:999px;padding:7px 12px 6px}
+.beta i{width:7px;height:7px;border-radius:50%;background:#1b1712}
+.sec-title em,.an-hero h1 em{color:var(--hl)}
+
+/* hero */
+.an-hero{display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:center;margin-bottom:96px}
+.an-hero h1{font-size:clamp(2.7rem,6.2vw,4.6rem);line-height:1;letter-spacing:-.035em;margin:20px 0 18px;font-variation-settings:"opsz" 96}
+.an-hero h1 em{font-style:italic;font-weight:420}
+.an-lead{font-size:1.16rem;color:var(--ink-soft);max-width:44ch;line-height:1.6}
+.betanote{display:flex;gap:12px;align-items:flex-start;margin-top:20px;padding:12px 14px;border-radius:14px;background:var(--peach-wash);border:1.5px solid var(--line-mid);max-width:46ch;font-size:.95rem;line-height:1.5}
+.betanote b{flex:none;font:700 .68rem/1 var(--mono);letter-spacing:.1em;color:#1b1712;background:#f2c48d;border:1.2px solid var(--line);border-radius:6px;padding:5px 6px 4px;margin-top:2px}
+.an-cta{display:flex;flex-wrap:wrap;gap:12px;margin:28px 0 18px}
+.btn-tactile .i{width:19px;height:19px}
+.facts{display:flex;flex-wrap:wrap;gap:8px}
+.facts span{font:500 .74rem/1 var(--mono);color:var(--ink-soft);border:1.2px solid var(--line-mid);background:var(--card);border-radius:999px;padding:7px 10px}
+
+/* phone */
+.ph{position:relative;width:var(--w,300px);aspect-ratio:9/19.2;margin:0 auto;border-radius:calc(var(--w,300px) * .15);background:#0c0d12;padding:calc(var(--w,300px) * .035);box-shadow:0 6px 0 var(--shadow),0 40px 70px -36px rgba(27,23,18,.55)}
+.ph-s{position:relative;height:100%;border-radius:calc(var(--w,300px) * .115);overflow:hidden;background:var(--a-paper);background-image:radial-gradient(var(--a-dot) 1px,transparent 1.2px);background-size:14px 14px;color:var(--a-ink);font-family:"Inter",system-ui,sans-serif}
+.ph-s::before{content:"";position:absolute;inset:0 0 auto;height:22px;background:var(--a-paper);z-index:6}
+.pg{position:absolute;inset:22px 0 auto;padding:14px 14px 0}
+.pg .t{height:13px;width:72%;border-radius:4px;background:var(--a-ink);margin:6px 0 12px}
+.pg .l{height:7px;border-radius:4px;background:#d9d0c1;margin:0 0 8px}
+.pg .im{height:86px;border-radius:13px;border:1.5px solid var(--a-ink);background:linear-gradient(135deg,var(--a-peach),var(--a-pink) 55%,var(--a-sky));margin:10px 0 12px}
+.pg .im.b{background:linear-gradient(135deg,var(--a-sky),var(--a-mint))}
+.dk{position:absolute;left:8px;right:8px;bottom:12px;z-index:5;border-radius:22px;background:rgba(251,246,236,.96);border:1.5px solid var(--a-ink);box-shadow:3px 3px 0 var(--a-ink);padding:7px 8px 6px;transform-origin:50% 100%;color:var(--a-ink);font-family:"Inter",system-ui,sans-serif}
+.dk-addr{display:flex;align-items:center;gap:4px}
+.dk-f{flex:1;min-width:0;display:flex;align-items:center;gap:6px;height:32px;padding:0 11px;border-radius:16px;background:var(--a-field);font:600 11.5px/1 "Inter",system-ui,sans-serif;white-space:nowrap;overflow:hidden}
+.dk-f .i{width:12px;height:12px;color:var(--a-muted)}
+.dk-fw{flex:1;min-width:0;display:flex}
+.dk-b{display:grid;place-items:center;width:30px;height:32px}
+.dk-b .i{width:19px;height:19px}
+.dk-bar{display:flex;justify-content:space-around;align-items:center;height:36px;margin-top:3px}
+.dk-bar .i{width:21px;height:21px}
+.dk-tabs{display:grid;place-items:center;min-width:21px;height:21px;padding:0 4px;border-radius:7px;background:var(--a-peach);border:1.5px solid var(--a-ink);color:var(--a-ink);font:700 11px/1 "Inter",system-ui,sans-serif}
+.pill{position:absolute;left:50%;bottom:14px;z-index:5;transform:translateX(-50%);display:flex;align-items:center;gap:6px;height:30px;padding:0 15px;border-radius:15px;background:var(--a-paper);border:1.5px solid var(--a-ink);box-shadow:3px 3px 0 var(--a-ink);font:700 11px/1 "Inter",system-ui,sans-serif;white-space:nowrap}
+.pill .i{width:11px;height:11px;color:var(--a-muted)}
+.key{position:absolute;z-index:7;right:9px;top:56%;width:44px;height:50px;border-radius:15px;background:var(--a-paper);border:1.5px solid var(--a-ink);box-shadow:3px 3px 0 var(--a-ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+.key img{width:26px;height:26px}
+.key i{width:20px;height:6px;border-radius:3px;background:var(--a-amber);border:1.5px solid var(--a-ink)}
+.hero-ph .pg{animation:an-scroll 9s var(--ease) infinite}
+.hero-ph .dk{animation:an-fold 9s var(--ease) infinite}
+.hero-ph .pill{animation:an-pill 9s var(--ease) infinite}
+@keyframes an-scroll{0%,12%{transform:translateY(0)}45%,62%{transform:translateY(-170px)}82%,100%{transform:translateY(0)}}
+@keyframes an-fold{0%,14%{opacity:1;transform:translateY(0) scale(1)}34%,70%{opacity:0;transform:translateY(20px) scale(.88,.5)}86%,100%{opacity:1;transform:none}}
+@keyframes an-pill{0%,22%{opacity:0;transform:translateX(-50%) translateY(-16px) scale(1.25)}38%,66%{opacity:1;transform:translateX(-50%)}80%,100%{opacity:0;transform:translateX(-50%) translateY(-16px) scale(1.25)}}
+@media (prefers-reduced-motion:reduce){.hero-ph .pg,.hero-ph .dk,.hero-ph .pill{animation:none}.hero-ph .pill{opacity:0}}
+
+/* sections */
+.an-sec{margin:0 0 110px}
+.an-head{text-align:center;max-width:700px;margin:0 auto 40px}
+.an-head .sec-sub{margin-inline:auto;max-width:52ch}
+
+/* anatomy */
+.anat{position:relative;max-width:620px;margin:0 auto;padding:46px 0 10px}
+.anat .dk{position:relative;left:auto;right:auto;bottom:auto;padding:12px 14px 10px;border-radius:30px;box-shadow:0 5px 0 var(--shadow),0 30px 60px -30px rgba(27,23,18,.45);border-color:var(--line)}
+.anat .dk-f{height:48px;border-radius:24px;font-size:16px;padding:0 18px;gap:9px}
+.anat .dk-f .i{width:16px;height:16px}
+.anat .dk-b{width:46px;height:48px}.anat .dk-b .i{width:26px;height:26px}
+.anat .dk-bar{height:54px;margin-top:6px}.anat .dk-bar .i{width:28px;height:28px}
+.anat .dk-tabs{min-width:28px;height:28px;font-size:14px;border-radius:9px}
+.n{position:relative}
+.n::after{content:attr(data-n);position:absolute;left:50%;top:-34px;transform:translateX(-50%);display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#f2c48d;color:#1b1712;border:1.5px solid var(--line);font:700 12px/1 var(--mono)}
+.n.low::after{top:auto;bottom:-36px}
+.legend{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;max-width:940px;margin:58px auto 0}
+.lg{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;align-items:center;padding:14px;border-radius:16px;background:var(--card);border:1.5px solid var(--line);box-shadow:0 3px 0 var(--shadow)}
+.lg b{grid-row:span 2;display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:#fbf6ec;color:#1b1712;border:1.5px solid #1b1712;position:relative}
+.lg b .i{width:22px;height:22px}
+.lg b em{position:absolute;top:-8px;left:-8px;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;background:#f2c48d;border:1.5px solid #1b1712;font:700 10px/1 var(--mono);font-style:normal}
+.lg b .dk-tabs{font-size:12px;color:#1b1712}
+.lg strong{font:600 1.02rem/1.2 var(--display)}
+.lg span{font-size:.84rem;color:var(--ink-soft);line-height:1.35}
+
+/* states */
+.states{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
+.st{--w:200px;text-align:center}
+.st .tag{display:inline-block;margin-top:18px;font:600 .68rem/1.5 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--sky-deep)}
+.st h3{font-size:1.24rem;margin:4px 0 6px}
+.st p{font-size:.92rem;color:var(--ink-soft);line-height:1.5;max-width:26ch;margin:0 auto}
+.kb{position:absolute;left:0;right:0;bottom:0;z-index:5;height:38%;background:#d6d2cc;padding:8px 5px;display:grid;grid-template-rows:repeat(4,1fr);gap:5px}
+.kb div{display:flex;gap:4px;justify-content:center}
+.kb i{flex:1;max-width:15px;border-radius:4px;background:#fff;box-shadow:0 1px 0 #9e978d}
+.kb div:last-child i:nth-child(2){max-width:none;flex:5}
+.inp{margin:12px 0;height:32px;border-radius:10px;border:2px solid var(--a-amber);background:#fff;display:flex;align-items:center;padding:0 9px}
+.inp::after{content:"";width:1.5px;height:15px;background:var(--a-ink);animation:an-caret 1s steps(1) infinite}
+.inp.off{border-color:var(--a-dot)}.inp.off::after{display:none}
+@keyframes an-caret{50%{opacity:0}}
+.bnr{position:absolute;left:0;right:0;bottom:0;z-index:5;background:#fff;border-top:1.5px solid var(--a-ink);padding:12px 12px 16px;font:700 10.5px/1.35 "Inter",system-ui,sans-serif;text-align:left}
+.bnr span{display:block;font-weight:400;color:var(--a-muted);margin:3px 0 9px}
+.bnr b{display:block;text-align:center;background:var(--a-ink);color:var(--a-paper);border-radius:9px;padding:9px 0}
+.tap{position:absolute;z-index:8;width:26px;height:26px;border-radius:50%;background:rgba(242,196,141,.55);border:2px solid var(--a-amber);right:18px;top:calc(56% + 12px);animation:an-tap 1.8s ease-out infinite}
+@keyframes an-tap{0%{transform:scale(.6);opacity:1}100%{transform:scale(1.6);opacity:0}}
+
+/* Nitorel */
+.capture{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.sel{display:flex;flex-direction:column;padding:26px;border-radius:24px;background:#fbf6ec;color:#1b1712;border:1.6px solid var(--line);box-shadow:0 5px 0 var(--shadow);position:relative}
+.sel p{font-size:1.14rem;line-height:1.6;margin-top:22px}
+.sel mark{background:rgba(159,203,230,.65);color:inherit;border-radius:3px}
+.amenu{display:flex;flex-wrap:wrap;gap:5px;padding:6px;border-radius:12px;background:#fff;box-shadow:0 8px 24px -6px rgba(27,23,18,.35);font-family:"Inter",system-ui,sans-serif}
+.amenu span{font:600 .78rem/1 "Inter",system-ui,sans-serif;padding:8px 9px;border-radius:8px}
+.amenu span.on{background:#f2c48d}
+.toast{margin-top:28px;align-self:flex-start;display:flex;align-items:center;gap:8px;padding:10px 14px;border-radius:14px;background:#1b1712;color:#fbf6ec;font:600 .86rem/1 "Inter",system-ui,sans-serif}
+.toast .i{width:18px;height:18px;color:#86e8b8}
+.apps{display:grid;gap:12px}
+.app{display:grid;grid-template-columns:auto 1fr;gap:3px 16px;align-items:center;padding:16px 18px;border-radius:18px;background:var(--card);border:1.5px solid var(--line);box-shadow:0 3px 0 var(--shadow)}
+.app b{grid-row:span 2;display:grid;place-items:center;width:50px;height:50px;border-radius:15px;color:#1b1712;border:1.5px solid #1b1712}
+.app b .i{width:25px;height:25px}
+.app strong{font:600 1.15rem/1.2 var(--display)}
+.app span{color:var(--ink-soft);font-size:.92rem}
+.app.off{background:transparent;border-style:dashed;box-shadow:none}
+
+/* sync */
+.sync{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;align-items:center;gap:0;max-width:980px;margin:0 auto}
+.node{display:grid;justify-items:center;gap:10px;text-align:center}
+.node b{display:grid;place-items:center;width:88px;height:88px;border-radius:26px;border:1.6px solid #1b1712;box-shadow:0 5px 0 var(--shadow);color:#1b1712}
+.node b .i{width:56px;height:56px}
+.node b img{width:54px;height:54px}
+.node strong{font:600 1.2rem/1.2 var(--display)}
+.node span{font-size:.86rem;color:var(--ink-soft);max-width:20ch}
+.wire{position:relative;width:min(16vw,150px);height:2px;background:repeating-linear-gradient(90deg,var(--line) 0 8px,transparent 8px 14px);margin-bottom:56px}
+.wire::before,.wire::after{content:"";position:absolute;top:50%;width:10px;height:10px;border-radius:50%;background:var(--sky);border:1.5px solid var(--line);transform:translateY(-50%)}
+.wire::before{left:0;animation:an-go 2.6s var(--ease) infinite}
+.wire::after{right:0;animation:an-back 2.6s var(--ease) infinite}
+@keyframes an-go{0%{left:0;opacity:0}15%{opacity:1}85%{opacity:1}100%{left:calc(100% - 10px);opacity:0}}
+@keyframes an-back{0%{right:0;opacity:0}15%{opacity:1}85%{opacity:1}100%{right:calc(100% - 10px);opacity:0}}
+@media (prefers-reduced-motion:reduce){.wire::before,.wire::after{animation:none}}
+.lanes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:44px}
+.lane{padding:20px;border-radius:20px;background:var(--card);border:1.5px solid var(--line);box-shadow:0 4px 0 var(--shadow)}
+.lane-h{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.lane-h b{display:grid;place-items:center;width:42px;height:42px;border-radius:13px;border:1.5px solid #1b1712;color:#1b1712}
+.lane-h b .i{width:22px;height:22px}
+.lane-h strong{font:600 1.15rem/1.2 var(--display)}
+.lane-h em{margin-left:auto;font:700 .66rem/1 var(--mono);font-style:normal;letter-spacing:.08em;text-transform:uppercase;padding:5px 7px;border-radius:6px;border:1.2px solid var(--line)}
+.lane-h em.pro{background:#1b1712;color:#f2c48d}
+.lane-h em.free{background:var(--sage-wash);color:var(--sage-deep)}
+.lane ul{list-style:none;display:grid;gap:8px}
+.lane li{position:relative;padding-left:16px;font-size:.92rem;color:var(--ink-soft);line-height:1.5;overflow-wrap:anywhere}
+.lane li::before{content:"";position:absolute;left:0;top:.6em;width:6px;height:6px;border-radius:50%;background:var(--sky-deep)}
+.how{margin-top:16px;display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.how span{display:inline-flex;align-items:center;gap:8px;font-size:.9rem;padding:8px 13px;border-radius:999px;background:var(--card);border:1.2px solid var(--line-mid)}
+.how span .i{width:16px;height:16px;color:var(--sky-deep)}
+@media (max-width:820px){.sync{grid-template-columns:1fr;gap:6px}.wire{width:2px;height:46px;margin:0 auto;background:repeating-linear-gradient(180deg,var(--line) 0 8px,transparent 8px 14px)}.wire::before,.wire::after{display:none}.lanes{grid-template-columns:minmax(0,1fr)}}
+
+/* tools */
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.tile{display:flex;gap:14px;align-items:center;padding:16px 18px;border-radius:18px;background:var(--card);border:1.5px solid var(--line);box-shadow:0 3px 0 var(--shadow)}
+.tile b{display:grid;place-items:center;flex:none;width:46px;height:46px;border-radius:14px;background:var(--peach-wash);color:var(--peach-deep);border:1.2px solid var(--line-mid)}
+.tile b .i{width:24px;height:24px}
+.tile strong{display:block;font:600 1.08rem/1.2 var(--display)}
+.tile span{font-size:.88rem;color:var(--ink-soft)}
+
+/* privacy */
+.priv{display:grid;grid-template-columns:auto 1fr;gap:34px;align-items:center;padding:34px;border-radius:26px;background:var(--sage-wash);border:1.6px solid var(--line);box-shadow:0 5px 0 var(--shadow)}
+.priv>b{display:grid;place-items:center;width:110px;height:110px;border-radius:30px;background:#86d8b0;color:#1b1712;border:1.6px solid #1b1712;box-shadow:0 5px 0 #1b1712}
+.priv>b .i{width:56px;height:56px}
+.priv .sec-title{font-size:clamp(1.8rem,3.6vw,2.6rem);margin:12px 0 16px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips span{display:inline-flex;align-items:center;gap:7px;font-size:.92rem;padding:8px 13px;border-radius:999px;background:var(--card);border:1.2px solid var(--line-mid)}
+.chips span::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--sage-deep)}
+
+/* install */
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;counter-reset:s}
+.step{position:relative;padding:24px 22px 22px;border-radius:22px;background:var(--card);border:1.5px solid var(--line);box-shadow:0 4px 0 var(--shadow);counter-increment:s}
+.step::before{content:counter(s);position:absolute;right:18px;top:10px;font:420 3.6rem/1 var(--display);color:var(--line-mid)}
+.step b{display:grid;place-items:center;width:48px;height:48px;border-radius:15px;background:#f2c48d;color:#1b1712;border:1.5px solid #1b1712;margin-bottom:16px}
+.step b .i{width:24px;height:24px}
+.step strong{display:block;font:600 1.2rem/1.2 var(--display);margin-bottom:6px}
+.step span{font-size:.94rem;color:var(--ink-soft);line-height:1.55}
+.step a{color:var(--sky-deep);text-decoration:underline}
+code{font-family:var(--mono);font-size:.86em}
+
+/* details */
+.more{display:grid;gap:10px;max-width:820px;margin:0 auto}
+.more details{border-radius:16px;background:var(--card);border:1.5px solid var(--line);box-shadow:0 3px 0 var(--shadow);padding:0 20px}
+.more summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:12px;padding:17px 0;font:600 1.08rem/1.3 var(--display)}
+.more summary::-webkit-details-marker{display:none}
+.more summary::after{content:"+";margin-left:auto;font:400 1.4rem/1 var(--mono);color:var(--ink-faint)}
+.more details[open] summary::after{content:"−"}
+.more summary .i{width:20px;height:20px;color:var(--sky-deep)}
+.more .body{padding:0 0 18px;color:var(--ink-soft);display:grid;gap:10px;line-height:1.6}
+.more .body strong{color:var(--ink)}
+.more .body a{color:var(--sky-deep);text-decoration:underline}
+.code{display:block;font:500 .76rem/1.5 var(--mono);color:var(--ink);background:var(--paper-2);border:1.2px solid var(--line-mid);border-radius:10px;padding:9px 11px;word-break:break-all;margin-top:4px}
+
+.an-final{text-align:center;padding:52px 24px;border-radius:28px;background:var(--sky-wash);border:1.6px solid var(--line);box-shadow:0 5px 0 var(--shadow)}
+.an-final .sec-title{margin-top:18px}
+.an-final .sec-sub{max-width:46ch;margin-inline:auto}
+.an-final .an-cta{justify-content:center}
+
+@media (max-width:900px){.states{grid-template-columns:repeat(2,1fr);row-gap:40px}.legend{grid-template-columns:repeat(2,1fr)}.tiles{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:820px){.an-hero,.capture{grid-template-columns:1fr}.steps{grid-template-columns:1fr}.priv{grid-template-columns:1fr;text-align:center}.priv>b{margin:0 auto}.chips{justify-content:center}}
+@media (max-width:560px){.tiles{grid-template-columns:1fr}.st{--w:160px}.anat .dk-f{font-size:13px;height:42px}.anat .dk-b{width:36px}.anat .dk-bar .i{width:24px;height:24px}.legend{gap:8px}.lg{grid-template-columns:1fr;text-align:center;justify-items:center}.lg b{grid-row:auto}}
 </style>
 </head>
-<body>
+<body id="top">
 <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true"><symbol id="i-arrow_back" viewBox="0 0 24 24"><path d="M20,11H7.83l5.59,-5.59L12,4l-8,8 8,8 1.41,-1.41L7.83,13H20v-2z" fill="currentColor"/></symbol><symbol id="i-arrow_forward" viewBox="0 0 24 24"><path d="M12,4l-1.41,1.41L16.17,11H4v2h12.17l-5.58,5.59L12,20l8,-8z" fill="currentColor"/></symbol><symbol id="i-home" viewBox="0 0 24 24"><path d="M10,20v-6h4v6h5v-8h3L12,3 2,12h3v8z" fill="currentColor"/></symbol><symbol id="i-dock_minimize" viewBox="0 0 24 24"><path d="M10,5H6a3,3 0,0 0,-3 3v8a3,3 0,0 0,3 3h12a3,3 0,0 0,3 -3v-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.5,12h3.5a1.5,1.5 0,0 1,1.5 1.5v1a1.5,1.5 0,0 1,-1.5 1.5h-3.5a1.5,1.5 0,0 1,-1.5 -1.5v-1a1.5,1.5 0,0 1,1.5 -1.5z" fill="currentColor"/><path d="M20,4l-5,5M15,5v4h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-refresh" viewBox="0 0 24 24"><path d="M17.65,6.35C16.2,4.9 14.21,4 12,4c-4.42,0 -7.99,3.58 -7.99,8s3.57,8 7.99,8c3.73,0 6.84,-2.55 7.73,-6h-2.08c-0.82,2.33 -3.04,4 -5.65,4 -3.31,0 -6,-2.69 -6,-6s2.69,-6 6,-6c1.66,0 3.14,0.69 4.22,1.78L13,11h7V4l-2.35,2.35z" fill="currentColor"/></symbol><symbol id="i-more_vert" viewBox="0 0 24 24"><path d="M12,8c1.1,0 2,-0.9 2,-2s-0.9,-2 -2,-2 -2,0.9 -2,2 0.9,2 2,2zM12,10c-1.1,0 -2,0.9 -2,2s0.9,2 2,2 2,-0.9 2,-2 -0.9,-2 -2,-2zM12,16c-1.1,0 -2,0.9 -2,2s0.9,2 2,2 2,-0.9 2,-2 -0.9,-2 -2,-2z" fill="currentColor"/></symbol><symbol id="i-lock" viewBox="0 0 24 24"><path d="M18,8h-1V6c0,-2.76 -2.24,-5 -5,-5S7,3.24 7,6v2H6c-1.1,0 -2,0.9 -2,2v10c0,1.1 0.9,2 2,2h12c1.1,0 2,-0.9 2,-2V10c0,-1.1 -0.9,-2 -2,-2zM12,17c-1.1,0 -2,-0.9 -2,-2s0.9,-2 2,-2 2,0.9 2,2 -0.9,2 -2,2zM15.1,8H8.9V6c0,-1.71 1.39,-3.1 3.1,-3.1 1.71,0 3.1,1.39 3.1,3.1v2z" fill="currentColor"/></symbol><symbol id="i-inbox" viewBox="0 0 24 24"><path d="M19,3H4.99C3.88,3 3.01,3.89 3.01,5L3,19c0,1.1 0.88,2 1.99,2H19c1.1,0 2,-0.9 2,-2V5c0,-1.11 -0.9,-2 -2,-2zM19,15h-4c0,1.66 -1.35,3 -3,3s-3,-1.34 -3,-3H4.99V5H19v10z" fill="currentColor"/></symbol><symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M17,3H7c-1.1,0 -1.99,0.9 -1.99,2L5,21l7,-3 7,3V5c0,-1.1 -0.9,-2 -2,-2z" fill="currentColor"/></symbol><symbol id="i-today" viewBox="0 0 24 24"><path d="M19,3h-1V1h-2v2H8V1H6v2H5c-1.11,0 -1.99,0.9 -1.99,2L3,19c0,1.1 0.89,2 2,2h14c1.1,0 2,-0.9 2,-2V5c0,-1.1 -0.9,-2 -2,-2zM19,19H5V8h14v11zM7,10h5v5H7z" fill="currentColor"/></symbol><symbol id="i-book" viewBox="0 0 24 24"><path d="M21,5c-1.11,-0.35 -2.33,-0.5 -3.5,-0.5c-1.95,0 -4.05,0.4 -5.5,1.5c-1.45,-1.1 -3.55,-1.5 -5.5,-1.5S2.45,4.9 1,6v14.65c0,0.25 0.25,0.5 0.5,0.5c0.1,0 0.15,-0.05 0.25,-0.05C3.1,20.45 5.05,20 6.5,20c1.95,0 4.05,0.4 5.5,1.5c1.35,-0.85 3.8,-1.5 5.5,-1.5c1.65,0 3.35,0.3 4.75,1.05c0.1,0.05 0.15,0.05 0.25,0.05c0.25,0 0.5,-0.25 0.5,-0.5V6C22.4,5.55 21.75,5.25 21,5zM21,18.5c-1.1,-0.35 -2.3,-0.5 -3.5,-0.5c-1.7,0 -4.15,0.65 -5.5,1.5V8c1.35,-0.85 3.8,-1.5 5.5,-1.5c1.2,0 2.4,0.15 3.5,0.5V18.5z" fill="currentColor"/></symbol><symbol id="i-cut" viewBox="0 0 24 24"><path d="M9.64,7.64c0.23,-0.5 0.36,-1.05 0.36,-1.64 0,-2.21 -1.79,-4 -4,-4S2,3.79 2,6s1.79,4 4,4c0.59,0 1.14,-0.13 1.64,-0.36L10,12l-2.36,2.36C7.14,14.13 6.59,14 6,14c-2.21,0 -4,1.79 -4,4s1.79,4 4,4 4,-1.79 4,-4c0,-0.59 -0.13,-1.14 -0.36,-1.64L12,14l7,7h3v-1L9.64,7.64zM6,8c-1.1,0 -2,-0.89 -2,-2s0.9,-2 2,-2 2,0.89 2,2 -0.9,2 -2,2zM6,20c-1.1,0 -2,-0.89 -2,-2s0.9,-2 2,-2 2,0.89 2,2 -0.9,2 -2,2zM12,12.5c-0.28,0 -0.5,-0.22 -0.5,-0.5s0.22,-0.5 0.5,-0.5 0.5,0.22 0.5,0.5 -0.22,0.5 -0.5,0.5zM19,3l-6,6 2,2 7,-7V3z" fill="currentColor"/></symbol><symbol id="i-article" viewBox="0 0 24 24"><path d="M19,3H5C3.9,3 3,3.9 3,5v14c0,1.1 0.9,2 2,2h14c1.1,0 2,-0.9 2,-2V5C21,3.9 20.1,3 19,3zM14,17H7v-2h7V17zM17,13H7v-2h10V13zM17,9H7V7h10V9z" fill="currentColor"/></symbol><symbol id="i-folder" viewBox="0 0 24 24"><path d="M10,4H4c-1.1,0 -1.99,0.9 -1.99,2L2,18c0,1.1 0.9,2 2,2h16c1.1,0 2,-0.9 2,-2V8c0,-1.1 -0.9,-2 -2,-2h-8l-2,-2z" fill="currentColor"/></symbol><symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M19,9l1.25,-2.75L23,5l-2.75,-1.25L19,1l-1.25,2.75L15,5l2.75,1.25L19,9zM11.5,9.5L9,4 6.5,9.5 1,12l5.5,2.5L9,20l2.5,-5.5L17,12l-5.5,-2.5zM19,15l-1.25,2.75L15,19l2.75,1.25L19,23l1.25,-2.75L23,19l-2.75,-1.25L19,15z" fill="currentColor"/></symbol><symbol id="i-shield" viewBox="0 0 24 24"><path d="M12,1L3,5v6c0,5.55 3.84,10.74 9,12 5.16,-1.26 9,-6.45 9,-12V5l-9,-4zM10,17l-4,-4 1.41,-1.41L10,14.17l6.59,-6.59L18,9l-8,8z" fill="currentColor"/></symbol><symbol id="i-private" viewBox="0 0 24 24"><path d="M12,7c2.76,0 5,2.24 5,5 0,0.65 -0.13,1.26 -0.36,1.83l2.92,2.92c1.51,-1.26 2.7,-2.89 3.43,-4.75 -1.73,-4.39 -6,-7.5 -11,-7.5 -1.4,0 -2.74,0.25 -3.98,0.7l2.16,2.16C10.74,7.13 11.35,7 12,7zM2,4.27l2.28,2.28 0.46,0.46C3.08,8.3 1.78,10.02 1,12c1.73,4.39 6,7.5 11,7.5 1.55,0 3.03,-0.3 4.38,-0.84l0.42,0.42L19.73,22 21,20.73 3.27,3 2,4.27zM7.53,9.8l1.55,1.55c-0.05,0.21 -0.08,0.43 -0.08,0.65 0,1.66 1.34,3 3,3 0.22,0 0.44,-0.03 0.65,-0.08l1.55,1.55c-0.67,0.33 -1.41,0.53 -2.2,0.53 -2.76,0 -5,-2.24 -5,-5 0,-0.79 0.2,-1.53 0.53,-2.2zM11.84,9.02l3.15,3.15 0.02,-0.16c0,-1.66 -1.34,-3 -3,-3l-0.17,0.01z" fill="currentColor"/></symbol><symbol id="i-tab" viewBox="0 0 24 24"><path d="M21,3H3c-1.1,0 -2,0.9 -2,2v14c0,1.1 0.9,2 2,2h18c1.1,0 2,-0.9 2,-2V5c0,-1.1 -0.9,-2 -2,-2zM21,19H3V5h10v4h8v10z" fill="currentColor"/></symbol><symbol id="i-download" viewBox="0 0 24 24"><path d="M19,9h-4V3H9v6H5l7,7 7,-7zM5,18v2h14v-2H5z" fill="currentColor"/></symbol><symbol id="i-share" viewBox="0 0 24 24"><path d="M18,16.08c-0.76,0 -1.44,0.3 -1.96,0.77L8.91,12.7c0.05,-0.23 0.09,-0.46 0.09,-0.7s-0.04,-0.47 -0.09,-0.7l7.05,-4.11c0.54,0.5 1.25,0.81 2.04,0.81 1.66,0 3,-1.34 3,-3s-1.34,-3 -3,-3 -3,1.34 -3,3c0,0.24 0.04,0.47 0.09,0.7L8.04,9.81C7.5,9.31 6.79,9 6,9c-1.66,0 -3,1.34 -3,3s1.34,3 3,3c0.79,0 1.5,-0.31 2.04,-0.81l7.12,4.16c-0.05,0.21 -0.08,0.43 -0.08,0.65 0,1.61 1.31,2.92 2.92,2.92 1.61,0 2.92,-1.31 2.92,-2.92s-1.31,-2.92 -2.92,-2.92z" fill="currentColor"/></symbol><symbol id="i-check_circle" viewBox="0 0 24 24"><path d="M12,2C6.48,2 2,6.48 2,12s4.48,10 10,10 10,-4.48 10,-10S17.52,2 12,2zM10,17l-5,-5 1.41,-1.41L10,14.17l7.59,-7.59L19,8l-9,9z" fill="currentColor"/></symbol><symbol id="i-contrast" viewBox="0 0 24 24"><path d="M12,22C6.48,22 2,17.52 2,12S6.48,2 12,2s10,4.48 10,10 -4.48,10 -10,10zM12,20V4c-4.41,0 -8,3.59 -8,8s3.59,8 8,8z" fill="currentColor"/></symbol><symbol id="i-search" viewBox="0 0 24 24"><path d="M15.5,14h-0.79l-0.28,-0.27C15.41,12.59 16,11.11 16,9.5 16,5.91 13.09,3 9.5,3S3,5.91 3,9.5 5.91,16 9.5,16c1.61,0 3.09,-0.59 4.23,-1.57l0.27,0.28v0.79l5,4.99L20.49,19l-4.99,-5zM9.5,14C7.01,14 5,11.99 5,9.5S7.01,5 9.5,5 14,7.01 14,9.5 11.99,14 9.5,14z" fill="currentColor"/></symbol><symbol id="i-globe" viewBox="0 0 24 24"><path d="M12,2C6.48,2 2,6.48 2,12s4.48,10 10,10 10,-4.48 10,-10S17.52,2 12,2zM11,19.93c-3.95,-0.49 -7,-3.85 -7,-7.93 0,-0.62 0.08,-1.21 0.21,-1.79L9,15v1c0,1.1 0.9,2 2,2v1.93zM17.9,17.39c-0.26,-0.81 -1,-1.39 -1.9,-1.39h-1v-3c0,-0.55 -0.45,-1 -1,-1H8v-2h2c0.55,0 1,-0.45 1,-1V7h2c1.1,0 2,-0.9 2,-2v-0.41c2.93,1.19 5,4.06 5,7.41 0,2.08 -0.8,3.97 -2.1,5.39z" fill="currentColor"/></symbol></svg>
-<div class="sp-hd-wrap">
-  <header class="sp-hd">
-    <a class="sp-brand" href="/" aria-label="Nitorel Surf ana sayfa">
-      <img src="/img/nitorel-surf.svg" alt="" width="34" height="34" />
-      <span class="sp-wordmark">nitorel<b>surf</b></span>
-    </a>
-    <nav class="sp-nav" aria-label="Sayfa gezintisi">
-      <a href="/">Masaüstü</a>
-      <a href="/android" aria-current="page">Android</a>
-      <a href="#kurulum">Kurulum</a>
-      <a href="#daha">SSS</a>
-    </nav>
+<div class="hd-wrap">
+  <header class="hd" id="hd" data-open="false" data-scrolled="false">
+    <div class="hd-bar">
+      <a class="hd-brand" href="/" aria-label="Nitorel Surf ana sayfa">
+        <img src="/img/nitorel-surf.svg" alt="" width="38" height="38" />
+        <span class="wordmark"><span class="wordmark-long">Nitorel </span><b>Surf</b></span>
+      </a>
+      <button type="button" class="hd-icon theme-toggle" id="theme-toggle" aria-label="Kâğıt / Kömür temasını değiştir" title="Tema değiştir (Kâğıt ↔ Kömür)">
+        <svg class="ic-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        <svg class="ic-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </button>
+      <a class="hd-icon" href="https://github.com/chaoticbrainst-stack/nitorel-surf" target="_blank" rel="noopener" aria-label="Kaynak kodu (GitHub)" title="Kaynak kodu (GitHub)">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></svg>
+      </a>
+      <button type="button" class="hd-burger" id="hd-burger" aria-label="Menüyü aç" aria-expanded="false" aria-controls="hd-menu"><span></span><span></span></button>
+    </div>
+    <div class="hd-menu" id="hd-menu" aria-hidden="true" inert>
+      <div class="hd-menu-inner">
+        <nav aria-label="Ana menü">
+          <a class="hd-feature" href="/#kurulum" style="--i:0">
+            <span class="hd-badge">ARCH · WIN</span>
+            <span><strong>Surf'ü kur</strong><small>Arch/Omarchy (GPG Pacman) v0.2.0-51 · Windows 10/11 x64 (.exe) v0.2.0-51</small></span>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </a>
+          <div class="hd-group" role="group" aria-label="Oku" style="--i:1">
+            <span class="hd-label">Oku</span>
+            <div class="hd-grid">
+              <a href="/#akis"><span>Akış</span><small>Sekmelerden tek deftere</small></a>
+              <a href="/#ozellikler"><span>Kırp & Bağla</span><small>.md, Dump, Marks, Kasa</small></a>
+              <a href="/#surf-asistan"><span>Surf asistanı</span><small>Okurken sor · sağ panel</small></a>
+              <a href="/android" aria-current="page"><span>Android (Beta)</span><small>Yüzen dock · cepte Surf</small></a>
+              <a href="/#kenar"><span>Kenar çubuğu</span><small>Defter · profiller · arşiv</small></a>
+              <a href="/#bulut"><span>R2 düzen kaydı</span><small>İsteğe bağlı bulut eşitleme</small></a>
+            </div>
+          </div>
+          <div class="hd-group" role="group" aria-label="Bağla" style="--i:2">
+            <span class="hd-label">Bağla</span>
+            <div class="hd-grid">
+              <a href="/#araclar"><span>İnce işçilik</span><small>Split View, Glance, PDF</small></a>
+              <a href="/#nitorel"><span>Mektup</span><small>Neden Nitorel Surf?</small></a>
+              <a href="/#kurulum"><span>Kurulum</span><small>Arch/Omarchy & Windows 10/11 x64</small></a>
+              <a href="https://nitorel.com/profil" target="_blank" rel="noopener"><span>Profilim</span><small>nitorel.com/profil</small></a>
+            </div>
+          </div>
+        </nav>
+        <div class="hd-foot">
+          <a href="/#sss">Sık sorulanlar</a>
+          <a href="https://github.com/chaoticbrainst-stack/nitorel-surf" target="_blank" rel="noopener">GitHub</a>
+        </div>
+      </div>
+    </div>
   </header>
 </div>
+<div class="hd-scrim" id="hd-scrim" hidden></div>
+<div class="hd-spacer"></div>
 
-<main class="an-main">
-  <nav class="sp-crumb" aria-label="Konum">
-    <a href="/">Nitorel Surf</a>
-    <span aria-hidden="true">/</span>
-    <span>Android (Beta)</span>
-  </nav>
+<main class="an">
+  <div class="shell">
+  <nav class="crumb" aria-label="Konum"><a href="/">Nitorel Surf</a><span aria-hidden="true">/</span><span>Android (Beta)</span></nav>
 
   <section class="an-hero">
     <div>
-      <span class="an-beta"><i></i>Beta · 0.1.8</span>
+      <span class="beta"><i></i>Beta · 0.1.8</span>
       <h1>Araştırma tarayıcın artık <em>cebinde.</em></h1>
-      <p class="an-lead">Okurken kaybolan, gerektiğinde geri gelen yüzen bir dock. Okuduğun her şey tek dokunuşla Nitorel'de.</p>
-      <p class="an-herobeta"><span class="an-beta" style="box-shadow:none;padding:5px 9px 4px">Beta</span><span><strong>Şu an beta.</strong> Günlük kullanıma hazır, hâlâ cilalanıyor.</span></p>
+      <p class="an-lead">Okurken gizlenen, istediğinde geri gelen yüzen bir dock. Okuduğun her şey tek dokunuşla Nitorel'e gider.</p>
+      <p class="betanote"><b>BETA</b><span>Uygulama şu an beta aşamasında. Günlük kullanıma hazır, ama geliştirilmeye devam ediyor.</span></p>
       <div class="an-cta">
-        <a class="an-btn primary" href="https://github.com/chaoticbrainst-stack/nitorel-surf/releases/tag/android-0.1.8" target="_blank" rel="noopener"><svg class="i"><use href="#i-download"/></svg>GitHub'dan indir (Beta)</a>
-        <a class="an-btn ghost" href="#kurulum">Nasıl kurulur?</a>
+        <a class="btn-tactile btn-wave" href="https://github.com/chaoticbrainst-stack/nitorel-surf/releases/tag/android-0.1.8" target="_blank" rel="noopener"><svg class="i"><use href="#i-download"/></svg>GitHub'dan indir (Beta)</a>
+        <a class="btn-tactile btn-paper" href="#kurulum">Nasıl kurulur?</a>
       </div>
-      <div class="an-facts"><span>Android 10+</span><span>2,5 MB</span><span>Ücretsiz</span><span>Açık kaynak</span><span>Hesap isteğe bağlı</span></div>
+      <div class="facts"><span>Android 10 ve üstü</span><span>2,5 MB</span><span>Ücretsiz</span><span>Açık kaynak</span><span>Hesap isteğe bağlı</span></div>
     </div>
-    <div class="ph hero-ph" style="--w:300px" role="img" aria-label="Telefonda Nitorel Surf: sayfa kaydırılınca dock küçük bir hapa katlanıyor, sayfa başında geri açılıyor.">
+    <div class="ph hero-ph" style="--w:300px" role="img" aria-label="Telefonda Nitorel Surf: sayfa kaydırıldıkça dock küçük bir hapa dönüşüyor, sayfanın başına dönünce yeniden açılıyor.">
       <div class="ph-s">
         <div class="pg">
           <div class="t"></div><div class="l" style="width:92%"></div><div class="l" style="width:84%"></div><div class="l" style="width:60%"></div>
@@ -291,7 +768,7 @@
         </div>
         <div class="dk">
           <div class="dk-addr"><span class="dk-f"><svg class="i"><use href="#i-lock"/></svg>nitorel.com/yazilar</span><span class="dk-b"><svg class="i"><use href="#i-refresh"/></svg></span><span class="dk-b"><svg class="i"><use href="#i-more_vert"/></svg></span></div>
-          <div class="dk-bar"><svg class="i"><use href="#i-arrow_back"/></svg><svg class="i"><use href="#i-arrow_forward"/></svg><svg class="i"><use href="#i-home"/></svg><svg class="i"><use href="#i-dock_minimize"/></svg><span class="dk-tabs">3</span></div>
+          <div class="dk-bar"><svg class="i"><use href="#i-arrow_back"/></svg><svg class="i"><use href="#i-arrow_forward"/></svg><svg class="i"><use href="#i-home"/></svg><svg class="i"><use href="#i-dock_minimize"/></svg><span class="dk-tabs">12</span></div>
         </div>
         <div class="pill"><svg class="i"><use href="#i-lock"/></svg>nitorel.com</div>
       </div>
@@ -300,14 +777,14 @@
 
   <section class="an-sec" id="dock">
     <div class="an-head">
-      <span class="sp-eyebrow">Yüzen dock</span>
-      <h2>Tek kart, <em>her şey</em> başparmağının altında</h2>
-      <p>Üst çubuk yok. Sitenin başlığı hiç örtülmez.</p>
+      <span class="section-kicker"><i></i>Yüzen dock</span>
+      <h2 class="sec-title">Tek kart, <em>her şey</em> başparmağının altında</h2>
+      <p class="sec-sub">Üstte çubuk yok; sitenin başlığı hiçbir zaman örtülmez.</p>
     </div>
     <div class="anat" role="img" aria-label="Nitorel Surf dock'u: adres alanı, yenile, menü, geri, ileri, başlangıç, küçült ve sekmeler.">
       <div class="dk">
         <div class="dk-addr">
-          <span class="dk-f n" data-n="1"><svg class="i"><use href="#i-lock"/></svg>nitorel.com/yazilar</span>
+          <span class="dk-fw n" data-n="1"><span class="dk-f"><svg class="i"><use href="#i-lock"/></svg>nitorel.com/yazilar</span></span>
           <span class="dk-b n" data-n="2"><svg class="i"><use href="#i-refresh"/></svg></span>
           <span class="dk-b n" data-n="3"><svg class="i"><use href="#i-more_vert"/></svg></span>
         </div>
@@ -316,27 +793,27 @@
           <span class="n low" data-n="5"><svg class="i"><use href="#i-arrow_forward"/></svg></span>
           <span class="n low" data-n="6"><svg class="i"><use href="#i-home"/></svg></span>
           <span class="n low" data-n="7"><svg class="i"><use href="#i-dock_minimize"/></svg></span>
-          <span class="n low dk-tabs" data-n="8">3</span>
+          <span class="n low dk-tabs" data-n="8">12</span>
         </div>
       </div>
     </div>
     <div class="legend">
-      <div class="lg"><b><em>1</em><svg class="i"><use href="#i-search"/></svg></b><strong>Adres</strong><span>Sekme, koleksiyon, geçmiş önerir</span></div>
-      <div class="lg"><b><em>2</em><svg class="i"><use href="#i-refresh"/></svg></b><strong>Yenile</strong><span>Sayfayı yeniden yükle</span></div>
-      <div class="lg"><b><em>3</em><svg class="i"><use href="#i-more_vert"/></svg></b><strong>Menü</strong><span>Kaydet, oku, kırp, ayarlar</span></div>
-      <div class="lg"><b><em>4</em><svg class="i"><use href="#i-arrow_back"/></svg></b><strong>Geri</strong><span>Geldiğin sekmeye de döner</span></div>
-      <div class="lg"><b><em>5</em><svg class="i"><use href="#i-arrow_forward"/></svg></b><strong>İleri</strong><span>Bir sonraki sayfa</span></div>
-      <div class="lg"><b><em>6</em><svg class="i"><use href="#i-home"/></svg></b><strong>Başlangıç</strong><span>Yakala, koleksiyonlar, kaldığın yer</span></div>
-      <div class="lg"><b><em>7</em><svg class="i"><use href="#i-dock_minimize"/></svg></b><strong>Küçült</strong><span>Dock'u kenardaki tuşa katla</span></div>
-      <div class="lg"><b><em>8</em><span class="dk-tabs" style="font-size:12px">3</span></b><strong>Sekmeler</strong><span>Açık ve gizli sekmeler</span></div>
+      <div class="lg"><b><em>1</em><svg class="i"><use href="#i-search"/></svg></b><strong>Adres</strong><span>Sekmelerden, koleksiyonlardan ve geçmişten öneri sunar.</span></div>
+      <div class="lg"><b><em>2</em><svg class="i"><use href="#i-refresh"/></svg></b><strong>Yenile</strong><span>Sayfayı yeniden yükler.</span></div>
+      <div class="lg"><b><em>3</em><svg class="i"><use href="#i-more_vert"/></svg></b><strong>Menü</strong><span>Kaydetme, okuma modu, kırpma ve ayarlar.</span></div>
+      <div class="lg"><b><em>4</em><svg class="i"><use href="#i-arrow_back"/></svg></b><strong>Geri</strong><span>Önceki sayfaya, gerekirse geldiğin sekmeye döner.</span></div>
+      <div class="lg"><b><em>5</em><svg class="i"><use href="#i-arrow_forward"/></svg></b><strong>İleri</strong><span>Bir sonraki sayfaya geçer.</span></div>
+      <div class="lg"><b><em>6</em><svg class="i"><use href="#i-home"/></svg></b><strong>Başlangıç</strong><span>Yakala bölümünü, koleksiyonları ve kaldığın yeri açar.</span></div>
+      <div class="lg"><b><em>7</em><svg class="i"><use href="#i-dock_minimize"/></svg></b><strong>Küçült</strong><span>Dock'u ekranın kenarındaki küçük tuşa dönüştürür.</span></div>
+      <div class="lg"><b><em>8</em><span class="dk-tabs">12</span></b><strong>Sekmeler</strong><span>Açık ve gizli sekmelerini gösterir.</span></div>
     </div>
   </section>
 
   <section class="an-sec" id="haller">
     <div class="an-head">
-      <span class="sp-eyebrow">Ne zaman ne yapar</span>
-      <h2>Dock <em>yolundan çekilir</em></h2>
-      <p>Okurken, yazarken, site bir şey gösterirken. Sen istemeden geri gelmez.</p>
+      <span class="section-kicker" style="--k-tone:var(--peach)"><i></i>Ne zaman ne yapar?</span>
+      <h2 class="sec-title">Dock <em>yolundan çekilir</em></h2>
+      <p class="sec-sub">Okurken, yazarken ya da site bir pencere açtığında kenara çekilir. Sen istemedikçe geri gelmez.</p>
     </div>
     <div class="states">
       <div class="st">
@@ -345,17 +822,17 @@
           <div class="pill"><svg class="i"><use href="#i-lock"/></svg>nitorel.com</div>
         </div></div>
         <span class="tag">01 · Okurken</span>
-        <h3>Hapa katlanır</h3>
-        <p>Parmağınla birlikte küçülür. Bir milim yukarı kaydırma onu geri getirmez.</p>
+        <h3>Hapa dönüşür</h3>
+        <p>Parmağınla birlikte küçülür. Biraz yukarı kaydırmak onu geri getirmez.</p>
       </div>
       <div class="st">
         <div class="ph"><div class="ph-s">
-          <div class="pg"><div class="t" style="width:50%"></div><div class="l" style="width:60%"></div><div class="inp"></div><div class="l" style="width:40%"></div><div class="inp" style="border-color:var(--dot)"></div></div>
+          <div class="pg"><div class="t" style="width:50%"></div><div class="l" style="width:60%"></div><div class="inp"></div><div class="l" style="width:40%"></div><div class="inp off"></div></div>
           <div class="kb"><div><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div><i></i><i></i><i></i></div></div>
         </div></div>
         <span class="tag">02 · Yazarken</span>
         <h3>Tamamen çekilir</h3>
-        <p>Klavyenin üstündeki her piksel senin. Klavye kapanınca döner.</p>
+        <p>Klavyenin üstündeki alan tümüyle yazdığın yere kalır. Klavye kapanınca geri gelir.</p>
       </div>
       <div class="st">
         <div class="ph"><div class="ph-s">
@@ -363,9 +840,9 @@
           <div class="key"><img src="/img/nitorel-surf.svg" alt="" width="26" height="26" /><i></i></div>
           <div class="bnr">Çerez tercihlerin<span>Bu site çerez kullanır.</span><b>Kabul et</b></div>
         </div></div>
-        <span class="tag">03 · Site bir şey gösterirken</span>
-        <h3>Düğmeleri açıkta bırakır</h3>
-        <p>Çerez penceresi, yan menü, oyun paneli. Dock kenara, tuşuna geçer.</p>
+        <span class="tag">03 · Site pencere açınca</span>
+        <h3>Sitenin düğmelerini açıkta bırakır</h3>
+        <p>Çerez penceresi, yan menü ya da oyun paneli açılınca dock kenardaki tuşa çekilir.</p>
       </div>
       <div class="st">
         <div class="ph"><div class="ph-s">
@@ -374,45 +851,91 @@
           <span class="tap" aria-hidden="true"></span>
         </div></div>
         <span class="tag">04 · Sen istediğinde</span>
-        <h3>Tuşa küçülür</h3>
-        <p>Sürükle, kenara yapışsın. Dokun, dock geri gelsin.</p>
+        <h3>Küçük bir tuşa dönüşür</h3>
+        <p>Tuşu istediğin yere sürükleyebilirsin. Dokunduğunda dock geri gelir.</p>
       </div>
     </div>
   </section>
 
   <section class="an-sec" id="nitorel">
     <div class="an-head">
-      <span class="sp-eyebrow">Nitorel ile</span>
-      <h2>Seç, <em>gönder</em>, unut</h2>
-      <p>Bağlantı yoksa sıraya girer, internet gelince kendisi gider.</p>
+      <span class="section-kicker" style="--k-tone:var(--blush)"><i></i>Nitorel ile</span>
+      <h2 class="sec-title">Seç, <em>gönder</em>, aklında tutma</h2>
+      <p class="sec-sub">İnternet yoksa kayıt sıraya girer; bağlantı gelince kendiliğinden gönderilir.</p>
     </div>
     <div class="capture">
       <div class="sel" role="img" aria-label="Seçili bir cümlenin üstünde Android seçim menüsü: Dump'a gönder, Marks'a alıntı, Day'e yaz, Surf'e sor.">
         <div class="amenu"><span>Kopyala</span><span class="on">Dump'a gönder</span><span>Marks'a alıntı</span><span>Day'e yaz</span><span>Surf'e sor</span></div>
-        <p>Derin çalışma bir beceridir ve <mark>dikkatini bir kez bölen her bildirim, geri dönüş için yirmi dakikaya mal olur.</mark> Bu yüzden önce ortamı sadeleştir.</p>
-        <div class="toast" style="margin-top:28px"><svg class="i"><use href="#i-check_circle"/></svg>Dump'a gönderildi</div>
+        <p>Derin çalışma bir beceridir ve <mark>dikkatini bir kez bölen her bildirim, geri dönmen için yirmi dakikaya mal olur.</mark> Bu yüzden önce ortamını sadeleştir.</p>
+        <div class="toast"><svg class="i"><use href="#i-check_circle"/></svg>Dump'a gönderildi</div>
       </div>
       <div class="apps">
-        <div class="app"><b style="background:var(--peach)"><svg class="i"><use href="#i-inbox"/></svg></b><strong>Dump</strong><span>Aklına geleni at, sonra düşün.</span></div>
-        <div class="app"><b style="background:var(--pink)"><svg class="i"><use href="#i-bookmark"/></svg></b><strong>Marks</strong><span>Sayfayı notuyla, cümleyi alıntı olarak sakla.</span></div>
-        <div class="app"><b style="background:var(--skyp)"><svg class="i"><use href="#i-today"/></svg></b><strong>Day</strong><span>Okuduğunu günün kaydına ekle.</span></div>
-        <div class="app off"><b style="background:var(--paper)"><svg class="i"><use href="#i-home"/></svg></b><strong>Başlangıç sayfasında Yakala</strong><span>Sayfa açmadan Dump'a ya da Day'e yaz.</span></div>
+        <div class="app"><b style="background:#f2c48d"><svg class="i"><use href="#i-inbox"/></svg></b><strong>Dump</strong><span>Aklına geleni hemen at, sonra düşün.</span></div>
+        <div class="app"><b style="background:#f4a6c0"><svg class="i"><use href="#i-bookmark"/></svg></b><strong>Marks</strong><span>Sayfayı notuyla, cümleyi alıntı olarak sakla.</span></div>
+        <div class="app"><b style="background:#9fcbe6"><svg class="i"><use href="#i-today"/></svg></b><strong>Day</strong><span>Okuduğunu günün kaydına ekle.</span></div>
+        <div class="app off"><b style="background:#fbf6ec"><svg class="i"><use href="#i-home"/></svg></b><strong>Başlangıç sayfasında Yakala</strong><span>Hiçbir sayfa açmadan Dump'a ya da Day'e yaz.</span></div>
       </div>
+    </div>
+  </section>
+
+  <section class="an-sec" id="senkron">
+    <div class="an-head">
+      <span class="section-kicker" style="--k-tone:var(--sky)"><i></i>Senkronizasyon</span>
+      <h2 class="sec-title">Telefonda başla, <em>masaüstünde</em> devam et</h2>
+      <p class="sec-sub">Koleksiyonların ve defterlerin Nitorel bulutu üzerinden masaüstü Surf ile eşitlenir. Senkron sen açmadıkça kapalıdır.</p>
+    </div>
+    <div class="sync" role="img" aria-label="Telefondaki Surf, Nitorel bulutu ve masaüstündeki Surf arasında iki yönlü eşitleme.">
+      <div class="node"><b style="background:#f2c48d"><img src="/img/nitorel-surf.svg" alt="" width="54" height="54" /></b><strong>Surf Android</strong><span>Telefonunda</span></div>
+      <div class="wire" aria-hidden="true"></div>
+      <div class="node"><b style="background:#9fcbe6"><svg class="i" viewBox="0 0 48 48" aria-hidden="true"><path d="M37.5 38H13a10 10 0 0 1-1.6-19.87A13 13 0 0 1 36.6 16.2 11 11 0 0 1 37.5 38z" fill="#fbf6ec" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/><path d="M18.5 26.5a6 6 0 0 1 10.6-3.4M29.5 22v3.6h-3.6M29.5 29.5a6 6 0 0 1-10.6 3.4M18.5 34v-3.6h3.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></b><strong>Nitorel bulutu</strong><span>Hesabına bağlı kopyada</span></div>
+      <div class="wire" aria-hidden="true"></div>
+      <div class="node"><b style="background:#fbf6ec"><svg class="i i-desk" viewBox="0 0 48 48" aria-hidden="true"><rect x="4" y="7" width="40" height="27" rx="4" fill="#fff" stroke="currentColor" stroke-width="2.6"/><image href="/img/nitorel-surf.svg" x="15" y="10" width="18" height="18"/><path d="M4 29h40" stroke="currentColor" stroke-width="2.6"/><path d="M19 34l-2 7h14l-2-7" fill="#e8dfcf" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/><path d="M13 41h22" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></b><strong>Surf masaüstü</strong><span>Linux ve Windows'ta</span></div>
+    </div>
+    <div class="lanes">
+      <div class="lane">
+        <div class="lane-h"><b style="background:#f4a6c0"><svg class="i"><use href="#i-folder"/></svg></b><strong>Koleksiyonlar</strong><em class="pro">Pro</em></div>
+        <ul>
+          <li>Telefonda eklediğin bağlantı masaüstünde de görünür.</li>
+          <li>Yalnızca koleksiyonlar eşitlenir; masaüstündeki sekmelerine ve çalışma alanlarına dokunulmaz.</li>
+          <li>Arada masaüstünde bir değişiklik olduysa üzerine yazılmaz, bir sonraki eşitlemede birleştirilir.</li>
+        </ul>
+      </div>
+      <div class="lane">
+        <div class="lane-h"><b style="background:#86d8b0"><svg class="i"><use href="#i-book"/></svg></b><strong>Defterler</strong><em class="pro">Pro</em></div>
+        <ul>
+          <li>Notların kasandaki <code>Surf/</code> klasörüne Markdown dosyası olarak yazılır; taslaklar <code>Surf/Taslaklar/</code> içinde durur.</li>
+          <li>Bir not iki tarafta birden değiştiyse iki sürüm de korunur; hiçbir şey kaybolmaz.</li>
+          <li>Kırpıcı bir sayfayı doğrudan kasanın <code>Marks/</code> klasörüne de yazabilir.</li>
+        </ul>
+      </div>
+      <div class="lane">
+        <div class="lane-h"><b style="background:#f2c48d"><svg class="i"><use href="#i-inbox"/></svg></b><strong>Dump, Marks ve Day</strong><em class="free">Ücretsiz</em></div>
+        <ul>
+          <li>Kaydettiğin her şey doğrudan uygulamaların kendisine gider; ayrıca senkron gerekmez.</li>
+          <li>Bağlantı yoksa kayıt telefonda sıraya girer ve internet gelince gönderilir.</li>
+          <li>Nitorel hesabına <code>nitorel.com/profil</code> adresinde e-posta koduyla girmen yeterlidir.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="how">
+      <span><svg class="i"><use href="#i-more_vert"/></svg>Menü → Nitorel hesabı ve senkron</span>
+      <span><svg class="i"><use href="#i-lock"/></svg>Anahtarlar Android Keystore'da şifreli</span>
+      <span><svg class="i"><use href="#i-check_circle"/></svg>İki senkron da ayrı ayrı açılıp kapatılır</span>
     </div>
   </section>
 
   <section class="an-sec" id="araclar">
     <div class="an-head">
-      <span class="sp-eyebrow">Araştırma araçları</span>
-      <h2>Sekme biriktirme, <em>not al</em></h2>
+      <span class="section-kicker" style="--k-tone:var(--sage)"><i></i>Araştırma araçları</span>
+      <h2 class="sec-title">Sekme biriktirme, <em>not al</em></h2>
     </div>
     <div class="tiles">
-      <div class="tile"><b><svg class="i"><use href="#i-article"/></svg></b><div><strong>Okuma modu</strong><span>Reklamsız, sakin sayfa</span></div></div>
-      <div class="tile"><b><svg class="i"><use href="#i-cut"/></svg></b><div><strong>Markdown kırpıcı</strong><span>Sayfa temiz .md olur</span></div></div>
-      <div class="tile"><b><svg class="i"><use href="#i-book"/></svg></b><div><strong>Defterler</strong><span>Notlar ve kırpılanlar bir arada</span></div></div>
-      <div class="tile"><b><svg class="i"><use href="#i-folder"/></svg></b><div><strong>Koleksiyonlar</strong><span>Masaüstüyle eşitlenir</span></div></div>
-      <div class="tile"><b><svg class="i"><use href="#i-sparkle"/></svg></b><div><strong>Surf'e sor</strong><span>Sayfaya ya da seçime soru</span></div></div>
-      <div class="tile"><b><svg class="i"><use href="#i-share"/></svg></b><div><strong>Paylaş ile aç</strong><span>Her uygulamadan Surf'e</span></div></div>
+      <div class="tile"><b><svg class="i"><use href="#i-article"/></svg></b><div><strong>Okuma modu</strong><span>Makaleyi reklamsız ve sakin bir sayfada oku.</span></div></div>
+      <div class="tile"><b><svg class="i"><use href="#i-cut"/></svg></b><div><strong>Markdown kırpıcı</strong><span>Sayfayı temiz bir .md dosyası olarak kaydet.</span></div></div>
+      <div class="tile"><b><svg class="i"><use href="#i-book"/></svg></b><div><strong>Defterler</strong><span>Notların ve kırptıkların bir arada durur.</span></div></div>
+      <div class="tile"><b><svg class="i"><use href="#i-folder"/></svg></b><div><strong>Koleksiyonlar</strong><span>Bağlantıları konulara göre renkli klasörlerde topla.</span></div></div>
+      <div class="tile"><b><svg class="i"><use href="#i-sparkle"/></svg></b><div><strong>Surf'e sor</strong><span>Sayfaya ya da seçtiğin metne soru sor.</span></div></div>
+      <div class="tile"><b><svg class="i"><use href="#i-share"/></svg></b><div><strong>Paylaş ile aç</strong><span>Başka uygulamalardaki bağlantıları Surf'te aç.</span></div></div>
     </div>
   </section>
 
@@ -420,10 +943,10 @@
     <div class="priv">
       <b><svg class="i"><use href="#i-shield"/></svg></b>
       <div>
-        <span class="sp-eyebrow">Gizlilik</span>
-        <h2>Sessiz, temiz, senin</h2>
+        <span class="section-kicker" style="--k-tone:var(--sage)"><i></i>Gizlilik</span>
+        <h2 class="sec-title">Sessiz, temiz ve <em>senin</em></h2>
         <div class="chips">
-          <span>Yalnız internet izni</span><span>Reklam ve izleyici engeli</span><span>Gizli sekmeler</span><span>Safe Browsing açık</span><span>Üçüncü taraf çerez yok</span><span>Anahtarlar Keystore'da</span><span>Hesap isteğe bağlı</span><span>Açık kaynak</span>
+          <span>Yalnızca internet izni</span><span>Reklam ve izleyici engelleme</span><span>Gizli sekmeler</span><span>Safe Browsing açık</span><span>Üçüncü taraf çerezleri kapalı</span><span>Anahtarlar Android Keystore'da şifreli</span><span>Hesap isteğe bağlı</span><span>Açık kaynak</span>
         </div>
       </div>
     </div>
@@ -431,68 +954,128 @@
 
   <section class="an-sec" id="kurulum">
     <div class="an-head">
-      <span class="sp-eyebrow">Kurulum</span>
-      <h2>Üç adımda <em>hazır</em></h2>
+      <span class="section-kicker"><i></i>Kurulum</span>
+      <h2 class="sec-title">Üç adımda <em>hazır</em></h2>
     </div>
     <div class="steps">
-      <div class="step"><b><svg class="i"><use href="#i-download"/></svg></b><strong>GitHub'dan indir</strong><span><a href="https://github.com/chaoticbrainst-stack/nitorel-surf/releases/tag/android-0.1.8" target="_blank" rel="noopener">Sürüm sayfasında</a> "Assets" altındaki <code>nitorel-surf-android-0.1.8.apk</code> dosyasına dokun.</span></div>
-      <div class="step"><b><svg class="i"><use href="#i-shield"/></svg></b><strong>Kuruluma izin ver</strong><span>Android "bilinmeyen uygulama" izni ister. Yalnız o kurulum için.</span></div>
-      <div class="step"><b><svg class="i"><use href="#i-check_circle"/></svg></b><strong>Aç ve gez</strong><span>İstersen <code>nitorel.com/profil</code> adresinde e-posta koduyla Nitorel'e bağlan.</span></div>
+      <div class="step"><b><svg class="i"><use href="#i-download"/></svg></b><strong>GitHub'dan indir</strong><span><a href="https://github.com/chaoticbrainst-stack/nitorel-surf/releases/tag/android-0.1.8" target="_blank" rel="noopener">Sürüm sayfasındaki</a> "Assets" bölümünde <code>nitorel-surf-android-0.1.8.apk</code> dosyasına dokun.</span></div>
+      <div class="step"><b><svg class="i"><use href="#i-shield"/></svg></b><strong>Kuruluma izin ver</strong><span>Android, bilinmeyen uygulamaları yükleme izni ister. Bu izni yalnızca bu kurulum için verebilirsin.</span></div>
+      <div class="step"><b><svg class="i"><use href="#i-check_circle"/></svg></b><strong>Aç ve gezinmeye başla</strong><span>İstersen <code>nitorel.com/profil</code> adresinde e-posta koduyla Nitorel hesabına bağlan.</span></div>
     </div>
   </section>
 
-  <section class="an-sec" id="daha">
+  <section class="an-sec" id="sss">
     <div class="an-head">
-      <span class="sp-eyebrow">Ayrıntılar</span>
-      <h2>Merak edenler için</h2>
+      <span class="section-kicker" style="--k-tone:var(--peach)"><i></i>Ayrıntılar</span>
+      <h2 class="sec-title">Merak edenler <em>için</em></h2>
     </div>
     <div class="more">
-      <details><summary><svg class="i"><use href="#i-sparkle"/></svg>Beta'da bilinen sınırlar</summary><div class="body">
-        <p><strong>Google Play'de değil.</strong> Güncellemeler GitHub'dan elle kurulur, verilerin korunur.</p>
-        <p><strong>Google ile giriş.</strong> Google uygulama içinde girişe izin vermiyor; Nitorel'e e-posta koduyla gir.</p>
-        <p><strong>Kamera ve mikrofon.</strong> Web'den görüntülü görüşme bu sürümde çalışmaz.</p>
+      <details><summary><svg class="i"><use href="#i-sparkle"/></svg>Beta sürümünde bilinen sınırlar</summary><div class="body">
+        <p><strong>Google Play'de değil.</strong> Güncellemeler GitHub'dan elle kurulur; verilerin korunur.</p>
+        <p><strong>Google ile giriş.</strong> Google, uygulama içinde girişe izin vermiyor. Nitorel'e e-posta koduyla giriş yapabilirsin.</p>
+        <p><strong>Kamera ve mikrofon.</strong> Web üzerinden görüntülü görüşme bu sürümde çalışmıyor.</p>
         <p><strong>Tam ekran video.</strong> Ekran yönü kendiliğinden dönmüyor.</p>
-        <p><strong>Site uyumu.</strong> Dock nadiren bir siteyi yanlış okuyabilir; hızlı bir aşağı fiske ya da dock tuşu onu her zaman getirir.</p>
+        <p><strong>Site uyumu.</strong> Dock bazı sitelerde nadiren yanlış davranabilir. Hızlı bir kaydırma ya da dock tuşu onu her zaman geri getirir.</p>
       </div></details>
       <details><summary><svg class="i"><use href="#i-lock"/></svg>İndirdiğim dosyayı nasıl doğrularım?</summary><div class="body">
-        <p>Her sürüm aynı anahtarla imzalanır; güncellemeler bu yüzden üzerine kurulur.</p>
+        <p>Her sürüm aynı anahtarla imzalanır; bu yüzden güncellemeler mevcut uygulamanın üzerine kurulur.</p>
         <p><strong>İmza sertifikası (SHA-256)</strong><span class="code">FB:61:04:CB:AD:66:D2:7C:D5:B1:6C:6C:3D:10:A5:36:C8:B4:BB:E5:E9:64:A0:80:04:F0:4E:66:D5:81:F3:BC</span></p>
-        <p><strong>0.1.8 APK (SHA-256)</strong><span class="code">188b897eaf731a585855833d624fcf476dc345252412e4cfd0c36f8e443628f9</span></p>
-        <p><strong>Komutla</strong><span class="code">apksigner verify --print-certs nitorel-surf-android-0.1.8.apk</span></p>
-        <p>Paket adı <code>com.nitorel.surf</code>. Başka bir anahtarla imzalanmış bir kopya kuruluysa önce onu kaldır.</p>
+        <p><strong>0.1.8 APK dosyası (SHA-256)</strong><span class="code">188b897eaf731a585855833d624fcf476dc345252412e4cfd0c36f8e443628f9</span></p>
+        <p><strong>Komutla doğrulama</strong><span class="code">apksigner verify --print-certs nitorel-surf-android-0.1.8.apk</span></p>
+        <p>Paket adı <code>com.nitorel.surf</code>. Telefonunda başka bir anahtarla imzalanmış bir kopya varsa önce onu kaldırman gerekir.</p>
       </div></details>
-      <details><summary><svg class="i"><use href="#i-check_circle"/></svg>Ücretsiz mi?</summary><div class="body"><p>Evet, ücretsiz ve Apache 2.0 lisanslı açık kaynak. Hesap isteğe bağlı; defterlerin kasa senkronu Nitorel Pro ister.</p></div></details>
-      <details><summary><svg class="i"><use href="#i-globe"/></svg>Masaüstü Surf ile aynı şey mi?</summary><div class="body"><p>Aynı ailenin telefon üyesi. Android'in kendi web motorunda, yerel olarak yazıldı. Koleksiyonlar ve defterler iki taraf arasında eşitlenir.</p></div></details>
-      <details><summary><svg class="i"><use href="#i-folder"/></svg>Verilerim nerede?</summary><div class="body"><p>Sekmeler, geçmiş, koleksiyonlar ve defterler telefonunda. Senkronu yalnız sen açarsan Nitorel'e gider. Ayrıntılar <a href="/gizlilik">gizlilik politikasında</a>.</p></div></details>
-      <details><summary><svg class="i"><use href="#i-inbox"/></svg>Bir hata buldum</summary><div class="body"><p>Ekran görüntüsüyle <a href="mailto:hello@ahmetcanal.com?subject=Nitorel%20Surf%20Android%20beta">hello@ahmetcanal.com</a> adresine yaz ya da <a href="https://github.com/chaoticbrainst-stack/nitorel-surf/issues" target="_blank" rel="noopener">GitHub'da bildir</a>. Hangi sitede olduğunu ekle.</p></div></details>
+      <details><summary><svg class="i"><use href="#i-check_circle"/></svg>Ücretsiz mi?</summary><div class="body"><p>Evet. Uygulama ücretsizdir ve Apache 2.0 lisanslı açık kaynaktır. Nitorel hesabı isteğe bağlıdır. Dump, Marks ve Day'e kaydetmek ücretsizdir; koleksiyonların ve defterlerin masaüstüyle senkronu Nitorel Pro gerektirir.</p></div></details>
+      <details><summary><svg class="i"><use href="#i-globe"/></svg>Masaüstü Surf ile aynı uygulama mı?</summary><div class="body"><p>Aynı ailenin telefon üyesidir. Android'in kendi web motoru üzerinde, telefona özel olarak yazıldı. Nitorel Pro ile koleksiyonlar ve defterler iki uygulama arasında eşitlenir.</p></div></details>
+      <details><summary><svg class="i"><use href="#i-folder"/></svg>Verilerim nerede tutuluyor?</summary><div class="body"><p>Sekmeler, geçmiş, koleksiyonlar ve defterler telefonunda tutulur. Senkronu yalnızca sen açarsan Nitorel'e gönderilir. Ayrıntılar <a href="/gizlilik">gizlilik politikasında</a>.</p></div></details>
+      <details><summary><svg class="i"><use href="#i-inbox"/></svg>Bir hata buldum, ne yapayım?</summary><div class="body"><p>Ekran görüntüsüyle birlikte <a href="mailto:hello@ahmetcanal.com?subject=Nitorel%20Surf%20Android%20beta">hello@ahmetcanal.com</a> adresine yaz ya da <a href="https://github.com/chaoticbrainst-stack/nitorel-surf/issues" target="_blank" rel="noopener">GitHub'da bildir</a>. Hatanın hangi sitede olduğunu da ekle.</p></div></details>
     </div>
   </section>
 
   <section class="an-final">
-    <span class="an-beta"><i></i>Beta · 0.1.8</span>
-    <h2>Telefonunda da düşünerek gez.</h2>
-    <p>Bir hafta günlük tarayıcın yap, ne hissettirdiğini yaz.</p>
+    <span class="beta"><i></i>Beta · 0.1.8</span>
+    <h2 class="sec-title">Telefonunda da <em>düşünerek</em> gez.</h2>
+    <p class="sec-sub">Bir hafta boyunca günlük tarayıcın olarak kullan, sonra deneyimini bize yaz.</p>
     <div class="an-cta">
-      <a class="an-btn primary" href="https://github.com/chaoticbrainst-stack/nitorel-surf/releases/tag/android-0.1.8" target="_blank" rel="noopener"><svg class="i"><use href="#i-download"/></svg>GitHub'dan indir (Beta)</a>
-      <a class="an-btn ghost" href="/">Masaüstü Surf</a>
+      <a class="btn-tactile btn-wave" href="https://github.com/chaoticbrainst-stack/nitorel-surf/releases/tag/android-0.1.8" target="_blank" rel="noopener"><svg class="i"><use href="#i-download"/></svg>GitHub'dan indir (Beta)</a>
+      <a class="btn-tactile btn-paper" href="/">Masaüstü Surf'e göz at</a>
     </div>
   </section>
+  </div>
 </main>
 
-<footer class="nf" id="nf" data-seen="true" style="--nf-brand:#8fd0f2;--nf-chars:11">
+<footer class="nf" id="nf" data-seen="false" style="--nf-brand:#8fd0f2;--nf-chars:11">
+  <div class="nf-tape" aria-hidden="true"><div class="nf-tape-track"><span><span><i>[[</i>Okuma listesi<i>]]</i></span><span><i>[[</i>Glance<i>]]</i></span><span><i>[[</i>Kaynak<i>]]</i></span><span><i>[[</i>Alıntı<i>]]</i></span><span><i>[[</i>Dump<i>]]</i></span><span><i>[[</i>Marks<i>]]</i></span><span><i>[[</i>PDF<i>]]</i></span><span><i>[[</i>YouTube<i>]]</i></span><span><i>[[</i>Split View<i>]]</i></span><span><i>[[</i>Kitaplık<i>]]</i></span></span><span><span><i>[[</i>Okuma listesi<i>]]</i></span><span><i>[[</i>Glance<i>]]</i></span><span><i>[[</i>Kaynak<i>]]</i></span><span><i>[[</i>Alıntı<i>]]</i></span><span><i>[[</i>Dump<i>]]</i></span><span><i>[[</i>Marks<i>]]</i></span><span><i>[[</i>PDF<i>]]</i></span><span><i>[[</i>YouTube<i>]]</i></span><span><i>[[</i>Split View<i>]]</i></span><span><i>[[</i>Kitaplık<i>]]</i></span></span></div></div>
   <div class="nf-shell">
+    <div class="nf-panel">
+      <div class="nf-intro">
+        <a href="/" class="nf-brand" aria-label="nitorelsurf ana sayfa">
+          <span class="nf-brand-mascot"><img src="/img/nitorel-surf.svg" alt="" width="42" height="42" /></span>
+          <span class="nf-wordmark">nitorel<b>surf</b></span>
+        </a>
+        <p>Web'i, PDF'leri ve videoları yanındaki not defteriyle oku. Önemli olanı tek tuşla Nitorel Dump ve Marks'a gönder.</p>
+        <a href="/#kurulum" class="nf-cta">Surf'ü kur <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></a>
+        <ul class="nf-social" aria-label="Sosyal medya">
+          <li><a href="https://www.instagram.com/nitorel.originals" target="_blank" rel="noopener noreferrer" aria-label="Instagram: @nitorel.originals" title="Instagram: @nitorel.originals"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="20" x="2" y="2" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" x2="17.51" y1="6.5" y2="6.5"/></svg></a></li>
+          <li><a href="https://www.youtube.com/channel/UCh9mZJpwGuGPgHSfqk3-ATQ" target="_blank" rel="noopener noreferrer" aria-label="YouTube: Not Masası" title="YouTube: Not Masası"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 17a24.12 24.12 0 0 1 0-10 2 2 0 0 1 1.4-1.4 49.56 49.56 0 0 1 16.2 0A2 2 0 0 1 21.5 7a24.12 24.12 0 0 1 0 10 2 2 0 0 1-1.4 1.4 49.55 49.55 0 0 1-16.2 0A2 2 0 0 1 2.5 17"/><path d="m10 15 5-3-5-3z"/></svg></a></li>
+          <li><a href="https://rss.com/podcasts/not-dustum/" target="_blank" rel="noopener noreferrer" aria-label="Podcast: Not Düştüm" title="Podcast: Not Düştüm"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg></a></li>
+        </ul>
+      </div>
+      <nav class="nf-col" aria-label="Bu uygulamada"><span class="nf-index">Bu uygulamada</span><a href="/#kurulum"><span>Kurulum</span></a><a href="/#akis"><span>Akış</span></a><a href="/#ozellikler"><span>Özellikler</span></a><a href="/#surf-asistan"><span>Surf asistanı</span></a><a href="/#nitorel"><span>Nitorel entegrasyonu</span></a><a href="/android"><span>Android (Beta)</span></a><a href="/#sss"><span>Sık sorulanlar</span></a><a href="https://github.com/chaoticbrainst-stack/nitorel-surf" target="_blank" rel="noopener"><span>Kaynak kodu</span></a></nav>
+      <nav class="nf-col" aria-label="Nitorel uygulamaları"><span class="nf-index">Uygulamalar</span><a href="https://dump.nitorel.com" class="nf-app" style="--nf-app:#f2c48d" title="Yakala, boşalt"><span>nitorel<b>dump</b></span></a><a href="https://habit.nitorel.com" class="nf-app" style="--nf-app:#86e8b8" title="Alışkanlık"><span>nitorel<b>habit</b></span></a><a href="https://marks.nitorel.com" class="nf-app" style="--nf-app:#f4a6c0" title="Yer imleri ve araştırma"><span>nitorel<b>marks</b></span></a></nav>
+      <nav class="nf-col" aria-label="Nitorel"><span class="nf-index" lang="en">Nitorel</span><a href="https://nitorel.com" target="_blank" rel="noopener"><span>nitorel.com</span></a><a href="https://nitorel.com/yazilar" target="_blank" rel="noopener"><span>Yazılar</span></a><a href="https://nitorel.com/araclar/nitorel" target="_blank" rel="noopener"><span>nitoreltool</span></a><a href="https://nitorel.com/originals" target="_blank" rel="noopener"><span>Originals</span></a><a href="https://nitorel.com/profil" target="_blank" rel="noopener"><span>Profilim</span></a><a href="mailto:hello@ahmetcanal.com"><span>İletişim</span></a></nav>
+    </div>
     <div class="nf-bottom">
-      <small>© <span id="nf-year">2026</span> Nitorel · nitorelsurf açık kaynak PKM tarayıcısıdır. <span class="nf-credit"><a href="https://ahmetcanal.com" target="_blank" rel="noopener">Ahmet Canal</a> tarafından tasarlanmıştır.</span></small>
-      <nav class="nf-legal" aria-label="Yasal">
-        <a href="/gizlilik">Gizlilik</a>
-        <a href="/cerez-politikasi">Çerezler</a>
-        <a href="/kullanim-sartlari">Koşullar</a>
-        <a href="/guvenlik">Güvenlik</a>
-        <a href="/lisans">Lisans</a>
-      </nav>
+      <small>© <span id="nf-year">2026</span> Nitorel · nitorelsurf, Nitorel ekosisteminin bir parçasıdır. <span class="nf-credit"><a href="https://ahmetcanal.com" target="_blank" rel="noopener">Ahmet Canal</a> tarafından tasarlanmıştır.</span></small>
+      <nav class="nf-legal" aria-label="Yasal"><a href="/gizlilik">Gizlilik</a><a href="/cerez-politikasi">Çerezler</a><a href="/kullanim-sartlari">Koşullar</a><a href="/guvenlik">Güvenlik</a><a href="/lisans">Lisans</a></nav>
+      <span class="nf-clock"><span class="nf-live" aria-hidden="true"></span> İstanbul <span id="nf-time">--:--</span></span>
+      <a href="#top" class="nf-totop" id="nf-totop">Başa dön <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg></a>
     </div>
   </div>
+  <div class="nf-giant" id="nf-giant" aria-hidden="true">
+    <span class="nf-giant-word" id="nf-word">nit<span class="nf-giant-o">o<span class="nf-giant-mascot"><img src="/img/nitorel-surf.svg" alt="" width="96" height="96" /></span></span>rel<b>surf</b></span>
+  </div>
 </footer>
-<script>document.getElementById("nf-year").textContent=new Date().getFullYear();</script>
+<script>
+(() => {
+  const root = document.documentElement, meta = document.getElementById("meta-theme-color");
+  const apply = (t) => { root.dataset.theme = t; meta.content = t === "dark" ? "#191612" : "#fbf6ec"; try { localStorage.setItem("nitorel-surf-theme", t); } catch {} };
+  if (root.dataset.theme === "dark") meta.content = "#191612";
+  document.getElementById("theme-toggle").addEventListener("click", () => apply(root.dataset.theme === "dark" ? "light" : "dark"));
+  const hd = document.getElementById("hd"), burger = document.getElementById("hd-burger");
+  const menu = document.getElementById("hd-menu"), scrim = document.getElementById("hd-scrim");
+  const setOpen = (open) => {
+    hd.dataset.open = String(open);
+    burger.setAttribute("aria-expanded", String(open));
+    burger.setAttribute("aria-label", open ? "Menüyü kapat" : "Menüyü aç");
+    menu.setAttribute("aria-hidden", String(!open));
+    menu.inert = !open;
+    scrim.hidden = !open;
+  };
+  burger.addEventListener("click", () => setOpen(hd.dataset.open !== "true"));
+  scrim.addEventListener("click", () => setOpen(false));
+  menu.addEventListener("click", (e) => { if (e.target.closest("a")) setOpen(false); });
+  addEventListener("keydown", (e) => { if (e.key === "Escape") setOpen(false); });
+  const onScroll = () => { hd.dataset.scrolled = String(scrollY > 8); };
+  onScroll(); addEventListener("scroll", onScroll, { passive: true });
+
+  document.getElementById("nf-year").textContent = new Date().getFullYear();
+  const fmt = new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit" });
+  const clock = () => { document.getElementById("nf-time").textContent = fmt.format(new Date()); };
+  clock(); setInterval(clock, 15000);
+  document.getElementById("nf-totop").addEventListener("click", (e) => { e.preventDefault(); scrollTo({ top: 0, behavior: "smooth" }); });
+  const giant = document.getElementById("nf-giant"), word = document.getElementById("nf-word");
+  const fit = () => {
+    const width = giant.clientWidth, current = parseFloat(getComputedStyle(giant).fontSize), measured = word.offsetWidth;
+    if (!width || !current || !measured) return;
+    const next = Math.min((current * width * 0.96) / measured, width * 0.33);
+    if (Math.abs(next - current) > 0.5) giant.style.fontSize = next + "px";
+  };
+  fit(); document.fonts && document.fonts.ready.then(fit);
+  if (typeof ResizeObserver !== "undefined") new ResizeObserver(fit).observe(giant);
+  const nf = document.getElementById("nf");
+  const nio = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { nf.dataset.seen = "true"; nio.disconnect(); } }, { rootMargin: "0px 0px -10% 0px" });
+  nio.observe(nf);
+})();
+</script>
 </body>
 </html>
