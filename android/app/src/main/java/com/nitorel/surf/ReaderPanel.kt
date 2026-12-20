@@ -6,6 +6,7 @@ import androidx.core.text.htmlEncode
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebViewClient
 
 /**
@@ -38,6 +39,12 @@ class ReaderPanel(
                     dialog.dismiss()
                     openUrl(url)
                 }
+                return true
+            }
+
+            // The page process went away: close the reader (its dismiss destroys the dead view).
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                dialog.dismiss()
                 return true
             }
         }

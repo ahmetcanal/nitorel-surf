@@ -44,6 +44,7 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.webkit.CookieManager
 import android.webkit.PermissionRequest
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.URLUtil
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -59,6 +60,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.net.toUri
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.drawable.toDrawable
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.TextView
@@ -203,17 +205,7 @@ class MainActivity : AppCompatActivity() {
         notebooks = NotebooksController(this, NotebookStore(this), openUrl = { openTab(it) }, notify = { notify(it) })
         sync = SyncEngine(this, account, collectionStore, notebooks.store)
         marks = MarksPanel(this, bridge, favicons::get, openUrl = { openTab(it) }, signIn = ::signInToNitorel, notify = { notify(it) })
-        startPage = StartPage(this, history, collectionStore, notebooks.store, favicons::get, startActions)
-        binding.pageContainer.addView(startPage.view)
-        ViewCompat.requestApplyInsets(binding.root)
-        startPage.view.isVisible = false
-        bindControls()
-        binding.miniHost.setOnClickListener { setChromeHidden(false) }
-        ContextCompat.getDrawable(this, R.drawable.ic_lock)?.mutate()?.let { lock ->
-            lock.setTint(ContextCompat.getColor(this, R.color.surf_muted))
-            lock.setBounds(0, 0, dp(12), dp(12))
-            binding.miniHost.setCompoundDrawablesRelative(lock, null, null, null)
-        }
+        buildChrome()
         onBackPressedDispatcher.addCallback(this, backCallback)
 
         // A private profile left behind by a killed process is removed before anything can use it.
@@ -238,20 +230,51 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * The activity keeps running through a light/dark switch (uiMode is in configChanges, so tabs
-     * stay loaded), so the views are rebuilt in the new colours here. Private tabs would not
-     * survive that, so while one is open the switch waits for the next launch.
+     * The activity keeps running through a light/dark switch (uiMode is in configChanges). Only
+     * Surf's own views are rebuilt in the new colours; the tabs' WebViews, private ones included,
+     * move over as they are, so pages are not reloaded and keep their scroll position and forms.
      */
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
         val night = newConfig.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK
         if (night == shownNight) return
-        if (tabs.any { it.isPrivate }) {
-            notify(getString(R.string.appearance_after_private))
-            return
-        }
         shownNight = night
-        recreate()
+        restyle()
+    }
+
+    /** Surf's views: the dock, the pill, the status strip and the start page. */
+    private fun buildChrome() {
+        startPage = StartPage(this, history, collectionStore, notebooks.store, favicons::get, startActions)
+        binding.pageContainer.addView(startPage.view)
+        ViewCompat.requestApplyInsets(binding.root)
+        startPage.view.isVisible = false
+        bindControls()
+        binding.miniHost.setOnClickListener { setChromeHidden(false) }
+        ContextCompat.getDrawable(this, R.drawable.ic_lock)?.mutate()?.let { lock ->
+            lock.setTint(ContextCompat.getColor(this, R.color.surf_muted))
+            lock.setBounds(0, 0, dp(12), dp(12))
+            binding.miniHost.setCompoundDrawablesRelative(lock, null, null, null)
+        }
+    }
+
+    /** Rebuilds Surf's views in the current light/dark colours and puts the open tab back in them. */
+    private fun restyle() {
+        exitFullscreen()
+        tabSheet?.dismiss()
+        suggestions?.dismiss()
+        collections.dismiss()
+        notebooks.dismiss()
+        marks.dismiss()
+        val shown = active
+        binding.pageContainer.removeAllViews()
+        window.setBackgroundDrawable(ContextCompat.getColor(this, R.color.surf_paper).toDrawable())
+        binding = ActivityMainBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+        // Sets the status and navigation bar icons for the new palette too.
+        applyInsets()
+        buildChrome()
+        active = null
+        shown?.let(::showTab) ?: tabs.lastOrNull()?.let(::showTab)
     }
 
     override fun onPause() {
@@ -622,6 +645,44 @@ class MainActivity : AppCompatActivity() {
         saveTabs()
     }
 
+    /**
+     * WebView's page process went away: the system reclaimed it, or a page crashed it. Its WebViews
+     * are dead, so the tab gets a new one on the same address. A page the system dropped reloads
+     * at once; one that crashed waits for a tap, so a page that crashes every time cannot loop.
+     */
+    private fun revive(tab: Tab, crashed: Boolean) {
+        val index = tabs.indexOf(tab)
+        val dead = tab.webView
+        if (index < 0) {
+            dead.destroy()
+            return
+        }
+        val wasActive = active === tab
+        if (wasActive) {
+            exitFullscreen()
+            tabSheet?.dismiss()
+        }
+        val url = (tab.pendingUrl ?: tab.url).takeIf(AddressInput::isWebUrl)
+        val fresh = createTab(tab.openerId, tab.isPrivate, id = tab.id)
+        fresh.title = tab.title
+        fresh.url = url.orEmpty()
+        fresh.start = tab.start
+        // A tab in the background loads when it is next opened, as a restored tab does.
+        if (!wasActive || !crashed) fresh.pendingUrl = url.takeUnless { tab.start }
+        tabs[index] = fresh
+        binding.pageContainer.removeView(dead)
+        dead.destroy()
+        if (wasActive) {
+            active = null
+            showTab(fresh)
+            if (crashed && url != null && !fresh.start) {
+                notify(getString(R.string.page_crashed), R.string.action_reload) {
+                    if (tabs.contains(fresh)) fresh.webView.loadUrl(url)
+                }
+            }
+        }
+    }
+
     /** Saved on every change, not only on pause, so tabs survive the process being killed. */
     private fun saveTabs() = tabStore.save(tabs, active)
 
@@ -680,7 +741,7 @@ class MainActivity : AppCompatActivity() {
 
     // RequiresFeature: MULTI_PROFILE is checked in privateProfileSupported().
     @SuppressLint("SetJavaScriptEnabled", "RequiresFeature")
-    private fun createTab(openerId: Long?, isPrivate: Boolean): Tab {
+    private fun createTab(openerId: Long?, isPrivate: Boolean, id: Long = nextTabId++): Tab {
         val web = WebView(this)
         Appearance.restore(this)
         // A private tab gets its own cookie and storage profile, deleted when the last one closes.
@@ -688,7 +749,7 @@ class MainActivity : AppCompatActivity() {
             ProfileStore.getInstance().getOrCreateProfile(PRIVATE_PROFILE)
             WebViewCompat.setProfile(web, PRIVATE_PROFILE)
         }
-        val tab = Tab(nextTabId++, web, openerId, isPrivate)
+        val tab = Tab(id, web, openerId, isPrivate)
         web.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
@@ -1118,6 +1179,12 @@ class MainActivity : AppCompatActivity() {
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private inner class PageClient(private val tab: Tab) : WebViewClient() {
+        // Without this the whole app is ended with the page process.
+        override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+            if (view === tab.webView) revive(tab, detail.didCrash()) else view.destroy()
+            return true
+        }
+
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
             val uri = request.url
             return if (AddressInput.isWebUrl(uri.toString())) false else openExternally(tab, uri)

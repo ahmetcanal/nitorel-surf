@@ -198,5 +198,5 @@
     <string name="appearance_system_body">Light by day, dark when the phone is dark</string>
     <string name="appearance_light">Light</string>
     <string name="appearance_dark">Dark</string>
-    <string name="appearance_after_private">Close private tabs, or reopen Surf, to see the new look</string>
+    <string name="page_crashed">This page stopped working</string>
 </resources>

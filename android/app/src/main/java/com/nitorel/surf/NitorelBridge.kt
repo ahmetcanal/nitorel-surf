@@ -9,6 +9,7 @@ import android.os.Looper
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebViewClient
 import androidx.core.net.toUri
 import androidx.webkit.JavaScriptReplyProxy
@@ -382,6 +383,16 @@ class NitorelBridge(context: Context) {
 
             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
                 if (request.isForMainFrame) fail("bridge_load_${error.errorCode}")
+            }
+
+            // The page process went away: drop the dead view; the next request starts a new one.
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                if (web === view) {
+                    web = null
+                    fail("renderer_gone")
+                }
+                view.destroy()
+                return true
             }
         }
         web = view
