@@ -1,20 +1,40 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!--
+  The page fills the window and both bars float over it as frosted glass, so hiding them on
+  scroll is a slide, not a relayout. MainActivity drives the motion (see setChromeHidden).
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical">
+    android:clipChildren="false">
+
+    <FrameLayout
+        android:id="@+id/page_container"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
 
     <LinearLayout
         android:id="@+id/top_bar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@color/surf_paper"
+        android:layout_gravity="top"
+        android:background="@drawable/glass_top_bar"
+        android:elevation="2dp"
+        android:orientation="vertical"
+        android:outlineProvider="bounds">
+
+    <LinearLayout
+        android:id="@+id/address_row"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingStart="10dp"
+        android:paddingStart="12dp"
         android:paddingEnd="4dp"
-        android:paddingVertical="6dp">
+        android:paddingTop="6dp"
+        android:paddingBottom="8dp">
 
         <ImageView
             android:id="@+id/private_badge"
@@ -28,7 +48,7 @@
         <EditText
             android:id="@+id/address"
             android:layout_width="0dp"
-            android:layout_height="44dp"
+            android:layout_height="46dp"
             android:layout_weight="1"
             android:background="@drawable/address_field"
             android:drawablePadding="10dp"
@@ -61,28 +81,31 @@
             android:src="@drawable/ic_more_vert" />
     </LinearLayout>
 
-    <com.google.android.material.progressindicator.LinearProgressIndicator
-        android:id="@+id/progress"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:indeterminate="false"
-        android:visibility="invisible"
-        app:trackThickness="2dp"
-        xmlns:app="http://schemas.android.com/apk/res-auto" />
-
-    <FrameLayout
-        android:id="@+id/page_container"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1" />
+        <com.google.android.material.progressindicator.LinearProgressIndicator
+            android:id="@+id/progress"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="-3dp"
+            android:indeterminate="false"
+            android:visibility="invisible"
+            app:indicatorColor="@color/surf_wave"
+            app:trackColor="@android:color/transparent"
+            app:trackCornerRadius="2dp"
+            app:trackThickness="3dp" />
+    </LinearLayout>
 
     <LinearLayout
         android:id="@+id/toolbar"
         android:layout_width="match_parent"
-        android:layout_height="56dp"
-        android:background="@drawable/toolbar_background"
+        android:layout_height="60dp"
+        android:layout_gravity="bottom"
+        android:layout_marginHorizontal="14dp"
+        android:layout_marginBottom="10dp"
+        android:background="@drawable/glass_bottom_bar"
+        android:elevation="6dp"
         android:gravity="center"
-        android:orientation="horizontal">
+        android:orientation="horizontal"
+        android:paddingHorizontal="6dp">
 
         <ImageButton
             android:id="@+id/back"
@@ -127,6 +150,7 @@
                 android:layout_height="24dp"
                 android:layout_gravity="center"
                 android:background="@drawable/tab_count"
+                android:duplicateParentState="true"
                 android:gravity="center"
                 android:importantForAccessibility="no"
                 android:textColor="@color/surf_ink"
@@ -134,4 +158,4 @@
                 android:textStyle="bold" />
         </FrameLayout>
     </LinearLayout>
-</LinearLayout>
+</FrameLayout>
