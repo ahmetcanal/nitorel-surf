@@ -37,6 +37,7 @@ import { getAccount, signIn, signOut } from './nitorelAccount'
 import { clipToMarks, notifyClip } from './nitorelClipper'
 import { exportBookmarksHtmlFromStore, importBookmarksHtmlToStore } from './surfCollectionsStore'
 import { createIncognitoWindow } from './incognitoWindow'
+import { createShortcutForActivePage, translateActivePage } from './pageActions'
 import { toggleReaderModeOnWebContents } from './readerMode'
 import { openExtensionLab, installLabExtension, manageLabExtensions } from './extensionLab'
 import { triggerAutofillForActiveTab } from './passwordAutofillController'
@@ -366,6 +367,18 @@ class AppMenu {
           click: () => void exportBookmarksHtmlDialog()
         },
         { type: 'separator' },
+        ...(isMac()
+          ? []
+          : ([
+              {
+                id: 'createPageShortcut',
+                label:
+                  process.platform === 'win32'
+                    ? 'Sayfaya Masaüstü Kısayolu Oluştur'
+                    : 'Sayfaya Uygulama Kısayolu Oluştur',
+                click: () => void createShortcutForActivePage()
+              }
+            ] as MenuConfig[])),
         {
           id: 'printPage',
           label: 'Yazdır / PDF Kaydet…',
@@ -437,6 +450,11 @@ class AppMenu {
             const active = getActiveViewWebContents()
             if (active) void toggleReaderModeOnWebContents(active)
           }
+        },
+        {
+          id: 'translatePage',
+          label: 'Sayfayı Çevir',
+          click: () => translateActivePage()
         },
         {
           label: 'Klavye Kısayolları',

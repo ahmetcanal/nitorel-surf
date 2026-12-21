@@ -28,6 +28,9 @@ class Tab(
     /** Page or selection text waiting to be handed to nitorel.surf/sor once it has loaded. */
     var pendingAsk: String? = null
 
+    /** The tab asks for sites' desktop pages (a desktop browser's user agent). */
+    var desktop: Boolean = false
+
     /** The host of the page in this tab, read from WebView's network thread by the content blocker. */
     @Volatile var pageHost: String? = null
 
