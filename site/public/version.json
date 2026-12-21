@@ -4,7 +4,7 @@
   "notes": "Temizle düğmesi görünümü düzeltildi; reklam engelleme worker'ı paketli uygulamalarda yüklenir; komut paletinden açılan oturum kilidi penceresi önde kalır.",
   "windows": {
     "version": "0.2.0-53",
-    "url": "https://github.com/chaoticbrainst-stack/nitorel-surf/releases/tag/0.2.0-53",
+    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-53",
     "sha256": "761f4e439e1a5c70f634edd6892ad7617b2f1f12eb6358544b32fdeab8a38d3e",
     "notes": "Temizle düğmesi görünümü düzeltildi; reklam engelleme worker'ı paketli uygulamalarda yüklenir; komut paletinden açılan oturum kilidi penceresi önde kalır."
   }
