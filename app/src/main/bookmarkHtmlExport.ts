@@ -38,16 +38,23 @@ export function exportBookmarksHtml(
   ]
 
   const children = new Map<string | null, typeof snapshot.collections>()
-  const linksByFolder = new Map<string, typeof snapshot.items>()
+  const linksByFolder = new Map<string | null, typeof snapshot.items>()
   for (const folder of snapshot.collections) {
     const list = children.get(folder.parentId) ?? []
     list.push(folder)
     children.set(folder.parentId, list)
   }
   for (const link of snapshot.items) {
-    const list = linksByFolder.get(link.collectionId) ?? []
+    const key = link.collectionId ?? null
+    const list = linksByFolder.get(key) ?? []
     list.push(link)
-    linksByFolder.set(link.collectionId, list)
+    linksByFolder.set(key, list)
+  }
+  for (const link of linksByFolder.get(null) ?? []) {
+    const linkAddDate = toUnixSeconds(link.addedAt, nowSec)
+    const safeHref = escapeBookmarkHtml(link.url)
+    const safeTitle = escapeBookmarkHtml(link.title || link.url)
+    lines.push(`    <DT><A HREF="${safeHref}" ADD_DATE="${linkAddDate}">${safeTitle}</A>`)
   }
   const visited = new Set<string>()
   // Iterative traversal avoids stack overflow for deeply nested user collections.

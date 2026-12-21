@@ -351,6 +351,22 @@
     save()
   }
 
+  const setTabsOrientation = (raw: string) => {
+    if (!settings) return
+    settings.tabs_orientation = raw === 'horizontal' ? 'horizontal' : 'vertical'
+    save()
+  }
+
+  const setBookmarksBarMode = (raw: string) => {
+    if (!settings) return
+    const nextMode = raw === 'always' || raw === 'off' ? raw : 'horizontal'
+    settings.desk_customization = {
+      ...(settings.desk_customization ?? {}),
+      bookmarks_bar_mode: nextMode
+    }
+    save()
+  }
+
   const TAB_SLEEP_OPTIONS = [
     { value: 0, label: 'Kapalı' },
     { value: 15, label: '15 dakika' },
@@ -758,6 +774,39 @@
                 checked={isDarkMode}
                 on:change={(e) => setDarkMode(e.currentTarget.checked)}
               />
+            </label>
+
+            <label class="row">
+              <span class="row-text">
+                <strong>Sekme düzeni</strong>
+                <small
+                  >Dikey (sol kenar çubuğu) veya yatay (üst çubuk) sekme görünümü · Ctrl+Shift+O.</small
+                >
+              </span>
+              <select
+                data-settings-tabs-orientation
+                value={settings.tabs_orientation === 'horizontal' ? 'horizontal' : 'vertical'}
+                on:change={(e) => setTabsOrientation(e.currentTarget.value)}
+              >
+                <option value="vertical">Dikey (solda)</option>
+                <option value="horizontal">Yatay (üstte)</option>
+              </select>
+            </label>
+
+            <label class="row">
+              <span class="row-text">
+                <strong>Yer imi çubuğu</strong>
+                <small>Klasörlere ve sabit bağlantılara hızlı erişim çubuğu.</small>
+              </span>
+              <select
+                data-settings-bookmarks-bar-mode
+                value={settings.desk_customization?.bookmarks_bar_mode ?? 'horizontal'}
+                on:change={(e) => setBookmarksBarMode(e.currentTarget.value)}
+              >
+                <option value="horizontal">Yatay sekmelerde</option>
+                <option value="always">Her zaman göster</option>
+                <option value="off">Gizle</option>
+              </select>
             </label>
 
             <label class="row">

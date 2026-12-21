@@ -12,7 +12,7 @@ export interface SurfCollection {
 
 export interface SurfCollectionItem {
   id: string
-  collectionId: string
+  collectionId: string | null
   url: string
   title: string
   addedAt: string
@@ -45,7 +45,7 @@ export type SurfCollectionsMutation =
     }
   | {
       type: 'add-links'
-      collectionId: string
+      collectionId: string | null
       links: Array<{ url: string; title?: string }>
     }
   | {
@@ -53,7 +53,7 @@ export type SurfCollectionsMutation =
       itemId: string
       title?: string
       url?: string
-      collectionId?: string
+      collectionId?: string | null
     }
   | {
       type: 'remove-link'
@@ -255,10 +255,21 @@ export function sanitizeSurfCollectionsSnapshot(input: unknown): SurfCollections
   for (const entry of rawItems) {
     if (!entry || typeof entry !== 'object') continue
     const id = typeof entry.id === 'string' && entry.id.trim() ? entry.id.trim() : ''
-    const collectionId = typeof entry.collectionId === 'string' ? entry.collectionId.trim() : ''
-    if (!id || !collectionId || !seenCollectionIds.has(collectionId) || seenItemIds.has(id)) {
+    const rawCollectionId =
+      entry.collectionId === null || entry.collectionId === undefined
+        ? null
+        : typeof entry.collectionId === 'string'
+          ? entry.collectionId.trim() || null
+          : ''
+    if (
+      !id ||
+      rawCollectionId === '' ||
+      (rawCollectionId !== null && !seenCollectionIds.has(rawCollectionId)) ||
+      seenItemIds.has(id)
+    ) {
       continue
     }
+    const collectionId = rawCollectionId
     const normalizedUrl = normalizeCollectionUrl(entry.url)
     if (!normalizedUrl) continue
     seenItemIds.add(id)
@@ -373,14 +384,28 @@ export function applySurfCollectionsMutation(
   }
 
   if (mutation.type === 'add-links') {
-    const target = base.collections.find((c) => c.id === mutation.collectionId)
-    if (!target) return { ok: false, error: 'Hedef koleksiyon bulunamadı.' }
+    const targetCollectionId =
+      mutation.collectionId === null || mutation.collectionId === undefined
+        ? null
+        : typeof mutation.collectionId === 'string'
+          ? mutation.collectionId.trim() || null
+          : ''
+    if (targetCollectionId === '') {
+      return { ok: false, error: 'Hedef klasör bulunamadı.' }
+    }
+    const target =
+      targetCollectionId === null
+        ? null
+        : (base.collections.find((c) => c.id === targetCollectionId) ?? null)
+    if (targetCollectionId !== null && !target) {
+      return { ok: false, error: 'Hedef klasör bulunamadı.' }
+    }
     const rawLinks = Array.isArray(mutation.links) ? mutation.links : []
     if (rawLinks.length === 0) return { ok: false, error: 'Eklenecek geçerli bağlantı yok.' }
 
     const existingKeys = new Set(
       base.items
-        .filter((item) => item.collectionId === target.id)
+        .filter((item) => item.collectionId === targetCollectionId)
         .map((item) => canonicalUrlKey(item.url))
     )
 
@@ -402,7 +427,7 @@ export function applySurfCollectionsMutation(
           : extractCollectionHost(normalized)
       added.push({
         id: makeId('lnk'),
-        collectionId: target.id,
+        collectionId: targetCollectionId,
         url: normalized,
         title: cleanTitle,
         addedAt: nowIso
@@ -418,9 +443,9 @@ export function applySurfCollectionsMutation(
       snapshot: {
         ...base,
         items: [...added, ...base.items],
-        selectedCollectionId: target.id
+        selectedCollectionId: targetCollectionId ?? base.selectedCollectionId
       },
-      collectionId: target.id,
+      collectionId: targetCollectionId ?? undefined,
       addedCount: added.length,
       duplicateCount
     }
@@ -443,10 +468,13 @@ export function applySurfCollectionsMutation(
 
     let nextCollectionId = target.collectionId
     if (mutation.collectionId !== undefined) {
-      if (!base.collections.some((c) => c.id === mutation.collectionId)) {
-        return { ok: false, error: 'Hedef koleksiyon bulunamadı.' }
+      if (mutation.collectionId === null) {
+        nextCollectionId = null
+      } else if (!base.collections.some((c) => c.id === mutation.collectionId)) {
+        return { ok: false, error: 'Hedef klasör bulunamadı.' }
+      } else {
+        nextCollectionId = mutation.collectionId
       }
-      nextCollectionId = mutation.collectionId
     }
 
     const nextKey = canonicalUrlKey(nextUrl)
@@ -457,7 +485,13 @@ export function applySurfCollectionsMutation(
         canonicalUrlKey(item.url) === nextKey
     )
     if (duplicate) {
-      return { ok: false, error: 'Bu bağlantı hedef koleksiyonda zaten var.' }
+      return {
+        ok: false,
+        error:
+          nextCollectionId === null
+            ? 'Bu bağlantı kök yer imlerinde zaten var.'
+            : 'Bu bağlantı hedef klasörde zaten var.'
+      }
     }
 
     return {
@@ -470,7 +504,7 @@ export function applySurfCollectionsMutation(
             : item
         )
       },
-      collectionId: nextCollectionId
+      collectionId: nextCollectionId ?? undefined
     }
   }
 

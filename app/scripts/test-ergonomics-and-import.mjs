@@ -46,9 +46,13 @@ test('parseBookmarksHtml parses nested Chrome/Firefox bookmark HTML and skips un
     parsed,
     applySurfCollectionsMutation
   )
-  assert.equal(first.foldersCreated, 3)
+  assert.equal(first.foldersCreated, 2)
   assert.equal(first.linksAdded, 3)
   assert.equal(first.duplicatesSkipped, 0)
+  assert.equal(
+    first.snapshot.items.some((it) => it.collectionId === null && it.url === 'https://nitorel.surf/'),
+    true
+  )
 
   // Re-importing the exact same file deduplicates cleanly without creating duplicates
   const second = applyBookmarkImport(first.snapshot, parsed, applySurfCollectionsMutation)

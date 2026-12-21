@@ -1,6 +1,6 @@
 export const MAX_BACKUP_BYTES = 8 * 1024 * 1024
 export type BackupFolder = { id: string; name: string; parentId: string | null }
-export type BackupLink = { folderId: string; url: string; title: string }
+export type BackupLink = { folderId: string | null; url: string; title: string }
 export type BackupTab = { workspace: string; url: string; title: string }
 export type PortableBackup = {
   version: 1
@@ -78,7 +78,10 @@ export function parsePortableBackup(raw: unknown): PortableBackup {
   const linkKeys = new Set<string>(),
     tabKeys = new Set<string>()
   for (const l of links) {
-    if (!object(l) || typeof l.folderId !== 'string' || !ids.has(l.folderId))
+    if (
+      !object(l) ||
+      !(l.folderId === null || (typeof l.folderId === 'string' && ids.has(l.folderId)))
+    )
       throw new Error('Invalid link folder')
     const url = portableUrl(l.url)
     if (!url) throw new Error('Invalid link URL')
@@ -97,7 +100,7 @@ export function parsePortableBackup(raw: unknown): PortableBackup {
     tabKeys.add(key)
     cleanTabs.push({ workspace, url, title: label(t.title, 200) || url })
   }
-  if (!ids.size && !cleanTabs.length) throw new Error('Empty backup')
+  if (!ids.size && !cleanTabs.length && !cleanLinks.length) throw new Error('Empty backup')
   return {
     version: 1,
     format: 'nitorel-surf-links',
@@ -160,7 +163,10 @@ export function recoveryTree(
       name: f.name,
       parentId: f.parentId ? ids.get(f.parentId)! : rootId
     })
-  const links = backup.links.map((l) => ({ ...l, folderId: ids.get(l.folderId)! }))
+  const links = backup.links.map((l) => ({
+    ...l,
+    folderId: l.folderId === null ? rootId : ids.get(l.folderId)!
+  }))
   if (backup.tabs.length) {
     const tabsRoot = id()
     folders.push({ id: tabsRoot, name: 'Açık sekmeler', parentId: rootId })

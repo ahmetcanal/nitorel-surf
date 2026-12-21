@@ -383,8 +383,8 @@
       <Button
         size="md"
         square
-        title="Not defteri ağacını göster/gizle"
-        aria-label="Not defteri ağacını göster/gizle"
+        title="Yer imlerini göster/gizle"
+        aria-label="Yer imlerini göster/gizle"
         aria-pressed={notebookSidebarOpen}
         onclick={toggleNotebookSidebar}
       >
@@ -399,8 +399,8 @@
             <Button
               size="md"
               square
-              title="Not defteri ağacını göster/gizle"
-              aria-label="Not defteri ağacını göster/gizle"
+              title="Yer imlerini göster/gizle"
+              aria-label="Yer imlerini göster/gizle"
               aria-pressed={notebookSidebarOpen}
               onclick={toggleNotebookSidebar}
             >
@@ -759,8 +759,7 @@
             $githubSidebarUrl === sc.url}
           title={`${sc.name} (${sc.target === 'sidebar' ? 'sağ panel' : 'yeni sekme'})`}
           aria-label={`${sc.name} kısayolunu aç`}
-          onclick={(e) =>
-            handleOpenCustomShortcut(sc.url, sc.target, e.ctrlKey || e.metaKey)}
+          onclick={(e) => handleOpenCustomShortcut(sc.url, sc.target, e.ctrlKey || e.metaKey)}
         >
           <span class="custom-shortcut-badge" aria-hidden="true">{shortcutInitial(sc.name)}</span>
         </button>

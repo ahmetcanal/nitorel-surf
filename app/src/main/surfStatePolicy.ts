@@ -66,7 +66,13 @@ export type SurfSidebarState = {
       color: string
       createdAt: string
     }[]
-    items: { id: string; collectionId: string; url: string; title: string; addedAt: string }[]
+    items: {
+      id: string
+      collectionId: string | null
+      url: string
+      title: string
+      addedAt: string
+    }[]
     selectedCollectionId: string | null
   }
   groups: { id: string; workspaceId: string; name: string; collapsed: boolean; tabIds: string[] }[]
@@ -142,8 +148,8 @@ export function normalizeSurfState(raw: unknown): SurfSidebarState {
   const items = unique(
     list(cs.items, 5000).map((v) => {
       const l = record(v)
-      const collectionId = id(l.collectionId)
-      if (!fids.has(collectionId)) throw Error('Unknown folder')
+      const collectionId = l.collectionId === null ? null : id(l.collectionId)
+      if (collectionId !== null && !fids.has(collectionId)) throw Error('Unknown folder')
       return {
         id: id(l.id),
         collectionId,

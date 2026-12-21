@@ -53,7 +53,13 @@
     initializeTabOrientation
   } from '@deta/services/tabs'
   import NavigationBar from './components/NavigationBar/NavigationBar.svelte'
+  import BookmarksBar from './components/NavigationBar/BookmarksBar.svelte'
   import FindInPageBar from './components/NavigationBar/FindInPageBar.svelte'
+  import {
+    normalizeDeskCustomization,
+    shouldShowBookmarksBar,
+    type NormalizedDeskCustomization
+  } from '../../shared/deskCustomization'
   import HistoryModal from './components/NavigationBar/HistoryModal.svelte'
   import DownloadsModal from './components/NavigationBar/DownloadsModal.svelte'
   import TabSearchModal from './components/NavigationBar/TabSearchModal.svelte'
@@ -1002,10 +1008,38 @@
       surfLayoutRestoring = false
     }
   }
+  const settingsState = fromStore(config.settings)
+  const deskConfig = $derived(normalizeDeskCustomization(settingsState.current?.desk_customization))
+  $effect(() => {
+    const configured = settingsState.current?.tabs_orientation
+    if (configured === 'horizontal' || configured === 'vertical') {
+      const target =
+        configured === 'horizontal' ? TabOrientation.Horizontal : TabOrientation.Vertical
+      if ($tabOrientation !== target) tabOrientation.set(target)
+    }
+  })
+  const bookmarksBarVisible = $derived(
+    shouldShowBookmarksBar(deskConfig.bookmarks_bar_mode, $tabOrientation, zenMode)
+  )
+  const setBookmarksBarMode = (nextMode: 'horizontal' | 'always' | 'off') => {
+    const plain = JSON.parse(
+      JSON.stringify({ ...deskConfig, bookmarks_bar_mode: nextMode })
+    ) as NormalizedDeskCustomization
+    void config.updateSettings({ desk_customization: plain })
+  }
+
   const paletteCommands = $derived.by<PaletteCommand[]>(() => {
     const active = tabsService.activeTab
     const activeUrl = active?.view?.urlValue || ''
     const cmds: PaletteCommand[] = [
+      {
+        id: 'bookmarks-bar-toggle',
+        title: bookmarksBarVisible ? 'Yer İmi Çubuğunu Gizle' : 'Yer İmi Çubuğunu Göster',
+        subtitle: 'Klasörler ve sabit bağlantılar için hızlı erişim çubuğu',
+        category: 'Araçlar',
+        keywords: ['yer imi', 'bookmarks', 'bar', 'çubuk', 'hızlı'],
+        run: () => setBookmarksBarMode(bookmarksBarVisible ? 'off' : 'always')
+      },
       {
         id: 'site-customizations',
         title: 'Site Özelleştirmeleri (CSS / JavaScript)',
@@ -2169,6 +2203,9 @@
             <NitorelAccountButton sync={nitorelSync} />
           {/snippet}
         </NavigationBar>
+        {#if bookmarksBarVisible}
+          <BookmarksBar mode={deskConfig.bookmarks_bar_mode} onChangeMode={setBookmarksBarMode} />
+        {/if}
         <FindInPageBar
           bind:this={findInPageBar}
           view={activeTabView}

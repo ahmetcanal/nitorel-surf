@@ -230,7 +230,12 @@
   </div>
 
   {#if activePanel === 'intro'}
-    <div class="desk-panel intro-panel" role="region" aria-label="Nitorel Surf Ana Sayfa Tanıtımı" data-desk-intro-panel>
+    <div
+      class="desk-panel intro-panel"
+      role="region"
+      aria-label="Nitorel Surf Ana Sayfa Tanıtımı"
+      data-desk-intro-panel
+    >
       <div class="panel-head">
         <div>
           <strong>Nitorel Surf Çalışma Alanına Hoş Geldin</strong>
@@ -244,8 +249,8 @@
         <div class="intro-item">
           <b>Dump · Marks · Day</b>
           <p>
-            Kartlara tıklayınca sağ panelde açılır; kartın sağ üstündeki <code>↗</code> düğmesiyle
-            doğrudan yeni sekmede açabilirsin.
+            Kartlara tıklayınca sağ panelde açılır; kartın sağ üstündeki <code>↗</code> düğmesiyle doğrudan
+            yeni sekmede açabilirsin.
           </p>
         </div>
         <div class="intro-item">
@@ -302,8 +307,7 @@
             <input
               type="checkbox"
               checked={customization.show_greeting}
-              onchange={(e) =>
-                patch((p) => ({ ...p, show_greeting: e.currentTarget.checked }))}
+              onchange={(e) => patch((p) => ({ ...p, show_greeting: e.currentTarget.checked }))}
             />
             <span>Karşılama başlığı</span>
           </label>
@@ -311,8 +315,7 @@
             <input
               type="checkbox"
               checked={customization.show_nitorel_apps}
-              onchange={(e) =>
-                patch((p) => ({ ...p, show_nitorel_apps: e.currentTarget.checked }))}
+              onchange={(e) => patch((p) => ({ ...p, show_nitorel_apps: e.currentTarget.checked }))}
             />
             <span>Nitorel uygulamaları (Dump / Marks / Day)</span>
           </label>
@@ -361,6 +364,23 @@
             />
             <span>Kayıtlı dosyalar bölümü</span>
           </label>
+          <label class="cust-check cust-select-row">
+            <span>Yer imi çubuğu</span>
+            <select
+              data-cust-bookmarks-bar-mode
+              aria-label="Yer imi çubuğu görünümü"
+              value={customization.bookmarks_bar_mode}
+              onchange={(e) =>
+                patch((p) => ({
+                  ...p,
+                  bookmarks_bar_mode: e.currentTarget.value as 'horizontal' | 'always' | 'off'
+                }))}
+            >
+              <option value="horizontal">Yatay sekmelerde</option>
+              <option value="always">Her zaman göster</option>
+              <option value="off">Gizle</option>
+            </select>
+          </label>
         </div>
 
         <div class="cust-group">
@@ -370,8 +390,7 @@
               type="checkbox"
               data-cust-toggle-nito
               checked={customization.toolbar_nito}
-              onchange={(e) =>
-                patch((p) => ({ ...p, toolbar_nito: e.currentTarget.checked }))}
+              onchange={(e) => patch((p) => ({ ...p, toolbar_nito: e.currentTarget.checked }))}
             />
             <span>Surf’e sor düğmesi</span>
           </label>
@@ -380,8 +399,7 @@
               type="checkbox"
               data-cust-toggle-github
               checked={customization.toolbar_github}
-              onchange={(e) =>
-                patch((p) => ({ ...p, toolbar_github: e.currentTarget.checked }))}
+              onchange={(e) => patch((p) => ({ ...p, toolbar_github: e.currentTarget.checked }))}
             />
             <span>GitHub panel düğmesi</span>
           </label>
@@ -390,8 +408,7 @@
               type="checkbox"
               data-cust-toggle-feedcrumb
               checked={customization.toolbar_feedcrumb}
-              onchange={(e) =>
-                patch((p) => ({ ...p, toolbar_feedcrumb: e.currentTarget.checked }))}
+              onchange={(e) => patch((p) => ({ ...p, toolbar_feedcrumb: e.currentTarget.checked }))}
             />
             <span>Feedcrumb okuyucu düğmesi</span>
           </label>
@@ -410,8 +427,7 @@
               type="checkbox"
               data-cust-toggle-agenda
               checked={customization.toolbar_agenda}
-              onchange={(e) =>
-                patch((p) => ({ ...p, toolbar_agenda: e.currentTarget.checked }))}
+              onchange={(e) => patch((p) => ({ ...p, toolbar_agenda: e.currentTarget.checked }))}
             />
             <span>Haftalık Ajanda düğmesi</span>
           </label>
@@ -427,11 +443,7 @@
             maxlength="32"
             bind:value={shortcutName}
           />
-          <input
-            type="text"
-            placeholder="https://linear.app"
-            bind:value={shortcutUrl}
-          />
+          <input type="text" placeholder="https://linear.app" bind:value={shortcutUrl} />
           <select bind:value={shortcutTarget} aria-label="Açılış hedefi">
             <option value="sidebar">Sağ panel</option>
             <option value="tab">Yeni sekme</option>
@@ -725,6 +737,21 @@
     flex-wrap: wrap;
     gap: 0.45rem;
     padding-left: 1.35rem;
+  }
+
+  .cust-select-row {
+    justify-content: space-between;
+    padding-top: 0.25rem;
+
+    select {
+      padding: 0.25rem 0.5rem;
+      border-radius: 7px;
+      border: 1px solid light-dark(rgba(27, 23, 18, 0.2), rgba(239, 228, 207, 0.22));
+      background: light-dark(#fff, #1c1915);
+      color: inherit;
+      font: inherit;
+      font-size: 0.78rem;
+    }
   }
 
   .cust-pill {

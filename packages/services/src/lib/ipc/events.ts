@@ -298,7 +298,7 @@ export type SurfCollection = {
 
 export type SurfCollectionItem = {
   id: string
-  collectionId: string
+  collectionId: string | null
   url: string
   title: string
   addedAt: string
@@ -331,7 +331,7 @@ export type SurfCollectionsMutation =
     }
   | {
       type: 'add-links'
-      collectionId: string
+      collectionId: string | null
       links: Array<{ url: string; title?: string }>
     }
   | {
@@ -339,7 +339,7 @@ export type SurfCollectionsMutation =
       itemId: string
       title?: string
       url?: string
-      collectionId?: string
+      collectionId?: string | null
     }
   | {
       type: 'remove-link'
@@ -870,12 +870,10 @@ const IPC_EVENTS = ipcService.registerEvents({
   saveTabsCollection: ipcService.addEventWithReturn<SaveTabsCollection>('save-tabs-collection'),
   togglePipActive: ipcService.addEventWithReturn<TogglePipActive>('toggle-pip-active'),
   checkSurfUpdate: ipcService.addEventWithReturn<CheckSurfUpdate>('check-surf-update'),
-  getSearchSuggestions: ipcService.addEventWithReturn<GetSearchSuggestions>(
-    'get-search-suggestions'
-  ),
-  aiSummarizeKeyStatus: ipcService.addEventWithReturn<AiSummarizeKeyStatus>(
-    'ai-summarize-key-status'
-  ),
+  getSearchSuggestions:
+    ipcService.addEventWithReturn<GetSearchSuggestions>('get-search-suggestions'),
+  aiSummarizeKeyStatus:
+    ipcService.addEventWithReturn<AiSummarizeKeyStatus>('ai-summarize-key-status'),
   aiSummarizeKeySave: ipcService.addEventWithReturn<AiSummarizeKeySave>('ai-summarize-key-save'),
   aiSummarizeKeyClear: ipcService.addEventWithReturn<AiSummarizeKeyClear>('ai-summarize-key-clear'),
 

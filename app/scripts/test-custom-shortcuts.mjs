@@ -19,4 +19,7 @@ test('correct platform and exact modifiers', () => {
   assert.equal(matchEditableShortcut(event('y', { control: true }), {}, true), undefined)
   assert.equal(matchEditableShortcut(event('y', { control: true, shift: true }), {}), undefined)
   assert.equal(matchEditableShortcut(event('!', { code: 'Digit1', control: true, shift: true }), {}), 'OPEN_SCREENSHOT')
+  assert.equal(matchEditableShortcut(event('O', { control: true, shift: true }), {}), 'TOGGLE_TAB_ORIENTATION')
+  assert.equal(matchEditableShortcut(event('o', { control: true, shift: true }), {}), 'TOGGLE_TAB_ORIENTATION')
+  assert.equal(menuShortcutCombo('CmdOrCtrl+Shift+O', {}), 'CmdOrCtrl+Shift+O')
 })

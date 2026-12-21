@@ -1,5 +1,6 @@
 // Shared by the native menu, WebContents input routing and renderer.
 export const editableShortcuts = {
+  TOGGLE_TAB_ORIENTATION: { combo: 'CmdOrCtrl+Shift+O', label: 'Sekme Düzeni (Dikey / Yatay)' },
   TOGGLE_READER_MODE: { combo: 'Alt+R', label: 'Okuyucu Modu' },
   TOGGLE_COMPACT_MODE: { combo: 'CmdOrCtrl+Alt+C', label: 'Kompakt Mod' },
   TOGGLE_SPLIT_VIEW: { combo: 'CmdOrCtrl+Alt+V', label: 'Bölünmüş Görünüm' },
@@ -35,6 +36,7 @@ const reserved = new Set([
   'CmdOrCtrl+Shift+K',
   'CmdOrCtrl+Shift+M',
   'CmdOrCtrl+Shift+N',
+  'CmdOrCtrl+Shift+O',
   'CmdOrCtrl+Shift+P',
   'CmdOrCtrl+Shift+R',
   'CmdOrCtrl+Shift+T',

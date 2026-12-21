@@ -29,6 +29,7 @@
     onOpenAllLinks,
     onPinLink,
     onRemoveLink,
+    onMoveLinkToRoot,
     onSaveActiveTab,
     onDropTabData,
     onStartAddLink,
@@ -53,6 +54,7 @@
     onOpenAllLinks: (items: SurfCollectionItem[]) => void
     onPinLink?: (item: SurfCollectionItem) => void
     onRemoveLink: (itemId: string) => void
+    onMoveLinkToRoot?: (itemId: string) => void
     onSaveActiveTab: (collectionId: string) => void
     onDropTabData: (
       payload: { tabId?: string; url?: string; title?: string; itemId?: string },
@@ -273,11 +275,19 @@
         action: () => onPinLink(item)
       })
     }
+    if (onMoveLinkToRoot && item.collectionId) {
+      list.push({
+        type: 'action',
+        icon: 'arrow.up',
+        text: 'Klasörden Çıkar (Kök Dizine)',
+        action: () => onMoveLinkToRoot(item.id)
+      })
+    }
     list.push({
       type: 'action',
       icon: 'trash',
       kind: 'danger',
-      text: 'Koleksiyondan Çıkar',
+      text: 'Yer İminden Çıkar',
       action: () => onRemoveLink(item.id)
     })
     return list
@@ -479,6 +489,7 @@
           {onOpenAllLinks}
           {onPinLink}
           {onRemoveLink}
+          {onMoveLinkToRoot}
           {onSaveActiveTab}
           {onDropTabData}
           {onStartAddLink}

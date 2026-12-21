@@ -71,6 +71,11 @@
   let createInputEl = $state<HTMLInputElement>()
 
   let addingLink = $state(false)
+  let addingRootLink = $state(false)
+  let rootLinkUrl = $state('')
+  let rootLinkTitle = $state('')
+  let rootLinkError = $state('')
+  let rootLinkBusy = $state(false)
   let linkUrl = $state('')
   let linkTitle = $state('')
   let linkBusy = $state(false)
@@ -138,9 +143,20 @@
 
   const normalizedQuery = $derived(searchQuery.trim().toLocaleLowerCase('tr'))
 
+  const rootLinks = $derived.by(() => {
+    const list = items.filter((it) => !it.collectionId)
+    if (!normalizedQuery) return list
+    return list.filter(
+      (item) =>
+        item.title.toLocaleLowerCase('tr').includes(normalizedQuery) ||
+        item.url.toLocaleLowerCase('tr').includes(normalizedQuery)
+    )
+  })
+
   const itemsByCollection = $derived.by(() => {
     const map = new Map<string, SurfCollectionItem[]>()
     for (const item of items) {
+      if (!item.collectionId) continue
       const list = map.get(item.collectionId)
       if (list) list.push(item)
       else map.set(item.collectionId, [item])
@@ -365,6 +381,33 @@
     }
   }
 
+  const submitAddRootLink = async (e: Event) => {
+    e.preventDefault()
+    if (rootLinkBusy) return
+    const raw = rootLinkUrl.trim()
+    if (!raw) return
+    rootLinkBusy = true
+    rootLinkError = ''
+    try {
+      const res = await mutate({
+        type: 'add-links',
+        collectionId: null,
+        links: [{ url: raw, title: rootLinkTitle.trim() || undefined }]
+      })
+      if (res.ok) {
+        rootLinkUrl = ''
+        rootLinkTitle = ''
+        addingRootLink = false
+      } else {
+        rootLinkError = res.error
+      }
+    } catch {
+      rootLinkError = 'Bağlantı eklenemedi.'
+    } finally {
+      rootLinkBusy = false
+    }
+  }
+
   const startAddLink = () => {
     addingLink = true
     linkError = ''
@@ -442,6 +485,94 @@
         {/if}
       </div>
     </div>
+
+    <div class="section-row">
+      <span class="section-label">SABİT BAĞLANTILAR</span>
+      <button
+        type="button"
+        class="icon-action"
+        data-desk-new-root-link
+        title="Klasörsüz bağlantı ekle"
+        aria-label="Klasörsüz bağlantı ekle"
+        onclick={() => {
+          addingRootLink = !addingRootLink
+          rootLinkError = ''
+        }}
+      >
+        +
+      </button>
+    </div>
+
+    {#if addingRootLink}
+      <form class="create-form" onsubmit={submitAddRootLink}>
+        <input
+          type="text"
+          bind:value={rootLinkUrl}
+          placeholder="x.com veya https://…"
+          aria-label="Bağlantı adresi"
+          onkeydown={(e) => {
+            if (e.key === 'Escape') {
+              addingRootLink = false
+              rootLinkError = ''
+            }
+          }}
+        />
+        <input
+          type="text"
+          bind:value={rootLinkTitle}
+          placeholder="Başlık (isteğe bağlı)"
+          maxlength="200"
+          aria-label="Bağlantı başlığı"
+        />
+        <button type="submit" class="primary-sm" disabled={rootLinkBusy || !rootLinkUrl.trim()}>
+          {rootLinkBusy ? '…' : 'Ekle'}
+        </button>
+        <button
+          type="button"
+          class="ghost-sm"
+          onclick={() => {
+            addingRootLink = false
+            rootLinkError = ''
+          }}
+        >
+          Vazgeç
+        </button>
+        {#if rootLinkError}
+          <p class="form-error" role="alert">{rootLinkError}</p>
+        {/if}
+      </form>
+    {/if}
+
+    {#if rootLinks.length > 0}
+      <div class="root-chips" role="list" aria-label="Sabit bağlantılar">
+        {#each rootLinks as item (item.id)}
+          <div class="root-chip" role="listitem">
+            <button
+              type="button"
+              class="root-chip-open"
+              title={`${item.title}\n${item.url}`}
+              onclick={(e) =>
+                openSingleLink(
+                  { url: item.url, title: item.title, collectionId: null, itemId: item.id },
+                  e
+                )}
+            >
+              <span class="root-chip-dot" aria-hidden="true"></span>
+              <span class="root-chip-label">{item.title}</span>
+            </button>
+            <button
+              type="button"
+              class="root-chip-del"
+              title="Bağlantıyı kaldır"
+              aria-label={`${item.title} bağlantısını kaldır`}
+              onclick={() => void handleRemoveLink(item.id)}
+            >
+              ×
+            </button>
+          </div>
+        {/each}
+      </div>
+    {/if}
 
     <div class="section-row">
       <span class="section-label">YER İMİ KLASÖRLERİ</span>
@@ -570,78 +701,78 @@
     {/if}
 
     {#if showMedia}
-    <div class="media-block">
-      <div class="section-row">
-        <button
-          type="button"
-          class="media-toggle"
-          aria-expanded={mediaExpanded || searchQuery.length > 0}
-          onclick={() => (mediaExpanded = !mediaExpanded)}
-        >
-          <span class="section-label">KAYITLI DOSYALAR</span>
-          <span class="media-chevron" aria-hidden="true">
-            {mediaExpanded || searchQuery.length > 0 ? '▾' : '▸'}
-          </span>
-        </button>
-        <button
-          type="button"
-          class="icon-action"
-          title="Yerel dosya içe aktar"
-          aria-label="Yerel dosya içe aktar"
-          onclick={handleUploadFiles}
-        >
-          +
-        </button>
-      </div>
-      <p class="media-sub">Kaydedilen yerel dosyalar ve belgeler</p>
-
-      {#if mediaExpanded || searchQuery.length > 0}
-        <div class="media-list">
-          <SurfLoader
-            pageSize={12}
-            tags={[SearchResourceTags.ResourceType(ResourceTypes.DOCUMENT_SPACE_NOTE, 'ne')]}
-            search={{
-              query: searchQuery,
-              tags: [SearchResourceTags.ResourceType(ResourceTypes.DOCUMENT_SPACE_NOTE, 'ne')],
-              parameters: { semanticSearch: false }
-            }}
+      <div class="media-block">
+        <div class="section-row">
+          <button
+            type="button"
+            class="media-toggle"
+            aria-expanded={mediaExpanded || searchQuery.length > 0}
+            onclick={() => (mediaExpanded = !mediaExpanded)}
           >
-            {#snippet children({ resources, searchResults })}
-              {@const list = searchResults ?? resources}
-              {#if list.length === 0}
-                <p class="media-empty">
-                  {searchQuery
-                    ? `“${searchQuery}” için medya bulunamadı.`
-                    : 'Henüz kaydedilen dosya yok.'}
-                </p>
-              {:else}
-                <div class="media-grid">
-                  {#each list.slice(0, 8) as resource, i (typeof resource === 'string' ? resource : resource.id + i)}
-                    <ResourceLoader {resource}>
-                      {#snippet children(loaded: Resource)}
-                        <div class="media-tile">
-                          <SourceCard
-                            --width={'30px'}
-                            --height={'36px'}
-                            --max-width={''}
-                            resource={loaded}
-                            text
-                            onclick={(e) => handleResourceClick(loaded.id, e)}
-                          />
-                        </div>
-                      {/snippet}
-                    </ResourceLoader>
-                  {/each}
-                </div>
-              {/if}
-            {/snippet}
-            {#snippet loading()}
-              <p class="media-empty">Yükleniyor…</p>
-            {/snippet}
-          </SurfLoader>
+            <span class="section-label">KAYITLI DOSYALAR</span>
+            <span class="media-chevron" aria-hidden="true">
+              {mediaExpanded || searchQuery.length > 0 ? '▾' : '▸'}
+            </span>
+          </button>
+          <button
+            type="button"
+            class="icon-action"
+            title="Yerel dosya içe aktar"
+            aria-label="Yerel dosya içe aktar"
+            onclick={handleUploadFiles}
+          >
+            +
+          </button>
         </div>
-      {/if}
-    </div>
+        <p class="media-sub">Kaydedilen yerel dosyalar ve belgeler</p>
+
+        {#if mediaExpanded || searchQuery.length > 0}
+          <div class="media-list">
+            <SurfLoader
+              pageSize={12}
+              tags={[SearchResourceTags.ResourceType(ResourceTypes.DOCUMENT_SPACE_NOTE, 'ne')]}
+              search={{
+                query: searchQuery,
+                tags: [SearchResourceTags.ResourceType(ResourceTypes.DOCUMENT_SPACE_NOTE, 'ne')],
+                parameters: { semanticSearch: false }
+              }}
+            >
+              {#snippet children({ resources, searchResults })}
+                {@const list = searchResults ?? resources}
+                {#if list.length === 0}
+                  <p class="media-empty">
+                    {searchQuery
+                      ? `“${searchQuery}” için medya bulunamadı.`
+                      : 'Henüz kaydedilen dosya yok.'}
+                  </p>
+                {:else}
+                  <div class="media-grid">
+                    {#each list.slice(0, 8) as resource, i (typeof resource === 'string' ? resource : resource.id + i)}
+                      <ResourceLoader {resource}>
+                        {#snippet children(loaded: Resource)}
+                          <div class="media-tile">
+                            <SourceCard
+                              --width={'30px'}
+                              --height={'36px'}
+                              --max-width={''}
+                              resource={loaded}
+                              text
+                              onclick={(e) => handleResourceClick(loaded.id, e)}
+                            />
+                          </div>
+                        {/snippet}
+                      </ResourceLoader>
+                    {/each}
+                  </div>
+                {/if}
+              {/snippet}
+              {#snippet loading()}
+                <p class="media-empty">Yükleniyor…</p>
+              {/snippet}
+            </SurfLoader>
+          </div>
+        {/if}
+      </div>
     {/if}
   </div>
 
@@ -896,6 +1027,70 @@
 </section>
 
 <style lang="scss">
+  .root-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 4px 0 14px;
+  }
+
+  .root-chip {
+    display: inline-flex;
+    align-items: center;
+    border-radius: 999px;
+    border: 1px solid light-dark(rgba(27, 23, 18, 0.14), rgba(239, 228, 207, 0.16));
+    background: light-dark(rgba(255, 253, 248, 0.88), rgba(42, 37, 31, 0.82));
+    overflow: hidden;
+    max-width: 220px;
+
+    &:hover .root-chip-del {
+      opacity: 1;
+    }
+  }
+
+  .root-chip-open {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border: none;
+    background: transparent;
+    color: light-dark(#1b1712, #f4efe5);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 560;
+    padding: 5px 8px 5px 10px;
+    cursor: pointer;
+    min-width: 0;
+  }
+
+  .root-chip-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: light-dark(#c68a3f, #e4a85f);
+    flex-shrink: 0;
+  }
+
+  .root-chip-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .root-chip-del {
+    border: none;
+    background: transparent;
+    color: light-dark(#6d6253, #b5ab9c);
+    opacity: 0.55;
+    padding: 4px 8px 4px 2px;
+    cursor: pointer;
+    font-size: 13px;
+
+    &:hover {
+      color: light-dark(#9f2323, #f3a1a1);
+    }
+  }
+
   .desk-workspace {
     width: 100%;
     display: grid;
