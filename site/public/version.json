@@ -1,11 +1,11 @@
 {
-  "version": "0.2.0-53",
+  "version": "0.2.0-54",
   "url": "https://nitorel.surf/#kurulum",
-  "notes": "Temizle düğmesi görünümü düzeltildi; reklam engelleme worker'ı paketli uygulamalarda yüklenir; komut paletinden açılan oturum kilidi penceresi önde kalır.",
+  "notes": "Defter arayüzü Yer İmleri ile değiştirildi; yatay sekmeler için hızlı erişim yer imi çubuğu ve klasörsüz bağlantı sabitleme eklendi; Windows Ctrl+Shift+O ve Ayarlar sekme düzeni kontrolleri düzeltildi.",
   "windows": {
-    "version": "0.2.0-53",
-    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-53",
-    "sha256": "761f4e439e1a5c70f634edd6892ad7617b2f1f12eb6358544b32fdeab8a38d3e",
-    "notes": "Temizle düğmesi görünümü düzeltildi; reklam engelleme worker'ı paketli uygulamalarda yüklenir; komut paletinden açılan oturum kilidi penceresi önde kalır."
+    "version": "0.2.0-54",
+    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-54",
+    "sha256": "599f1478d3b4efb59231e8efad7d80043a13adc7e08f7294c05b036cb30bdce8",
+    "notes": "Defter arayüzü Yer İmleri ile değiştirildi; yatay sekmeler için hızlı erişim yer imi çubuğu ve klasörsüz bağlantı sabitleme eklendi; Windows Ctrl+Shift+O ve Ayarlar sekme düzeni kontrolleri düzeltildi."
   }
 }
