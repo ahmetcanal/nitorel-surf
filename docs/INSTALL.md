@@ -8,7 +8,7 @@ Follow the [Omarchy installation guide](OMARCHY.md) for the official GPG-signed 
 
 ## Windows 10/11 (x64)
 
-1. Open [GitHub Releases](https://github.com/chaoticbrainst-stack/nitorel-surf/releases/latest).
+1. Open [GitHub Releases](https://github.com/ahmetcanal/nitorel-surf/releases/latest).
 2. Download the `Nitorel.Surf-<version>-setup.exe` installer and `SHA256SUMS.txt` from the same release.
 3. In PowerShell, run `Get-FileHash -Algorithm SHA256 -LiteralPath .\Nitorel.Surf-<version>-setup.exe` (replace `<version>` with the published version). Compare the hash to the installer entry in `SHA256SUMS.txt` before opening the file. Do not install if the hashes differ.
 

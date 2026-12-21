@@ -9,7 +9,7 @@
 
 <p align="center">
   <a href="./docs/INSTALL.md#arch-linux--omarchy">Install on Linux</a> ·
-  <a href="https://github.com/chaoticbrainst-stack/nitorel-surf/releases/latest">Download for Windows</a> ·
+  <a href="https://github.com/ahmetcanal/nitorel-surf/releases/latest">Download for Windows</a> ·
   <a href="https://nitorel.surf/android">Android (beta)</a> ·
   <a href="https://nitorel.surf/">Explore the browser</a>
 </p>
@@ -29,8 +29,8 @@ Say you're comparing three articles for a project. Keep them together in a local
 | Platform             | Official download                                                                                                                                                               | Verification                                                                                                                                                                                                  |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Arch Linux / Omarchy | [Pacman setup and updates](./docs/OMARCHY.md)                                                                                                                                   | GPG-signed Pacman package                                                                                                                                                                                     |
-| Windows 10/11 (x64)  | [Download the .exe from GitHub Releases](https://github.com/chaoticbrainst-stack/nitorel-surf/releases/latest)                                                                  | Verify the installer against the release’s `SHA256SUMS.txt`. Do not assume it has an Authenticode signature.                                                                                                  |
-| Android 10+ (beta)   | [nitorel.surf/android](https://nitorel.surf/android), APK from the [`android-0.1.10` release](https://github.com/chaoticbrainst-stack/nitorel-surf/releases/tag/android-0.1.10) | Signing certificate SHA-256 `EA:BE:F7:E4:7E:9F:3B:28:5E:5F:67:29:3B:D0:1B:12:5E:AA:72:76:23:2B:83:7F:4C:F5:19:47:F9:51:FD:9A` (changed from 0.1.9; uninstall 0.1.9 first); source in [`android/`](./android/) |
+| Windows 10/11 (x64)  | [Download the .exe from GitHub Releases](https://github.com/ahmetcanal/nitorel-surf/releases/latest)                                                                  | Verify the installer against the release’s `SHA256SUMS.txt`. Do not assume it has an Authenticode signature.                                                                                                  |
+| Android 10+ (beta)   | [nitorel.surf/android](https://nitorel.surf/android), APK from the [`android-0.1.10` release](https://github.com/ahmetcanal/nitorel-surf/releases/tag/android-0.1.10) | Signing certificate SHA-256 `EA:BE:F7:E4:7E:9F:3B:28:5E:5F:67:29:3B:D0:1B:12:5E:AA:72:76:23:2B:83:7F:4C:F5:19:47:F9:51:FD:9A` (changed from 0.1.9; uninstall 0.1.9 first); source in [`android/`](./android/) |
 
 Built with Electron, Chromium, and Rust. Local-first does not make ordinary web browsing or connected services offline. See the [privacy notes](./docs/PRIVACY.md), [browser security model](./docs/WEB_SECURITY.md), and [code-signing policy](./CODE_SIGNING.md).
 
@@ -49,7 +49,7 @@ Nitorel Surf is in active development. Feedback and reproducible bug reports are
 
 ## Support the project
 
-Nitorel Surf is free, ad-free and has no paid tier. If it saves you time, you can [sponsor it on GitHub](https://github.com/sponsors/chaoticbrainst-stack) (monthly or one-time). See [nitorel.surf/destek](https://nitorel.surf/destek) for where the money goes, the sponsor goals, and ways to help without paying (a star, a reproducible bug report, a contribution). Sponsors get a thank-you here, never a say in what the browser does with your data.
+Nitorel Surf is free, ad-free and has no paid tier. If it saves you time, you can [sponsor it on GitHub](https://github.com/sponsors/ahmetcanal) (monthly or one-time). See [nitorel.surf/destek](https://nitorel.surf/destek) for where the money goes, the sponsor goals, and ways to help without paying (a star, a reproducible bug report, a contribution). Sponsors get a thank-you here, never a say in what the browser does with your data.
 
 ## License and upstream attribution
 
