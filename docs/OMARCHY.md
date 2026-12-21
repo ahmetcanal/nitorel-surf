@@ -25,7 +25,7 @@ Yayınlama (bakımcı): [packaging/arch/README.md](../packaging/arch/README.md).
 ## Kaynaktan kurulum
 
 ```bash
-git clone https://github.com/chaoticbrainst-stack/nitorel-surf.git ~/src/nitorel-surf
+git clone https://github.com/ahmetcanal/nitorel-surf.git ~/src/nitorel-surf
 cd ~/src/nitorel-surf
 ./scripts/omarchy/install.sh
 ```
