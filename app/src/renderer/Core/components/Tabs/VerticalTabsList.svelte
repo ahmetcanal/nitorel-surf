@@ -829,7 +829,7 @@
           </button>
           <button
             type="button"
-            class="save-tabs-btn header-action"
+            class="save-tabs-btn clear-tabs-btn"
             aria-label="Sabitlenmemiş sekmeleri kapat"
             data-clear-open-tabs
             title="Bu çalışma alanındaki sabitlenmemiş sekmelerin hepsini kapat (geri alınabilir)"
@@ -1916,6 +1916,28 @@
     }
   }
 
+  .clear-tabs-btn {
+    flex: 0 0 auto;
+    width: auto;
+    height: 26px;
+    padding: 0 9px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    color: light-dark(rgba(27, 23, 18, 0.78), rgba(243, 234, 219, 0.82));
+    transition:
+      color 120ms ease,
+      border-color 120ms ease,
+      background 120ms ease;
+
+    &:hover:not(:disabled) {
+      color: light-dark(#1b1712, #f3eadb);
+      border-color: #c9853e;
+      background: light-dark(rgba(201, 133, 62, 0.08), rgba(201, 133, 62, 0.14));
+    }
+  }
+
   :global([data-tab-id^='tab-']) {
     view-transition-name: var(--tab-id);
   }
@@ -1972,6 +1994,7 @@
   }
 
   .header-action:focus-visible,
+  .clear-tabs-btn:focus-visible,
   .grid-density:focus-visible {
     outline: 2px solid currentColor;
     outline-offset: 1px;
@@ -2027,6 +2050,11 @@
     .section-title {
       font-size: 12px;
       gap: 4px;
+    }
+
+    .clear-tabs-btn {
+      padding: 0 7px;
+      font-size: 10.5px;
     }
 
     .pinned-grid {
