@@ -230,4 +230,14 @@
     <string name="clear_site_data_done">%1$s site verileri silindi</string>
     <string name="clear">Sil</string>
     <string name="print_page">Yazdır veya PDF olarak kaydet</string>
+    <string name="page_missing">Bu sayfa bulunamadı (%1$d)</string>
+    <string name="open_archive">Arşiv kopyası</string>
+    <string name="privacy_security">Gizlilik ve güvenlik</string>
+    <string name="https_first">Önce HTTPS dene</string>
+    <string name="https_first_body">http:// sayfaları HTTPS ile açar; site HTTPS desteklemiyorsa HTTP\'ye döner</string>
+    <string name="strip_tracking">Takip parametrelerini temizle</string>
+    <string name="strip_tracking_body">utm_source, fbclid, gclid gibi izleyicileri sayfa açılmadan adresten siler</string>
+    <string name="hide_cookie_banners">Çerez pencerelerini gizle</string>
+    <string name="hide_cookie_banners_body">Yaygın onay pencerelerini gizler; senin yerine hiçbir şeyi kabul etmez</string>
+    <string name="safe_browsing_note">Kimlik avı ve zararlı yazılım sayfalarını, Android WebView\'in sayfa açılmadan önce yaptığı Google Safe Browsing denetimi durdurur.</string>
 </resources>

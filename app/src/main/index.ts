@@ -18,6 +18,8 @@ import { createWindow, getMainWindow } from './mainWindow'
 import { setAppMenu } from './appMenu'
 import { registerShortcuts, unregisterShortcuts } from './shortcuts'
 import { setupAdblocker } from './adblocker'
+import { setupPhishingProtection } from './phishingProtection'
+import { installNavigationWatchers } from './navigationProtection'
 import { ipcSenders, setupIpc } from './ipcHandlers'
 import { getUserConfig, updateUserConfig } from './config'
 import { isAppSetup, isDefaultBrowser, markAppAsSetup, normalizeElectronUserAgent } from './utils'
@@ -319,6 +321,8 @@ const initializeApp = async () => {
   // Not awaited: the window must not wait for filter lists. Sessions created before the
   // engine is ready are queued and get blocking as soon as it loads.
   void setupAdblocker()
+  void setupPhishingProtection()
+  installNavigationWatchers()
   startNitorelCaptureQueueFlusher()
 
   IPC_EVENTS_MAIN.localDocumentsReady.on((event) => {

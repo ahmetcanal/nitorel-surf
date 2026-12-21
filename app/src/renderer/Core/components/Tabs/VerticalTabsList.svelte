@@ -84,6 +84,28 @@
   let renamingPinnedTitle = $state('')
   let savingTabsToCollection = $state(false)
   let savedTabsBanner = $state('')
+  // Arc's "Clear": closes every unpinned tab of this workspace, with a short undo window.
+  let clearedTabCount = $state(0)
+  let clearedTimer: ReturnType<typeof setTimeout> | null = null
+
+  async function handleClearOpenTabs() {
+    const ids = allUnpinnedTabs.map((t) => t.id)
+    if (ids.length === 0) return
+    // Closed last to first, so undo (which reopens the most recent first) restores the order.
+    for (const id of [...ids].reverse()) await tabsService.delete(id, true)
+    clearedTabCount = ids.length
+    if (clearedTimer) clearTimeout(clearedTimer)
+    clearedTimer = setTimeout(() => {
+      clearedTabCount = 0
+    }, 8000)
+  }
+
+  async function handleUndoClear() {
+    const count = clearedTabCount
+    clearedTabCount = 0
+    if (clearedTimer) clearTimeout(clearedTimer)
+    for (let i = 0; i < count; i++) await tabsService.reopenLastClosed()
+  }
 
   async function handleSaveAllOpenTabsToCollection() {
     if (savingTabsToCollection) return
@@ -805,8 +827,25 @@
               <path d="M4 12l8 4.5 8-4.5M4 16.5l8 4.5 8-4.5" />
             </svg>
           </button>
+          <button
+            type="button"
+            class="save-tabs-btn header-action"
+            aria-label="Sabitlenmemiş sekmeleri kapat"
+            data-clear-open-tabs
+            title="Bu çalışma alanındaki sabitlenmemiş sekmelerin hepsini kapat (geri alınabilir)"
+            onclick={handleClearOpenTabs}
+          >
+            Temizle
+          </button>
         {/if}
       </header>
+
+      {#if clearedTabCount > 0}
+        <small class="save-feedback clear-feedback" role="status">
+          {clearedTabCount} sekme kapatıldı
+          <button type="button" class="undo-clear" onclick={handleUndoClear}>Geri al</button>
+        </small>
+      {/if}
 
       {#if savedTabsBanner || savingTabsToCollection}
         <small class="save-feedback" role="status">
@@ -1942,6 +1981,27 @@
     padding: 2px 6px;
     font-size: 11px;
     overflow-wrap: anywhere;
+  }
+
+  .clear-feedback {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .undo-clear {
+    border: none;
+    background: none;
+    padding: 0;
+    color: #c9853e;
+    font: inherit;
+    font-weight: 650;
+    cursor: pointer;
+
+    &:hover {
+      text-decoration: underline;
+    }
   }
 
   .local-toggle {

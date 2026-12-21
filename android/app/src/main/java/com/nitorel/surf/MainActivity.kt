@@ -120,6 +120,7 @@ class MainActivity : AppCompatActivity() {
     }
     private val findBar: FindBar by lazy { FindBar(this, binding.root) { shown -> findBack.isEnabled = shown } }
     private val downloads by lazy { DownloadsList(this) }
+    private val rules by lazy { NavigationRules(this) }
     private var active: Tab? = null
     private var nextTabId = 1L
 
@@ -662,7 +663,7 @@ class MainActivity : AppCompatActivity() {
         }
         tab.pendingUrl?.let { url ->
             tab.pendingUrl = null
-            tab.webView.loadUrl(url)
+            tab.webView.loadUrl(rules.rewrite(url) ?: url)
         }
         binding.address.clearFocus()
         tab.webView.requestFocus()
@@ -918,7 +919,7 @@ class MainActivity : AppCompatActivity() {
         suggestions?.dismiss()
         hideKeyboard()
         binding.address.clearFocus()
-        tab.webView.loadUrl(url)
+        tab.webView.loadUrl(rules.rewrite(url) ?: url)
         tab.webView.requestFocus()
     }
 
@@ -1443,7 +1444,45 @@ class MainActivity : AppCompatActivity() {
 
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
             val uri = request.url
-            return if (AddressInput.isWebUrl(uri.toString())) false else openExternally(tab, uri)
+            if (!AddressInput.isWebUrl(uri.toString())) return openExternally(tab, uri)
+            // Tracking parameters and HTTPS-first, for links the page opens (see NavigationRules).
+            if (request.isForMainFrame && request.method.equals("GET", ignoreCase = true)) {
+                rules.rewrite(uri.toString())?.let { next ->
+                    view.loadUrl(next)
+                    return true
+                }
+            }
+            return false
+        }
+
+        override fun onPageCommitVisible(view: WebView, url: String?) {
+            rules.upgradeSucceeded(url)
+            hideCookieBanners(tab)
+        }
+
+        override fun onReceivedError(view: WebView, request: WebResourceRequest, error: android.webkit.WebResourceError) {
+            if (!request.isForMainFrame) return
+            rules.fallback(request.url.toString())?.let { http -> view.post { view.loadUrl(http) } }
+        }
+
+        @SuppressLint("WebViewClientOnReceivedSslError")
+        override fun onReceivedSslError(view: WebView, handler: android.webkit.SslErrorHandler, error: android.net.http.SslError) {
+            // The certificate is never accepted. Only a page we upgraded to HTTPS goes back to the
+            // http:// address that was asked for.
+            handler.cancel()
+            rules.fallback(error.url)?.let { http -> view.post { view.loadUrl(http) } }
+        }
+
+        override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) {
+            if (!request.isForMainFrame || (response.statusCode != 404 && response.statusCode != 410)) return
+            val url = request.url.toString()
+            if (request.url.host.equals("web.archive.org", ignoreCase = true)) return
+            view.post {
+                if (tab !== active) return@post
+                notify(getString(R.string.page_missing, response.statusCode), R.string.open_archive) {
+                    tab.webView.loadUrl(NavigationRules.waybackUrl(url))
+                }
+            }
         }
 
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
@@ -1464,6 +1503,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         override fun onPageFinished(view: WebView, url: String?) {
+            hideCookieBanners(tab)
             tab.url = url.orEmpty()
             tab.progress = 100
             view.title?.let { tab.title = it }
@@ -1646,6 +1686,7 @@ class MainActivity : AppCompatActivity() {
             notify(getString(if (blocker.enabled) R.string.blocker_on else R.string.blocker_off))
             tab?.webView?.reload()
         }
+        sheet.action(R.drawable.ic_shield, getString(R.string.privacy_security)) { showPrivacy() }
         sheet.action(R.drawable.ic_contrast, getString(R.string.appearance), getString(Appearance.current(this).label)) { showAppearance() }
         sheet.action(R.drawable.ic_account, getString(R.string.nitorel_account), account.email) { showAccount() }
         if (!isDefaultBrowser()) sheet.action(R.drawable.ic_check_circle, getString(R.string.make_default)) { askDefault() }
@@ -2003,6 +2044,30 @@ class MainActivity : AppCompatActivity() {
                     .show()
             }
         }
+    }
+
+    /** Hides consent windows of common cookie-banner providers while blocking is on for the site. */
+    private fun hideCookieBanners(tab: Tab) {
+        if (!blocker.enabled || !rules.hideCookieBanners || blocker.isAllowed(tab.pageHost)) return
+        if (!AddressInput.isWebUrl(tab.webView.url.orEmpty())) return
+        tab.webView.evaluateJavascript(NavigationRules.COOKIE_BANNER_JS, null)
+    }
+
+    private fun showPrivacy() {
+        val sheet = Sheet(this)
+        sheet.title(getString(R.string.privacy_security))
+        fun toggle(on: Boolean, title: Int, body: Int, flip: () -> Unit) =
+            sheet.action(if (on) R.drawable.ic_check_circle else R.drawable.ic_shield, getString(title), getString(body)) {
+                flip()
+                showPrivacy()
+            }
+        toggle(rules.httpsFirst, R.string.https_first, R.string.https_first_body) { rules.httpsFirst = !rules.httpsFirst }
+        toggle(rules.stripTracking, R.string.strip_tracking, R.string.strip_tracking_body) { rules.stripTracking = !rules.stripTracking }
+        toggle(rules.hideCookieBanners, R.string.hide_cookie_banners, R.string.hide_cookie_banners_body) {
+            rules.hideCookieBanners = !rules.hideCookieBanners
+        }
+        sheet.message(getString(R.string.safe_browsing_note))
+        sheet.show()
     }
 
     private fun showTextSize() {

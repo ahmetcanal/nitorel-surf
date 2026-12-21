@@ -33,3 +33,11 @@ to the Surf Worker and its fixed Google Gemma 4 endpoint (falling back to free-t
 Google may use free-tier inputs and outputs to improve its products. Do not submit personal data.
 Messages are kept in page memory (not local storage); the theme preference alone is stored locally.
 The service has its own key in a dedicated unbilled Google project and never switches to a paid model.
+
+## Lists the main process downloads
+
+| Host                                                                                   | When                                             | What                                                                                                                                  |
+| -------------------------------------------------------------------------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `raw.githubusercontent.com` (`/ghostery/adblocker/…`)                                  | at most every 3 days, while the ad-blocker is on | Filter lists: EasyList, EasyPrivacy, uBlock Origin lists and cookie-notice lists                                                      |
+| `malware-filter.gitlab.io` (mirrors: `malware-filter.pages.dev`, `curbengh.github.io`) | once a day, while phishing protection is on      | Phishing and malware host lists. Only the lists are downloaded; visited addresses are checked locally. Turn off in Settings → Privacy |
+| `web.archive.org`                                                                      | only when you click "Arşivi aç" on a 404 page    | The archived copy of that page                                                                                                        |

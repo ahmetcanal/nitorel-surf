@@ -12,7 +12,8 @@ import { createBridgedFetch } from '../adblockListFetch'
 const bridge = createBridgedFetch((msg) => parentPort?.postMessage(msg))
 parentPort?.on('message', bridge.receive)
 
-FiltersEngine.fromPrebuiltAdsOnly(bridge.fetch as any)
+// Ads, trackers (EasyPrivacy, uBO privacy) and cookie notices (EasyList Cookie, uBO annoyances).
+FiltersEngine.fromPrebuiltFull(bridge.fetch as any)
   .then((engine) => {
     const data = engine.serialize()
     parentPort?.postMessage({ data }, [data.buffer as ArrayBuffer])

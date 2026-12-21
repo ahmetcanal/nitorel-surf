@@ -20,6 +20,7 @@ import { isGoogleRejectedUrl } from './nitorelOAuthPolicy'
 import { isBlockedWebviewSrc } from './viewNavigationPolicy'
 import { isDedicatedSessionPartition } from './workspaceSessionBoundary'
 import { httpsNavigationDecision } from './httpsPolicy'
+import { cleanNavigationDecision, phishingDecision } from './navigationProtection'
 import { applyCSPToSession } from './csp'
 import { safeRequestHost, isAuthDiagnosticHost, safeNetworkError } from './authDiagnostics'
 import { isGoogleAccountsUrl, withChromiumClientHints } from './userAgent'
@@ -212,6 +213,11 @@ export function createWindow() {
   }
 
   webRequestManager.addBeforeRequest(webviewSession, (details, callback) => {
+    const flagged = phishingDecision(details)
+    if (flagged) {
+      callback(flagged)
+      return
+    }
     const httpsOnlyEnabled =
       process.env.NITOREL_SURF_HTTPS_ONLY === '1' ||
       Boolean(getUserConfig().settings?.https_only_mode)
@@ -221,6 +227,11 @@ export function createWindow() {
         callback(decision)
         return
       }
+    }
+    const cleaned = cleanNavigationDecision(details)
+    if (cleaned) {
+      callback(cleaned)
+      return
     }
     // Fast path: regular web traffic never needs the internal-protocol checks below.
     if (details.url.startsWith('http')) {
