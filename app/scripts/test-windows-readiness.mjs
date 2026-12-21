@@ -100,7 +100,7 @@ test('updateVersionPolicy cleanly separates Linux pacman and Windows GitHub Rele
       ...linuxPayload,
       windows: {
         version: '0.2.1',
-        url: 'https://github.com/chaoticbrainst-stack/nitorel-surf/releases/tag/v0.2.1',
+        url: 'https://github.com/ahmetcanal/nitorel-surf/releases/tag/v0.2.1',
         sha256: validSha,
         notes: 'Windows Önizleme'
       }
@@ -112,7 +112,7 @@ test('updateVersionPolicy cleanly separates Linux pacman and Windows GitHub Rele
   assert.equal(winPublished.sha256, validSha)
   assert.match(
     winPublished.url,
-    /^https:\/\/github\.com\/chaoticbrainst-stack\/nitorel-surf\/releases/
+    /^https:\/\/github\.com\/ahmetcanal\/nitorel-surf\/releases/
   )
 
   // Untrusted Windows URL falls back to official GitHub Releases
@@ -204,11 +204,11 @@ test('cross-platform update indicator covers Windows GitHub fallback, Navigation
     name: 'Nitorel Surf 0.2.0-35',
     draft: false,
     prerelease: false,
-    html_url: 'https://github.com/chaoticbrainst-stack/nitorel-surf/releases/tag/0.2.0-35',
+    html_url: 'https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-35',
     assets: [
       {
         browser_download_url:
-          'https://github.com/chaoticbrainst-stack/nitorel-surf/releases/download/0.2.0-35/Nitorel.Surf-0.2.0-35-setup.exe'
+          'https://github.com/ahmetcanal/nitorel-surf/releases/download/0.2.0-35/Nitorel.Surf-0.2.0-35-setup.exe'
       }
     ]
   }
@@ -238,7 +238,7 @@ test('cross-platform update indicator covers Windows GitHub fallback, Navigation
       assets: [
         {
           browser_download_url:
-            'https://github.com/chaoticbrainst-stack/nitorel-surf/releases/download/0.2.0-35/SHA256SUMS.txt'
+            'https://github.com/ahmetcanal/nitorel-surf/releases/download/0.2.0-35/SHA256SUMS.txt'
         }
       ]
     }).available,

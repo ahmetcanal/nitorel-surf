@@ -112,8 +112,8 @@ test('Marks collection policy: sibling duplicate guard and color normalization m
 test('Local Surf collections URL normalization defaults bare domains to HTTPS and keeps localhost/IP HTTP', () => {
   assert.equal(normalizeCollectionUrl('x.com'), 'https://x.com/')
   assert.equal(
-    normalizeCollectionUrl('github.com/chaoticbrainst-stack/nitorel-surf'),
-    'https://github.com/chaoticbrainst-stack/nitorel-surf'
+    normalizeCollectionUrl('github.com/ahmetcanal/nitorel-surf'),
+    'https://github.com/ahmetcanal/nitorel-surf'
   )
   assert.equal(normalizeCollectionUrl('http://example.com/legacy'), 'http://example.com/legacy')
   assert.equal(normalizeCollectionUrl('localhost:3000/dev'), 'http://localhost:3000/dev')

@@ -13,7 +13,7 @@
 
   type License = { name: string; version: string; license: string; text: string }
 
-  const REPO_URL = 'https://github.com/chaoticbrainst-stack/nitorel-surf'
+  const REPO_URL = 'https://github.com/ahmetcanal/nitorel-surf'
   const SITE_URL = 'https://nitorel.surf'
   const SUPPORT_URL = 'https://nitorel.surf/destek'
 

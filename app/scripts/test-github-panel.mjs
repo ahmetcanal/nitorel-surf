@@ -14,7 +14,7 @@ test('origin rejects spoofing, credentials, ports and other protocols', () => {
   for (const u of ['https://github.com.evil.test/', 'https://u:p@github.com/', 'https://github.com:444/', 'http://github.com/', 'javascript:alert(1)', null]) assert.equal(isGitHubUrl(u), false)
 })
 test('repo validation accepts slug or exact root URL only', () => {
-  assert.equal(repoPullsUrl('chaoticbrainst-stack/nitorel-surf'), 'https://github.com/chaoticbrainst-stack/nitorel-surf/pulls')
+  assert.equal(repoPullsUrl('ahmetcanal/nitorel-surf'), 'https://github.com/ahmetcanal/nitorel-surf/pulls')
   assert.equal(normalizeGitHubRepo('https://github.com/Owner/Repo/'), 'Owner/Repo')
   for (const v of ['owner/..', 'owner/.', 'owner/repo/extra', 'https://evil.test/owner/repo', 'https://github.com/owner/repo?q=x', 'owner/repo#x', 'owner/%2e%2e']) assert.equal(repoPullsUrl(v), null)
 })
