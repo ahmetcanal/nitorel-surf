@@ -17,8 +17,8 @@ We take the security of Nitorel Surf seriously. If you discover a security vulne
 
 Please use GitHub's **Private Vulnerability Reporting** feature:
 
-1. Navigate to the **Security** tab of this repository: https://github.com/chaoticbrainst-stack/nitorel-surf/security
-2. Click **Report a vulnerability** (or open a private advisory directly at https://github.com/chaoticbrainst-stack/nitorel-surf/security/advisories/new)
+1. Navigate to the **Security** tab of this repository: https://github.com/ahmetcanal/nitorel-surf/security
+2. Click **Report a vulnerability** (or open a private advisory directly at https://github.com/ahmetcanal/nitorel-surf/security/advisories/new)
 3. Fill out the vulnerability report form with as much detail as possible
 
 ### What to Include
@@ -68,7 +68,7 @@ We follow a **coordinated disclosure** approach:
 
 ## Maintainer Contact
 
-- **Repository Maintainer**: `@chaoticbrainst-stack` (via GitHub Private Vulnerability Reporting)
+- **Repository Maintainer**: `@ahmetcanal` (via GitHub Private Vulnerability Reporting)
 
 ---
 

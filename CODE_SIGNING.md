@@ -1,6 +1,6 @@
 # Code Signing Policy
 
-This document describes the code signing policy for **Nitorel Surf** (`chaoticbrainst-stack/nitorel-surf`).
+This document describes the code signing policy for **Nitorel Surf** (`ahmetcanal/nitorel-surf`).
 
 ## Windows Code Signing (SignPath Foundation)
 
@@ -22,7 +22,7 @@ Official Arch Linux / Omarchy packages (`nitorel-surf-*.pkg.tar.zst`) and Pacman
 
 ## Team Roles and Security Controls
 
-- **Maintainers / Committers / Reviewers / Approvers:** Repository maintainers under `chaoticbrainst-stack` (`@chaoticbrainst-stack`).
+- **Maintainers / Committers / Reviewers / Approvers:** Repository maintainers under `ahmetcanal` (`@ahmetcanal`).
 - **Commit and PR integrity:** Changes to `main` are merged via Pull Requests with cryptographically signed commits (`git commit -S -s`, SSH signature + Developer Certificate of Origin).
 - **Multi-Factor Authentication (MFA):** MFA is required on both GitHub and SignPath accounts for all maintainers and signing approvers.
 - **Signing approval:** Release signing requests require explicit approval in SignPath before signed installers are published to GitHub Releases.
@@ -32,5 +32,5 @@ Official Arch Linux / Omarchy packages (`nitorel-surf-*.pkg.tar.zst`) and Pacman
 Nitorel Surf is local-first and does not collect telemetry, analytics, or crash reports without explicit user action.
 
 - Local library, collections, Markdown clipping, and encrypted password vault stay on the user's device.
-- Network requests are limited to user-initiated web browsing, optional opt-in Nitorel account/vault integrations, and read-only update checks against `https://nitorel.surf/version.json` and official GitHub Releases (`chaoticbrainst-stack/nitorel-surf`).
+- Network requests are limited to user-initiated web browsing, optional opt-in Nitorel account/vault integrations, and read-only update checks against `https://nitorel.surf/version.json` and official GitHub Releases (`ahmetcanal/nitorel-surf`).
 - Full details are documented in [docs/PRIVACY.md](./docs/PRIVACY.md) and [docs/WEB_SECURITY.md](./docs/WEB_SECURITY.md).

@@ -27,15 +27,15 @@ export interface ResolvedSurfUpdateStatus {
 
 export const LINUX_UPDATE_FALLBACK_URL = 'https://nitorel.surf/#kurulum'
 export const WINDOWS_UPDATE_FALLBACK_URL =
-  'https://github.com/chaoticbrainst-stack/nitorel-surf/releases/latest'
+  'https://github.com/ahmetcanal/nitorel-surf/releases/latest'
 export const WINDOWS_GITHUB_RELEASES_API =
-  'https://api.github.com/repos/chaoticbrainst-stack/nitorel-surf/releases/latest'
+  'https://api.github.com/repos/ahmetcanal/nitorel-surf/releases/latest'
 
 const ALLOWED_LINUX_UPDATE_URL_RE = /^https:\/\/nitorel\.surf(?:\/|#|\?|$)/i
 const ALLOWED_WINDOWS_UPDATE_URL_RE =
-  /^https:\/\/(?:nitorel\.surf(?:\/|#|\?|$)|github\.com\/chaoticbrainst-stack\/nitorel-surf\/releases(?:\/|$))/i
+  /^https:\/\/(?:nitorel\.surf(?:\/|#|\?|$)|github\.com\/ahmetcanal\/nitorel-surf\/releases(?:\/|$))/i
 const ALLOWED_WINDOWS_EXE_DOWNLOAD_RE =
-  /^https:\/\/github\.com\/chaoticbrainst-stack\/nitorel-surf\/releases\/download\/[^\s]+\.exe$/i
+  /^https:\/\/github\.com\/ahmetcanal\/nitorel-surf\/releases\/download\/[^\s]+\.exe$/i
 const SHA256_HEX_RE = /^[a-f0-9]{64}$/i
 
 export function parsePackageVersion(raw: string | null | undefined): ParsedPackageVersion | null {

@@ -29,7 +29,7 @@
     {selectedBrowser?.name} tarayıcısından içe aktarılamadı. Kurulu ve kapalı olduğundan emin olup
     tekrar dene.
   </p>
-  <p>Sorun devam ederse bir kayıt aç: <a href="https://github.com/chaoticbrainst-stack/nitorel-surf/issues">GitHub</a></p>
+  <p>Sorun devam ederse bir kayıt aç: <a href="https://github.com/ahmetcanal/nitorel-surf/issues">GitHub</a></p>
 {:else if currentStepIdx === 3}
   <p>
     İçe aktarılan verilerin artık Nitorel Surf’ün web’den kaydettiğin her şeyin merkezi olan Kitaplık’ta

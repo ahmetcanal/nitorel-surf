@@ -12,4 +12,4 @@ Because Nitorel Surf is at an early stage, we have not yet implemented certain m
 - HTTPS-first: http:// pages are tried over HTTPS, falling back to HTTP only when the site has no working HTTPS. The stricter HTTPS-only mode never falls back.
 - For the technically minded: certificate transparency is not supported.
 
-If you find a vulnerability, report it here: [https://github.com/chaoticbrainst-stack/nitorel-surf/security/policy](https://github.com/chaoticbrainst-stack/nitorel-surf/security/policy)
+If you find a vulnerability, report it here: [https://github.com/ahmetcanal/nitorel-surf/security/policy](https://github.com/ahmetcanal/nitorel-surf/security/policy)

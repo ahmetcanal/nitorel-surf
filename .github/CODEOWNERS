@@ -1,10 +1,10 @@
 # Default repository owner
-* @chaoticbrainst-stack
+* @ahmetcanal
 
 # Security-critical surfaces
-/.github/ @chaoticbrainst-stack
-/app/build/ @chaoticbrainst-stack
-/app/src/main/ @chaoticbrainst-stack
-/app/src/preload/ @chaoticbrainst-stack
-/packaging/ @chaoticbrainst-stack
-/SECURITY.md @chaoticbrainst-stack
+/.github/ @ahmetcanal
+/app/build/ @ahmetcanal
+/app/src/main/ @ahmetcanal
+/app/src/preload/ @ahmetcanal
+/packaging/ @ahmetcanal
+/SECURITY.md @ahmetcanal
