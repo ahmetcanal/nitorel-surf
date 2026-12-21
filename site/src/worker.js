@@ -15,6 +15,7 @@ import cerezHtml from '../public/cerez-politikasi.html'
 import guvenlikHtml from '../public/guvenlik.html'
 import lisansHtml from '../public/lisans.html'
 import destekHtml from '../public/destek.html'
+import yeniliklerHtml from '../public/yenilikler.html'
 import notFoundHtml from '../public/404.html'
 import svg from '../public/img/nitorel-surf.svg'
 import favicon from '../public/favicon.ico'
@@ -52,7 +53,11 @@ const INDEXNOW_KEY = indexnowKeyTxt.trim()
 
 const files = {
   '/': [html, HTML_TYPE, PAGE],
-  '/sor': [assistantHtml.replace('<!-- surf-chat-mascot -->', assistantMascot), HTML_TYPE, 'no-store'],
+  '/sor': [
+    assistantHtml.replace('<!-- surf-chat-mascot -->', assistantMascot),
+    HTML_TYPE,
+    'no-store'
+  ],
   '/assistant.css': [assistantCss, 'text/css; charset=utf-8', PAGE],
   '/analytics-client.js': [analyticsClient, 'text/javascript; charset=utf-8', PAGE],
   '/assistant-client.js': [assistantClient, 'text/javascript; charset=utf-8', PAGE],
@@ -63,6 +68,7 @@ const files = {
   '/guvenlik': [guvenlikHtml, HTML_TYPE, PAGE],
   '/lisans': [lisansHtml, HTML_TYPE, PAGE],
   '/destek': [destekHtml, HTML_TYPE, PAGE],
+  '/yenilikler': [yeniliklerHtml, HTML_TYPE, PAGE],
   '/favicon.ico': [favicon, 'image/x-icon', HOUR],
   '/apple-touch-icon.png': [appleTouchIcon, 'image/png', WEEK],
   '/og-image.png': [ogImage, 'image/png', WEEK],
@@ -108,6 +114,9 @@ const redirects = {
   '/security': '/guvenlik',
   '/license': '/lisans',
   '/destek.html': '/destek',
+  '/yenilikler.html': '/yenilikler',
+  '/changelog': '/yenilikler',
+  '/surum-notlari': '/yenilikler',
   '/sponsor': '/destek',
   '/support': '/destek',
   '/donate': '/destek'

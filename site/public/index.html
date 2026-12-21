@@ -119,7 +119,10 @@
         "Sağ tıkla sayfa ve seçili metin özeti (isteğe bağlı şifreli ücretsiz Gemini API anahtarı + anahtarsız anında yerel özet)",
         "Özelleştirilebilir Araştırma Masası (çark ayarı, hızlı tanıtım, özel kısayollar, üst çubuk araçlarını aç/kapa) ve Yer İmlerin klasör dili",
         "Ücretsiz Nitorel hesabıyla Surf defterleri, PDF/belge kayıtları ve Marks için Markdown kasa senkronu",
-        "Varsayılan kapalı çerezsiz canlı arama önerileri, engellenmiş arka plan Google sözlük istekleri, doğrudan siteden favicon ve HTTPS-önce gizlilik"
+        "Varsayılan kapalı çerezsiz canlı arama önerileri, engellenmiş arka plan Google sözlük istekleri, doğrudan siteden favicon ve HTTPS-önce gizlilik",
+        "Tıklama ve kampanya izleme parametresi temizliği (utm_*, fbclid, gclid), önce HTTPS deneme (yüklenemezse tek seferlik HTTP yedeği)",
+        "malware-filter listeleriyle yerel kimlik avı ve zararlı indirme uyarısı; EasyPrivacy ve çerez bildirimi engelleme (tam Ghostery liste seti)",
+        "404/410 sayfalarında Wayback Machine önerisi, Görünüm menüsünden yeni sekmede Sayfayı Çevir, masaüstü/uygulama kısayolu (.lnk/.desktop) ve geri alınabilir Temizle"
       ]
     },
     {
@@ -2002,7 +2005,7 @@ html[data-theme="dark"] .hero::before {
         <nav aria-label="Ana menü">
           <a class="hd-feature" href="#kurulum" style="--i:0">
             <span class="hd-badge">ARCH · WIN</span>
-            <span><strong>Surf'ü kur</strong><small>Arch/Omarchy (GPG Pacman) v0.2.0-53 · Windows 10/11 x64 (.exe) v0.2.0-52</small></span>
+            <span><strong>Surf'ü kur</strong><small>Arch/Omarchy (GPG Pacman) v0.2.0-53 · Windows 10/11 x64 (.exe) v0.2.0-53</small></span>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
           </a>
           <div class="hd-group" role="group" aria-label="Oku" style="--i:1">
@@ -2550,7 +2553,7 @@ html[data-theme="dark"] .hero::before {
       </div>
 
       <p class="tech-strip reveal" id="teknik-bilgi">
-        <strong>Teknik özet (Linux v0.2.0-53 / Windows v0.2.0-52 resmî paketler):</strong> Electron 42.11.16 · Chromium 148.0.7778.280 ·
+        <strong>Teknik özet (Linux v0.2.0-53 / Windows v0.2.0-53 resmî paketler):</strong> Electron 42.11.16 · Chromium 148.0.7778.280 ·
         <strong>Lisans:</strong> Apache-2.0 (<code>@ghostery/adblocker-electron</code> yamaları MPL-2.0, gömülü Defuddle MIT; Nitorel adı ve logoları Apache-2.0 dışındadır) ·
         <strong>Telemetri:</strong> Resmî paketlerde <code>M_VITE_SENTRY_DSN</code> / <code>R_VITE_SENTRY_DSN</code> tanımlı değildir ve Sentry etkin değildir; dahili ürün telemetrisi gönderilmez. Ağ isteklerinin tam dökümü: <a href="https://github.com/ahmetcanal/nitorel-surf/blob/main/docs/PRIVACY.md" target="_blank" rel="noopener">docs/PRIVACY.md</a> · <a href="/gizlilik">/gizlilik</a>.
       </p>
@@ -2792,6 +2795,53 @@ html[data-theme="dark"] .hero::before {
           <p>Dump, Marks ve Day tarayıcının açık/koyu tema rengini takip eder ve yan panelin yanında yeni sekmede açılabilir. İsteyenler için çerezsiz canlı arama önerileri, <strong>Yer İmlerin</strong> dili ve Windows Google OAuth uyumu hazırdır.</p>
           <span class="bento-meta">Otomatik tema · Opt-in arama önerileri</span>
         </article>
+
+        <article class="bento-card reveal">
+          <div class="bento-vis" style="--b-bg:var(--peach-wash)">
+            <div class="bv-row">
+              <span class="bv-pill on">utm_* silindi</span>
+              <span class="bv-pill sage">HTTPS önce</span>
+            </div>
+          </div>
+          <div class="card-head-row">
+            <h3>İzleme Temizliği & Önce HTTPS</h3>
+            <span class="status-badge status-live">Canlı</span>
+          </div>
+          <p>Sayfa yüklenmeden <code>utm_*</code>, <code>fbclid</code>, <code>gclid</code> gibi tıklama ve kampanya izleme parametrelerini temizler. <code>http://</code> bağlantıları önce HTTPS üzerinden denenir; yüklenemezse ilgili alan adı için bir kez HTTP'ye düşer.</p>
+          <span class="bento-meta">Yükleme öncesi temizlik · Otomatik fallback</span>
+        </article>
+
+        <article class="bento-card reveal" style="--d:1">
+          <div class="bento-vis" style="--b-bg:var(--blush-wash)">
+            <div class="bv-row">
+              <span class="bv-pill on">Phishing uyarısı</span>
+              <span class="bv-pill sky">EasyPrivacy</span>
+              <span class="bv-pill sage">Çerez engeli</span>
+            </div>
+          </div>
+          <div class="card-head-row">
+            <h3>Kimlik Avı & Çerez Bildirimi Koruması</h3>
+            <span class="status-badge status-live">Canlı</span>
+          </div>
+          <p>Günlük yenilenen <code>malware-filter</code> (phishing-filter, urlhaus-filter) listeleriyle şüpheli sayfa ve indirmelerde yerelde uyarır. Reklam engelleyici tam Ghostery setiyle EasyPrivacy ve çerez bildirimi listelerini de içerir.</p>
+          <span class="bento-meta">Yerel kontrol · Tam Ghostery listeleri</span>
+        </article>
+
+        <article class="bento-card reveal" style="--d:2">
+          <div class="bento-vis" style="--b-bg:var(--sky-wash)">
+            <div class="bv-row">
+              <span class="bv-pill sky">Wayback 404</span>
+              <span class="bv-pill">Sayfayı Çevir</span>
+              <span class="bv-pill on">Temizle</span>
+            </div>
+          </div>
+          <div class="card-head-row">
+            <h3>Wayback, Çeviri, Kısayol & Temizle</h3>
+            <span class="status-badge status-live">Canlı</span>
+          </div>
+          <p>404/410 hatalarında <strong>Wayback Machine</strong> kopyasını önerir. <strong>Görünüm → Sayfayı Çevir</strong> yeni sekmede açar; <strong>Dosya</strong> menüsü Windows (<code>.lnk</code>) ve Linux (<code>.desktop</code>) kısayolu oluşturur. Kenar çubuğundaki <strong>Temizle</strong> sabitsiz sekmeleri geri alınabilir şekilde kapatır.</p>
+          <span class="bento-meta">Geri alınabilir Temizle · Masaüstü kısayolu</span>
+        </article>
       </div>
     </div>
   </section>
@@ -2838,7 +2888,7 @@ html[data-theme="dark"] .hero::before {
         <p class="sec-sub">Arch Linux ve Omarchy (Wayland / Hyprland) için resmî GPG imzalı Pacman paketi (<code>pacman -Syu</code> ile güncel kalır) ve Windows 10/11 x64 için GitHub Releases üzerinden NSIS <code>.exe</code> kurucusu (<code>SHA256SUMS.txt</code> ile doğrulanır).</p>
         <div class="install-pills">
           <span class="install-pill"><i style="--p-c:var(--sky)"></i>Arch + Omarchy (GPG Pacman) v0.2.0-53</span>
-          <span class="install-pill"><i style="--p-c:var(--sage)"></i>Windows 10/11 x64 (.exe · SHA-256) v0.2.0-52</span>
+          <span class="install-pill"><i style="--p-c:var(--sage)"></i>Windows 10/11 x64 (.exe · SHA-256) v0.2.0-53</span>
         </div>
       </div>
 
@@ -2869,9 +2919,9 @@ html[data-theme="dark"] .hero::before {
           <div class="cmd-row">
             <div class="cmd-row-main">
               <small># Windows 10/11 x64 kurucusu (GitHub Releases · SHA-256SUMS.txt)</small>
-              <code>https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-52</code>
+              <code>https://github.com/chaoticbrainst-stack/nitorel-surf/releases/tag/0.2.0-53</code>
             </div>
-            <a class="cmd-copy" href="https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-52" target="_blank" rel="noopener">İndir (.exe)</a>
+            <a class="cmd-copy" href="https://github.com/chaoticbrainst-stack/nitorel-surf/releases/tag/0.2.0-53" target="_blank" rel="noopener">İndir (.exe)</a>
           </div>
           <div class="cmd-row">
             <div class="cmd-row-main">
@@ -2879,6 +2929,13 @@ html[data-theme="dark"] .hero::before {
               <code>https://nitorel.surf/android</code>
             </div>
             <a class="cmd-copy" href="/android">Android (Beta)</a>
+          </div>
+          <div class="cmd-row">
+            <div class="cmd-row-main">
+              <small># Her sürümde nelerin değiştiğini gör</small>
+              <code>https://nitorel.surf/yenilikler</code>
+            </div>
+            <a class="cmd-copy" href="/yenilikler">Sürüm Notları</a>
           </div>
         </div>
       </div>

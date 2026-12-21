@@ -151,7 +151,7 @@ test('isolated panel interface, consent, privacy and worker routing', () => {
   assert.doesNotMatch(html, /model-name[^>]*>[^<]*Gemma 4/)
   assert.match(client, /credentials: 'omit'/)
   assert.doesNotMatch(client, /innerHTML|window\.api|localStorage\.setItem\([^,]*(history|messages)/)
-  assert.match(worker, /'\/sor': \[assistantHtml/)
+  assert.match(worker, /'\/sor': \[\s*assistantHtml/)
   assert.match(worker, /url\.pathname === '\/api\/surf-assistant'\) return handleSurfAssistant/)
   assert.match(worker, /'noindex, nofollow'/)
 })
