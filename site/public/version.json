@@ -1,7 +1,7 @@
 {
-  "version": "0.2.0-52",
+  "version": "0.2.0-53",
   "url": "https://nitorel.surf/#kurulum",
-  "notes": "Sayfayı çevir, masaüstü/uygulama kısayolu, izleme parametresi temizliği, Wayback Machine 404/410 önerisi, önce HTTPS, kimlik avı uyarıları, EasyPrivacy ve çerez bildirimi engelleme, sabitsiz sekmeleri Temizle.",
+  "notes": "Reklam engelleyici yeni kurulumlarda yeniden çalışıyor; oturum kilidi penceresi komut paletinden açılınca öne geliyor.",
   "windows": {
     "version": "0.2.0-52",
     "url": "https://github.com/chaoticbrainst-stack/nitorel-surf/releases/tag/0.2.0-52",
