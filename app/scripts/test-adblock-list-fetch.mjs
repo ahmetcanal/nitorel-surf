@@ -4,10 +4,10 @@ import { test } from 'node:test'
 import {
   ADBLOCK_RETRY_DELAYS_MS,
   answerListFetch,
-  createBridgedFetch,
   isAdblockListUrl,
   isListFetchRequest
 } from '../src/main/adblockListFetch.ts'
+import { createBridgedFetch } from '../src/main/adblockBridgedFetch.ts'
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8')
 const LIST =

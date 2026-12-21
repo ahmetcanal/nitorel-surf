@@ -52,38 +52,10 @@ export async function answerListFetch(
   }
   try {
     const response = await download(request.url)
-    if (!response.ok) return { type: 'fetch-result', id: request.id, error: `http_${response.status}` }
+    if (!response.ok)
+      return { type: 'fetch-result', id: request.id, error: `http_${response.status}` }
     return { type: 'fetch-result', id: request.id, text: await response.text() }
   } catch (err) {
     return { type: 'fetch-result', id: request.id, error: String(err) }
   }
-}
-
-/**
- * A `fetch` for the worker that only supports what the Ghostery engine uses
- * (`fetch(url).then((r) => r.text())`), served by the main process.
- */
-export function createBridgedFetch(post: (msg: ListFetchRequest) => void) {
-  let nextId = 0
-  const pending = new Map<number, { resolve: (text: string) => void; reject: (e: Error) => void }>()
-  const fetch = (url: string) =>
-    new Promise<{ ok: true; status: 200; text(): Promise<string> }>((resolve, reject) => {
-      const id = ++nextId
-      pending.set(id, {
-        resolve: (text) => resolve({ ok: true, status: 200, text: async () => text }),
-        reject
-      })
-      post({ type: 'fetch', id, url: String(url) })
-    })
-  const receive = (msg: unknown) => {
-    if (!msg || typeof msg !== 'object') return
-    const reply = msg as ListFetchReply
-    if (reply.type !== 'fetch-result') return
-    const waiter = pending.get(reply.id)
-    if (!waiter) return
-    pending.delete(reply.id)
-    if (typeof reply.text === 'string') waiter.resolve(reply.text)
-    else waiter.reject(new Error(reply.error || 'list_fetch_failed'))
-  }
-  return { fetch, receive }
 }

@@ -1,6 +1,6 @@
 import { parentPort } from 'worker_threads'
 import { FiltersEngine } from '@ghostery/adblocker'
-import { createBridgedFetch } from '../adblockListFetch'
+import { createBridgedFetch } from '../adblockBridgedFetch'
 
 /*
  * Downloads and parses the ad filter lists off the main thread. Parsing them on the main
