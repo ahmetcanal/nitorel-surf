@@ -46,3 +46,14 @@ test('an error or a focused field is never hidden behind the sticky button row',
   assert.match(modal, /focused\.scrollIntoView\(\{ block: 'nearest' \}\)/)
   assert.match(modal, /if \(error && errorEl\) keepClearOfFooter\(\)/)
 })
+
+test('the dialog stays in front when the command palette closes as it opens', () => {
+  // The palette's showViews re-activates the tab after this dialog's hideAll; any view
+  // activated while the dialog is open is hidden again, and the listener ends with it.
+  assert.match(
+    modal,
+    /viewManager\.on\(ViewManagerEmitterNames\.ACTIVATED, \(\) => \{\s*if \(alive\) void viewManager\.hideAll\(\)/
+  )
+  const cleanup = modal.slice(modal.indexOf('return () => {'))
+  assert.match(cleanup, /alive = false\s*stopHidingActivated\(\)[\s\S]*?void viewManager\.showViews\(\)/)
+})

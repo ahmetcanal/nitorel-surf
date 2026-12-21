@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte'
-  import { useViewManager } from '@deta/services/views'
+  import { useViewManager, ViewManagerEmitterNames } from '@deta/services/views'
   import type { WorkspaceLockRequest } from './workspaceLockRequest'
   let { request, onClose }: { request: WorkspaceLockRequest; onClose: () => void } = $props()
   const viewManager = useViewManager()
@@ -43,6 +43,13 @@
   onMount(() => {
     let alive = true
     void viewManager.hideAll()
+    // Opened from the command palette, the palette's own close shows the page again
+    // (showViews re-activates the tab after an async round trip) and lands after this
+    // hideAll, which left the dialog behind the page. While the dialog is open, hide any
+    // view that gets activated.
+    const stopHidingActivated = viewManager.on(ViewManagerEmitterNames.ACTIVATED, () => {
+      if (alive) void viewManager.hideAll()
+    })
     panel.showModal()
     void window.api
       .workspaceLockStatus({ id: request.id, name: request.name })
@@ -57,6 +64,7 @@
       })
     return () => {
       alive = false
+      stopHidingActivated()
       password = ''
       newPassword = ''
       repeat = ''
