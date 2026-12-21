@@ -8,8 +8,8 @@ Isolation is a core tenet of Nitorel Surf’s architecture to ensure security. A
 
 Because Nitorel Surf is at an early stage, we have not yet implemented certain measures that are present in many browsers.
 
-- Nitorel Surf does not yet automatically detect if the website you are visiting is potentially malicious or phishing → please proceed with caution if you are visiting untrusted websites.
-- Nitorel Surf does not yet automatically detect and block potentially malicious downloads → please only download files from trusted sources.
+- Phishing and malware: before a page or a download opens, its host is checked on your computer against the [malware-filter](https://gitlab.com/malware-filter) lists (phishing-filter: OpenPhish, PhishTank, PhishStats; urlhaus-filter: abuse.ch URLhaus). A listed host is stopped and you are warned; you can still open it. The lists are downloaded once a day; the addresses you visit are never sent anywhere. This is a blocklist, not Google Safe Browsing: new phishing sites can be missing from it, so stay careful with untrusted sites. (On Android, WebView's Google Safe Browsing does this.)
+- HTTPS-first: http:// pages are tried over HTTPS, falling back to HTTP only when the site has no working HTTPS. The stricter HTTPS-only mode never falls back.
 - For the technically minded: certificate transparency is not supported.
 
 If you find a vulnerability, report it here: [https://github.com/chaoticbrainst-stack/nitorel-surf/security/policy](https://github.com/chaoticbrainst-stack/nitorel-surf/security/policy)

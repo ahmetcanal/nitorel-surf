@@ -231,4 +231,14 @@
     <string name="clear_site_data_done">Site data of %1$s deleted</string>
     <string name="clear">Delete</string>
     <string name="print_page">Print or save as PDF</string>
+    <string name="page_missing">This page wasn\'t found (%1$d)</string>
+    <string name="open_archive">Archived copy</string>
+    <string name="privacy_security">Privacy and security</string>
+    <string name="https_first">Try HTTPS first</string>
+    <string name="https_first_body">Opens http:// pages over HTTPS, back to HTTP only when the site has no HTTPS</string>
+    <string name="strip_tracking">Clean tracking parameters</string>
+    <string name="strip_tracking_body">Removes utm_source, fbclid, gclid and the like from links before they load</string>
+    <string name="hide_cookie_banners">Hide cookie windows</string>
+    <string name="hide_cookie_banners_body">Hides common consent pop-ups; nothing is accepted for you</string>
+    <string name="safe_browsing_note">Phishing and malware pages are stopped by Google Safe Browsing, which Android\'s WebView checks before a page opens.</string>
 </resources>

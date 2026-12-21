@@ -17,6 +17,7 @@ import {
 } from './downloadPolicy'
 import { htmlToMarkdown, useLogScope } from '@deta/utils'
 import { useSFFSMain } from './sffs'
+import { interceptFlaggedDownload } from './phishingProtection'
 import { getUserConfig, updateUserConfigSettings } from './config'
 
 const log = useLogScope('Download Manager')
@@ -102,6 +103,7 @@ export function initDownloadManager(partition: string) {
   const targetSession = session.fromPartition(partition)
 
   targetSession.on('will-download', (_event, downloadItem, sourceWebContents) => {
+    if (interceptFlaggedDownload(downloadItem, sourceWebContents)) return
     let finalPath = ''
     let downloadFilePath = ''
     let copyToUserDownloadsDirectory = false

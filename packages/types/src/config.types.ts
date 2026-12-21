@@ -52,6 +52,12 @@ export type UserSettings = {
   shortcut_overrides?: Record<string, string>
   spellcheck_enabled?: boolean
   https_only_mode?: boolean
+  /** Try http:// pages over HTTPS first, falling back to HTTP when HTTPS cannot load. */
+  https_upgrade?: boolean
+  /** Warn before opening pages and downloads on known phishing and malware hosts. */
+  phishing_protection?: boolean
+  /** Remove click and campaign tracking parameters (utm_*, fbclid…) from links. */
+  strip_tracking_params?: boolean
   /** Linux: use the system proxy instead of connecting directly (applies after a restart). */
   use_system_proxy?: boolean
   password_autofill_enabled?: boolean

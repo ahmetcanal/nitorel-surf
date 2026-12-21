@@ -92,6 +92,9 @@ export const getUserConfig = (path?: string) => {
       shortcut_overrides: {},
       spellcheck_enabled: true,
       https_only_mode: false,
+      https_upgrade: true,
+      phishing_protection: true,
+      strip_tracking_params: true,
       use_system_proxy: false,
       password_autofill_enabled: true,
       external_password_cli: 'off',
@@ -180,6 +183,13 @@ export const getUserConfig = (path?: string) => {
   if (storedConfig.settings.https_only_mode === undefined) {
     storedConfig.settings.https_only_mode = false
     changedConfig = true
+  }
+
+  for (const key of ['https_upgrade', 'phishing_protection', 'strip_tracking_params'] as const) {
+    if (typeof storedConfig.settings[key] !== 'boolean') {
+      storedConfig.settings[key] = true
+      changedConfig = true
+    }
   }
 
   if (typeof storedConfig.settings.use_system_proxy !== 'boolean') {

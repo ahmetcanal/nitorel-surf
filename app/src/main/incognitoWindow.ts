@@ -6,6 +6,7 @@ import { appIcon } from './appIcon'
 import { clearSessionPermissions, getUserConfig } from './config'
 import { detachAdblockerFromPartition, setAdblockerState } from './adblocker'
 import { httpsNavigationDecision } from './httpsPolicy'
+import { cleanNavigationDecision, phishingDecision } from './navigationProtection'
 import { setupPermissionHandlers } from './permissionHandler'
 import { applySpellcheckToSession } from './privacyTools'
 import { normalizeElectronUserAgent } from './utils'
@@ -547,6 +548,11 @@ export function createIncognitoWindow(
   const removeHttpsHook = getWebRequestManager().addBeforeRequest(
     incSession,
     (details, callback) => {
+      const flagged = phishingDecision(details)
+      if (flagged) {
+        callback(flagged)
+        return
+      }
       const httpsOnlyEnabled =
         process.env.NITOREL_SURF_HTTPS_ONLY === '1' ||
         Boolean(getUserConfig().settings?.https_only_mode)
@@ -557,7 +563,7 @@ export function createIncognitoWindow(
           return
         }
       }
-      callback({})
+      callback(cleanNavigationDecision(details) ?? {})
     }
   )
 

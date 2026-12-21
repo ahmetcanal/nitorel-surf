@@ -206,6 +206,15 @@
     save()
   }
 
+  const setProtection = (
+    key: 'https_upgrade' | 'phishing_protection' | 'strip_tracking_params',
+    on: boolean
+  ) => {
+    if (!settings) return
+    settings[key] = on
+    save()
+  }
+
   const isLinuxDesktop = navigator.userAgent.includes('Linux')
   const setUseSystemProxy = (on: boolean) => {
     if (!settings) return
@@ -536,6 +545,52 @@
                 class="switch"
                 checked={!!settings.https_only_mode}
                 on:change={(e) => setHttpsOnly(e.currentTarget.checked)}
+              />
+            </label>
+            <label class="row">
+              <span class="row-text">
+                <strong>Önce HTTPS dene</strong>
+                <small>
+                  HTTP adreslerini önce HTTPS ile açar; site HTTPS desteklemiyorsa HTTP’ye geri
+                  döner. Yerel ağ adresleri etkilenmez.
+                </small>
+              </span>
+              <input
+                type="checkbox"
+                class="switch"
+                checked={settings.https_upgrade !== false}
+                on:change={(e) => setProtection('https_upgrade', e.currentTarget.checked)}
+              />
+            </label>
+            <label class="row">
+              <span class="row-text">
+                <strong>Kimlik avı ve zararlı indirme uyarısı</strong>
+                <small>
+                  Bilinen sahte giriş sayfalarını ve zararlı yazılım dağıtan adresleri açmadan önce
+                  uyarır. Listeler (malware-filter: phishing-filter, urlhaus-filter) günde bir
+                  indirilir; ziyaret ettiğin adresler hiçbir yere gönderilmez.
+                </small>
+              </span>
+              <input
+                type="checkbox"
+                class="switch"
+                checked={settings.phishing_protection !== false}
+                on:change={(e) => setProtection('phishing_protection', e.currentTarget.checked)}
+              />
+            </label>
+            <label class="row">
+              <span class="row-text">
+                <strong>Bağlantılardaki takip parametrelerini temizle</strong>
+                <small>
+                  utm_source, fbclid, gclid gibi tıklama ve kampanya izleyicilerini sayfa açılmadan
+                  adresten siler. Kaydettiğin bağlantılar da temiz kalır.
+                </small>
+              </span>
+              <input
+                type="checkbox"
+                class="switch"
+                checked={settings.strip_tracking_params !== false}
+                on:change={(e) => setProtection('strip_tracking_params', e.currentTarget.checked)}
               />
             </label>
             {#if isLinuxDesktop}
@@ -880,9 +935,9 @@
             <h3>Sayfa Özeti (Gemini AI)</h3>
             <p class="muted">
               Herhangi bir web sayfasında sağ tıklayıp <strong>Sayfayı Özetle (AI)</strong> veya
-              seçili metinde <strong>Seçimi Özetle (AI)</strong> diyerek uzun makale ve landing
-              sayfalarını saniyeler içinde özetleyebilirsin. Google AI Studio üzerinden ücretsiz
-              Gemini anahtarı alabilirsin; anahtar cihazında şifreli saklanır ve buluta gönderilmez.
+              seçili metinde <strong>Seçimi Özetle (AI)</strong> diyerek uzun makale ve landing sayfalarını
+              saniyeler içinde özetleyebilirsin. Google AI Studio üzerinden ücretsiz Gemini anahtarı
+              alabilirsin; anahtar cihazında şifreli saklanır ve buluta gönderilmez.
             </p>
             <div class="row">
               <span class="row-text">

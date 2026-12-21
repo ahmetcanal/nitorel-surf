@@ -46,7 +46,8 @@ function getAdblockerPreloadPath(): string | null {
 // Partitions that asked for the blocker before it finished loading.
 const pendingPartitions = new Set<string>()
 
-const CACHE_FILE = 'adblocker-engine.bin'
+// Renamed when the list set changes, so an older engine is rebuilt instead of reused.
+const CACHE_FILE = 'adblocker-engine-full.bin'
 const CACHE_MAX_AGE_MS = 3 * 24 * 60 * 60 * 1000
 // A stale cache is refreshed after startup has settled, not while the window is opening.
 const REFRESH_DELAY_MS = 60 * 1000

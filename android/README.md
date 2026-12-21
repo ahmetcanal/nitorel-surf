@@ -53,6 +53,7 @@ Connecting the account uses the same OAuth flow as desktop (dynamic client regis
 - **Ask Surf** opens `nitorel.surf/sor` with the page or selection attached.
 - **Content blocking**: plain host rules from EasyList, EasyPrivacy and Peter Lowe's list (refreshed weekly). It can be paused per site or turned off.
 - **Page tools** (⋮ on a page): find in page, translate the page (Google Translate, in a new tab), desktop site per tab, text size, add the page to the Home screen, print or save as PDF, and clear the site's cookies and stored data.
+- **Privacy and security** (⋮): HTTPS first (back to HTTP only when a site has no HTTPS), tracking parameters (`utm_*`, `fbclid`, `gclid`…) removed from links, and common cookie-consent windows hidden while blocking is on. Phishing and malware pages are stopped by WebView's Google Safe Browsing. A page that answers 404 or 410 offers its Wayback Machine copy.
 - **Downloads** (⋮ → Downloads): Surf's downloads with their state; tap to open, × to delete, or open Android's Downloads folder.
 - **Launcher shortcuts** (long-press the icon): New tab, New private tab, Collections, Note to Dump. Surf asks a few times to become the default browser.
 
