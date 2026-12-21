@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Yenilikler ve Sürüm Notları · Nitorel Surf</title>
+<meta name="description" content="Nitorel Surf Linux, Windows ve Android beta sürümlerindeki yenilikler, güvenlik iyileştirmeleri ve düzeltmeler." />
+<meta name="robots" content="index, follow, max-image-preview:large" />
+<meta name="author" content="Ahmet Canal · Nitorel" />
+<meta name="theme-color" content="#11131c" />
+<link rel="canonical" href="https://nitorel.surf/yenilikler" />
+<link rel="icon" href="/favicon.ico" sizes="any" />
+<link rel="icon" href="/img/nitorel-surf.svg" type="image/svg+xml" sizes="any" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+<link rel="manifest" href="/manifest.webmanifest" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="Nitorel Surf" />
+<meta property="og:locale" content="tr_TR" />
+<meta property="og:url" content="https://nitorel.surf/yenilikler" />
+<meta property="og:title" content="Yenilikler ve Sürüm Notları · Nitorel Surf" />
+<meta property="og:description" content="Linux, Windows ve Android beta sürümlerinin özeti ve indirme bağlantıları." />
+<meta property="og:image" content="https://nitorel.surf/og-image.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content="Nitorel Surf — Açık kaynak PKM tarayıcısı" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="Yenilikler ve Sürüm Notları · Nitorel Surf" />
+<meta name="twitter:description" content="Nitorel Surf Linux, Windows ve Android beta sürüm notları." />
+<meta name="twitter:image" content="https://nitorel.surf/og-image.png" />
+<link rel="stylesheet" href="/subpage.css" />
+<link rel="stylesheet" href="/nitorel-footer.css" />
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": "https://nitorel.surf/yenilikler#webpage",
+      "url": "https://nitorel.surf/yenilikler",
+      "name": "Yenilikler ve Sürüm Notları · Nitorel Surf",
+      "description": "Nitorel Surf Linux, Windows ve Android beta sürümlerindeki yenilikler ve düzeltmeler.",
+      "inLanguage": "tr-TR",
+      "dateModified": "2026-12-21",
+      "isPartOf": { "@id": "https://nitorel.surf/#website" }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "Nitorel Surf", "item": "https://nitorel.surf/" },
+        { "@type": "ListItem", "position": 2, "name": "Yenilikler", "item": "https://nitorel.surf/yenilikler" }
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<div class="sp-hd-wrap">
+  <header class="sp-hd">
+    <a class="sp-brand" href="/" aria-label="Nitorel Surf ana sayfa">
+      <img src="/img/nitorel-surf.svg" alt="" width="34" height="34" />
+      <span class="sp-wordmark">nitorel<b>surf</b></span>
+    </a>
+    <nav class="sp-nav" aria-label="Belge gezintisi">
+      <a href="/">Ana sayfa</a>
+      <a href="/yenilikler" aria-current="page">Yenilikler</a>
+      <a href="/android">Android</a>
+      <a href="/gizlilik">Gizlilik</a>
+      <a href="/guvenlik">Güvenlik</a>
+      <a href="/lisans">Lisans</a>
+    </nav>
+  </header>
+</div>
+
+<main class="sp-main">
+  <p class="sp-kicker">Sürüm notları</p>
+  <h1 class="sp-title">Yenilikler ve Değişiklik Günlüğü</h1>
+  <p class="sp-lead">Linux (Arch/Omarchy), Windows 10/11 (x64) ve Android (Beta) sürümlerinde nelerin değiştiğini buradan takip edebilirsin. Tüm sürümlerin tam arşivi <a href="https://github.com/chaoticbrainst-stack/nitorel-surf/releases" target="_blank" rel="noopener">GitHub Releases</a> sayfasında.</p>
+
+  <div class="sp-content">
+    <section class="sp-sec" id="v0-2-0-53">
+      <h2>0.2.0-53 — Linux & Windows · 21 Aralık 2026</h2>
+      <ul>
+        <li><strong>Temizle düğmesi düzeltmesi:</strong> Kenar çubuğundaki <em>Temizle</em> düğmesi artık kare ikon kutusuna sıkışıp yanındaki simgeyle üst üste binmiyor (PR #285).</li>
+        <li><strong>Reklam engelleyici worker düzeltmesi:</strong> Paketlenmiş uygulamalarda reklam engelleme worker'ının bağımsız olarak yüklenmesi düzeltildi (PR #286).</li>
+        <li><strong>Oturum kilidi penceresi:</strong> Komut paletinden açıldığında oturum kilidi iletişim penceresi artık önde kalıyor (PR #287).</li>
+      </ul>
+      <p>Windows kurucusu: <a href="https://github.com/chaoticbrainst-stack/nitorel-surf/releases/tag/0.2.0-53" target="_blank" rel="noopener">GitHub Releases 0.2.0-53</a> (<code>SHA256SUMS.txt</code> ile doğrulanır). Linux: <code>sudo pacman -Syu</code> (GPG imzalı).</p>
+    </section>
+
+    <section class="sp-sec" id="v0-2-0-52">
+      <h2>0.2.0-52 — Linux & Windows · 21 Aralık 2026</h2>
+      <ul>
+        <li><strong>İzleme parametresi temizliği:</strong> <code>utm_*</code>, <code>fbclid</code>, <code>gclid</code> gibi tıklama ve kampanya parametreleri sayfa yüklenmeden silinir.</li>
+        <li><strong>Önce HTTPS:</strong> <code>http://</code> bağlantıları önce HTTPS üzerinden denenir; yüklenemezse ilgili alan adı için bir kez HTTP'ye düşer.</li>
+        <li><strong>Yerel kimlik avı ve zararlı indirme uyarısı:</strong> Günlük güncellenen <code>malware-filter</code> (phishing-filter, urlhaus-filter) listeleriyle kontroller tamamen yerelde yapılır. <strong>Ayarlar → Gizlilik</strong> altından kapatılabilir.</li>
+        <li><strong>Tam Ghostery filtre seti:</strong> Reklam engelleyiciye EasyPrivacy ve çerez bildirimi engelleme listeleri eklendi.</li>
+        <li><strong>Wayback Machine (404 / 410):</strong> Kaybolan sayfalarda <em>Arşivi aç</em> önerisi çıkar; dışarıya yalnızca sen tıklarsan gidilir.</li>
+        <li><strong>Sayfayı Çevir & kısayol oluşturma:</strong> <strong>Görünüm → Sayfayı Çevir</strong> yeni sekmede açar; <strong>Dosya</strong> menüsü Windows (<code>.lnk</code>) ve Linux (<code>.desktop</code>) kısayolu oluşturur.</li>
+        <li><strong>Sabitsiz sekmeleri Temizle:</strong> Çalışma alanındaki sabitlenmemiş sekmeleri geri alınabilir şekilde kapatır.</li>
+      </ul>
+      <p>Windows kurucusu: <a href="https://github.com/chaoticbrainst-stack/nitorel-surf/releases/tag/0.2.0-52" target="_blank" rel="noopener">GitHub Releases 0.2.0-52</a> (<code>SHA256SUMS.txt</code> ile doğrulanır). Linux: <code>sudo pacman -Syu</code> (GPG imzalı).</p>
+    </section>
+
+    <section class="sp-sec" id="android-0-1-10">
+      <h2>Android 0.1.10 (Beta) · 21 Aralık 2026</h2>
+      <p><strong>İmza anahtarı notu:</strong> Bu sürüm <code>EA:BE:F7:E4...</code> anahtarıyla imzalandı. Telefonunda <code>0.1.8</code> veya <code>0.1.9</code> (<code>FB:61:04:CB...</code>) kuruluysa önce eski sürümü kaldırıp sonra 0.1.10 APK'sını kur.</p>
+      <ul>
+        <li><strong>Sayfa araçları:</strong> Sayfada bul, sayfayı çevir, sekme başına masaüstü sitesi, metin boyutu (%75–200), ana ekrana ekle, yazdır / PDF olarak kaydet, site verilerini temizle ve İndirilenler listesi.</li>
+        <li><strong>Gizlilik ve güvenlik paneli:</strong> İzleme parametresi temizliği, önce HTTPS, 404/410 sayfalarında Wayback Machine önerisi ve engelleme açıkken yaygın çerez pencerelerini gizleme.</li>
+      </ul>
+      <p>İndir: <a href="https://github.com/chaoticbrainst-stack/nitorel-surf/releases/tag/android-0.1.10" target="_blank" rel="noopener">GitHub Releases android-0.1.10</a> · Tanıtım: <a href="/android">/android</a></p>
+    </section>
+
+    <section class="sp-sec" id="v0-2-0-51">
+      <h2>0.2.0-51 — Linux & Windows · 19 Aralık 2026</h2>
+      <ul>
+        <li>Nitorel oturumu MCP kaynağına bağlandı; senkronizasyon güçlü ETag kullanıyor.</li>
+        <li>Surf asistanı Gemma 4 kesintilerinde ücretsiz Gemini Flash-Lite yedeğine geçer ve 12.000 karakter sınırında kullanıcıya bildirir.</li>
+      </ul>
+    </section>
+
+    <section class="sp-sec" id="android-0-1-9">
+      <h2>Android 0.1.9 (Beta) · 20 Aralık 2026</h2>
+      <ul>
+        <li>Surf tamamen ücretsiz: koleksiyon ve defter senkronu dahil ücretli plan kaldırıldı.</li>
+        <li>Yüzen dock, sitenin alt öğelerinden çekilen araç çubuğu ve tablet genişliği iyileştirmeleri.</li>
+      </ul>
+    </section>
+  </div>
+
+  <div class="sp-links">
+    <a class="sp-pill primary" href="/#kurulum">Kurulum ve indirme</a>
+    <a class="sp-pill" href="/android">Android (Beta)</a>
+    <a class="sp-pill" href="/gizlilik">Gizlilik Politikası</a>
+    <a class="sp-pill" href="/guvenlik">Güvenlik Politikası</a>
+  </div>
+</main>
+
+<footer class="nf" id="nf" data-seen="true" style="--nf-brand:#8fd0f2;--nf-chars:11">
+  <div class="nf-shell">
+    <div class="nf-bottom">
+      <small>© <span id="nf-year">2026</span> Nitorel · nitorelsurf açık kaynak PKM tarayıcısıdır. <span class="nf-credit"><a href="https://ahmetcanal.com" target="_blank" rel="noopener">Ahmet Canal</a> tarafından tasarlanmıştır.</span></small>
+      <nav class="nf-legal" aria-label="Yasal">
+        <a href="/gizlilik">Gizlilik</a>
+        <a href="/cerez-politikasi">Çerezler</a>
+        <a href="/kullanim-sartlari">Koşullar</a>
+        <a href="/guvenlik">Güvenlik</a>
+        <a href="/lisans">Lisans</a>
+      </nav>
+    </div>
+  </div>
+</footer>
+<script>document.getElementById("nf-year").textContent=new Date().getFullYear();</script>
+</body>
+</html>

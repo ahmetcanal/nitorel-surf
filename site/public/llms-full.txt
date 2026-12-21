@@ -8,7 +8,7 @@ Nitorel Surf, sıradan tarayıcılardaki sekme yığını sorununu çözmek ve o
 
 - **Üretici / Tasarımcı:** Ahmet Canal · Nitorel (`https://nitorel.com`, `https://ahmetcanal.com`)
 - **Kaynak kodu:** `https://github.com/chaoticbrainst-stack/nitorel-surf`
-- **Motor (Linux v0.2.0-52 / Windows v0.2.0-52 resmî paketler):** Electron 42.11.16 · Chromium 148.0.7778.280
+- **Motor (Linux v0.2.0-53 / Windows v0.2.0-53 resmî paketler):** Electron 42.11.16 · Chromium 148.0.7778.280
 - **Lisans:** Apache License 2.0 (Deta Surf türev çalışması; `@ghostery/adblocker-electron` yamaları MPL-2.0, gömülü Defuddle MIT; Nitorel adı ve logoları Apache-2.0 kapsamı dışındadır; ayrıntılar: `https://nitorel.surf/lisans`)
 - **Telemetri ve ağ şeffaflığı:** Resmî paketlerde `M_VITE_SENTRY_DSN` / `R_VITE_SENTRY_DSN` tanımlı değildir ve Sentry etkin değildir; dahili ürün telemetrisi gönderilmez. Ağ isteklerinin dökümü: `https://github.com/chaoticbrainst-stack/nitorel-surf/blob/main/docs/PRIVACY.md` ve `https://nitorel.surf/gizlilik`.
 - **Fiyatlandırma:** Ücretsiz ve açık kaynak. Hesap zorunluluğu ve ücretli sürüm yok. İsteğe bağlı ücretsiz Nitorel hesabı bulut Markdown kasa ve R2 tarayıcı düzeni senkronunu açar.
@@ -22,7 +22,9 @@ Nitorel Surf, sıradan tarayıcılardaki sekme yığını sorununu çözmek ve o
 - **Yerel Defterler:** Yan menünün altından yukarı açılan pop-up menü ile Taslaklar ve diğer yerel defterlere hızlı erişim (açık sekme varsa ona geçer, yoksa yeni sekmede açar).
 - **Bellek tasarrufu ve güvenli sekme uyutma:** `Ayarlar → Genel → Bellek tasarrufu` açıldığında ön-hazır sıcak sekme ve menü (overlay) havuzları ile arka plan önizlemeleri kapatılır; seçilen sürede (15, 30 veya 60 dk) dokunulmayan arka plan sekmeleri uyutulup RAM serbest bırakılır ve tıklayınca gezinme geçmişiyle uyanır. Sabit sekmeler, ses/medya çalanlar, form yazılanlar ve aktif indirme olan sekmeler korunur; istenen sekme sağ tık menüsünden (`Sekmeyi Uyut`) elle de uyutulabilir.
 - **Parola kasası, CLI köprüleri ve geçiş (Canlı):** `safeStorage` (Linux `libsecret` / Windows DPAPI) ile şifreli yerel parola kasası (`nitorel-passwords.vault`, buluta/R2'ye gönderilmez), birebir HTTPS origin otomatik doldurma (`Ctrl+Shift+L`), isteğe bağlı salt-okunur Bitwarden (`bw`) ve 1Password (`op`) CLI köprüleri, CSV parola içe aktarma ve HTML yer imi içe/dışa aktarma.
-- **Ghostery tabanlı reklam engelleme ve site bazlı izin listesi (Canlı):** `@ghostery/adblocker-electron` motoru ile reklam ve izleyici engelleme; Gizlilik Merkezi veya kalkan üzerinden site bazlı izin listesi.
+- **Ghostery tabanlı reklam engelleme, çerez bildirimi ve site bazlı izin listesi (Canlı):** `@ghostery/adblocker-electron` motorunun tam liste seti (EasyList, EasyPrivacy, uBlock Origin ve çerez bildirimi listeleri) ile reklam, izleyici ve çerez penceresi engelleme; Gizlilik Merkezi veya kalkan üzerinden site bazlı izin listesi.
+- **İzleme parametresi temizliği, önce HTTPS, kimlik avı uyarısı ve Wayback Machine (Canlı):** Sayfa yüklenmeden `utm_*`, `fbclid`, `gclid` gibi izleme parametrelerini temizler. `http://` adresleri önce HTTPS olarak dener; yüklenemezse ilgili alan adı için bir kez HTTP'ye düşer. Günlük yenilenen `malware-filter` (phishing-filter, urlhaus-filter) listeleriyle şüpheli sayfa ve indirmelerde tamamen yerelde uyarır. 404/410 dönen sayfalarda yalnızca kullanıcı tıkladığında açılan Wayback Machine kopyasını önerir.
+- **Sayfayı Çevir, masaüstü kısayolu ve geri alınabilir Temizle (Canlı):** Görünüm menüsünden aktif sayfayı yeni sekmede Google Çeviri ile açar; Dosya menüsünden Windows (`.lnk`) veya Linux (`.desktop`) kısayolu oluşturur; kenar çubuğundaki **Temizle** sabitsiz sekmeleri geri alınabilir şekilde kapatır.
 - **Otomatik resim içinde resim (`auto_toggle_pip`, Canlı):** Varsayılan kapalıdır (`Ayarlar → Genel` altından açılır); video oynayan sekmeden ayrılınca otomatik PiP tetikler.
 - **Site bazlı özel CSS (Canlı):** Sayfa yenilemeden canlı uygulanıp temizlenen (`SITE_STYLE_CHANNEL`) site bazlı özel CSS; güvenlik için siteye özel JavaScript çalıştırma kapalıdır.
 - **Sayfa içi arama (`Ctrl+F`):** Web sayfaları ve iç Surf görünümlerinde canlı eşleşme sayacı, büyük/küçük harf duyarlılığı (`Aa`) ve klavye kısayollarıyla yerel arama çubuğu.
@@ -37,7 +39,7 @@ Nitorel Surf, sıradan tarayıcılardaki sekme yığını sorununu çözmek ve o
 - Sekme klasörleri adlandırılıp katlanabilir. Arşiv süreye göre uygun sekmeleri listeden ayırır ve geri getirmeyi destekler. Çoklu Split View dört bölmeye kadar açılır; açık sekmeler, sabit sekmeler ve koleksiyon bağlantıları sayfa alanına sürüklenerek doğrudan Sol, Sağ veya 3./4. bölmeye bırakılabilir.
 - Glance, bölgesel ekran görüntüsü, yeniden yüklemesiz canlı Zorla Koyu Mod ve siteye özel CSS, düzenlenebilir kısayollar, GitHub ve Feedcrumb panelleri ile izole Extension Lab bulunur. Siteye özel JavaScript çalıştırma kapalıdır.
 
-### Surf asistanı (Linux v0.2.0-52)
+### Surf asistanı (Linux v0.2.0-53)
 - Üst çubuktaki Sor ile yalnız sağ panelde açılır; açık sekmenin okunabilir metni ya da seçili alıntı kullanıcı eylemiyle yerel önizlemeye alınır (en fazla 12.000 karakter).
 - Sayfaya yönelik soruda bağlam önerilir; kullanıcı önizleyip Gönder ile onaylar veya bağlamsız devam eder. Yanıtlar güvenli Markdown biçimlendirmesi kullanır; geçmiş, çerez ve hesap bilgisi aktarılmaz.
 
@@ -82,7 +84,7 @@ Resmi Linux paket imzalama anahtarı:
 
 ### Windows 10/11 (x64)
 
-- GitHub Releases (`https://github.com/chaoticbrainst-stack/nitorel-surf/releases/tag/0.2.0-52`) üzerinden `Nitorel.Surf-0.2.0-52-setup.exe` kurucusunu indir ve `SHA256SUMS.txt` ile bütünlüğünü doğrula.
+- GitHub Releases (`https://github.com/chaoticbrainst-stack/nitorel-surf/releases/tag/0.2.0-53`) üzerinden `Nitorel.Surf-0.2.0-53-setup.exe` kurucusunu indir ve `SHA256SUMS.txt` ile bütünlüğünü doğrula.
 - Windows `.exe` kurucusunda Authenticode yayıncı imzası yoktur; kurucuyu sürümdeki `SHA256SUMS.txt` ile doğrula.
 
 ## 4. Gizlilik ve güvenlik varsayılanları
@@ -112,6 +114,7 @@ Tanıtım sitesi reklam çerezi kullanmaz. Cloudflare Web Analytics çerezsiz ç
 ## 6. Bağlantılar
 
 - Ana sayfa: https://nitorel.surf/
+- Yenilikler ve sürüm notları: https://nitorel.surf/yenilikler
 - Gizlilik Politikası: https://nitorel.surf/gizlilik
 - Kullanım Şartları: https://nitorel.surf/kullanim-sartlari
 - Çerez Politikası: https://nitorel.surf/cerez-politikasi

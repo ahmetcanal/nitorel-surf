@@ -1,11 +1,11 @@
 {
-  "version": "0.2.0-52",
+  "version": "0.2.0-53",
   "url": "https://nitorel.surf/#kurulum",
-  "notes": "Sayfayı çevir, masaüstü/uygulama kısayolu, izleme parametresi temizliği, Wayback Machine 404/410 önerisi, önce HTTPS, kimlik avı uyarıları, EasyPrivacy ve çerez bildirimi engelleme, sabitsiz sekmeleri Temizle.",
+  "notes": "Temizle düğmesi görünümü düzeltildi; reklam engelleme worker'ı paketli uygulamalarda yüklenir; komut paletinden açılan oturum kilidi penceresi önde kalır.",
   "windows": {
-    "version": "0.2.0-52",
-    "url": "https://github.com/chaoticbrainst-stack/nitorel-surf/releases/tag/0.2.0-52",
-    "sha256": "35b8eb42162c3db3a08b3bfa2120d2a1f7f5c16d418648eee827303e0146c758",
-    "notes": "Sayfayı çevir, masaüstü/uygulama kısayolu, izleme parametresi temizliği, Wayback Machine 404/410 önerisi, önce HTTPS, kimlik avı uyarıları, EasyPrivacy ve çerez bildirimi engelleme, sabitsiz sekmeleri Temizle."
+    "version": "0.2.0-53",
+    "url": "https://github.com/chaoticbrainst-stack/nitorel-surf/releases/tag/0.2.0-53",
+    "sha256": "761f4e439e1a5c70f634edd6892ad7617b2f1f12eb6358544b32fdeab8a38d3e",
+    "notes": "Temizle düğmesi görünümü düzeltildi; reklam engelleme worker'ı paketli uygulamalarda yüklenir; komut paletinden açılan oturum kilidi penceresi önde kalır."
   }
 }

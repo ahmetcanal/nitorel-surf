@@ -40,7 +40,7 @@
       "name": "Gizlilik Politikası · Nitorel Surf",
       "description": "Nitorel Surf masaüstü tarayıcısı ve nitorel.surf web sitesinde veri işleme ve ağ şeffaflığı politikası.",
       "inLanguage": "tr-TR",
-      "dateModified": "2026-12-19",
+      "dateModified": "2026-12-21",
       "isPartOf": { "@id": "https://nitorel.surf/#website" }
     },
     {
@@ -199,9 +199,24 @@
               <td>Markdown kasa eşitlemesi Surf ve Marks içeriklerini kapsar. Ayrı R2 tarayıcı düzeni özelliği açık ve sabit sekmeleri, çalışma alanlarını, grupları, arşivi, koleksiyonları ve seçili tercihleri kaydedebilir. Düzen kaydından URL sorguları, parçalar, kimlik bilgileri ve oturum sırları çıkarılır. Otomatik kayıt isteğe bağlıdır ve çakışmada duraklar.</td>
             </tr>
             <tr>
-              <td><strong>Chromium/Electron bileşenleri ve reklam filtreleri</strong></td>
-              <td>Masaüstü çalışma zamanı</td>
-              <td>Electron/Chromium sözlük indirme istekleri (<code>gvt1.com</code>) ve reklam engelleyici filtre listeleri arka planda güncellenebilir.</td>
+              <td><strong>Ghostery reklam ve çerez filtre listeleri</strong></td>
+              <td>Reklam engelleyici açıkken (en çok 3 günde bir)</td>
+              <td><code>raw.githubusercontent.com</code> (<code>/ghostery/adblocker/…</code>) üzerinden EasyList, EasyPrivacy, uBlock Origin ve çerez bildirimi filtre listeleri indirilir.</td>
+            </tr>
+            <tr>
+              <td><strong>Kimlik avı ve zararlı indirme listeleri</strong></td>
+              <td>Kimlik avı koruması açıkken (günde bir)</td>
+              <td><code>malware-filter.gitlab.io</code> (yedekler: <code>malware-filter.pages.dev</code>, <code>curbengh.github.io</code>) üzerinden yalnızca liste indirilir; ziyaret ettiğin adresler yerelde kontrol edilir ve dışarı gönderilmez. <strong>Ayarlar → Gizlilik</strong> altından kapatılabilir.</td>
+            </tr>
+            <tr>
+              <td><strong>Wayback Machine (404 / 410)</strong></td>
+              <td>Yalnızca kullanıcı tıkladığında</td>
+              <td>404 veya 410 dönen bir sayfada <em>Arşivi aç</em> düğmesine bastığında ilgili sayfanın arşiv kopyası için <code>web.archive.org</code> açılır.</td>
+            </tr>
+            <tr>
+              <td><strong>Chromium/Electron sözlük indirmeleri</strong></td>
+              <td>Engellenir</td>
+              <td>Arka plandaki Google yazım denetimi sözlük indirme istekleri (<code>*.gvt1.com</code>, <code>dl.google.com</code>) engellenir.</td>
             </tr>
             <tr>
               <td><strong>Ziyaret ettiğin web siteleri</strong></td>

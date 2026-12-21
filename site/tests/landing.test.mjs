@@ -340,3 +340,28 @@ test('support page is routed, listed and wired to FUNDING.yml and README', () =>
   assert.match(destek, /href="https:\/\/github\.com\/sponsors\/chaoticbrainst-stack"/)
   assert.match(readme, /\]\(https:\/\/nitorel\.surf\/destek\)/)
 })
+
+test('changelog page is routed, listed and privacy table matches 0.2.0-52 network lists', () => {
+  const yenilikler = read('yenilikler.html')
+  const gizlilik = read('gizlilik.html')
+  const android = read('android.html')
+  const worker = readFileSync(new URL('../src/worker.js', import.meta.url), 'utf8')
+  assert.match(worker, /'\/yenilikler': \[yeniliklerHtml/)
+  assert.match(worker, /'\/changelog': '\/yenilikler'/)
+  assert.match(read('sitemap.xml'), /https:\/\/nitorel\.surf\/yenilikler</)
+  assert.match(llms, /\]\(https:\/\/nitorel\.surf\/yenilikler\)/)
+  assert.ok(html.includes('href="/yenilikler"'))
+  JSON.parse(yenilikler.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1])
+  assert.match(yenilikler, /0\.2\.0-53/)
+  assert.match(yenilikler, /0\.2\.0-52/)
+  assert.match(yenilikler, /0\.1\.10/)
+  for (const host of ['raw.githubusercontent.com', 'malware-filter.gitlab.io', 'web.archive.org']) {
+    assert.ok(gizlilik.includes(host), host)
+  }
+  for (const term of ['Wayback', 'malware-filter', 'EasyPrivacy', 'utm_*']) {
+    assert.ok(html.includes(term), term)
+  }
+  for (const term of ['Sayfada bul', 'Metin boyutu', 'Wayback 404/410']) {
+    assert.ok(android.includes(term), term)
+  }
+})
