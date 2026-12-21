@@ -33,7 +33,7 @@ Nitorel Surf, Arch Linux ve Omarchy (Wayland / Hyprland) için resmî GPG imzal�
 - **Sayfa araçları & sekme temizleme (0.2.0-53):** Görünüm menüsünden yeni sekmede **Sayfayı Çevir**, Dosya menüsünden Windows (`.lnk`) ve Linux (`.desktop`) kısayolu oluşturma ve kenar çubuğunda geri alınabilir **Temizle** (sabitsiz sekmeleri kapatma).
 - **R2 düzen kaydı ve kasa senkronu (ücretsiz hesapla):** Ücretsiz Nitorel hesabıyla ETag korumalı Markdown kasa senkronu (not başına 2 MB sınır) ile R2 tarayıcı düzeni kaydı/geri yükleme sunulur; parola, çerez ve erişim belirteçleri gönderilmez. Tam otomatik çakışma birleştirme yoktur.
 - **Lisans:** Apache License 2.0 (ücretsiz, açık kaynak, hesap şartı yok; MPL-2.0 / MIT dosya bazlı istisnalar)
-- **Kaynak kodu:** https://github.com/chaoticbrainst-stack/nitorel-surf
+- **Kaynak kodu:** https://github.com/ahmetcanal/nitorel-surf
 - **Nitorel ekosistemi:** [nitorel.com](https://nitorel.com), [nitoreldump](https://dump.nitorel.com), [nitorelmarks](https://marks.nitorel.com), [nitorelhabit](https://habit.nitorel.com)
 
 ## Optional
