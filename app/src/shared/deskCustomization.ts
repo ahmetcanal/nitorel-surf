@@ -1,4 +1,4 @@
-import type { DeskCustomShortcut, DeskCustomizationSettings } from '@deta/types'
+import type { BookmarksBarMode, DeskCustomShortcut, DeskCustomizationSettings } from '@deta/types'
 
 export type NormalizedDeskCustomization = {
   show_greeting: boolean
@@ -11,12 +11,30 @@ export type NormalizedDeskCustomization = {
   show_capture: boolean
   show_bookmarks: boolean
   show_media: boolean
+  bookmarks_bar_mode: BookmarksBarMode
   toolbar_nito: boolean
   toolbar_github: boolean
   toolbar_feedcrumb: boolean
   toolbar_marks_writings: boolean
   toolbar_agenda: boolean
   custom_shortcuts: DeskCustomShortcut[]
+}
+
+export function normalizeBookmarksBarMode(value: unknown): BookmarksBarMode {
+  if (value === 'always' || value === 'off' || value === 'horizontal') return value
+  return 'horizontal'
+}
+
+export function shouldShowBookmarksBar(
+  mode: BookmarksBarMode | undefined,
+  orientation: 'horizontal' | 'vertical',
+  zenMode = false
+): boolean {
+  if (zenMode) return false
+  const normalized = normalizeBookmarksBarMode(mode)
+  if (normalized === 'always') return true
+  if (normalized === 'off') return false
+  return orientation === 'horizontal'
 }
 
 export const MAX_CUSTOM_SHORTCUTS = 12
@@ -32,6 +50,7 @@ export const DEFAULT_DESK_CUSTOMIZATION: NormalizedDeskCustomization = {
   show_capture: true,
   show_bookmarks: true,
   show_media: true,
+  bookmarks_bar_mode: 'horizontal',
   toolbar_nito: true,
   toolbar_github: true,
   toolbar_feedcrumb: true,
@@ -75,7 +94,10 @@ export function sanitizeCustomShortcuts(raw: unknown): DeskCustomShortcut[] {
     }
     const name = rawName || fallbackName
     const rawId = typeof rec.id === 'string' ? rec.id.trim().slice(0, 48) : ''
-    const id = rawId && !seenIds.has(rawId) ? rawId : `sc-${out.length + 1}-${name.toLowerCase().replace(/[^a-z0-9]+/g, '')}`
+    const id =
+      rawId && !seenIds.has(rawId)
+        ? rawId
+        : `sc-${out.length + 1}-${name.toLowerCase().replace(/[^a-z0-9]+/g, '')}`
     if (seenIds.has(id)) continue
     seenIds.add(id)
     const target: 'sidebar' | 'tab' = rec.target === 'tab' ? 'tab' : 'sidebar'
@@ -105,6 +127,7 @@ export function normalizeDeskCustomization(
     show_capture: src.show_capture !== false,
     show_bookmarks: src.show_bookmarks !== false,
     show_media: src.show_media !== false,
+    bookmarks_bar_mode: normalizeBookmarksBarMode(src.bookmarks_bar_mode),
     toolbar_nito: src.toolbar_nito !== false,
     toolbar_github: src.toolbar_github !== false,
     toolbar_feedcrumb: src.toolbar_feedcrumb !== false,

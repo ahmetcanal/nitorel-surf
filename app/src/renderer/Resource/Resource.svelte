@@ -14,7 +14,7 @@
   import NotebookDetailRoute from './routes/NotebookDetailRoute.svelte'
   import DraftsRoute from './routes/DraftsRoute.svelte'
   import Resource from './routes/ResourceRoute.svelte'
-  import NotebookTreeView from './components/notebook/NotebookTreeView.svelte'
+  import ResourceBookmarksPanel from './components/ResourceBookmarksPanel.svelte'
   import { ViewLocation } from '@deta/types'
   import NotebookEditor from './components/notebook/NotebookEditor/NotebookEditor.svelte'
   import { Notebook } from '@deta/services/notebooks'
@@ -184,6 +184,7 @@
   const onCustomizeNotebook = (notebook: Notebook) => {
     isCustomizingNotebook = notebook
   }
+  void onCustomizeNotebook
 </script>
 
 <div class="resource-container">
@@ -193,7 +194,7 @@
 
   {#if treeSidebarOpen}
     <aside class="left-tree-sidebar" style="width: {sidebarWidth}px;">
-      <NotebookTreeView bind:isVisible={treeSidebarOpen} {onCustomizeNotebook} />
+      <ResourceBookmarksPanel />
       <div
         class="resize-handle"
         class:resizing={isResizing}

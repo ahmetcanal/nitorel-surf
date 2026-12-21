@@ -1,9 +1,14 @@
 <script lang="ts">
   import { useTabs, type TabItem } from '@deta/services/tabs'
   import { useBrowser } from '@deta/services/browser'
-  import { useNotebookManager } from '@deta/services/notebooks'
   import { matchesCollectionLinkTab } from '@deta/services/views'
-  import type { SurfCollectionItem } from '@deta/services/ipc'
+  import type {
+    SurfCollection,
+    SurfCollectionItem,
+    SurfCollectionsMutation,
+    SurfCollectionsMutationResult,
+    SurfCollectionsSnapshot
+  } from '@deta/services/ipc'
   import VerticalPinnedTab from './VerticalPinnedTab.svelte'
   import VerticalUnpinnedTab from './VerticalUnpinnedTab.svelte'
   import SidebarCollectionsTree from './SidebarCollectionsTree.svelte'
@@ -47,18 +52,28 @@
 
   const tabsService = useTabs()
   const browser = useBrowser()
-  const notebookManager = useNotebookManager()
+
+  type FooterBookmarksApi = {
+    surfCollectionsGet?: () => Promise<SurfCollectionsSnapshot>
+    surfCollectionsMutate?: (
+      input: SurfCollectionsMutation
+    ) => Promise<SurfCollectionsMutationResult>
+    onSurfCollectionsChanged?: (cb: (snapshot: SurfCollectionsSnapshot) => void) => () => void
+  }
 
   let containerElement: HTMLDivElement
   let scrollContainerElement: HTMLDivElement
   let localFooterElement: HTMLDivElement | undefined = $state()
   let filterInputElement: HTMLInputElement | undefined = $state()
   const footerTools = [
-    { name: 'Yerel Defter', icon: 'M5 3h14v18H5z M9 3v18 M12 8h4' },
+    { name: 'Yer İmleri', icon: 'M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z' },
     { name: 'Profiller', icon: 'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M4 21a8 7 0 0 1 16 0' },
     { name: 'Arşiv', icon: 'M3 4h18v5H3z M5 9v11h14V9 M10 13h4' }
   ] as const
   let panel = $state<(typeof footerTools)[number]['name'] | null>(null)
+  let footerCollections = $state<SurfCollection[]>([])
+  let footerBookmarkItems = $state<SurfCollectionItem[]>([])
+  let footerExpandedFolderId = $state<string | null>(null)
   let containerHeight = $state(0)
   let layoutCalculation = $state<VerticalLayoutCalculation | null>(null)
   let isResizing = $state(false)
@@ -251,7 +266,8 @@
   const activeTitle = $derived(
     tabsService.activeTab?.customTitle || tabsService.activeTab?.view?.titleValue || ''
   )
-  const localNotebooks = $derived(notebookManager.sortedNotebooks ?? [])
+  const footerRootLinks = $derived(footerBookmarkItems.filter((it) => !it.collectionId))
+  const footerTopFolders = $derived(footerCollections.filter((c) => !c.parentId))
   const canPinActiveTab = $derived(Boolean(tabsService.activeTab && !tabsService.activeTab.pinned))
 
   const handleNewTab = () => {
@@ -404,28 +420,21 @@
     }
   }
 
-  const isLocalNotebookActive = (notebookId: string) => {
-    const url =
-      notebookId === 'drafts' ? 'surf://surf/notebook/drafts' : `surf://surf/notebook/${notebookId}`
-    return stripTrailingSlashes(activeUrl) === stripTrailingSlashes(url)
+  const applyFooterBookmarks = (snap: SurfCollectionsSnapshot | null | undefined) => {
+    if (!snap) return
+    footerCollections = Array.isArray(snap.collections) ? snap.collections : []
+    footerBookmarkItems = Array.isArray(snap.items) ? snap.items : []
   }
 
-  const handleOpenLocalNotebook = (notebookId: string, newTab: boolean) => {
-    const url =
-      notebookId === 'drafts' ? 'surf://surf/notebook/drafts' : `surf://surf/notebook/${notebookId}`
-    panel = null
-    if (!newTab) {
-      const normalized = stripTrailingSlashes(url)
-      const existingTab = tabsService.tabs.find(
-        (t) => stripTrailingSlashes(t.view?.urlValue ?? '') === normalized
-      )
-      if (existingTab) {
-        tabsService.setActiveTab(existingTab.id, true)
-        return
-      }
-    }
-    const target = !newTab && canReuseActiveBlankTab() ? 'active_tab' : 'tab'
-    void browser.navigateToUrl(url, { target })
+  const handlePinActiveToRootBookmark = async () => {
+    if (!/^https?:\/\//i.test(activeUrl)) return
+    const bmApi = window.api as unknown as FooterBookmarksApi
+    const res = await bmApi.surfCollectionsMutate?.({
+      type: 'add-links',
+      collectionId: null,
+      links: [{ url: activeUrl, title: activeTitle || undefined }]
+    })
+    if (res?.ok) applyFooterBookmarks(res.snapshot)
   }
 
   // Resize handle functions
@@ -543,7 +552,17 @@
       resizeObserver.observe(containerElement)
     }
 
+    const bmApi = window.api as unknown as FooterBookmarksApi
+    if (bmApi.surfCollectionsGet) {
+      void bmApi
+        .surfCollectionsGet()
+        .then(applyFooterBookmarks)
+        .catch(() => {})
+    }
+    const unsubBookmarks = bmApi.onSurfCollectionsChanged?.(applyFooterBookmarks)
+
     return () => {
+      unsubBookmarks?.()
       ownerWindow.removeEventListener('resize', handleResize)
       ownerWindow.removeEventListener('keydown', handleGlobalKeydown)
       ownerWindow.removeEventListener('pointerdown', handleGlobalPointerDown)
@@ -1050,44 +1069,74 @@
         <span class="local-toggle-label">{tool.name}</span>
       </button>
     {/each}
-    {#if panel === 'Yerel Defter'}
-      <div
-        class="local-popover"
-        role="region"
-        aria-label="Yerel Defterler"
-        data-local-notebooks-popover
-      >
+    {#if panel === 'Yer İmleri'}
+      <div class="local-popover" role="region" aria-label="Yer İmleri" data-local-bookmarks-popover>
         <div class="local-popover-head">
-          <span>Yerel Defterler</span>
-          <span class="local-count">{localNotebooks.length}</span>
+          <span>Yer İmleri</span>
+          <span class="local-count">{footerBookmarkItems.length}</span>
         </div>
         <div class="local-popover-list">
-          <button
-            type="button"
-            class="local-item"
-            class:active={isLocalNotebookActive('drafts')}
-            onclick={(e) => handleOpenLocalNotebook('drafts', e.ctrlKey || e.metaKey || e.shiftKey)}
-            onauxclick={(e) => {
-              if (e.button === 1) handleOpenLocalNotebook('drafts', true)
-            }}
-          >
-            <span class="local-item-dot" aria-hidden="true"></span>
-            <span class="local-item-name">Taslaklar</span>
-          </button>
-          {#each localNotebooks as nb (nb.id)}
+          {#if /^https?:\/\//i.test(activeUrl)}
             <button
               type="button"
               class="local-item"
-              class:active={isLocalNotebookActive(nb.id)}
-              onclick={(e) => handleOpenLocalNotebook(nb.id, e.ctrlKey || e.metaKey || e.shiftKey)}
+              onclick={() => void handlePinActiveToRootBookmark()}
+            >
+              <span class="local-item-dot" aria-hidden="true"></span>
+              <span class="local-item-name">+ Bu sayfayı yer imine sabitle</span>
+            </button>
+          {/if}
+          {#each footerRootLinks as item (item.id)}
+            <button
+              type="button"
+              class="local-item"
+              class:active={stripTrailingSlashes(activeUrl) === stripTrailingSlashes(item.url)}
+              onclick={(e) => {
+                panel = null
+                handleOpenCollectionLink(item, e.ctrlKey || e.metaKey || e.shiftKey)
+              }}
               onauxclick={(e) => {
-                if (e.button === 1) handleOpenLocalNotebook(nb.id, true)
+                if (e.button === 1) {
+                  panel = null
+                  handleOpenCollectionLink(item, true)
+                }
               }}
             >
               <span class="local-item-dot" aria-hidden="true"></span>
-              <span class="local-item-name">{nb.nameValue}</span>
+              <span class="local-item-name">{item.title}</span>
             </button>
           {/each}
+          {#each footerTopFolders as folder (folder.id)}
+            {@const folderLinks = footerBookmarkItems.filter((it) => it.collectionId === folder.id)}
+            <button
+              type="button"
+              class="local-item"
+              class:active={footerExpandedFolderId === folder.id}
+              onclick={() =>
+                (footerExpandedFolderId = footerExpandedFolderId === folder.id ? null : folder.id)}
+            >
+              <span class="local-item-dot" aria-hidden="true"></span>
+              <span class="local-item-name">{folder.name} ({folderLinks.length})</span>
+            </button>
+            {#if footerExpandedFolderId === folder.id}
+              {#each folderLinks as item (item.id)}
+                <button
+                  type="button"
+                  class="local-item"
+                  style="padding-left: 20px;"
+                  onclick={(e) => {
+                    panel = null
+                    handleOpenCollectionLink(item, e.ctrlKey || e.metaKey || e.shiftKey)
+                  }}
+                >
+                  <span class="local-item-name">{item.title}</span>
+                </button>
+              {/each}
+            {/if}
+          {/each}
+          {#if footerRootLinks.length === 0 && footerTopFolders.length === 0}
+            <small class="archive-note">Henüz yer imi yok.</small>
+          {/if}
         </div>
       </div>
     {:else if panel === 'Profiller'}

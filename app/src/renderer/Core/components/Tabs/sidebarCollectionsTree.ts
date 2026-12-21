@@ -106,6 +106,7 @@ export function buildSidebarCollectionsTree(
 
   const itemsByCollection = new Map<string, SurfCollectionItem[]>()
   for (const item of items) {
+    if (!item.collectionId) continue
     const list = itemsByCollection.get(item.collectionId)
     if (list) list.push(item)
     else itemsByCollection.set(item.collectionId, [item])
@@ -169,4 +170,46 @@ export function collectSubtreeLinks(node: SidebarCollectionTreeNode): SurfCollec
     all.push(...collectSubtreeLinks(child))
   }
   return all
+}
+
+export function getRootBookmarkItems(
+  items: readonly SurfCollectionItem[],
+  query = ''
+): SurfCollectionItem[] {
+  const q = query.trim().toLocaleLowerCase('tr')
+  return items.filter((item) => {
+    if (item.collectionId !== null && item.collectionId !== undefined) return false
+    if (!q) return true
+    return (
+      item.title.toLocaleLowerCase('tr').includes(q) || item.url.toLocaleLowerCase('tr').includes(q)
+    )
+  })
+}
+
+export function isUrlBookmarkedInTarget(
+  items: readonly SurfCollectionItem[],
+  url: string,
+  collectionId: string | null
+): SurfCollectionItem | undefined {
+  if (!url) return undefined
+  let targetKey = url.trim().toLowerCase()
+  try {
+    const parsed = new URL(url)
+    const pathname = parsed.pathname.replace(/\/+$/, '') || '/'
+    targetKey = `${parsed.protocol}//${parsed.host.toLowerCase()}${pathname}${parsed.search}`
+  } catch {
+    targetKey = url.trim().toLowerCase().replace(/\/+$/, '')
+  }
+  return items.find((item) => {
+    if ((item.collectionId ?? null) !== (collectionId ?? null)) return false
+    let itemKey = item.url.trim().toLowerCase()
+    try {
+      const parsed = new URL(item.url)
+      const pathname = parsed.pathname.replace(/\/+$/, '') || '/'
+      itemKey = `${parsed.protocol}//${parsed.host.toLowerCase()}${pathname}${parsed.search}`
+    } catch {
+      itemKey = item.url.trim().toLowerCase().replace(/\/+$/, '')
+    }
+    return itemKey === targetKey
+  })
 }

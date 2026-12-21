@@ -78,8 +78,8 @@ export function mergeCloudCollections(
   }
   for (const f of remote.collections) mapFolder(f.id)
   for (const l of remote.items) {
-    const collectionId = mapped.get(l.collectionId)
-    if (!collectionId) throw Error('Unknown collection')
+    const collectionId = l.collectionId === null ? null : mapped.get(l.collectionId)
+    if (collectionId === undefined) throw Error('Unknown collection')
     const candidate: SurfCollectionItem = { ...l, collectionId }
     let target = l.id,
       found = links.get(target)

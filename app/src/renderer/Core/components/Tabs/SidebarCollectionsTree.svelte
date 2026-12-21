@@ -13,7 +13,8 @@
   import SidebarCollectionsNode from './SidebarCollectionsNode.svelte'
   import {
     buildSidebarCollectionsTree,
-    filterSidebarCollectionsTree
+    filterSidebarCollectionsTree,
+    getRootBookmarkItems
   } from './sidebarCollectionsTree'
 
   type CoreCollectionsApi = {
@@ -67,6 +68,7 @@
   let loaded = $state(false)
 
   let creatingRoot = $state(false)
+  let creatingRootLink = $state(false)
   let rootName = $state('')
   let rootColor = $state<SurfCollectionColor>('amber')
   let rootError = $state('')
@@ -83,6 +85,7 @@
   let bannerTimer: ReturnType<typeof setTimeout> | null = null
 
   const canSaveActiveTab = $derived(/^https?:\/\//i.test(activeUrl))
+  const rootLinks = $derived(getRootBookmarkItems(items, searchFilter))
   const rawTree = $derived(buildSidebarCollectionsTree(collections, items))
   const tree = $derived(filterSidebarCollectionsTree(rawTree, searchFilter))
   const effectiveExpandedIds = $derived(
@@ -143,10 +146,51 @@
   const startCreateRoot = () => {
     inlineForm = null
     inlineError = ''
+    creatingRootLink = false
     creatingRoot = true
     rootName = ''
     rootError = ''
     if (collapsed) onToggleSection()
+  }
+
+  const startCreateRootLink = () => {
+    inlineForm = null
+    inlineError = ''
+    creatingRoot = false
+    creatingRootLink = true
+    rootName = canSaveActiveTab ? activeUrl : ''
+    rootError = ''
+    if (collapsed) onToggleSection()
+  }
+
+  const submitCreateRootLink = async (e: Event) => {
+    e.preventDefault()
+    const clean = rootName.trim()
+    if (!clean || rootBusy) return
+    rootBusy = true
+    rootError = ''
+    try {
+      const res = await mutate({
+        type: 'add-links',
+        collectionId: null,
+        links: [{ url: clean, title: clean === activeUrl ? activeTitle || undefined : undefined }]
+      })
+      if (res.ok) {
+        creatingRootLink = false
+        rootName = ''
+        flashBanner(
+          (res.addedCount ?? 0) > 0
+            ? 'Bağlantı yer imlerine sabitlendi'
+            : 'Bu bağlantı zaten sabitli'
+        )
+      } else {
+        rootError = res.error
+      }
+    } catch {
+      rootError = 'Bağlantı eklenemedi.'
+    } finally {
+      rootBusy = false
+    }
   }
 
   const submitCreateRoot = async (e: Event) => {
@@ -303,6 +347,12 @@
     await mutate({ type: 'remove-link', itemId })
   }
 
+  const handleMoveLinkToRoot = async (itemId: string) => {
+    const res = await mutate({ type: 'edit-link', itemId, collectionId: null })
+    if (res.ok) flashBanner('Bağlantı kök dizine taşındı.')
+    else flashBanner(res.error)
+  }
+
   const submitInline = async (e: Event) => {
     e.preventDefault()
     if (!inlineForm || inlineBusy) return
@@ -408,6 +458,29 @@
       <button
         type="button"
         class="sec-btn"
+        data-sidebar-new-link
+        title="Klasörsüz bağlantı sabitle"
+        aria-label="Klasörsüz bağlantı sabitle"
+        onclick={startCreateRootLink}
+      >
+        <svg
+          width="13"
+          height="13"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+          <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+        </svg>
+      </button>
+      <button
+        type="button"
+        class="sec-btn"
         data-sidebar-new-collection
         title="Yeni yer imi klasörü oluştur"
         aria-label="Yeni yer imi klasörü oluştur"
@@ -471,22 +544,89 @@
       </form>
     {/if}
 
+    {#if creatingRootLink}
+      <form class="create-card" onsubmit={submitCreateRootLink}>
+        <div class="create-row">
+          <input
+            type="text"
+            use:focusOnMount
+            bind:value={rootName}
+            placeholder="x.com veya https://…"
+            maxlength="1000"
+            aria-label="Sabitlenecek web adresi"
+            onkeydown={(e) => {
+              if (e.key === 'Escape') {
+                creatingRootLink = false
+                rootError = ''
+              }
+            }}
+          />
+          <button type="submit" class="mini-ok" disabled={rootBusy || !rootName.trim()}>✓</button>
+          <button
+            type="button"
+            class="mini-no"
+            onclick={() => {
+              creatingRootLink = false
+              rootError = ''
+            }}
+          >
+            ×
+          </button>
+        </div>
+        {#if rootError}
+          <p class="create-err" role="alert">{rootError}</p>
+        {/if}
+      </form>
+    {/if}
+
     {#if !loaded}
       <p class="state-note">Yükleniyor…</p>
-    {:else if tree.length === 0 && !creatingRoot}
+    {:else if tree.length === 0 && rootLinks.length === 0 && !creatingRoot && !creatingRootLink}
       <div class="empty-block">
         <p class="state-note">
           {searchFilter.trim()
-            ? 'Eşleşen yer imi klasörü yok.'
-            : 'Siteleri gruplamak için yer imi klasörü oluştur.'}
+            ? 'Eşleşen yer imi veya klasör yok.'
+            : 'Doğrudan bağlantı sabitle veya klasör oluştur.'}
         </p>
         {#if !searchFilter.trim()}
-          <button type="button" class="inline-cta" onclick={startCreateRoot}>
-            + Klasör oluştur
-          </button>
+          <div class="empty-actions">
+            <button type="button" class="inline-cta" onclick={startCreateRootLink}>
+              + Bağlantı
+            </button>
+            <button type="button" class="inline-cta" onclick={startCreateRoot}> + Klasör </button>
+          </div>
         {/if}
       </div>
     {:else}
+      {#if rootLinks.length > 0}
+        <div class="root-links-list" aria-label="Sabit bağlantılar">
+          {#each rootLinks as item (item.id)}
+            <div class="root-link-row" data-col-root-link-id={item.id}>
+              <button
+                type="button"
+                class="root-link-btn"
+                title={`${item.title}\n${item.url}`}
+                onclick={(e) => onOpenLink(item, e.ctrlKey || e.metaKey || e.shiftKey)}
+                onauxclick={(e) => {
+                  if (e.button === 1) onOpenLink(item, true)
+                }}
+              >
+                <span class="root-link-dot" aria-hidden="true"></span>
+                <span class="root-link-title">{item.title}</span>
+              </button>
+              <button
+                type="button"
+                class="root-link-remove"
+                title="Yer imini kaldır"
+                aria-label={`${item.title} yer imini kaldır`}
+                onclick={() => void handleRemoveLink(item.id)}
+              >
+                ×
+              </button>
+            </div>
+          {/each}
+        </div>
+      {/if}
       <div class="tree-list">
         {#each tree as node (node.collection.id)}
           <SidebarCollectionsNode
@@ -499,6 +639,7 @@
             {onOpenAllLinks}
             {onPinLink}
             onRemoveLink={handleRemoveLink}
+            onMoveLinkToRoot={handleMoveLinkToRoot}
             onSaveActiveTab={handleSaveActiveTab}
             onDropTabData={handleDropTabData}
             onStartAddLink={startAddLink}
@@ -747,5 +888,83 @@
   .section-toggle:focus-visible {
     outline: 2px solid currentColor;
     outline-offset: 1px;
+  }
+
+  .empty-actions {
+    display: flex;
+    gap: 6px;
+  }
+
+  .root-links-list {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    margin-bottom: 2px;
+  }
+
+  .root-link-row {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 29px;
+    padding: 0 4px;
+    border-radius: 7px;
+
+    &:hover {
+      background: light-dark(rgba(27, 23, 18, 0.065), rgba(255, 255, 255, 0.08));
+
+      .root-link-remove {
+        opacity: 1;
+      }
+    }
+  }
+
+  .root-link-btn {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    border: none;
+    background: transparent;
+    color: light-dark(#1b1712, #f4efe5);
+    font: inherit;
+    font-size: 13px;
+    padding: 4px 4px;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .root-link-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: light-dark(#c68a3f, #e4a85f);
+    flex-shrink: 0;
+  }
+
+  .root-link-title {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .root-link-remove {
+    width: 22px;
+    height: 22px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: light-dark(#6d6253, #b5ab9c);
+    opacity: 0;
+    font-size: 14px;
+    cursor: pointer;
+    flex-shrink: 0;
+
+    &:hover {
+      background: light-dark(rgba(27, 23, 18, 0.1), rgba(255, 255, 255, 0.14));
+      color: light-dark(#9f2323, #f3a1a1);
+    }
   }
 </style>

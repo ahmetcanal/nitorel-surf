@@ -7,6 +7,8 @@ export type DeskCustomShortcut = {
   target: 'sidebar' | 'tab'
 }
 
+export type BookmarksBarMode = 'horizontal' | 'always' | 'off'
+
 export type DeskCustomizationSettings = {
   show_greeting?: boolean
   show_nitorel_apps?: boolean
@@ -18,6 +20,7 @@ export type DeskCustomizationSettings = {
   show_capture?: boolean
   show_bookmarks?: boolean
   show_media?: boolean
+  bookmarks_bar_mode?: BookmarksBarMode
   toolbar_nito?: boolean
   toolbar_github?: boolean
   toolbar_feedcrumb?: boolean

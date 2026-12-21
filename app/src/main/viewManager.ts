@@ -41,10 +41,7 @@ import { createIncognitoWindow } from './incognitoWindow'
 import { restoreHighlightsOnWebContents } from './webHighlightsStore'
 import { syncForcedDark } from './forcedDarkMode'
 import { applySiteCustomization, markSiteCustomizationEligible } from './siteCustomization'
-import {
-  syncNitorelAppsThemeCookie,
-  syncNitorelAppsThemeOnWebContents
-} from './nitorelThemeSync'
+import { syncNitorelAppsThemeCookie, syncNitorelAppsThemeOnWebContents } from './nitorelThemeSync'
 import { matchEditableShortcut } from '../shared/shortcutPolicy'
 import { triggerAutofillForActiveTab } from './passwordAutofillController'
 
@@ -1398,6 +1395,10 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
         event.preventDefault()
         const core = this.window.webContents
         switch (action) {
+          case 'TOGGLE_TAB_ORIENTATION':
+            core.focus()
+            IPC_EVENTS_MAIN.toggleTabsPosition.sendToWebContents(core)
+            break
           case 'TOGGLE_READER_MODE':
             void toggleReaderModeOnWebContents(view.wcv.webContents)
             break

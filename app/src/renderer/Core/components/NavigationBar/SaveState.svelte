@@ -1,13 +1,21 @@
 <script lang="ts">
+  import { onMount } from 'svelte'
   import { Icon } from '@deta/icons'
-  import { ViewType, type WebContentsView } from '@deta/services/views'
+  import { type WebContentsView } from '@deta/services/views'
+  import type {
+    SurfCollection,
+    SurfCollectionItem,
+    SurfCollectionsMutation,
+    SurfCollectionsMutationResult,
+    SurfCollectionsSnapshot
+  } from '@deta/services/ipc'
   import { SearchableList, type SearchableItem, SourceCard } from '@deta/ui'
-  import { truncate, useLogScope } from '@deta/utils'
+  import { truncate } from '@deta/utils'
   import OverlayPopover from '../Overlays/OverlayPopover.svelte'
-  import { Notebook, NotebookManagerEvents, useNotebookManager } from '@deta/services/notebooks'
-  import { useResourceManager, type Resource } from '@deta/services/resources'
-  import { writable } from 'svelte/store'
-  import { ResourceTypes, SpaceEntryOrigin, type Fn } from '@deta/types'
+  import { fromStore, writable } from 'svelte/store'
+  import { SvelteMap } from 'svelte/reactivity'
+  import type { Resource } from '@deta/services/resources'
+  import { isUrlBookmarkedInTarget } from '../Tabs/sidebarCollectionsTree'
 
   let {
     view
@@ -15,133 +23,172 @@
     view: WebContentsView
   } = $props()
 
-  const log = useLogScope('SaveState')
-  const resourceManager = useResourceManager()
-  const notebookManager = useNotebookManager()
-
-  const notebooks = notebookManager.sortedNotebooks
-
-  let searchableList: SearchableList
-  let unsubResourceDeleted: Fn | null = null
-
-  let isMenuOpen = $state(false)
-  let resource = $state<Resource | null>(null)
-  let searchValue = $state('')
-
-  const activeViewType = $derived(view.type ?? writable(''))
-  const activeViewTypeData = $derived(view.typeData ?? writable({ id: null }))
-
-  let extractedResourceId = $derived(
-    $activeViewType === ViewType.Page ? view.extractedResourceId : writable($activeViewTypeData.id)
-  )
-  let isSaved = $derived(
-    $activeViewType === ViewType.Page
-      ? view.extractedResourceId && view.resourceCreatedByUser
-      : writable(true)
-  )
-  let spaceIds = $derived(resource?.spaceIds ?? writable([]))
-
-  let notebookItems = $derived(
-    notebooks
-      .sort((a, b) => {
-        // Sort notebooks in spaceIds to the top
-        const aInSpace = $spaceIds.includes(a.id)
-        const bInSpace = $spaceIds.includes(b.id)
-        if (aInSpace && !bInSpace) return -1
-        if (!aInSpace && bInSpace) return 1
-        return 0
-      })
-      .map(
-        (notebook) =>
-          ({
-            id: notebook.id,
-            label: truncate(notebook.nameValue, 28),
-            icon: $spaceIds.includes(notebook.id) ? 'check' : 'circle',
-            data: notebook
-          }) as SearchableItem<Notebook>
-      )
-  )
-
-  $effect(() => {
-    if ($extractedResourceId) {
-      resourceManager.getResource($extractedResourceId).then((res) => {
-        log.debug('Retrieved resource:', res)
-        resource = res
-      })
-
-      unsubResourceDeleted = notebookManager.on(
-        NotebookManagerEvents.DeletedResource,
-        (deletedResourceId) => {
-          if (deletedResourceId === $extractedResourceId) {
-            view.setExtractedResourceId(null, false)
-            resource = null
-          }
-        }
-      )
-    }
-
-    return () => {
-      if (unsubResourceDeleted) {
-        unsubResourceDeleted()
-        unsubResourceDeleted = null
-      }
-    }
-  })
-
-  async function saveToSurf() {
-    if (!$isSaved || !resource) {
-      log.debug('Bookmarking page to Nitorel Surf')
-      resource = await view.bookmarkPage()
-    }
-
-    if (!resource) {
-      log.error('Failed to retrieve resource')
-      return
-    }
-
-    log.debug('Resource saved to Nitorel Surf:', resource.id)
-    // isMenuOpen = false
+  type BookmarksApi = {
+    surfCollectionsGet?: () => Promise<SurfCollectionsSnapshot>
+    surfCollectionsMutate?: (
+      input: SurfCollectionsMutation
+    ) => Promise<SurfCollectionsMutationResult>
+    onSurfCollectionsChanged?: (cb: (snapshot: SurfCollectionsSnapshot) => void) => () => void
   }
 
-  async function selectNotebook(notebookId: string) {
-    if (!$isSaved || !resource) {
-      log.debug('Bookmarking page')
-      resource = await view.bookmarkPage()
-    }
+  const api = () => window.api as unknown as BookmarksApi
 
-    if (!resource) {
-      log.error('Failed to retrieve resource')
-      return
-    }
+  let searchableList: SearchableList | undefined = $state()
+  let isMenuOpen = $state(false)
+  let searchValue = $state('')
+  let collections = $state<SurfCollection[]>([])
+  let items = $state<SurfCollectionItem[]>([])
+  let resource = $state<Resource | null>(null)
+  let busy = $state(false)
+  let feedback = $state('')
+  let newFolderName = $state('')
 
-    if ($spaceIds.includes(notebookId)) {
-      await notebookManager.removeResourcesFromNotebook(notebookId, [resource.id], true)
-    } else {
-      await notebookManager.addResourcesToNotebook(
-        notebookId,
-        [resource.id],
-        SpaceEntryOrigin.ManuallyAdded,
-        true
+  const activeUrlState = $derived(fromStore(view.url ?? writable('')))
+  const activeTitleState = $derived(fromStore(view.title ?? writable('')))
+  const activeUrl = $derived(activeUrlState.current ?? '')
+  const activeTitle = $derived(activeTitleState.current ?? '')
+  const canBookmark = $derived(/^https?:\/\//i.test(activeUrl))
+
+  const rootMatch = $derived(isUrlBookmarkedInTarget(items, activeUrl, null))
+  const folderMatches = $derived.by(() => {
+    const map = new SvelteMap<string, SurfCollectionItem>()
+    for (const col of collections) {
+      const match = isUrlBookmarkedInTarget(items, activeUrl, col.id)
+      if (match) map.set(col.id, match)
+    }
+    return map
+  })
+  const isSaved = $derived(Boolean(rootMatch || folderMatches.size > 0))
+
+  const folderItems = $derived(
+    [...collections]
+      .sort((a, b) => {
+        const aIn = folderMatches.has(a.id)
+        const bIn = folderMatches.has(b.id)
+        if (aIn && !bIn) return -1
+        if (!aIn && bIn) return 1
+        return a.name.localeCompare(b.name, 'tr')
+      })
+      .map(
+        (col) =>
+          ({
+            id: col.id,
+            label: truncate(col.name, 28),
+            icon: folderMatches.has(col.id) ? 'check' : 'circle',
+            data: col
+          }) as SearchableItem<SurfCollection>
       )
-    }
+  )
 
-    searchValue = ''
-    searchableList?.focus()
-    // isMenuOpen = false
+  const applySnapshot = (snapshot: SurfCollectionsSnapshot | null | undefined) => {
+    if (!snapshot) return
+    collections = Array.isArray(snapshot.collections) ? snapshot.collections : []
+    items = Array.isArray(snapshot.items) ? snapshot.items : []
+  }
+
+  const mutate = async (
+    payload: SurfCollectionsMutation
+  ): Promise<SurfCollectionsMutationResult> => {
+    const fn = api().surfCollectionsMutate
+    if (!fn) return { ok: false, error: 'Yer imi deposu hazır değil.' }
+    const res = await fn(payload)
+    if (res.ok) applySnapshot(res.snapshot)
+    return res
+  }
+
+  onMount(() => {
+    const getFn = api().surfCollectionsGet
+    if (getFn) {
+      void getFn()
+        .then((snap) => applySnapshot(snap))
+        .catch(() => {})
+    }
+    const unsub = api().onSurfCollectionsChanged?.((snap) => applySnapshot(snap))
+    return () => unsub?.()
+  })
+
+  async function toggleRootBookmark() {
+    if (!canBookmark || busy) return
+    busy = true
+    feedback = ''
+    try {
+      if (rootMatch) {
+        const res = await mutate({ type: 'remove-link', itemId: rootMatch.id })
+        if (!res.ok) feedback = res.error
+      } else {
+        const res = await mutate({
+          type: 'add-links',
+          collectionId: null,
+          links: [{ url: activeUrl, title: activeTitle || undefined }]
+        })
+        if (res.ok) feedback = 'Klasörsüz yer imi olarak sabitlendi.'
+        else feedback = res.error
+      }
+    } finally {
+      busy = false
+    }
+  }
+
+  async function toggleFolderBookmark(collectionId: string) {
+    if (!canBookmark || busy) return
+    busy = true
+    feedback = ''
+    try {
+      const existing = folderMatches.get(collectionId)
+      if (existing) {
+        const res = await mutate({ type: 'remove-link', itemId: existing.id })
+        if (!res.ok) feedback = res.error
+      } else {
+        const res = await mutate({
+          type: 'add-links',
+          collectionId,
+          links: [{ url: activeUrl, title: activeTitle || undefined }]
+        })
+        if (!res.ok) feedback = res.error
+      }
+      searchValue = ''
+      searchableList?.focus()
+    } finally {
+      busy = false
+    }
+  }
+
+  async function createFolderAndSave(e: Event) {
+    e.preventDefault()
+    const clean = newFolderName.trim()
+    if (!clean || busy) return
+    busy = true
+    feedback = ''
+    try {
+      const created = await mutate({ type: 'create-collection', name: clean, parentId: null })
+      if (!created.ok || !created.collectionId) {
+        feedback = created.ok ? 'Klasör oluşturulamadı.' : created.error
+        return
+      }
+      newFolderName = ''
+      if (canBookmark) {
+        await mutate({
+          type: 'add-links',
+          collectionId: created.collectionId,
+          links: [{ url: activeUrl, title: activeTitle || undefined }]
+        })
+      }
+    } finally {
+      busy = false
+    }
   }
 </script>
 
 <OverlayPopover bind:open={isMenuOpen} position="bottom" autofocus>
   {#snippet trigger()}
     <span class="wrapper">
-      <!-- Nitorel look: peach "+" until saved, ink check once saved (styles in nitorel-theme.css) -->
       <span
         class="nitorel-save"
-        class:saved={$isSaved}
-        title={$isSaved ? 'Kaydedildi — defterlere ekle' : 'Deftere kaydet'}
-        aria-label={$isSaved ? 'Kaydedildi' : 'Kaydet'}
+        class:saved={isSaved}
+        title={isSaved ? 'Yer imlerinde — klasörleri yönet' : 'Yer imlerine ekle'}
+        aria-label={isSaved ? 'Yer imlerinde' : 'Yer imlerine ekle'}
       >
-        {#if $isSaved}
+        {#if isSaved}
           <Icon name="check" size="13px" />
         {:else}
           <svg
@@ -162,61 +209,79 @@
   {/snippet}
 
   <div class="list">
-    <!-- Save to Nitorel Surf option -->
     <div class="save-section">
-      {#if $isSaved}
-        {#if resource?.url}
-          <SourceCard
-            --width={'5rem'}
-            --max-width={''}
-            {resource}
-            text
-            showSaved
-            permanentlyTilted
-            interactive={false}
-          />
-        {:else if !resource || resource.type !== ResourceTypes.DOCUMENT_SPACE_NOTE}
-          <button class="list-item save-to-surf" disabled>
-            <Icon name="check" size="19px" color="rgb(87, 83, 77)" />
-            <div class="list-item-label">Nitorel Surf’e eklendi!</div>
-          </button>
-        {/if}
-      {:else}
-        <button class="list-item save-to-surf" onclick={saveToSurf}>
-          <Icon name="save" />
-          <div class="list-item-label">Nitorel Surf’e ekle</div>
+      {#if resource?.url}
+        <SourceCard
+          --width="5rem"
+          --max-width=""
+          {resource}
+          text
+          showSaved
+          permanentlyTilted
+          interactive={false}
+        />
+      {:else if canBookmark}
+        <button
+          type="button"
+          class="list-item save-to-surf"
+          class:active={Boolean(rootMatch)}
+          disabled={busy}
+          onclick={() => void toggleRootBookmark()}
+        >
+          <Icon name={rootMatch ? 'check' : 'bookmark'} size="16px" />
+          <div class="list-item-label">
+            {rootMatch ? 'Sabit yer iminden çıkar' : 'Yer imlerine sabitle (klasörsüz)'}
+          </div>
         </button>
+      {:else}
+        <div class="empty-hint">Bu sayfa türü yer imine eklenemez.</div>
+      {/if}
+      {#if feedback}
+        <p class="save-feedback" role="status">{feedback}</p>
       {/if}
     </div>
 
-    {#if !resource || resource.type !== ResourceTypes.DOCUMENT_SPACE_NOTE}
+    {#if canBookmark}
       <hr class="divider" />
+
+      <div class="notebooks-section">
+        <span class="section-kicker">KLASÖRE EKLE (İSTEĞE BAĞLI)</span>
+        <SearchableList
+          bind:this={searchableList}
+          bind:value={searchValue}
+          items={folderItems}
+          searchPlaceholder="Klasörlerde ara…"
+          autofocus={true}
+        >
+          {#snippet itemRenderer(item)}
+            <button
+              type="button"
+              class="list-item"
+              disabled={busy}
+              onclick={() => void toggleFolderBookmark(item.id)}
+            >
+              {#if folderMatches.has(item.id)}
+                <Icon name="check" />
+              {:else}
+                <Icon name="circle" />
+              {/if}
+              <div class="list-item-label">{item.label}</div>
+            </button>
+          {/snippet}
+        </SearchableList>
+      </div>
+
+      <form class="new-folder-form" onsubmit={createFolderAndSave}>
+        <input
+          type="text"
+          bind:value={newFolderName}
+          placeholder="Yeni klasör oluştur…"
+          maxlength="80"
+          aria-label="Yeni yer imi klasörü"
+        />
+        <button type="submit" disabled={busy || !newFolderName.trim()}>Ekle</button>
+      </form>
     {/if}
-
-    <!-- Notebooks section -->
-    <div class="notebooks-section">
-      <SearchableList
-        bind:this={searchableList}
-        bind:value={searchValue}
-        items={notebookItems}
-        searchPlaceholder="Defterlerde ara…"
-        autofocus={true}
-      >
-        {#snippet itemRenderer(item)}
-          <button class="list-item" onclick={() => selectNotebook(item.id)}>
-            {#if $spaceIds.includes(item.id)}
-              <Icon name="check" />
-            {:else}
-              <Icon name="circle" />
-            {/if}
-
-            <div class="list-item-label">
-              {item.label}
-            </div>
-          </button>
-        {/snippet}
-      </SearchableList>
-    </div>
   </div>
 </OverlayPopover>
 
@@ -234,39 +299,35 @@
       var(--accent-background, #e2eded),
       var(--accent-background-dark, #2d2923)
     );
-    --ctx-item-text: light-dark(
-      var(--on-surface-accent, #4a4640),
-      var(--on-surface-accent-dark, #9cd5f1)
-    );
     --ctx-item-text-hover: light-dark(
       var(--on-surface-accent, #4a4640),
       var(--on-surface-accent-dark, #f7f2e8)
     );
 
-    padding: 0;
-    margin: 0;
-    height: fit-content;
-    max-height: 400px;
-    list-style: none;
-    padding: 0.225rem;
+    min-width: 248px;
+    max-height: 420px;
+    padding: 0.25rem;
     border-radius: 12px;
     border: 0.5px solid var(--ctx-border);
     box-shadow: 0 2px 10px var(--ctx-shadow-color);
     background: light-dark(var(--surface-elevated, #fff), var(--surface-elevated-dark, #1d1914));
     color: light-dark(rgba(27, 23, 18, 0.9), rgba(255, 255, 255, 0.9));
-    font-size: 0.95rem;
+    font-size: 0.92rem;
     display: flex;
     flex-direction: column;
 
     .list-item {
       display: flex;
       align-items: center;
-      gap: 0.25rem;
-      padding: 0.4em 0.55em;
-      padding-bottom: 0.385rem;
+      gap: 0.4rem;
+      padding: 0.45em 0.6em;
       border-radius: 9px;
+      border: none;
+      background: transparent;
       width: 100%;
-      color: light-dark(rgba(27, 23, 18, 0.85), rgba(255, 255, 255, 0.85));
+      cursor: pointer;
+      text-align: left;
+      color: light-dark(rgba(27, 23, 18, 0.88), rgba(255, 255, 255, 0.88));
 
       &:hover {
         background: var(--ctx-item-hover);
@@ -274,36 +335,31 @@
       }
 
       &:disabled {
-        color: light-dark(rgba(27, 23, 18, 0.6), rgba(255, 255, 255, 0.6));
+        opacity: 0.6;
+        cursor: default;
       }
 
       &.save-to-surf {
         background: light-dark(
-          color-mix(in srgb, var(--accent, #4982a5) 10%, transparent),
-          color-mix(in srgb, var(--accent-dark, #9cd5f1) 20%, transparent)
+          color-mix(in srgb, var(--accent, #c68a3f) 14%, transparent),
+          color-mix(in srgb, var(--accent-dark, #e4a85f) 18%, transparent)
         );
         border: 1px solid
           light-dark(
-            color-mix(in srgb, var(--accent, #4982a5) 20%, transparent),
-            color-mix(in srgb, var(--accent-dark, #9cd5f1) 35%, transparent)
+            color-mix(in srgb, var(--accent, #c68a3f) 28%, transparent),
+            color-mix(in srgb, var(--accent-dark, #e4a85f) 32%, transparent)
           );
-        color: light-dark(rgba(27, 23, 18, 0.85), rgba(255, 255, 255, 0.9));
+        font-weight: 600;
+      }
 
-        &:hover {
-          background: light-dark(
-            color-mix(in srgb, var(--accent, #4982a5) 15%, transparent),
-            color-mix(in srgb, var(--accent-dark, #9cd5f1) 30%, transparent)
-          );
-          border-color: light-dark(
-            color-mix(in srgb, var(--accent, #4982a5) 30%, transparent),
-            color-mix(in srgb, var(--accent-dark, #9cd5f1) 45%, transparent)
-          );
-        }
+      &.save-to-surf.active {
+        background: light-dark(rgba(27, 23, 18, 0.08), rgba(255, 255, 255, 0.12));
+        border-color: light-dark(rgba(27, 23, 18, 0.16), rgba(255, 255, 255, 0.2));
       }
     }
 
     .list-item-label {
-      font-size: 0.9em;
+      font-size: 0.86em;
       color: inherit;
     }
   }
@@ -317,19 +373,38 @@
   }
 
   .save-section {
-    padding: 0.25rem;
-    padding-left: 0.5rem;
-    padding-top: 0.5rem;
+    padding: 0.35rem;
     user-select: none;
+  }
+
+  .empty-hint {
+    padding: 0.35rem 0.5rem;
+    font-size: 0.82em;
+    opacity: 0.72;
+  }
+
+  .save-feedback {
+    margin: 0.35rem 0.25rem 0;
+    font-size: 0.76em;
+    opacity: 0.82;
+  }
+
+  .section-kicker {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    opacity: 0.65;
+    padding: 0 0.45rem 0.3rem;
   }
 
   .divider {
     height: 1px;
+    border: none;
     background: light-dark(
       var(--border-subtle, rgba(27, 23, 18, 0.1)),
       var(--border-subtle-dark, rgba(94, 90, 83, 0.4))
     );
-    margin: 0.5rem 0;
+    margin: 0.35rem 0;
   }
 
   .notebooks-section {
@@ -338,5 +413,43 @@
     overflow: hidden;
     display: flex;
     flex-direction: column;
+  }
+
+  .new-folder-form {
+    display: flex;
+    gap: 4px;
+    padding: 0.35rem 0.25rem 0.2rem;
+    border-top: 1px solid light-dark(rgba(27, 23, 18, 0.08), rgba(255, 255, 255, 0.1));
+    margin-top: 0.25rem;
+
+    input {
+      flex: 1;
+      min-width: 0;
+      border-radius: 7px;
+      border: 1px solid light-dark(rgba(27, 23, 18, 0.18), rgba(255, 255, 255, 0.2));
+      background: light-dark(#fff, #24201a);
+      color: inherit;
+      font: inherit;
+      font-size: 0.8em;
+      padding: 4px 8px;
+      outline: none;
+    }
+
+    button {
+      border: none;
+      border-radius: 7px;
+      padding: 4px 10px;
+      font: inherit;
+      font-size: 0.78em;
+      font-weight: 600;
+      cursor: pointer;
+      background: light-dark(#1b1712, #f4efe5);
+      color: light-dark(#faf7f0, #1b1712);
+
+      &:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+    }
   }
 </style>

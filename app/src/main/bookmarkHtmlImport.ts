@@ -260,21 +260,18 @@ export function applyBookmarkImport(
     }
   }
 
-  // If root has direct links, place them under DEFAULT_IMPORT_FOLDER_NAME;
-  // top-level exported folders become top-level collections directly.
+  // Root links import directly as standalone bookmarks (collectionId: null);
+  // top-level exported folders become top-level bookmark folders directly.
   if (root.links.length > 0) {
-    const rootId = findOrCreateFolder(root.name, null)
-    if (rootId) {
-      const res = applyMutation(snapshot, {
-        type: 'add-links',
-        collectionId: rootId,
-        links: root.links
-      })
-      if (res.ok) {
-        snapshot = res.snapshot
-        linksAdded += res.addedCount ?? 0
-        duplicatesSkipped += res.duplicateCount ?? 0
-      }
+    const res = applyMutation(snapshot, {
+      type: 'add-links',
+      collectionId: null,
+      links: root.links
+    })
+    if (res.ok) {
+      snapshot = res.snapshot
+      linksAdded += res.addedCount ?? 0
+      duplicatesSkipped += res.duplicateCount ?? 0
     }
   }
 
