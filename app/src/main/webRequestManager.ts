@@ -48,25 +48,25 @@ class WebRequestManager {
       if (handlers.length === 0) return callback({})
 
       const currentDetails = { ...details }
-      const response: Electron.BeforeSendResponse = {
-        requestHeaders: details.requestHeaders ? { ...details.requestHeaders } : {}
-      }
+      let modifiedHeaders: Record<string, string | string[]> | undefined
+      let cancel = false
 
       for (const handler of handlers) {
         handler(currentDetails, (res) => {
           if (res.requestHeaders) {
-            response.requestHeaders = { ...res.requestHeaders }
+            modifiedHeaders = { ...res.requestHeaders }
           }
-          response.cancel = res.cancel || response.cancel
-          if (currentDetails.requestHeaders && response.requestHeaders) {
+          cancel = Boolean(res.cancel) || cancel
+          if (currentDetails.requestHeaders && modifiedHeaders) {
             currentDetails.requestHeaders = Object.fromEntries(
-              Object.entries(response.requestHeaders).map(([k, v]) => [k, [v].flat().join(' ')])
+              Object.entries(modifiedHeaders).map(([k, v]) => [k, [v].flat().join(' ')])
             )
           }
         })
-        if (response.cancel) break
+        if (cancel) break
       }
-      callback(response)
+      if (cancel) return callback({ cancel: true })
+      callback(modifiedHeaders ? { requestHeaders: modifiedHeaders } : {})
     })
 
     session.webRequest.onHeadersReceived((details, callback) => {
@@ -74,29 +74,48 @@ class WebRequestManager {
       if (handlers.length === 0) return callback({})
 
       const currentDetails = { ...details }
-      const response: Electron.HeadersReceivedResponse = {
-        responseHeaders: details.responseHeaders ? { ...details.responseHeaders } : {}
-      }
+      let modifiedHeaders: Record<string, string | string[]> | undefined
+      let statusLine: string | undefined
+      let cancel = false
 
       for (const handler of handlers) {
         handler(currentDetails, (res) => {
           if (res.responseHeaders) {
-            response.responseHeaders = { ...response.responseHeaders, ...res.responseHeaders }
+            const base: Record<string, string | string[]> = modifiedHeaders
+              ? { ...modifiedHeaders }
+              : details.responseHeaders
+                ? { ...details.responseHeaders }
+                : {}
+            for (const [k, v] of Object.entries(res.responseHeaders)) {
+              const lower = k.toLowerCase()
+              for (const existingKey of Object.keys(base)) {
+                if (existingKey !== k && existingKey.toLowerCase() === lower) {
+                  delete base[existingKey]
+                }
+              }
+              base[k] = v
+            }
+            modifiedHeaders = base
           }
-          response.statusLine = res.statusLine || response.statusLine
-          response.cancel = res.cancel || response.cancel
-          if (currentDetails.responseHeaders && response.responseHeaders) {
+          statusLine = res.statusLine || statusLine
+          cancel = Boolean(res.cancel) || cancel
+          if (currentDetails.responseHeaders && modifiedHeaders) {
             currentDetails.responseHeaders = Object.fromEntries(
-              Object.entries(response.responseHeaders).map(([k, v]) => [k, [v].flat()])
+              Object.entries(modifiedHeaders).map(([k, v]) => [k, [v].flat()])
             )
           }
-          if (response.statusLine) {
-            currentDetails.statusLine = response.statusLine
+          if (statusLine) {
+            currentDetails.statusLine = statusLine
           }
         })
-        if (response.cancel) break
+        if (cancel) break
       }
-      callback(response)
+      if (cancel) return callback({ cancel: true })
+      if (!modifiedHeaders && !statusLine) return callback({})
+      callback({
+        ...(modifiedHeaders ? { responseHeaders: modifiedHeaders } : {}),
+        ...(statusLine ? { statusLine } : {})
+      })
     })
   }
 

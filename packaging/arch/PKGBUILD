@@ -3,7 +3,7 @@
 # and `omarchy update` keep it current. Bump pkgver (or pkgrel) for every release.
 pkgname=nitorel-surf
 pkgver=0.2.0
-pkgrel=53
+pkgrel=55
 pkgdesc='PKM browser that reads, highlights and sends to Nitorel'
 arch=('x86_64')
 url='https://nitorel.surf'

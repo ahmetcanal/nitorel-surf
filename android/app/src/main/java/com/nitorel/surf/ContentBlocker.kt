@@ -73,11 +73,29 @@ class ContentBlocker(context: Context) {
 
     private fun allowed(): Set<String> = prefs.getStringSet("allowed", emptySet()) ?: emptySet()
 
+    fun isBuiltInExemptHost(host: String?): Boolean {
+        val h = host?.lowercase()?.trim('.') ?: return false
+        return BUILTIN_ALLOWLIST.any { domain -> h == domain || h.endsWith(".$domain") }
+    }
+
+    private fun isVerificationEndpoint(url: Uri): Boolean {
+        val host = url.host?.lowercase() ?: return false
+        val path = url.encodedPath?.lowercase().orEmpty()
+        if (path.startsWith("/cdn-cgi/challenge-platform/")) return true
+        if ((host == "google.com" || host == "www.google.com" || host == "gstatic.com" || host == "www.gstatic.com") &&
+            path.startsWith("/recaptcha/")
+        ) {
+            return true
+        }
+        return false
+    }
+
     /** An empty answer for a blocked request, or null to let it load. Runs on WebView's IO thread. */
     fun intercept(request: WebResourceRequest, pageHost: String?): WebResourceResponse? {
         if (!enabled || request.isForMainFrame || hosts.isEmpty()) return null
         val url: Uri = request.url
         val host = url.host?.lowercase() ?: return null
+        if (isBuiltInExemptHost(host) || isBuiltInExemptHost(pageHost) || isVerificationEndpoint(url)) return null
         if (pageHost != null && (host == pageHost || isAllowed(pageHost))) return null
         if (!blocked(host)) return null
         return WebResourceResponse("text/plain", "utf-8", 204, "Blocked", emptyMap(), ByteArrayInputStream(ByteArray(0)))
@@ -99,6 +117,41 @@ class ContentBlocker(context: Context) {
             "$PREFIX/easylist/easylist.txt",
             "$PREFIX/easylist/easyprivacy.txt",
             "$PREFIX/peter-lowe/serverlist.txt",
+        )
+        /** Kept in sync with app/src/main/adblockAllowlist.ts so verification & SSO never break. */
+        val BUILTIN_ALLOWLIST = listOf(
+            "nitorel.com",
+            "nitorel.surf",
+            "feedcrumb.secil.studio",
+            "accounts.google.com",
+            "apis.google.com",
+            "appleid.apple.com",
+            "login.microsoftonline.com",
+            "login.live.com",
+            "challenges.cloudflare.com",
+            "hcaptcha.com",
+            "recaptcha.net",
+            "arkoselabs.com",
+            "funcaptcha.com",
+            "chatgpt.com",
+            "openai.com",
+            "oaistatic.com",
+            "oaiusercontent.com",
+            "claude.ai",
+            "anthropic.com",
+            "gemini.google.com",
+            "aistudio.google.com",
+            "notebooklm.google.com",
+            "perplexity.ai",
+            "copilot.microsoft.com",
+            "chat.deepseek.com",
+            "grok.com",
+            "x.ai",
+            "x.com",
+            "twitter.com",
+            "twimg.com",
+            "chat.mistral.ai",
+            "poe.com",
         )
         const val REFRESH_MS = 7L * 24 * 60 * 60 * 1000
         private val HOST_RULE = Regex("^\\|\\|([a-z0-9.-]+\\.[a-z]{2,})\\^(\\${'$'}third-party)?$")

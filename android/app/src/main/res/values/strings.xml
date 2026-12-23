@@ -240,5 +240,20 @@
     <string name="strip_tracking_body">Removes utm_source, fbclid, gclid and the like from links before they load</string>
     <string name="hide_cookie_banners">Hide cookie windows</string>
     <string name="hide_cookie_banners_body">Hides common consent pop-ups; nothing is accepted for you</string>
+    <string name="third_party_cookies">Embedded verification &amp; sign-in cookies</string>
+    <string name="third_party_cookies_body">Lets embedded CAPTCHA, payment and sign-in frames keep their verification token</string>
     <string name="safe_browsing_note">Phishing and malware pages are stopped by Google Safe Browsing, which Android\'s WebView checks before a page opens.</string>
+    <string name="permission_allow">Allow</string>
+    <string name="permission_deny">Deny</string>
+    <string name="permission_camera_mic_title">Camera and microphone</string>
+    <string name="permission_camera_mic_body">%1$s wants to use your camera and microphone.</string>
+    <string name="permission_camera_title">Camera</string>
+    <string name="permission_camera_body">%1$s wants to use your camera.</string>
+    <string name="permission_mic_title">Microphone</string>
+    <string name="permission_mic_body">%1$s wants to use your microphone.</string>
+    <string name="permission_drm_title">Protected media</string>
+    <string name="permission_drm_body">%1$s wants to play protected audio or video.</string>
+    <string name="permission_os_denied">Permission was denied in Android settings.</string>
+    <string name="clear_site_permissions">Reset camera &amp; microphone permissions</string>
+    <string name="site_permissions_cleared">Site permissions reset</string>
 </resources>

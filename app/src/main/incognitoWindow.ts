@@ -10,7 +10,7 @@ import { cleanNavigationDecision, phishingDecision } from './navigationProtectio
 import { setupPermissionHandlers } from './permissionHandler'
 import { applySpellcheckToSession } from './privacyTools'
 import { normalizeElectronUserAgent } from './utils'
-import { isGoogleAccountsUrl, withChromiumClientHints } from './userAgent'
+import { withChromiumClientHints } from './userAgent'
 import { getWebRequestManager } from './webRequestManager'
 import { resolveIncognitoAddress } from './incognitoAddress'
 import { isBlockedGuestPopup } from './guestPopupPolicy'
@@ -567,14 +567,10 @@ export function createIncognitoWindow(
     }
   )
 
-  // Same Client Hints as navigator.userAgentData, as in the main window (see userAgent.ts).
+  // Same Client Hints as navigator.userAgentData across main frames, iframes and XHR/fetch (see userAgent.ts).
   const removeClientHintsHook = getWebRequestManager().addBeforeSendHeaders(
     incSession,
     (details, callback) => {
-      if (details.resourceType !== 'mainFrame' && !isGoogleAccountsUrl(details.url)) {
-        callback({})
-        return
-      }
       callback({ requestHeaders: withChromiumClientHints(details.requestHeaders, details.url) })
     }
   )

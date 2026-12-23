@@ -65,7 +65,19 @@ function configureBlocker(instance: ElectronBlocker) {
   const injectCosmetics = instance.onInjectCosmeticFilters
   instance.onInjectCosmeticFilters = async (event, url, msg) => {
     const userAllowlist = sanitizeAllowlistHosts(getUserConfig().settings?.adblock_allowlist)
-    if (isAdblockExempt(url, undefined, userAllowlist)) return
+    let pageUrl: string | undefined
+    try {
+      pageUrl = event?.sender?.getURL?.() || event?.senderFrame?.top?.url
+    } catch {
+      pageUrl = undefined
+    }
+    const frameUrl = event?.senderFrame?.url || url
+    if (
+      isAdblockExempt(url, pageUrl, userAllowlist) ||
+      (frameUrl !== url && isAdblockExempt(frameUrl, pageUrl, userAllowlist))
+    ) {
+      return
+    }
     return injectCosmetics(event, url, msg)
   }
   return instance

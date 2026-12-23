@@ -1,5 +1,5 @@
 import { app, BrowserWindow, session } from 'electron'
-import { normalizeElectronUserAgent } from './userAgent'
+import { normalizeElectronUserAgent, withChromiumClientHints } from './userAgent'
 import { createBareProfile } from './bareProfile'
 import { safeRequestHost, isAuthDiagnosticHost, safeNetworkError } from './authDiagnostics'
 import { configureBarePermissions } from './barePermissions'
@@ -22,6 +22,9 @@ export function runBareModeIfRequested(): boolean {
     const ses = session.fromPartition('nitorel-bare')
     configureBarePermissions(ses)
     ses.setUserAgent(normalizeElectronUserAgent(ses.getUserAgent(), false))
+    ses.webRequest.onBeforeSendHeaders((details, callback) => {
+      callback({ requestHeaders: withChromiumClientHints(details.requestHeaders, details.url) })
+    })
     if (process.env.NITOREL_SURF_AUTH_LOG === '1') {
       ses.webRequest.onCompleted((d) => {
         const host = safeRequestHost(d.url)

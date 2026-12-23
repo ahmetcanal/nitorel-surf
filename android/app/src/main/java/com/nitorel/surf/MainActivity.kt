@@ -121,8 +121,26 @@ class MainActivity : AppCompatActivity() {
     private val findBar: FindBar by lazy { FindBar(this, binding.root) { shown -> findBack.isEnabled = shown } }
     private val downloads by lazy { DownloadsList(this) }
     private val rules by lazy { NavigationRules(this) }
+    private var osPermissionCallback: ((Map<String, Boolean>) -> Unit)? = null
+    private val requestOsPermissions =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
+            val cb = osPermissionCallback
+            osPermissionCallback = null
+            cb?.invoke(granted)
+        }
+    private val sitePermissions by lazy {
+        SitePermissions(
+            activity = this,
+            requestOsPermissions = { perms, done ->
+                osPermissionCallback = done
+                requestOsPermissions.launch(perms)
+            },
+            onOsPermissionDenied = { notify(getString(R.string.permission_os_denied)) },
+        )
+    }
     private var active: Tab? = null
     private var nextTabId = 1L
+    private var lastPageTapAt = 0L
 
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
     private var fullscreenView: View? = null
@@ -165,7 +183,7 @@ class MainActivity : AppCompatActivity() {
     private val fileChooser =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
             fileChooserCallback?.onReceiveValue(
-                WebChromeClient.FileChooserParams.parseResult(result.resultCode, result.data),
+                sitePermissions.parseFileChooserResult(result.resultCode, result.data),
             )
             fileChooserCallback = null
         }
@@ -328,6 +346,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         ui.removeCallbacksAndMessages(null)
+        sitePermissions.destroy()
         fileChooserCallback?.onReceiveValue(null)
         tabSheet?.dismiss()
         collections.dismiss()
@@ -809,7 +828,8 @@ class MainActivity : AppCompatActivity() {
             javaScriptEnabled = true
             domStorageEnabled = true
             allowFileAccess = false
-            allowContentAccess = false
+            // Needed so files and camera captures chosen by the user (content:// URIs) can upload.
+            allowContentAccess = true
             mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
             safeBrowsingEnabled = true
             mediaPlaybackRequiresUserGesture = true
@@ -817,16 +837,17 @@ class MainActivity : AppCompatActivity() {
             loadWithOverviewMode = true
             builtInZoomControls = true
             displayZoomControls = false
-            // New windows open as tabs, and only from a tap (see onCreateWindow).
+            // New windows open as tabs, gated by user gesture in onCreateWindow.
             setSupportMultipleWindows(true)
-            javaScriptCanOpenWindowsAutomatically = false
+            javaScriptCanOpenWindowsAutomatically = true
             setGeolocationEnabled(false)
             if (isPrivate) cacheMode = WebSettings.LOAD_NO_CACHE
             textZoom = BrowserTools.textZoom(this@MainActivity)
         }
+        BrowserTools.setDesktopMode(web, tab.desktop)
         CookieManager.getInstance().apply {
             setAcceptCookie(true)
-            setAcceptThirdPartyCookies(web, false)
+            setAcceptThirdPartyCookies(web, rules.thirdPartyCookies)
         }
         if (isPrivate && !privateProfileSupported()) {
             notify(getString(R.string.private_shared_cookies))
@@ -1107,6 +1128,9 @@ class MainActivity : AppCompatActivity() {
             MotionEvent.ACTION_POINTER_DOWN -> touchMulti = true
             MotionEvent.ACTION_MOVE -> touchVelocity?.addMovement(e)
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                if (e.actionMasked == MotionEvent.ACTION_UP && !touchMulti) {
+                    lastPageTapAt = SystemClock.elapsedRealtime()
+                }
                 val tracker = touchVelocity ?: return
                 touchVelocity = null
                 tracker.addMovement(e)
@@ -1546,8 +1570,9 @@ class MainActivity : AppCompatActivity() {
         }
 
         override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message): Boolean {
-            // Pages may open a tab only from a tap; scripted pop-ups are dropped.
-            if (!isUserGesture) return false
+            // Pages may open a tab from a direct tap or an async OAuth/3DS callback right after a tap.
+            val recentTap = tab === active && SystemClock.elapsedRealtime() - lastPageTapAt <= POPUP_GESTURE_WINDOW_MS
+            if (!isUserGesture && !recentTap) return false
             val child = openTab(null, opener = tab, child = true)
             val transport = resultMsg.obj as? WebView.WebViewTransport ?: run {
                 closeTab(child)
@@ -1563,8 +1588,15 @@ class MainActivity : AppCompatActivity() {
         }
 
         override fun onPermissionRequest(request: PermissionRequest) {
-            // Camera, microphone and protected media stay off until Surf asks the user per site.
-            request.deny()
+            if (tab !== active) {
+                request.deny()
+                return
+            }
+            sitePermissions.onPermissionRequest(request, tab.isPrivate)
+        }
+
+        override fun onPermissionRequestCanceled(request: PermissionRequest) {
+            sitePermissions.onPermissionRequestCanceled(request)
         }
 
         override fun onShowFileChooser(
@@ -1574,13 +1606,15 @@ class MainActivity : AppCompatActivity() {
         ): Boolean {
             fileChooserCallback?.onReceiveValue(null)
             fileChooserCallback = filePathCallback
-            return try {
-                fileChooser.launch(fileChooserParams.createIntent())
-                true
-            } catch (_: ActivityNotFoundException) {
-                fileChooserCallback = null
-                false
+            sitePermissions.prepareFileChooser(fileChooserParams) { intent ->
+                try {
+                    fileChooser.launch(intent)
+                } catch (_: ActivityNotFoundException) {
+                    fileChooserCallback?.onReceiveValue(null)
+                    fileChooserCallback = null
+                }
             }
+            return true
         }
 
         override fun onShowCustomView(view: View, callback: CustomViewCallback) {
@@ -2036,6 +2070,7 @@ class MainActivity : AppCompatActivity() {
                     .setMessage(getString(R.string.clear_site_data_confirm, host))
                     .setNegativeButton(R.string.action_cancel, null)
                     .setPositiveButton(R.string.clear) { _, _ ->
+                        sitePermissions.clearForUrl(url)
                         BrowserTools.clearSiteData(tab.webView, url) {
                             tab.webView.reload()
                             notify(getString(R.string.clear_site_data_done, host))
@@ -2048,7 +2083,7 @@ class MainActivity : AppCompatActivity() {
 
     /** Hides consent windows of common cookie-banner providers while blocking is on for the site. */
     private fun hideCookieBanners(tab: Tab) {
-        if (!blocker.enabled || !rules.hideCookieBanners || blocker.isAllowed(tab.pageHost)) return
+        if (!blocker.enabled || !rules.hideCookieBanners || blocker.isAllowed(tab.pageHost) || blocker.isBuiltInExemptHost(tab.pageHost)) return
         if (!AddressInput.isWebUrl(tab.webView.url.orEmpty())) return
         tab.webView.evaluateJavascript(NavigationRules.COOKIE_BANNER_JS, null)
     }
@@ -2065,6 +2100,18 @@ class MainActivity : AppCompatActivity() {
         toggle(rules.stripTracking, R.string.strip_tracking, R.string.strip_tracking_body) { rules.stripTracking = !rules.stripTracking }
         toggle(rules.hideCookieBanners, R.string.hide_cookie_banners, R.string.hide_cookie_banners_body) {
             rules.hideCookieBanners = !rules.hideCookieBanners
+        }
+        toggle(rules.thirdPartyCookies, R.string.third_party_cookies, R.string.third_party_cookies_body) {
+            val next = !rules.thirdPartyCookies
+            rules.thirdPartyCookies = next
+            val cookies = CookieManager.getInstance()
+            tabs.forEach { cookies.setAcceptThirdPartyCookies(it.webView, next) }
+        }
+        if (sitePermissions.hasRememberedGrants()) {
+            sheet.action(R.drawable.ic_cleaning, getString(R.string.clear_site_permissions)) {
+                sitePermissions.clearAll()
+                notify(getString(R.string.site_permissions_cleared))
+            }
         }
         sheet.message(getString(R.string.safe_browsing_note))
         sheet.show()
@@ -2332,6 +2379,7 @@ class MainActivity : AppCompatActivity() {
     /** Forgets everything private tabs left: their profile's cookies and storage, and the shared cache. */
     @SuppressLint("RequiresFeature")
     private fun clearPrivateData() {
+        sitePermissions.clearPrivate()
         if (privateProfileSupported()) {
             runCatching { ProfileStore.getInstance().deleteProfile(PRIVATE_PROFILE) }
         }
@@ -2352,6 +2400,8 @@ class MainActivity : AppCompatActivity() {
 
     private companion object {
         val BLOCKED_SCHEMES = setOf("javascript", "file", "content", "data", "about", "chrome")
+        /** How long after a tap a page's async OAuth/3DS fetch callback may still open a popup tab. */
+        const val POPUP_GESTURE_WINDOW_MS = 3_000L
         /** The dock's width past 600dp: a large phone's, so the buttons stay within a thumb. */
         const val DOCK_MAX_WIDTH_DP = 520
         const val MENU_DUMP_SELECTION = 0x5f01
