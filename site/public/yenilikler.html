@@ -78,6 +78,15 @@
   <p class="sp-lead">Linux (Arch/Omarchy), Windows 10/11 (x64) ve Android (Beta) sürümlerinde nelerin değiştiğini buradan takip edebilirsin. Tüm sürümlerin tam arşivi <a href="https://github.com/ahmetcanal/nitorel-surf/releases" target="_blank" rel="noopener">GitHub Releases</a> sayfasında.</p>
 
   <div class="sp-content">
+    <section class="sp-sec" id="v0-2-0-55">
+      <h2>0.2.0-55 — Linux & Windows · Android 0.1.11 · 23 Aralık 2026</h2>
+      <ul>
+        <li><strong>Doğrulama ve güvenlik kontrolü uyumluluğu:</strong> Cloudflare Turnstile, Google reCAPTCHA ve hCaptcha gibi gömülü doğrulama çerçevelerinde (<code>subFrame</code> ve <code>XHR</code>/<code>fetch</code>) <code>Sec-CH-UA</code> Client Hints tutarlılığı sağlandı; reklam engelleyicinin doğrulama bileşenlerine müdahalesi önlendi.</li>
+        <li><strong>Güvenilir HTML5 sürükle-bırak:</strong> Sayfa içi sürükle-bırak bulmacaları ve bileşenleri artık sentetik olaylar yerine doğrudan tarayıcının gerçek <code>isTrusted</code> olaylarını alır.</li>
+        <li><strong>Android kamera, mikrofon ve doğrulama:</strong> Android sürümüne site bazlı kamera, mikrofon ve korumalı medya izinleri, dosya yükleyicide kamera/ses yakalama desteği, temiz mobil User-Agent (<code>; wv</code> etiketi olmadan) ve gömülü doğrulama çerezi desteği eklendi.</li>
+      </ul>
+    </section>
+
     <section class="sp-sec" id="v0-2-0-53">
       <h2>0.2.0-53 — Linux & Windows · 21 Aralık 2026</h2>
       <ul>

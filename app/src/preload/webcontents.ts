@@ -337,106 +337,13 @@ async function handleReuqestExitPictureInPicture() {
   }
 }
 
-// Report only the first trusted edit; never read or transmit form content.
-observeFormActivity(window, () => {
-  ipcRenderer.send('webview-page-event', WebViewEventSendNames.FormActivity, true)
-})
+function isSurfResourceDrag(e: DragEvent): boolean {
+  return Boolean(e.dataTransfer?.types?.includes(DragTypeNames.SURF_RESOURCE_ID))
+}
 
-window.addEventListener('DOMContentLoaded', async (_) => {
-  // When a text is selected and the user starts typing again, disable the handle again
-  window.addEventListener('keydown', (e: KeyboardEvent) => {
-    const div = document.getElementById('horizonTextDragHandle')
-
-    // Ignore typing in the drag handle
-    if (e.target === div || div?.contains(e.target as Node)) return
-
-    if (e.key.length === 1) {
-      div?.parentNode?.removeChild(div)
-    }
-  })
-
-  window.addEventListener('mousedown', (e: MouseEvent) => {
-    // mouseDownX = e.clientX // Store the X-coordinate on mousedown
-
-    const target = e.target as HTMLElement
-    console.debug('mousedown', target, target.id, target.tagName)
-  })
-
-  document.addEventListener('dragend', () => {
-    const div = document.getElementById('horizonTextDragHandle')
-    div?.parentNode?.removeChild(div)
-    window.getSelection()?.removeAllRanges()
-  })
-
-  document.addEventListener('dragstart', (event: DragEvent) => {
-    event.dataTransfer?.setData('text/space-source', window.location.href)
-  })
-})
-
-window.addEventListener('click', (event: MouseEvent) => {
-  sendPageEvent(WebViewEventSendNames.MouseClick, {
-    button: event.button,
-    clientX: event.clientX,
-    clientY: event.clientY
-  })
-})
-
-window.addEventListener('keyup', (event: KeyboardEvent) => {
-  sendPageEvent(WebViewEventSendNames.KeyUp, { key: event.key })
-})
-
-window.addEventListener('keydown', async (event: KeyboardEvent) => {
-  // Ignore synthetic events that are not user generated
-  if (!event.isTrusted) {
-    return
-  }
-
-  if (event.altKey && event.code === 'KeyP') {
-    if (!document.pictureInPictureElement) handleReuqestEnterPictureInPicture()
-    else handleReuqestExitPictureInPicture()
-  }
-
-  if ((event.key === '+' || event.key === '-') && (event.ctrlKey || event.metaKey)) {
-    event.preventDefault()
-  }
-
-  if (
-    (event.ctrlKey || event.metaKey) &&
-    (event.key === 'ArrowLeft' || event.key === 'ArrowRight')
-  ) {
-    const inputFocused =
-      document.activeElement?.tagName === 'INPUT' ||
-      document.activeElement?.tagName === 'TEXTAREA' ||
-      (document.activeElement as HTMLElement)?.isContentEditable
-    if (inputFocused) {
-      return
-    }
-  }
-
-  sendPageEvent(WebViewEventSendNames.KeyDown, {
-    key: event.key,
-    code: event.code,
-    ctrlKey: event.ctrlKey,
-    metaKey: event.metaKey,
-    shiftKey: event.shiftKey,
-    altKey: event.altKey
-  })
-})
-
-window.addEventListener('wheel', (event: WheelEvent) => {
-  sendPageEvent(WebViewEventSendNames.Wheel, {
-    deltaX: event.deltaX,
-    deltaY: event.deltaY,
-    deltaZ: event.deltaZ,
-    deltaMode: event.deltaMode,
-    clientX: event.clientX,
-    clientY: event.clientY,
-    pageX: event.pageX,
-    pageY: event.pageY,
-    screenX: event.screenX,
-    screenY: event.screenY
-  })
-})
+function isFileDrag(e: DragEvent): boolean {
+  return Boolean(e.dataTransfer?.types?.includes('Files'))
+}
 
 const createDragEventCopy = (e: DragEvent) => ({
   ...e, // this exists to make TypeScript happy
@@ -482,43 +389,6 @@ const getDragMetadata = async (resourceId: string): Promise<DragMetadata | null>
   return null
 }
 
-window.addEventListener(
-  'dragover',
-  (e: DragEvent) => {
-    e.preventDefault()
-    sendPageEvent(WebViewEventSendNames.DragOver, createDragEventCopy(e))
-  },
-  { capture: true }
-)
-window.addEventListener(
-  'drag',
-  (event: DragEvent) => {
-    sendPageEvent(WebViewEventSendNames.Drag, createDragEventCopy(event))
-  },
-  { capture: true }
-)
-
-window.addEventListener(
-  'dragenter',
-  (e: DragEvent) => {
-    dragDepth++
-    if (dragDepth > 1) return
-    sendPageEvent(WebViewEventSendNames.DragEnter, createDragEventCopy(e))
-  },
-  { passive: true, capture: true }
-)
-
-window.addEventListener(
-  'dragleave',
-  (e: DragEvent) => {
-    dragDepth--
-    if (dragDepth > 0) return
-    dragDepth = 0
-    sendPageEvent(WebViewEventSendNames.DragLeave, createDragEventCopy(e))
-  },
-  { passive: true, capture: true }
-)
-
 const LOCAL_DOCUMENT_FILE_RE =
   /\.(html?|pdf|md|markdown|txt|log|png|jpe?g|webp|svg|gif|json|xml|ya?ml|csv|tsv|epub|docx|odt|xlsx|ods)$/i
 
@@ -536,21 +406,14 @@ function isNativeFileDropTarget(target: EventTarget | null): boolean {
   return target instanceof HTMLInputElement && target.type === 'file'
 }
 
-window.addEventListener('drop', handleDrop, { capture: true })
-
-async function handleDrop(e: DragEvent) {
-  if (isDropping) return
+async function handleSurfResourceDrop(e: DragEvent) {
+  if (isDropping || !isSurfResourceDrag(e)) return
   const resourceId = e.dataTransfer?.getData(DragTypeNames.SURF_RESOURCE_ID)
-  if (!resourceId && isNativeFileDropTarget(e.target)) {
-    dragDepth = 0
-    return
-  }
+  if (!resourceId) return
 
   isDropping = true
 
   try {
-    const droppedLocalPaths = resourceId ? [] : extractDroppedLocalDocumentPaths(e)
-
     e.preventDefault()
     e.stopImmediatePropagation()
     e.dataTransfer!.effectAllowed = 'all'
@@ -561,70 +424,51 @@ async function handleDrop(e: DragEvent) {
       dataTransfer: e.dataTransfer
     })
 
-    if (resourceId) {
-      const metadata = await getDragMetadata(resourceId)
-      if (!metadata) return
+    const metadata = await getDragMetadata(resourceId)
+    if (!metadata) return
 
-      const { token, resource } = metadata
-      const newDataTransfer = await createNewDataTransfer(token, resource)
+    const { token, resource } = metadata
+    const newDataTransfer = await createNewDataTransfer(token, resource)
 
-      for (const item of (newDataTransfer ?? e.dataTransfer)?.items ?? []) {
-        if (item.kind === 'file') {
-          const f = item.getAsFile()!
-          console.log(`[drop] new DT file of type ${item.type}`, f.name, f.type)
-          //console.log('contents', await item.getAsFile()?.text())
-        } else {
-          item.getAsString((data) => {
-            console.log(`[drop] new DT string:`, data)
-          })
-        }
-      }
-
-      e.target!.dispatchEvent(
-        new DragEvent('drop', {
-          dataTransfer: newDataTransfer ?? e.dataTransfer,
-          bubbles: true,
-          cancelable: true,
-          clientX: e.clientX,
-          clientY: e.clientY,
-          screenX: e.screenX,
-          screenY: e.screenY
+    for (const item of (newDataTransfer ?? e.dataTransfer)?.items ?? []) {
+      if (item.kind === 'file') {
+        const f = item.getAsFile()!
+        console.log(`[drop] new DT file of type ${item.type}`, f.name, f.type)
+      } else {
+        item.getAsString((data) => {
+          console.log(`[drop] new DT string:`, data)
         })
-      )
-
-      // TODO: Expand / Improve for specific apps using existing app detection logic
-      if (
-        normalizeURL(location.hostname) === 'notion.so' &&
-        newDataTransfer?.getData('text/html')
-      ) {
-        const contentHtml = newDataTransfer!.getData('text/html')
-        const contentMarkdown = await htmlToMarkdown(contentHtml)
-
-        await navigator.clipboard.writeText(contentMarkdown)
-        const pasteEvent = new ClipboardEvent('paste', {
-          bubbles: true,
-          cancelable: true,
-          clipboardData: new DataTransfer()
-        })
-        pasteEvent.clipboardData?.setData('text/plain', contentMarkdown)
-        ;(document.activeElement ?? document.body).dispatchEvent(pasteEvent)
       }
-    } else {
-      const notPrevented = e.target!.dispatchEvent(
-        new DragEvent('drop', {
-          dataTransfer: e.dataTransfer,
-          bubbles: true,
-          cancelable: true,
-          clientX: e.clientX,
-          clientY: e.clientY,
-          screenX: e.screenX,
-          screenY: e.screenY
-        })
-      )
+    }
 
-      if (notPrevented && droppedLocalPaths.length > 0) {
-        documentIPC.send('local-document:drop', droppedLocalPaths)
-      }
+    e.target!.dispatchEvent(
+      new DragEvent('drop', {
+        dataTransfer: newDataTransfer ?? e.dataTransfer,
+        bubbles: true,
+        cancelable: true,
+        clientX: e.clientX,
+        clientY: e.clientY,
+        screenX: e.screenX,
+        screenY: e.screenY
+      })
+    )
+
+    // TODO: Expand / Improve for specific apps using existing app detection logic
+    if (
+      normalizeURL(location.hostname) === 'notion.so' &&
+      newDataTransfer?.getData('text/html')
+    ) {
+      const contentHtml = newDataTransfer!.getData('text/html')
+      const contentMarkdown = await htmlToMarkdown(contentHtml)
+
+      await navigator.clipboard.writeText(contentMarkdown)
+      const pasteEvent = new ClipboardEvent('paste', {
+        bubbles: true,
+        cancelable: true,
+        clipboardData: new DataTransfer()
+      })
+      pasteEvent.clipboardData?.setData('text/plain', contentMarkdown)
+      ;(document.activeElement ?? document.body).dispatchEvent(pasteEvent)
     }
   } catch (error) {
     console.error('error handling drop:', error)
@@ -632,6 +476,20 @@ async function handleDrop(e: DragEvent) {
     isDropping = false
     dragDepth = 0
   }
+}
+
+function handleLocalFileDropBubble(e: DragEvent) {
+  dragDepth = 0
+  if (isDropping || isSurfResourceDrag(e)) return
+  if (e.defaultPrevented || isNativeFileDropTarget(e.target)) return
+  const droppedLocalPaths = extractDroppedLocalDocumentPaths(e)
+  if (droppedLocalPaths.length === 0) return
+  e.preventDefault()
+  sendPageEvent(WebViewEventSendNames.Drop, {
+    ...createDragEventCopy(e),
+    dataTransfer: e.dataTransfer
+  })
+  documentIPC.send('local-document:drop', droppedLocalPaths)
 }
 
 async function createNewDataTransfer(
@@ -664,25 +522,14 @@ async function createNewDataTransfer(
       if (sourceURI) newDataTransfer.setData('text/uri-list', sourceURI)
 
       if (resource.type === ResourceTypes.DOCUMENT_SPACE_NOTE) {
-        let contentHtml = Buffer.from(buffer).toString()
+        const contentHtml = Buffer.from(buffer).toString()
         newDataTransfer.setData('text/html', contentHtml)
-
-        // Convert to plain text
-        // var html = '<p>Some HTML</p>'
-        // var div = document.createElement('div')
-        // div.innerHTML = html
-        // var contentPlain = div.textContent || div.innerText || ''
         const contentPlain = contentHtml.replace(/<[^>]+>/g, '')
-
         newDataTransfer.setData('text/plain', contentPlain)
       }
     } else {
       newDataTransfer.items.add(file)
     }
-    // TODO: (dnd): Continue transforms for specific types
-    /*else if (resource.type === ResourceTypes.DOCUMENT_SPACE_NOTE) {
-      (resource as ResourceDocument).
-    }*/
 
     return newDataTransfer
   } catch (error) {
@@ -691,15 +538,16 @@ async function createNewDataTransfer(
   }
 }
 
-const handleDragEnterLeave = (eventType: 'dragenter' | 'dragleave') => {
+const handleSurfDragEnterLeave = (eventType: 'dragenter' | 'dragleave') => {
   let isHandling = false
   return (e: DragEvent) => {
-    if (isHandling) return
+    // Never hijack or replace native page drag events (sliders, puzzle tiles, Kanban, file uploads).
+    // Only synthesize dummy file items when dragging an internal Surf resource from the sidebar.
+    if (isHandling || !isSurfResourceDrag(e)) return
     isHandling = true
     e.preventDefault()
     e.stopImmediatePropagation()
 
-    // TODO: (dnd): Rn we always attach a file so that the handler work correctly, this is weird tho if the drag itself has no data attached.
     const dummyFile = new File([new ArrayBuffer(1)], 'dummy', { type: 'application/octet-stream' })
     const newDataTransfer = new DataTransfer()
     newDataTransfer.items.add(dummyFile)
@@ -721,30 +569,194 @@ const handleDragEnterLeave = (eventType: 'dragenter' | 'dragleave') => {
   }
 }
 
-window.addEventListener('dragenter', handleDragEnterLeave('dragenter'), { capture: true })
-window.addEventListener('dragleave', handleDragEnterLeave('dragleave'), { capture: true })
+// Keep subframes (Turnstile, reCAPTCHA, hCaptcha, OAuth iframes) completely untouched by
+// Surf's tab UI listeners so verification widgets receive clean, native trusted DOM events.
+if (process.isMainFrame) {
+  // Report only the first trusted edit; never read or transmit form content.
+  observeFormActivity(window, () => {
+    ipcRenderer.send('webview-page-event', WebViewEventSendNames.FormActivity, true)
+  })
 
-window.addEventListener('focus', (_event: FocusEvent) => {
-  sendPageEvent(WebViewEventSendNames.Focus)
-})
+  window.addEventListener('DOMContentLoaded', () => {
+    // When a text is selected and the user starts typing again, disable the handle again
+    window.addEventListener('keydown', (e: KeyboardEvent) => {
+      const div = document.getElementById('horizonTextDragHandle')
+      if (!div) return
+      if (e.target === div || div.contains(e.target as Node)) return
+      if (e.key.length === 1) {
+        div.parentNode?.removeChild(div)
+      }
+    })
 
-// Zen-style Glance preview: Alt+Click on any HTTP(S) link opens a floating preview without creating a tab.
-window.addEventListener(
-  'click',
-  (event: MouseEvent) => {
-    if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.button !== 0) {
+    document.addEventListener('dragend', () => {
+      const div = document.getElementById('horizonTextDragHandle')
+      if (div) {
+        div.parentNode?.removeChild(div)
+        window.getSelection()?.removeAllRanges()
+      }
+    })
+
+    document.addEventListener('dragstart', (event: DragEvent) => {
+      const div = document.getElementById('horizonTextDragHandle')
+      if (div && (event.target === div || div.contains(event.target as Node))) {
+        event.dataTransfer?.setData('text/space-source', window.location.href)
+      }
+    })
+  })
+
+  window.addEventListener('click', (event: MouseEvent) => {
+    sendPageEvent(WebViewEventSendNames.MouseClick, {
+      button: event.button,
+      clientX: event.clientX,
+      clientY: event.clientY
+    })
+  })
+
+  window.addEventListener('keyup', (event: KeyboardEvent) => {
+    sendPageEvent(WebViewEventSendNames.KeyUp, { key: event.key })
+  })
+
+  window.addEventListener('keydown', async (event: KeyboardEvent) => {
+    // Ignore synthetic events that are not user generated
+    if (!event.isTrusted) {
       return
     }
-    const target = event.target as Element | null
-    const anchor = target?.closest?.('a[href]') as HTMLAnchorElement | null
-    if (!anchor?.href) return
-    if (!/^https?:\/\//i.test(anchor.href)) return
-    event.preventDefault()
-    event.stopPropagation()
-    ipcRenderer.send('webview-page-event', 'glance_open', { url: anchor.href })
-  },
-  { capture: true }
-)
+
+    if (event.altKey && event.code === 'KeyP') {
+      if (!document.pictureInPictureElement) handleReuqestEnterPictureInPicture()
+      else handleReuqestExitPictureInPicture()
+    }
+
+    if ((event.key === '+' || event.key === '-') && (event.ctrlKey || event.metaKey)) {
+      event.preventDefault()
+    }
+
+    if (
+      (event.ctrlKey || event.metaKey) &&
+      (event.key === 'ArrowLeft' || event.key === 'ArrowRight')
+    ) {
+      const inputFocused =
+        document.activeElement?.tagName === 'INPUT' ||
+        document.activeElement?.tagName === 'TEXTAREA' ||
+        (document.activeElement as HTMLElement)?.isContentEditable
+      if (inputFocused) {
+        return
+      }
+    }
+
+    sendPageEvent(WebViewEventSendNames.KeyDown, {
+      key: event.key,
+      code: event.code,
+      ctrlKey: event.ctrlKey,
+      metaKey: event.metaKey,
+      shiftKey: event.shiftKey,
+      altKey: event.altKey
+    })
+  })
+
+  window.addEventListener('wheel', (event: WheelEvent) => {
+    sendPageEvent(WebViewEventSendNames.Wheel, {
+      deltaX: event.deltaX,
+      deltaY: event.deltaY,
+      deltaZ: event.deltaZ,
+      deltaMode: event.deltaMode,
+      clientX: event.clientX,
+      clientY: event.clientY,
+      pageX: event.pageX,
+      pageY: event.pageY,
+      screenX: event.screenX,
+      screenY: event.screenY
+    })
+  })
+
+  window.addEventListener(
+    'dragover',
+    (e: DragEvent) => {
+      if (!isSurfResourceDrag(e)) return
+      e.preventDefault()
+      sendPageEvent(WebViewEventSendNames.DragOver, createDragEventCopy(e))
+    },
+    { capture: true }
+  )
+
+  // Allow dropping local OS documents onto pages that do not handle file drops themselves,
+  // without cancelling dragover ahead of the page's own HTML5 drag-and-drop handlers.
+  window.addEventListener(
+    'dragover',
+    (e: DragEvent) => {
+      if (isSurfResourceDrag(e) || !isFileDrag(e)) return
+      if (!e.defaultPrevented && !isNativeFileDropTarget(e.target)) {
+        e.preventDefault()
+      }
+    },
+    { capture: false }
+  )
+
+  window.addEventListener(
+    'drag',
+    (event: DragEvent) => {
+      if (!isSurfResourceDrag(event)) return
+      sendPageEvent(WebViewEventSendNames.Drag, createDragEventCopy(event))
+    },
+    { capture: true }
+  )
+
+  window.addEventListener(
+    'dragenter',
+    (e: DragEvent) => {
+      if (!isSurfResourceDrag(e) && !isFileDrag(e)) return
+      dragDepth++
+      if (dragDepth > 1) return
+      sendPageEvent(WebViewEventSendNames.DragEnter, createDragEventCopy(e))
+    },
+    { passive: true, capture: true }
+  )
+
+  window.addEventListener(
+    'dragleave',
+    (e: DragEvent) => {
+      if (!isSurfResourceDrag(e) && !isFileDrag(e)) return
+      dragDepth--
+      if (dragDepth > 0) return
+      dragDepth = 0
+      sendPageEvent(WebViewEventSendNames.DragLeave, createDragEventCopy(e))
+    },
+    { passive: true, capture: true }
+  )
+
+  window.addEventListener('drop', handleSurfResourceDrop, { capture: true })
+  window.addEventListener('drop', handleLocalFileDropBubble, { capture: false })
+  window.addEventListener('dragenter', handleSurfDragEnterLeave('dragenter'), { capture: true })
+  window.addEventListener('dragleave', handleSurfDragEnterLeave('dragleave'), { capture: true })
+
+  window.addEventListener('focus', (_event: FocusEvent) => {
+    sendPageEvent(WebViewEventSendNames.Focus)
+  })
+
+  // Zen-style Glance preview: Alt+Click on any HTTP(S) link opens a floating preview without creating a tab.
+  window.addEventListener(
+    'click',
+    (event: MouseEvent) => {
+      if (
+        !event.altKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.shiftKey ||
+        event.button !== 0
+      ) {
+        return
+      }
+      const target = event.target as Element | null
+      const anchor = target?.closest?.('a[href]') as HTMLAnchorElement | null
+      if (!anchor?.href) return
+      if (!/^https?:\/\//i.test(anchor.href)) return
+      event.preventDefault()
+      event.stopPropagation()
+      ipcRenderer.send('webview-page-event', 'glance_open', { url: anchor.href })
+    },
+    { capture: true }
+  )
+}
 
 function sendPageEvent<T extends keyof WebViewSendEvents>(
   name: T,
@@ -790,36 +802,41 @@ ipcRenderer.on('webview-event', (_event, payload) => {
     })
   }
 })
-// Handle special permission events
-window.addEventListener(WebViewGestureRequiredEventNames.RequestEnterPIP, () => {
-  handleReuqestEnterPictureInPicture()
-})
-
-window.addEventListener('submit', (e: Event) => {
-  // @ts-ignore
-  const action = e.target.action
-  if (action) {
-    const protocol = new URL(action).protocol
-    if (protocol === 'http:' && window.location.protocol === 'https:') {
-      if (
-        !confirm(
-          'Uyarı: Bu formu güvenli olmayan bir bağlantı üzerinden gönderiyorsun; gönderdiğin veriler başkaları tarafından görülebilir. Devam etmek istediğine emin misin?'
-        )
-      ) {
-        e.stopPropagation()
-        e.preventDefault()
-      }
-    }
-  }
-})
-
-window.addEventListener('fullscreenchange', () => {
-  sendPageEvent(WebViewEventSendNames.FullscreenChange, {
-    fullscreen: document.fullscreenElement != undefined
+if (process.isMainFrame) {
+  // Handle special permission events
+  window.addEventListener(WebViewGestureRequiredEventNames.RequestEnterPIP, () => {
+    handleReuqestEnterPictureInPicture()
   })
-})
 
-if (window.top === window) {
+  window.addEventListener('submit', (e: Event) => {
+    const form = e.target instanceof HTMLFormElement ? e.target : null
+    const rawAction = form?.getAttribute('action')?.trim()
+    if (!rawAction) return
+    try {
+      const protocol = new URL(rawAction, window.location.href).protocol
+      if (protocol === 'http:' && window.location.protocol === 'https:') {
+        if (
+          !confirm(
+            'Uyarı: Bu formu güvenli olmayan bir bağlantı üzerinden gönderiyorsun; gönderdiğin veriler başkaları tarafından görülebilir. Devam etmek istediğine emin misin?'
+          )
+        ) {
+          e.stopPropagation()
+          e.preventDefault()
+        }
+      }
+    } catch {
+      // Ignore non-URL form actions
+    }
+  })
+
+  window.addEventListener('fullscreenchange', () => {
+    sendPageEvent(WebViewEventSendNames.FullscreenChange, {
+      fullscreen: document.fullscreenElement != undefined
+    })
+  })
+}
+
+if (process.isMainFrame && window.top === window) {
   initPasswordAutofillPreload()
   observeWebSelection({
     isPdfViewer: () => isInternalViewerURL(window.location.href, PDFViewerEntryPoint),

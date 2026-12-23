@@ -49,16 +49,17 @@ test('extractLocalDocumentPaths handles absolute, file URL, and relative paths w
   assert.deepEqual(extractLocalDocumentPaths(['nitorel-surf', './notes.md']), [])
 })
 
-test('web page preload lets websites handle file drops before opening local documents', () => {
+test('web page preload lets websites handle file drops with real trusted events before opening local documents', () => {
   const preload = read('../src/preload/webcontents.ts')
   assert.doesNotMatch(
     preload,
     /window\.addEventListener\(\s*'drop'[\s\S]{0,600}documentIPC\.send\('local-document:drop'/,
     'capture-phase drop listener must not hijack drops before page handlers run'
   )
-  assert.match(preload, /isNativeFileDropTarget\(e\.target\)/)
-  assert.match(preload, /const notPrevented = e\.target!\.dispatchEvent\(/)
-  assert.match(preload, /if \(notPrevented && droppedLocalPaths\.length > 0\)/)
+  assert.match(preload, /window\.addEventListener\('drop', handleLocalFileDropBubble, \{ capture: false \}\)/)
+  assert.match(preload, /if \(e\.defaultPrevented \|\| isNativeFileDropTarget\(e\.target\)\) return/)
+  assert.match(preload, /if \(!isSurfResourceDrag\(e\)\) return/)
+  assert.match(preload, /documentIPC\.send\('local-document:drop', droppedLocalPaths\)/)
 })
 
 test('main process guards local document registration, readiness reset, and shutdown cleanup', () => {

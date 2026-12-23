@@ -239,5 +239,20 @@
     <string name="strip_tracking_body">utm_source, fbclid, gclid gibi izleyicileri sayfa açılmadan adresten siler</string>
     <string name="hide_cookie_banners">Çerez pencerelerini gizle</string>
     <string name="hide_cookie_banners_body">Yaygın onay pencerelerini gizler; senin yerine hiçbir şeyi kabul etmez</string>
+    <string name="third_party_cookies">Gömülü doğrulama ve oturum çerezleri</string>
+    <string name="third_party_cookies_body">CAPTCHA, 3D Secure ödeme ve giriş pencerelerinin doğrulama jetonunu korumasını sağlar</string>
     <string name="safe_browsing_note">Kimlik avı ve zararlı yazılım sayfalarını, Android WebView\'in sayfa açılmadan önce yaptığı Google Safe Browsing denetimi durdurur.</string>
+    <string name="permission_allow">İzin ver</string>
+    <string name="permission_deny">Reddet</string>
+    <string name="permission_camera_mic_title">Kamera ve mikrofon</string>
+    <string name="permission_camera_mic_body">%1$s kameranı ve mikrofonunu kullanmak istiyor.</string>
+    <string name="permission_camera_title">Kamera</string>
+    <string name="permission_camera_body">%1$s kameranı kullanmak istiyor.</string>
+    <string name="permission_mic_title">Mikrofon</string>
+    <string name="permission_mic_body">%1$s mikrofonunu kullanmak istiyor.</string>
+    <string name="permission_drm_title">Korumalı medya</string>
+    <string name="permission_drm_body">%1$s korumalı ses veya video oynatmak istiyor.</string>
+    <string name="permission_os_denied">Android izinleri verilmediği için erişim reddedildi.</string>
+    <string name="clear_site_permissions">Kamera ve mikrofon izinlerini sıfırla</string>
+    <string name="site_permissions_cleared">Site izinleri sıfırlandı</string>
 </resources>

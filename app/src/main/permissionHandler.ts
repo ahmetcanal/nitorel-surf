@@ -79,6 +79,18 @@ const handlers: Partial<Record<string, PermissionHandler>> = {
     getName: () => 'Ekran Paylaşımı',
     getMessage: () => 'Bu web sitesi ekranını veya bir pencereyi paylaşmak istiyor.',
     getDialogBoxType: () => 'warning'
+  },
+  'storage-access': {
+    getName: () => 'Gömülü Oturum Erişimi',
+    getMessage: () =>
+      'Bu sayfadaki gömülü doğrulama veya oturum bileşeni kendi çerezlerine erişmek istiyor.',
+    getDialogBoxType: () => 'info'
+  },
+  'top-level-storage-access': {
+    getName: () => 'Oturum Erişimi',
+    getMessage: () =>
+      'Bu sayfadaki gömülü doğrulama veya oturum bileşeni kendi çerezlerine erişmek istiyor.',
+    getDialogBoxType: () => 'info'
   }
 }
 

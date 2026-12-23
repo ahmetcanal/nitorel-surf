@@ -9,6 +9,16 @@ export const ADBLOCK_ALLOWLIST = [
   'feedcrumb.secil.studio',
   'accounts.google.com',
   'apis.google.com',
+  'appleid.apple.com',
+  'login.microsoftonline.com',
+  'login.live.com',
+  // Human-verification and anti-abuse widgets break or loop when filter lists
+  // inject cosmetic CSS/scriptlets or alter their CSP and subresource requests.
+  'challenges.cloudflare.com',
+  'hcaptcha.com',
+  'recaptcha.net',
+  'arkoselabs.com',
+  'funcaptcha.com',
   'chatgpt.com',
   'openai.com',
   'oaistatic.com',
@@ -103,6 +113,30 @@ export function isAllowlistedHost(
   return list.some((domain) => host === domain || host.endsWith('.' + domain))
 }
 
+/** Path-scoped human-verification endpoints hosted on shared domains. */
+export function isVerificationEndpointUrl(rawUrl: string | undefined | null): boolean {
+  if (!rawUrl) return false
+  try {
+    const parsed = new URL(rawUrl)
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false
+    const host = parsed.hostname.toLowerCase()
+    const path = parsed.pathname.toLowerCase()
+    if (path.startsWith('/cdn-cgi/challenge-platform/')) return true
+    if (
+      (host === 'google.com' ||
+        host === 'www.google.com' ||
+        host === 'gstatic.com' ||
+        host === 'www.gstatic.com') &&
+      path.startsWith('/recaptcha/')
+    ) {
+      return true
+    }
+    return false
+  } catch {
+    return false
+  }
+}
+
 /** True when the request itself or the page that made it is on the built-in or user allowlist. */
 export function isAdblockExempt(
   requestUrl: string,
@@ -113,7 +147,9 @@ export function isAdblockExempt(
   const pageHost = hostOf(pageUrl)
   if (
     isAllowlistedHost(reqHost, ADBLOCK_ALLOWLIST) ||
-    isAllowlistedHost(pageHost, ADBLOCK_ALLOWLIST)
+    isAllowlistedHost(pageHost, ADBLOCK_ALLOWLIST) ||
+    isVerificationEndpointUrl(requestUrl) ||
+    isVerificationEndpointUrl(pageUrl)
   ) {
     return true
   }

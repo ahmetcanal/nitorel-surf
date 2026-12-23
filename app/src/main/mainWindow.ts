@@ -23,7 +23,7 @@ import { httpsNavigationDecision } from './httpsPolicy'
 import { cleanNavigationDecision, phishingDecision } from './navigationProtection'
 import { applyCSPToSession } from './csp'
 import { safeRequestHost, isAuthDiagnosticHost, safeNetworkError } from './authDiagnostics'
-import { isGoogleAccountsUrl, withChromiumClientHints } from './userAgent'
+import { withChromiumClientHints } from './userAgent'
 import {
   isAppSetup,
   normalizeElectronUserAgent,
@@ -279,20 +279,18 @@ export function createWindow() {
   webRequestManager.addBeforeSendHeaders(webviewSession, (details, callback) => {
     const { requestHeaders, url, id, resourceType } = details
     const isMainFrame = resourceType === 'mainFrame'
-    const isGoogleAccounts = isGoogleAccountsUrl(url)
 
-    // The session user agent already covers subresources; touching headers on
-    // every subresource only costs main-process time on heavy pages, except for
-    // accounts.google.com where Client Hints must stay aligned across XHR/fetch.
-    if (!isMainFrame && !isGoogleAccounts) {
+    let hostname = ''
+    try {
+      hostname = new URL(url).hostname.toLowerCase()
+    } catch {
       callback({})
       return
     }
-
-    const hostname = new URL(url).hostname
     const isTwitch = hostname === 'twitch.tv' || hostname.endsWith('.twitch.tv')
 
-    // Client Hints say exactly what navigator.userAgentData says (see userAgent.ts).
+    // Client Hints say exactly what navigator.userAgentData says across main frames,
+    // verification subframes (Turnstile, reCAPTCHA, hCaptcha) and XHR/fetch (see userAgent.ts).
     let nextHeaders: Record<string, string | string[]> = withChromiumClientHints(
       requestHeaders,
       url
@@ -768,67 +766,90 @@ function setupMainWindowWebContentsHandlers(
     })
 
     contents.on('did-create-window', (childWindow) => {
-      attachGoogleRejectedHint(childWindow.webContents)
+      bindGuestPopupWindow(childWindow)
     })
     attachGoogleRejectedHint(contents)
     attachContextMenu(contents)
   })
 }
 
+function guestWindowOpenResponse(
+  contents: Electron.WebContents,
+  details: Electron.HandlerDetails
+): Electron.WindowOpenHandlerResponse {
+  // Validate before the authentication-window exception can allow the popup.
+  if (isBlockedGuestPopup(details.url)) return { action: 'deny' }
+
+  // If there is a frame name, features, or a known OAuth popup URL, keep window.opener
+  // alive in a child popup window sharing the exact same browser session.
+  const shouldCreateWindow =
+    (details.disposition === 'new-window' &&
+      (details.frameName !== '' || details.features !== '')) ||
+    shouldOpenAuthPopupWindow(details)
+
+  if (shouldCreateWindow) {
+    return {
+      action: 'allow',
+      createWindow: undefined,
+      outlivesOpener: false,
+      overrideBrowserWindowOptions: {
+        autoHideMenuBar: true,
+        backgroundColor: '#fbf6ec',
+        webPreferences: {
+          session: contents.session,
+          contextIsolation: true,
+          nodeIntegration: false,
+          sandbox: true,
+          webSecurity: true
+        }
+      }
+    }
+  }
+
+  const mainWindow = getMainWindow()
+  if (mainWindow) {
+    log.log(
+      '[main] Sending new window request to main window:',
+      contents.id,
+      windowOpenLogSummary(details)
+    )
+    IPC_EVENTS_MAIN.newWindowRequest.sendToWebContents(mainWindow.webContents, {
+      url: details.url,
+      disposition: details.disposition,
+      webContentsId: contents.id,
+      source: 'guest-window-open'
+    })
+  } else {
+    log.warn(
+      '[main] No main window, cannot send new window request:',
+      windowOpenLogSummary(details)
+    )
+  }
+
+  return { action: 'deny' }
+}
+
+function bindGuestPopupWindow(childWindow: BrowserWindow) {
+  const popupContents = childWindow.webContents
+  const guardNavigation = (event: Electron.Event, url?: string) => {
+    const target = typeof url === 'string' ? url : (event as Electron.Event & { url?: string }).url
+    if (typeof target === 'string' && isBlockedGuestPopup(target)) {
+      event.preventDefault()
+    }
+  }
+  popupContents.on('will-navigate', guardNavigation)
+  popupContents.on('will-redirect', guardNavigation)
+  popupContents.on('will-attach-webview', (event) => event.preventDefault())
+  popupContents.setWindowOpenHandler((details) => guestWindowOpenResponse(popupContents, details))
+  popupContents.on('did-create-window', (nested) => bindGuestPopupWindow(nested))
+  attachGoogleRejectedHint(popupContents)
+}
+
 function setupWebContentsViewWebContentsHandlers(contents: Electron.WebContents) {
   contents.setWindowOpenHandler((details: Electron.HandlerDetails) => {
     try {
       log.log('WebContentsView Window open handler called:', windowOpenLogSummary(details))
-      // Validate before the authentication-window exception can allow the popup.
-      if (isBlockedGuestPopup(details.url)) return { action: 'deny' }
-
-      // If there is a frame name, features, or a known OAuth popup URL, keep window.opener
-      // alive in a child popup window sharing the exact same browser session.
-      const shouldCreateWindow =
-        (details.disposition === 'new-window' &&
-          (details.frameName !== '' || details.features !== '')) ||
-        shouldOpenAuthPopupWindow(details)
-
-      if (shouldCreateWindow) {
-        return {
-          action: 'allow',
-          createWindow: undefined,
-          outlivesOpener: false,
-          overrideBrowserWindowOptions: {
-            autoHideMenuBar: true,
-            backgroundColor: '#fbf6ec',
-            webPreferences: {
-              session: contents.session,
-              contextIsolation: true,
-              nodeIntegration: false,
-              sandbox: true,
-              webSecurity: true
-            }
-          }
-        }
-      }
-
-      const mainWindow = getMainWindow()
-      if (mainWindow) {
-        log.log(
-          '[main] Sending new window request to main window:',
-          contents.id,
-          windowOpenLogSummary(details)
-        )
-        IPC_EVENTS_MAIN.newWindowRequest.sendToWebContents(mainWindow.webContents, {
-          url: details.url,
-          disposition: details.disposition,
-          webContentsId: contents.id,
-          source: 'guest-window-open'
-        })
-      } else {
-        log.warn(
-          '[main] No main window, cannot send new window request:',
-          windowOpenLogSummary(details)
-        )
-      }
-
-      return { action: 'deny' }
+      return guestWindowOpenResponse(contents, details)
     } catch (error) {
       log.error('Error in setWindowOpenHandler:', error)
       return { action: 'deny' }
@@ -836,7 +857,7 @@ function setupWebContentsViewWebContentsHandlers(contents: Electron.WebContents)
   })
 
   contents.on('did-create-window', (childWindow) => {
-    attachGoogleRejectedHint(childWindow.webContents)
+    bindGuestPopupWindow(childWindow)
   })
   attachGoogleRejectedHint(contents)
   attachContextMenu(contents)

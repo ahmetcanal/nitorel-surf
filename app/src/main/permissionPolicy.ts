@@ -30,14 +30,14 @@ export function shouldShortCircuit(permission: string): boolean | null {
       return true
     case 'pointerLock':
     case 'keyboardLock':
+    case 'storage-access':
+    case 'top-level-storage-access':
       return null // Explicit site consent via request handler.
     // Background probes (fingerprinting / analytics) that sites fire on load
     // with no user intent. Deny silently instead of nagging with a dialog.
     case 'sensors':
     case 'system-wake-lock':
     case 'idle-detection':
-    case 'storage-access':
-    case 'top-level-storage-access':
     case 'display-capture':
     case 'midi':
     case 'hid':

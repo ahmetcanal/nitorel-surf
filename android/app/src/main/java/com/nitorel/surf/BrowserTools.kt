@@ -168,6 +168,17 @@ object BrowserTools {
     val TEXT_ZOOMS = listOf(75, 90, 100, 110, 125, 150, 175, 200)
 
     /**
+     * WebView's own mobile user agent without the embedded `; wv` and `Version/4.0` markers,
+     * keeping the phone's real Android release, device model and Chromium version so sign-in
+     * and verification providers treat Surf as a mobile browser rather than an in-app WebView.
+     */
+    fun mobileUserAgent(raw: String): String =
+        raw.replace("; wv)", ")")
+            .replace(Regex("\\bVersion/\\d+\\.\\d+\\s*"), "")
+            .replace(Regex("\\s{2,}"), " ")
+            .trim()
+
+    /**
      * The phone's WebView user agent dressed as desktop Chrome on Linux: no "Mobile", no "Android",
      * no "; wv" marker. Sites that sniff the user agent then serve their desktop pages.
      */
@@ -177,7 +188,8 @@ object BrowserTools {
     }
 
     fun setDesktopMode(web: WebView, on: Boolean) {
-        web.settings.userAgentString = if (on) desktopUserAgent(WebViewDefaults.userAgent(web)) else null
+        val base = WebViewDefaults.userAgent(web)
+        web.settings.userAgentString = if (on) desktopUserAgent(base) else mobileUserAgent(base)
         web.settings.useWideViewPort = true
         web.settings.loadWithOverviewMode = true
     }

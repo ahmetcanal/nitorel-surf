@@ -29,6 +29,10 @@ class NavigationRules(context: Context) {
         get() = prefs.getBoolean("https_first", true)
         set(value) = prefs.edit { putBoolean("https_first", value) }
 
+    var thirdPartyCookies: Boolean
+        get() = prefs.getBoolean("third_party_cookies", true)
+        set(value) = prefs.edit { putBoolean("third_party_cookies", value) }
+
     /** The address to load instead of [url], or null when it loads as it is. */
     fun rewrite(url: String): String? {
         var next = url
