@@ -3,9 +3,9 @@
   "url": "https://nitorel.surf/#kurulum",
   "notes": "Doğrulama bileşenleri (Turnstile, reCAPTCHA, hCaptcha) için Sec-CH-UA alt çerçeve uyumu, güvenilir HTML5 sürükle-bırak olayları, Set-Cookie başlık koruması ve yer imi çubuğu iyileştirmeleri.",
   "windows": {
-    "version": "0.2.0-54",
-    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-54",
-    "sha256": "599f1478d3b4efb59231e8efad7d80043a13adc7e08f7294c05b036cb30bdce8",
-    "notes": "Defter arayüzü yerine yer imleri, yer imi çubuğu, bağımsız bağlantılar ve Windows'ta Ctrl+Shift+O kısayol düzeltmesi."
+    "version": "0.2.0-55",
+    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-55",
+    "sha256": "d63cd439803f4fbde7daf0dd26e2f5267868c6a586a890c593b5358afa7ab456",
+    "notes": "Doğrulama bileşenleri (Turnstile, reCAPTCHA, hCaptcha) için Sec-CH-UA alt çerçeve uyumu, güvenilir HTML5 sürükle-bırak olayları ve Set-Cookie başlık koruması."
   }
 }
