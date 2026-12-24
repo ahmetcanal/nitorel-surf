@@ -121,8 +121,10 @@ import {
 import { planGitHubAppendMerge } from './surfAdditiveMerge'
 import {
   createMarksCollection,
+  createMarksProject,
   createMarksTask,
   editMarksCollection,
+  getDumpCaptureOptions,
   getMarksAgenda,
   getMarksLibrary,
   MARKS_TASK_TITLE_MAX,
@@ -752,10 +754,10 @@ function setupIpcHandlers(backendRootPath: string) {
   })
 
   // New-tab capture box: send text to Dump / Marks / Day (the main process holds the session).
-  IPC_EVENTS_MAIN.nitorelCapture.handle(async (event, { target, text }) => {
+  IPC_EVENTS_MAIN.nitorelCapture.handle(async (event, { target, text, list }) => {
     if (!validateIPCSender(event)) return { ok: false, reason: 'failed', detail: 'invalid_sender' }
     if (typeof text !== 'string') return { ok: false, reason: 'failed', detail: 'empty' }
-    if (target === 'dump') return sendToDump(text)
+    if (target === 'dump') return sendToDump(text, typeof list === 'string' ? list : undefined)
     if (target === 'day') return sendToDay(text)
     if (target === 'marks') {
       const match = text.match(/https?:\/\/\S+/i)
@@ -764,6 +766,11 @@ function setupIpcHandlers(backendRootPath: string) {
       return saveToMarks(match[0], note)
     }
     return { ok: false, reason: 'failed', detail: 'bad_target' }
+  })
+
+  IPC_EVENTS_MAIN.nitorelDumpOptions.handle(async (event) => {
+    if (!validateIPCSender(event)) return { ok: false, reason: 'failed' }
+    return getDumpCaptureOptions()
   })
 
   IPC_EVENTS_MAIN.nitorelOpenApp.on((event, payload) => {
@@ -1526,6 +1533,23 @@ function setupIpcHandlers(backendRootPath: string) {
     )
       return 'failed'
     return setMarksTaskDone(input)
+  })
+
+  IPC_EVENTS_MAIN.nitorelMarksProjectCreate.handle(async (event, input) => {
+    if (!validateIPCSender(event)) return 'failed'
+    const title = typeof input?.title === 'string' ? input.title.trim() : ''
+    if (
+      !input ||
+      !Number.isSafeInteger(input.version) ||
+      !title ||
+      title.length > MARKS_TASK_TITLE_MAX ||
+      !(
+        input.due_date === null ||
+        (typeof input.due_date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(input.due_date))
+      )
+    )
+      return 'failed'
+    return createMarksProject({ version: input.version, title, due_date: input.due_date })
   })
 
   IPC_EVENTS_MAIN.nitorelMarksTaskCreate.handle(async (event, input) => {

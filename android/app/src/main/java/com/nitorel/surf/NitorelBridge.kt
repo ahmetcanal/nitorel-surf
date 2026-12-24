@@ -54,6 +54,7 @@ class NitorelBridge(context: Context) {
     )
     data class Library(val revision: Int, val collections: List<MarksCollection>, val items: List<MarksItem>)
 
+    data class AgendaProject(val id: String, val title: String)
     data class AgendaTask(
         val id: String,
         val projectId: String,
@@ -62,7 +63,11 @@ class NitorelBridge(context: Context) {
         val dueDate: String?,
         val done: Boolean,
     )
-    data class Agenda(val version: Int, val tasks: List<AgendaTask>)
+    data class Agenda(
+        val version: Int,
+        val tasks: List<AgendaTask>,
+        val projects: List<AgendaProject> = emptyList(),
+    )
 
     /** What a read call answers: data, or why there is none. */
     sealed interface Read<out T> {
@@ -221,6 +226,79 @@ class NitorelBridge(context: Context) {
                         404 -> Read.Disabled
                         200 -> parseAgenda(answer.json())?.let { Read.Ok(it) } ?: Read.Failed("invalid_shape")
                         else -> Read.Failed("http_${answer.status}")
+                    },
+                )
+            }
+        }
+    }
+
+    /** Fetches the user's Dump list names (no note bodies) for quick-add suggestions. */
+    fun dumpOptions(done: (Read<List<String>>) -> Unit) {
+        readAccount(done) { account ->
+            fetch(withAccount(DUMP_CAPTURE, account), "GET", null) { answer ->
+                done(
+                    when (answer.status) {
+                        401, 409 -> Read.SignedOut
+                        200 -> {
+                            val arr = answer.json()?.optJSONArray("lists")
+                            if (arr == null) {
+                                Read.Failed("invalid_shape")
+                            } else {
+                                val lists = (0 until arr.length()).mapNotNull { i ->
+                                    arr.optString(i).trim().takeIf { it.isNotEmpty() && it.length <= 80 }
+                                }.distinct()
+                                Read.Ok(lists)
+                            }
+                        }
+                        else -> Read.Failed("http_${answer.status}")
+                    },
+                )
+            }
+        }
+    }
+
+    /** Creates an active Marks project. A stale [version] answers Failed("conflict"). */
+    fun createProject(version: Int, title: String, dueDate: String?, done: (Result) -> Unit) {
+        val cleanTitle = title.trim().take(MARKS_TITLE_MAX)
+        if (cleanTitle.isEmpty()) return done(Result.Failed("empty"))
+        withAccount(done) { account ->
+            val body = JSONObject()
+                .put("action", "create_project")
+                .put("title", cleanTitle)
+                .put("due_date", dueDate?.takeIf { it.isNotBlank() } ?: JSONObject.NULL)
+                .put("version", version)
+            fetch(withAccount(MARKS_PROJECTS, account), "POST", body.toString()) { answer ->
+                done(
+                    when {
+                        answer.status == 409 -> Result.Failed("conflict")
+                        answer.status == 403 && answer.json()?.optString("error") == "plan_limit" -> Result.Failed("plan_limit")
+                        answer.status == 401 -> Result.SignedOut
+                        answer.isOk && answer.json()?.optBoolean("ok") == true -> Result.Saved
+                        else -> Result.Failed("http_${answer.status}")
+                    },
+                )
+            }
+        }
+    }
+
+    /** Adds a task to a Marks project. A stale [version] answers Failed("conflict"). */
+    fun createTask(version: Int, projectId: String, title: String, dueDate: String?, done: (Result) -> Unit) {
+        val cleanTitle = title.trim().take(MARKS_TITLE_MAX)
+        if (projectId.isBlank() || cleanTitle.isEmpty()) return done(Result.Failed("empty"))
+        withAccount(done) { account ->
+            val body = JSONObject()
+                .put("action", "create_task")
+                .put("project_id", projectId)
+                .put("title", cleanTitle)
+                .put("due_date", dueDate?.takeIf { it.isNotBlank() } ?: JSONObject.NULL)
+                .put("version", version)
+            fetch(withAccount(MARKS_PROJECTS, account), "POST", body.toString()) { answer ->
+                done(
+                    when {
+                        answer.status == 409 -> Result.Failed("conflict")
+                        answer.status == 401 -> Result.SignedOut
+                        answer.isOk && answer.json()?.optBoolean("ok") == true -> Result.Saved
+                        else -> Result.Failed("http_${answer.status}")
                     },
                 )
             }
@@ -502,8 +580,19 @@ class NitorelBridge(context: Context) {
             val projects = json.optJSONArray("projects") ?: return null
             val tasks = json.optJSONArray("tasks") ?: return null
             if (!json.has("version")) return null
-            val names = (0 until projects.length()).mapNotNull { projects.optJSONObject(it) }
-                .associate { it.optString("id") to it.optString("title") }
+            val names = mutableMapOf<String, String>()
+            val openProjects = mutableListOf<AgendaProject>()
+            for (i in 0 until projects.length()) {
+                val p = projects.optJSONObject(i) ?: continue
+                val id = p.optString("id")
+                val title = p.optString("title")
+                if (id.isEmpty() || title.isEmpty()) continue
+                names[id] = title
+                val status = p.optString("status")
+                if (status != "archived" && status != "done") {
+                    openProjects += AgendaProject(id, title)
+                }
+            }
             val day = Regex("^\\d{4}-\\d{2}-\\d{2}$")
             val list = (0 until tasks.length()).mapNotNull { i ->
                 val t = tasks.optJSONObject(i) ?: return@mapNotNull null
@@ -520,11 +609,31 @@ class NitorelBridge(context: Context) {
                     t.optBoolean("done"),
                 )
             }
-            return Agenda(json.optInt("version"), list)
+            return Agenda(json.optInt("version"), list, openProjects)
         }
 
         private fun JSONObject.optNullableString(key: String): String? =
             if (isNull(key)) null else optString(key).trim().takeIf { it.isNotEmpty() }
+
+        /** Attaches a Dump [[list]] link to quick-capture text (the /api/dump/capture contract). */
+        fun withDumpList(text: String, listName: String?): String {
+            val body = text.trim()
+            val cleanList = listName?.trim()
+                ?.takeIf {
+                    it.isNotEmpty() &&
+                        it.length <= 80 &&
+                        it != "*" &&
+                        !it.equals("çöp", ignoreCase = true) &&
+                        !it.any { ch -> ch == '[' || ch == ']' || ch == '\r' || ch == '\n' }
+                }
+            if (cleanList == null) return body.take(TEXT_MAX)
+            val existing = Regex("\\[\\[([^\\[\\]]+?)]]").findAll(body)
+                .map { it.groupValues[1].trim().lowercase() }
+            if (existing.any { it == cleanList.lowercase() }) return body.take(TEXT_MAX)
+            val suffix = "\n[[$cleanList]]"
+            val room = maxOf(0, TEXT_MAX - suffix.length)
+            return body.take(room).trimEnd() + suffix
+        }
 
         /** A Dump note from a selection: the quote, then where it came from (same as desktop). */
         fun selectionNote(selection: String, title: String?, url: String?): String {

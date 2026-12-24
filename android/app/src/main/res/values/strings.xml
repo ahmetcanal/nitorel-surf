@@ -256,4 +256,26 @@
     <string name="permission_os_denied">Permission was denied in Android settings.</string>
     <string name="clear_site_permissions">Reset camera &amp; microphone permissions</string>
     <string name="site_permissions_cleared">Site permissions reset</string>
+    <string name="scan_qr">Scan QR code</string>
+    <string name="scan_qr_short">Scan QR</string>
+    <string name="qr_hint">Align the QR code inside the frame</string>
+    <string name="qr_torch">Toggle flashlight</string>
+    <string name="qr_no_camera">Camera is not available.</string>
+    <string name="qr_permission_denied">Camera permission is required to scan QR codes.</string>
+    <string name="qr_open_settings">Open settings</string>
+    <string name="qr_result_title">QR content</string>
+    <string name="qr_search_web">Search the web</string>
+    <string name="dump_list_hint">List (optional)</string>
+    <string name="dump_list_inbox">Inbox</string>
+    <string name="agenda_new_project">New project</string>
+    <string name="agenda_new_task">New task</string>
+    <string name="agenda_add_task">Add</string>
+    <string name="agenda_project_name_hint">Project name</string>
+    <string name="agenda_task_name_hint">Task title</string>
+    <string name="agenda_pick_date">Pick date</string>
+    <string name="agenda_clear_date">Clear</string>
+    <string name="agenda_no_projects">No open projects yet. Create a project first to add tasks.</string>
+    <string name="agenda_project_created">Project created</string>
+    <string name="agenda_task_created">Task added</string>
+    <string name="agenda_project_limit">Active project limit reached on the free plan.</string>
 </resources>

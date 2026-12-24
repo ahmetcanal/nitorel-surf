@@ -31,6 +31,8 @@
   } = $props()
 
   const DRAFT_KEY = 'nitorel-capture-draft'
+  const DUMP_LIST_KEY = 'nitorel-dump-list'
+  const NEW_LIST_VALUE = '__new__'
   const PROFILE = 'https://nitorel.com/profil'
 
   const TARGETS: { id: Target; label: string; done: string; key: string; tint: string }[] = [
@@ -45,13 +47,20 @@
   const api = () =>
     window.api as unknown as {
       openURL: (url: string, active: boolean) => void
-      nitorelCapture?: (target: Target, text: string) => Promise<Result>
+      nitorelCapture?: (target: Target, text: string, list?: string) => Promise<Result>
+      nitorelDumpOptions?: () => Promise<
+        { ok: true; lists: string[] } | { ok: false; reason: 'signed-out' | 'failed' }
+      >
       nitorelOpenApp?: (app: Target, target?: 'sidebar' | 'tab') => void
       getSearchSuggestions?: (query: string) => Promise<string[]>
     }
 
   let field = $state<HTMLTextAreaElement>()
   let text = $state(localStorage.getItem(DRAFT_KEY) ?? '')
+  let dumpLists = $state<string[]>([])
+  let selectedDumpList = $state(localStorage.getItem(DUMP_LIST_KEY) ?? '')
+  let creatingDumpList = $state(false)
+  let newDumpListName = $state('')
   let suggestions = $state<string[]>([])
   let activeSuggestion = $state(-1)
   let suggestSeq = 0
@@ -80,6 +89,48 @@
     if (text) localStorage.setItem(DRAFT_KEY, text)
     else localStorage.removeItem(DRAFT_KEY)
   })
+
+  $effect(() => {
+    if (selectedDumpList && selectedDumpList !== NEW_LIST_VALUE) {
+      localStorage.setItem(DUMP_LIST_KEY, selectedDumpList)
+    } else if (!creatingDumpList) {
+      localStorage.removeItem(DUMP_LIST_KEY)
+    }
+  })
+
+  const loadDumpLists = async () => {
+    const fetcher = api().nitorelDumpOptions
+    if (!fetcher) return
+    try {
+      const res = await fetcher()
+      if (res.ok && Array.isArray(res.lists)) {
+        dumpLists = res.lists
+      }
+    } catch {
+      // Keep existing/empty list silently; user can still save to Inbox or type a new list.
+    }
+  }
+
+  const effectiveDumpList = (): string | undefined => {
+    if (creatingDumpList) {
+      const clean = newDumpListName.trim()
+      return clean || undefined
+    }
+    return selectedDumpList && selectedDumpList !== NEW_LIST_VALUE
+      ? selectedDumpList.trim() || undefined
+      : undefined
+  }
+
+  const onDumpListChange = (e: Event) => {
+    const val = (e.currentTarget as HTMLSelectElement).value
+    if (val === NEW_LIST_VALUE) {
+      creatingDumpList = true
+      newDumpListName = ''
+    } else {
+      creatingDumpList = false
+      selectedDumpList = val
+    }
+  }
 
   $effect(() => {
     const q = trimmed
@@ -113,6 +164,7 @@
 
   onMount(() => {
     field?.focus()
+    void loadDumpLists()
     const unsubSettings = config.settings.subscribe((next) => {
       searchSuggestionsEnabled = next?.search_suggestions === true
     })
@@ -170,9 +222,21 @@
 
     busy = target
     try {
-      const result = await capture(target, payload)
+      const chosenList = target === 'dump' ? effectiveDumpList() : undefined
+      const result = await capture(target, payload, chosenList)
       const meta = TARGETS.find((t) => t.id === target)!
       if (result.ok) {
+        if (target === 'dump' && chosenList) {
+          if (
+            !dumpLists.some((l) => l.toLocaleLowerCase('tr') === chosenList.toLocaleLowerCase('tr'))
+          ) {
+            dumpLists = [...dumpLists, chosenList]
+          }
+          selectedDumpList = chosenList
+          creatingDumpList = false
+          newDumpListName = ''
+          void loadDumpLists()
+        }
         text = ''
         show({
           tone: 'ok',
@@ -252,7 +316,12 @@
   ></textarea>
 
   {#if suggestions.length > 0}
-    <div class="capture-suggestions" role="listbox" aria-label="Arama önerileri" data-capture-suggestions>
+    <div
+      class="capture-suggestions"
+      role="listbox"
+      aria-label="Arama önerileri"
+      data-capture-suggestions
+    >
       {#each suggestions as item, idx (item)}
         <button
           type="button"
@@ -291,16 +360,68 @@
       {/each}
     </div>
 
-    <button
-      type="button"
-      class="search"
-      disabled={!trimmed}
-      onclick={(e) => go(e.ctrlKey || e.metaKey)}
-      title="Aynı sekmede aç ya da web’de ara (Ctrl+Tık: yeni sekme)"
-    >
-      <span>{isOnlyLocation ? 'Aç' : 'Ara'}</span>
-      <kbd>↵</kbd>
-    </button>
+    <div class="bar-right">
+      <div class="dump-list-wrap" data-dump-list-picker>
+        {#if creatingDumpList}
+          <input
+            type="text"
+            class="dump-list-input"
+            maxlength="80"
+            placeholder="Liste adı…"
+            aria-label="Yeni Dump liste adı"
+            bind:value={newDumpListName}
+            onkeydown={(e) => {
+              if (e.key === 'Escape') {
+                e.stopPropagation()
+                creatingDumpList = false
+                newDumpListName = ''
+              }
+            }}
+          />
+          <button
+            type="button"
+            class="dump-list-cancel"
+            title="Listeden vazgeç"
+            aria-label="Listeden vazgeç"
+            onclick={() => {
+              creatingDumpList = false
+              newDumpListName = ''
+            }}
+          >
+            ×
+          </button>
+        {:else}
+          <select
+            class="dump-list-select"
+            aria-label="Dump listesi"
+            title="Dump için hedef liste"
+            value={selectedDumpList}
+            onchange={onDumpListChange}
+            onfocus={() => void loadDumpLists()}
+          >
+            <option value="">Dump: Gelen kutusu</option>
+            {#each dumpLists as listName (listName)}
+              <option value={listName}>Dump: {listName}</option>
+            {/each}
+            {#if selectedDumpList && selectedDumpList !== NEW_LIST_VALUE && !dumpLists.some((l) => l.toLocaleLowerCase('tr') === selectedDumpList.toLocaleLowerCase('tr'))}
+              <option value={selectedDumpList}>Dump: {selectedDumpList}</option>
+            {/if}
+            <option value={NEW_LIST_VALUE}>+ Yeni liste…</option>
+          </select>
+        {/if}
+      </div>
+
+      <button
+        type="button"
+        class="search"
+        disabled={!trimmed}
+        onclick={(e) => go(e.ctrlKey || e.metaKey)}
+        title="Aynı sekmede aç ya da web’de ara (Ctrl+Tık: yeni sekme)"
+      >
+        <span>{isOnlyLocation ? 'Aç' : 'Ara'}</span>
+        <kbd>↵</kbd>
+      </button>
+    </div>
   </div>
 
   <div class="foot">
@@ -380,6 +501,55 @@
     display: flex;
     gap: 0.45rem;
     flex-wrap: wrap;
+  }
+
+  .bar-right {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+  }
+
+  .dump-list-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+
+  .dump-list-select,
+  .dump-list-input {
+    font: inherit;
+    font-size: 0.78rem;
+    font-weight: 500;
+    color: var(--nt-ink, #1b1712);
+    background: light-dark(#fff9ef, #2e2922);
+    border: 1.25px solid light-dark(rgba(27, 23, 18, 0.35), rgba(239, 228, 207, 0.25));
+    border-radius: 9px;
+    padding: 0.32rem 0.5rem;
+    max-width: 170px;
+    outline: none;
+
+    &:focus {
+      border-color: var(--nt-ink, #1b1712);
+    }
+  }
+
+  .dump-list-input {
+    width: 132px;
+  }
+
+  .dump-list-cancel {
+    border: none;
+    background: transparent;
+    color: var(--nt-ink-soft, #5b544a);
+    font-size: 1rem;
+    line-height: 1;
+    padding: 0.15rem 0.3rem;
+    border-radius: 6px;
+
+    &:hover {
+      background: light-dark(rgba(27, 23, 18, 0.08), rgba(255, 255, 255, 0.1));
+    }
   }
 
   button {

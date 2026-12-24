@@ -193,8 +193,17 @@ export type NitorelCaptureResult =
   | { ok: false; reason: 'signed-out' | 'failed'; detail?: string }
 
 export interface NitorelCapture extends IPCEvent {
-  payload: { target: NitorelCaptureTarget; text: string }
+  payload: { target: NitorelCaptureTarget; text: string; list?: string }
   output: NitorelCaptureResult
+}
+
+export type NitorelDumpOptionsResult =
+  | { ok: true; lists: string[] }
+  | { ok: false; reason: 'signed-out' | 'failed' }
+
+export interface NitorelDumpOptions extends IPCEvent {
+  payload: void
+  output: NitorelDumpOptionsResult
 }
 
 export type NitorelAgendaTask = {
@@ -220,6 +229,11 @@ export interface NitorelMarksAgenda extends IPCEvent {
 export interface NitorelMarksTaskDone extends IPCEvent {
   payload: { version: number; project_id: string; id: string; done: boolean }
   output: 'ok' | 'conflict' | 'signed-out' | 'failed'
+}
+
+export interface NitorelMarksProjectCreate extends IPCEvent {
+  payload: { version: number; title: string; due_date: string | null }
+  output: 'ok' | 'conflict' | 'plan-limit' | 'signed-out' | 'failed'
 }
 
 export interface NitorelMarksTaskCreate extends IPCEvent {
@@ -772,8 +786,12 @@ const IPC_EVENTS = ipcService.registerEvents({
   nitorelSignOut: ipcService.addEventWithReturn<NitorelSignOut>('nitorel-sign-out'),
   nitorelSync: ipcService.addEventWithReturn<NitorelSync>('nitorel-sync'),
   nitorelCapture: ipcService.addEventWithReturn<NitorelCapture>('nitorel-capture'),
+  nitorelDumpOptions: ipcService.addEventWithReturn<NitorelDumpOptions>('nitorel-dump-options'),
   nitorelOpenApp: ipcService.addEvent<NitorelOpenAppPayload>('nitorel-open-app'),
   nitorelMarksAgenda: ipcService.addEventWithReturn<NitorelMarksAgenda>('nitorel-marks-agenda'),
+  nitorelMarksProjectCreate: ipcService.addEventWithReturn<NitorelMarksProjectCreate>(
+    'nitorel-marks-project-create'
+  ),
   nitorelMarksTaskDone:
     ipcService.addEventWithReturn<NitorelMarksTaskDone>('nitorel-marks-task-done'),
   nitorelMarksTaskCreate: ipcService.addEventWithReturn<NitorelMarksTaskCreate>(

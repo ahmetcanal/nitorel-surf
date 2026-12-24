@@ -10,6 +10,7 @@ import {
   type FlushStepOutcome
 } from './nitorelCaptureQueue'
 import { isTransientCaptureError, type QueuedCapturePayload } from './nitorelCaptureQueuePolicy'
+import { formatDumpCaptureText, parseDumpCaptureLists } from './nitorelDumpPolicy'
 import {
   formatSelectionMarksNote,
   hasDuplicateCollectionName,
@@ -279,9 +280,29 @@ async function deliverToDump(clean: string, operationId: string): Promise<Bridge
   }
 }
 
-/** Appends a note to the Dump inbox with a fresh operation id. */
-export async function sendToDump(text: string): Promise<BridgeResult> {
-  const clean = text.trim().slice(0, TEXT_MAX)
+/** Fetches the signed-in user's Dump list names (no note bodies) for quick-add selection. */
+export async function getDumpCaptureOptions(): Promise<
+  { ok: true; lists: string[] } | { ok: false; reason: 'signed-out' | 'failed' }
+> {
+  try {
+    const account = await getNitorelAccount()
+    if (!account) return { ok: false, reason: 'signed-out' }
+    const answer = await bridgeFetch(
+      `${DUMP_CAPTURE}?${new URLSearchParams({ account: account.id })}`,
+      { method: 'GET' }
+    )
+    if (answer.status === 401 || answer.status === 409) return { ok: false, reason: 'signed-out' }
+    if (answer.status !== 200) return { ok: false, reason: 'failed' }
+    return { ok: true, lists: parseDumpCaptureLists(answer.body) }
+  } catch (err) {
+    log.error('getDumpCaptureOptions failed', err)
+    return { ok: false, reason: 'failed' }
+  }
+}
+
+/** Appends a note to the Dump inbox (or a specific [[list]]) with a fresh operation id. */
+export async function sendToDump(text: string, list?: string): Promise<BridgeResult> {
+  const clean = formatDumpCaptureText(text, list)
   if (!clean) return { ok: false, reason: 'failed', detail: 'empty' }
   const operationId = `surf-${randomUUID()}`
   const result = await deliverToDump(clean, operationId)
@@ -441,6 +462,43 @@ export async function setMarksTaskDone(input: {
 }
 
 export const MARKS_TASK_TITLE_MAX = 300
+
+/** Creates an active Marks project. A stale version answers 'conflict'; free-plan cap answers 'plan-limit'. */
+export async function createMarksProject(input: {
+  version: number
+  title: string
+  due_date: string | null
+}): Promise<'ok' | 'conflict' | 'plan-limit' | 'signed-out' | 'failed'> {
+  try {
+    const account = await getNitorelAccount()
+    if (!account) return 'signed-out'
+    const answer = await bridgeFetch(
+      `${MARKS_PROJECTS}?${new URLSearchParams({ account: account.id })}`,
+      {
+        method: 'POST',
+        body: {
+          action: 'create_project',
+          title: input.title,
+          due_date: input.due_date,
+          version: input.version
+        }
+      }
+    )
+    if (answer.status === 409) return 'conflict'
+    if (
+      answer.status === 403 &&
+      (answer.body as { error?: unknown } | null)?.error === 'plan_limit'
+    ) {
+      return 'plan-limit'
+    }
+    if (answer.status === 401) return 'signed-out'
+    const ok = (answer.body as { ok?: unknown } | null)?.ok === true
+    return answer.status >= 200 && answer.status < 300 && ok ? 'ok' : 'failed'
+  } catch (err) {
+    log.error('createMarksProject failed', err)
+    return 'failed'
+  }
+}
 
 /** Adds a task to a Marks project. A stale version answers 'conflict'. */
 export async function createMarksTask(input: {

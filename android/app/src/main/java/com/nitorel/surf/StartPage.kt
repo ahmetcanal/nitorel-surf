@@ -37,6 +37,7 @@ class StartPage(
         fun openNotebooks()
         fun openCollections()
         fun writeNote(toDay: Boolean)
+        fun scanQr()
         fun loadQuotes(done: (List<Pair<String, NitorelBridge.MarksItem>>) -> Unit)
         fun queuedCount(): Int
         fun private(): Boolean
@@ -115,7 +116,8 @@ class StartPage(
         val captureRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
         captureRow.addView(tonal(R.string.write_to_dump, R.drawable.ic_inbox) { actions.writeNote(toDay = false) })
         captureRow.addView(tonal(R.string.write_to_day, R.drawable.ic_today) { actions.writeNote(toDay = true) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(8) })
-        column.addView(captureRow)
+        captureRow.addView(tonal(R.string.scan_qr_short, R.drawable.ic_qr_code) { actions.scanQr() }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(8) })
+        column.addView(HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false; addView(captureRow) })
 
         val cs = collections.all()
         section(R.string.collections)

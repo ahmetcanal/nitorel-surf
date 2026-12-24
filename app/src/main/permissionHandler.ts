@@ -1,12 +1,23 @@
 // XXX: https://source.chromium.org/chromium/chromium/src/+/main:third_party/blink/renderer/modules/permissions/permission_descriptor.idl
 
-import { desktopCapturer, dialog, OpenExternalPermissionRequest } from 'electron'
+import {
+  BrowserWindow,
+  desktopCapturer,
+  dialog,
+  OpenExternalPermissionRequest,
+  shell
+} from 'electron'
 import {
   checkPermission,
   getUrlOrigin,
   normalizePermissionType,
   shouldShortCircuit
 } from './permissionPolicy'
+import {
+  formatExternalProtocolLabel,
+  resolveExternalRequestOrigin,
+  validateExternalProtocolUrl
+} from './externalProtocolPolicy'
 import {
   getPermissionConfig,
   updatePermissionConfig,
@@ -120,42 +131,84 @@ const formatWebsiteInfo = (url: string): string => {
   }
 }
 
-const allowedExternalProtocol = (
-  url: string | undefined
-): { valid: boolean; protocol?: string } => {
-  if (!url) {
-    return { valid: false }
+const pendingExternalPrompts = new Map<string, Promise<boolean>>()
+
+async function askExternalProtocolConsent(
+  contents: Electron.WebContents | null | undefined,
+  sessionId: string,
+  origin: string,
+  protocol: string,
+  requestingUrl: string
+): Promise<boolean> {
+  const permission = `openExternal:${protocol}`
+  const config = getPermissionConfig()
+  const cachedDecision = config[sessionId]?.[origin]?.[permission]
+  if (cachedDecision !== undefined) return cachedDecision
+
+  const key = `${sessionId}\0${origin}\0${permission}`
+  const inFlight = pendingExternalPrompts.get(key)
+  if (inFlight) return inFlight
+
+  const websiteInfo = formatWebsiteInfo(requestingUrl || origin)
+  const appLabel = formatExternalProtocolLabel(protocol)
+  const parent =
+    contents && !contents.isDestroyed() ? BrowserWindow.fromWebContents(contents) : null
+
+  const options: Electron.MessageBoxOptions = {
+    type: 'warning',
+    buttons: ['İzin Ver', 'Reddet'],
+    defaultId: 1,
+    cancelId: 1,
+    title: 'Harici Uygulama İzni',
+    message: `${appLabel} uygulamasını açmak istiyor musun?`,
+    detail: `${websiteInfo} sitesi ${protocol}// bağlantısı ile harici bir uygulama açmak istiyor.`,
+    checkboxLabel: 'Bu kararı hatırla',
+    checkboxChecked: false
   }
+
+  const prompt = (parent ? dialog.showMessageBox(parent, options) : dialog.showMessageBox(options))
+    .then((response) => {
+      if (contents && contents.isDestroyed()) return false
+      const decision = response.response === 0
+      if (response.checkboxChecked) updatePermissionConfig(sessionId, origin, permission, decision)
+      return decision
+    })
+    .finally(() => {
+      pendingExternalPrompts.delete(key)
+    })
+
+  pendingExternalPrompts.set(key, prompt)
+  return prompt
+}
+
+/**
+ * Handles external desktop-app links triggered via `window.open()` / `target="_blank"` or
+ * popup redirects (which bypass Chromium's `openExternal` permission callback when denied).
+ */
+export async function openExternalProtocolWithConsent(
+  contents: Electron.WebContents,
+  url: string | undefined,
+  requestingUrl?: string
+): Promise<boolean> {
+  const validated = validateExternalProtocolUrl(url)
+  if (!validated.valid) return false
+  if (contents.isDestroyed()) return false
+  const origin = resolveExternalRequestOrigin(requestingUrl, contents.getURL())
+  if (origin === null) return false
+  const sessionId = contents.session.getStoragePath() || 'default'
+  const allowed = await askExternalProtocolConsent(
+    contents,
+    sessionId,
+    origin,
+    validated.protocol,
+    requestingUrl || origin
+  )
+  if (!allowed || contents.isDestroyed()) return false
   try {
-    const { protocol } = new URL(url)
-    switch (protocol) {
-      case 'zoomus:':
-      case 'slack:':
-      case 'spotify:':
-      case 'steam:':
-      case 'discord:':
-      case 'skype:':
-      // microsoft teams
-      case 'msteams:':
-      case 'whatsapp:':
-      // telegram
-      case 'tg:':
-      case 'notion:':
-      case 'vscode:':
-      case 'mailto:':
-      // telephone dialer
-      case 'tel:':
-      // apple maps
-      case 'maps:':
-      // google maps
-      case 'comgooglemaps:':
-      case 'linkedin:':
-        return { valid: true, protocol: protocol }
-      default:
-        return { valid: false }
-    }
-  } catch (error) {
-    return { valid: false }
+    await shell.openExternal(validated.href)
+    return true
+  } catch {
+    return false
   }
 }
 
@@ -169,14 +222,8 @@ export function setupPermissionHandlers(session: Electron.Session) {
   )
 
   session.setPermissionRequestHandler(async (_contents, originalPermission, callback, details) => {
-    const origin = getUrlOrigin(details.requestingUrl)
-    if (origin === null) {
-      callback(false)
-      return
-    }
-
     const request: PermissionRequest = { type: originalPermission, details }
-    let permission = normalizePermissionType(request.type, request.details)
+    const permission = normalizePermissionType(request.type, request.details)
     if (permission === 'media') {
       callback(false)
       return
@@ -188,16 +235,34 @@ export function setupPermissionHandlers(session: Electron.Session) {
     }
 
     if (request.type === 'openExternal') {
-      const { valid, protocol } = allowedExternalProtocol(
+      const validated = validateExternalProtocolUrl(
         (details as OpenExternalPermissionRequest).externalURL
       )
-      if (!valid) {
+      if (!validated.valid) {
         callback(false)
         return
       }
-      if (protocol) {
-        permission = `${permission}:${protocol}`
+      const fallbackUrl = _contents && !_contents.isDestroyed() ? _contents.getURL() : undefined
+      const origin = resolveExternalRequestOrigin(details.requestingUrl, fallbackUrl)
+      if (origin === null) {
+        callback(false)
+        return
       }
+      const allowed = await askExternalProtocolConsent(
+        _contents,
+        sessionId,
+        origin,
+        validated.protocol,
+        details.requestingUrl || origin
+      )
+      callback(allowed)
+      return
+    }
+
+    const origin = getUrlOrigin(details.requestingUrl)
+    if (origin === null) {
+      callback(false)
+      return
     }
 
     const websiteInfo = formatWebsiteInfo(details.requestingUrl)
@@ -209,7 +274,9 @@ export function setupPermissionHandlers(session: Electron.Session) {
       return
     }
     const handler = getHandler(request.type)
-    const response = await dialog.showMessageBox({
+    const parent =
+      _contents && !_contents.isDestroyed() ? BrowserWindow.fromWebContents(_contents) : null
+    const dialogOptions: Electron.MessageBoxOptions = {
       type: handler.getDialogBoxType(),
       buttons: ['İzin Ver', 'Reddet'],
       defaultId: 1,
@@ -219,7 +286,10 @@ export function setupPermissionHandlers(session: Electron.Session) {
       detail: `${websiteInfo}`,
       checkboxLabel: 'Bu kararı hatırla',
       checkboxChecked: false
-    })
+    }
+    const response = await (parent
+      ? dialog.showMessageBox(parent, dialogOptions)
+      : dialog.showMessageBox(dialogOptions))
 
     // A pending permission dialog can outlive an isolated window. Never
     // recreate its saved permission after the window closes or is reset.
