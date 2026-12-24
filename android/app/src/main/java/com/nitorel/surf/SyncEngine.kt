@@ -7,10 +7,13 @@ import android.os.Looper
 import androidx.core.content.edit
 import org.json.JSONArray
 import org.json.JSONObject
+import java.security.GeneralSecurityException
 import java.security.MessageDigest
+import java.security.SecureRandom
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
+import java.util.Base64
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicReference
 
@@ -34,7 +37,9 @@ class SyncEngine(
     private val collections: CollectionStore,
     private val notebooks: NotebookStore,
 ) {
-    enum class Outcome { OK, SIGNED_OUT, PRO_REQUIRED, NO_CLOUD_STATE, CONFLICT, OFFLINE, ERROR }
+    enum class Outcome { OK, SIGNED_OUT, PRO_REQUIRED, NO_CLOUD_STATE, LOCKED, CONFLICT, OFFLINE, ERROR }
+
+    enum class Unlock { OK, NOT_ENCRYPTED, WRONG_PASSPHRASE, FAILED }
 
     private val prefs = context.getSharedPreferences("nitorel_sync", Context.MODE_PRIVATE)
     private val main = Handler(Looper.getMainLooper())
@@ -119,7 +124,18 @@ class SyncEngine(
         statusOutcome(remote)?.let { return it }
         if (remote.status == 404) return Outcome.NO_CLOUD_STATE
         if (remote.status != 200 || remote.etag == null) return Outcome.ERROR
-        val state = JSONObject(remote.body)
+        val wire = JSONObject(remote.body)
+        val stored = storedKey()
+        val sealedBy: SyncKey?
+        val state = if (wire.optString("format") == SurfStateCrypto.FORMAT) {
+            sealedBy = stored?.takeIf { it.matches(wire) } ?: return Outcome.LOCKED
+            JSONObject(SurfStateCrypto.open(wire.getString("data"), wire.getString("iv"), sealedBy.key, account.userId.orEmpty()))
+        } else {
+            // Once this device has seen an encrypted copy, a plaintext one is not trusted.
+            if (stored != null) return Outcome.ERROR
+            sealedBy = null
+            wire
+        }
         if (state.optInt("version") != 1 || state.optString("format") != "nitorel-surf-sidebar") return Outcome.ERROR
         val cloud = state.optJSONObject("collections") ?: JSONObject().put("collections", JSONArray()).put("items", JSONArray())
 
@@ -173,7 +189,7 @@ class SyncEngine(
             .put("items", JSONArray(mergedItems.map(::itemJson)))
         if (sameCollections(cloud, nextCloud).not()) {
             state.put("collections", nextCloud)
-            val body = state.toString()
+            val body = sealedBy?.let { seal(state.toString(), it) } ?: state.toString()
             if (body.toByteArray().size > MAX_STATE_BYTES) return Outcome.ERROR
             val put = account.sync("PUT", "/api/sync/surf-state", body, mapOf("content-type" to "application/json", "if-match" to remote.etag))
             statusOutcome(put)?.let { return it }
@@ -186,6 +202,51 @@ class SyncEngine(
             putString("col_items", JSONObject(mergedItems.associate { it.id to hashOf(it) }).toString())
         }
         return Outcome.OK
+    }
+
+    private class SyncKey(val key: ByteArray, val salt: String, val iterations: Int) {
+        fun matches(envelope: JSONObject) = envelope.optInt("version") == 1 &&
+            envelope.optString("kdf") == SurfStateCrypto.KDF &&
+            envelope.optString("salt") == salt && envelope.optInt("iterations") == iterations
+    }
+
+    private fun storedKey(): SyncKey? = prefs.getString("sync_key", null)?.let { saved ->
+        val o = JSONObject(account.unprotect(saved))
+        SyncKey(Base64.getDecoder().decode(o.getString("key")), o.getString("salt"), o.getInt("iterations"))
+    }
+
+    private fun seal(plain: String, k: SyncKey): String {
+        val iv = ByteArray(12).also { SecureRandom().nextBytes(it) }
+        return JSONObject()
+            .put("version", 1).put("format", SurfStateCrypto.FORMAT).put("kdf", SurfStateCrypto.KDF)
+            .put("iterations", k.iterations).put("salt", k.salt)
+            .put("iv", Base64.getEncoder().encodeToString(iv))
+            .put("data", SurfStateCrypto.seal(plain, iv, k.key, account.userId.orEmpty()))
+            .toString()
+    }
+
+    /** Joins the encrypted cloud copy: keeps the derived key, never the passphrase. */
+    fun unlock(passphrase: String, done: (Unlock) -> Unit) {
+        account.io.execute {
+            val result = runCatching {
+                val remote = account.sync("GET", "/api/sync/surf-state")
+                val wire = if (remote.status == 200) JSONObject(remote.body) else null
+                if (wire == null) return@runCatching if (remote.status == 404) Unlock.NOT_ENCRYPTED else Unlock.FAILED
+                if (wire.optString("format") != SurfStateCrypto.FORMAT) return@runCatching Unlock.NOT_ENCRYPTED
+                val salt = wire.getString("salt")
+                val iterations = wire.getInt("iterations")
+                val key = SurfStateCrypto.derive(passphrase, salt, iterations)
+                try {
+                    SurfStateCrypto.open(wire.getString("data"), wire.getString("iv"), key, account.userId.orEmpty())
+                } catch (e: GeneralSecurityException) {
+                    return@runCatching Unlock.WRONG_PASSPHRASE
+                }
+                val o = JSONObject().put("key", Base64.getEncoder().encodeToString(key)).put("salt", salt).put("iterations", iterations)
+                prefs.edit { putString("account", account.userId).putString("sync_key", account.protect(o.toString())) }
+                Unlock.OK
+            }.getOrDefault(Unlock.FAILED)
+            main.post { done(result) }
+        }
     }
 
     private fun sameCollections(a: JSONObject, b: JSONObject): Boolean {

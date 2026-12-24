@@ -73,6 +73,7 @@
     type PasswordSavePrompt
   } from './components/NavigationBar/PasswordSaveBanner.svelte'
   import type { PaletteCommand } from './components/NavigationBar/commandPalette'
+  import SyncEncryptionModal from './components/NavigationBar/SyncEncryptionModal.svelte'
   import WorkspaceLockModal from './components/NavigationBar/WorkspaceLockModal.svelte'
   import {
     resolveWorkspaceOpen,
@@ -294,6 +295,7 @@
   let workspaceLockRequest = $state<WorkspaceLockRequest | null>(null)
   let readingListModalOpen = $state(false)
   let passwordAutofillModalOpen = $state(false)
+  let syncEncryptionOpen = $state(false)
   let passwordSavePrompt = $state<PasswordSavePrompt | null>(null)
   let glanceUrl = $state<string | null>(null)
   let zenMode = $state(false)
@@ -357,6 +359,7 @@
     workspaceLockRequest = null
     readingListModalOpen = false
     passwordAutofillModalOpen = false
+    syncEncryptionOpen = false
     siteCustomizationOpen = false
     glanceUrl = null
   }
@@ -1105,6 +1108,19 @@
         }
       },
       {
+        id: 'surf-state-encryption',
+        title: 'Senkron Şifrelemesi',
+        subtitle: 'Sekme ve koleksiyon senkronunu uçtan uca şifrele',
+        keywords: ['r2', 'sync', 'senkron', 'şifre', 'e2ee', 'parola'],
+        category: 'Nitorel',
+        run: async () => {
+          await setSurfAutoState('stop')
+          window.api.focusMainRenderer()
+          closeOverlayModals()
+          syncEncryptionOpen = true
+        }
+      },
+      {
         id: 'surf-state-cloud-download',
         title: 'R2 Tarayıcı Durumunu İndir',
         subtitle: 'Bulut kopyasını JSON olarak kaydet; yerel düzeni değiştirme',
@@ -1846,6 +1862,7 @@
           workspaceLockRequest !== null ||
           readingListModalOpen ||
           passwordAutofillModalOpen ||
+          syncEncryptionOpen ||
           glanceUrl !== null
         ) {
           closeOverlayModals()
@@ -2454,6 +2471,12 @@
       shortcutsModalOpen = false
     }}
   />
+  {#if syncEncryptionOpen}
+    <SyncEncryptionModal
+      captureState={captureSurfCloudState}
+      onClose={() => (syncEncryptionOpen = false)}
+    />
+  {/if}
   {#if workspaceLockRequest}
     {#key workspaceLockRequest}
       <WorkspaceLockModal

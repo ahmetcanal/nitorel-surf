@@ -154,7 +154,7 @@
     <string name="suggest_collection">Koleksiyon · %1$s</string>
     <string name="suggest_tab">Sekmeye geç · %1$s</string>
     <string name="sync_collections">Koleksiyonları masaüstü Surf ile eşitle</string>
-    <string name="sync_collections_consent">Hesap: %1$s\n\nSurf, masaüstü Surf\'ün bulut kopyasındaki (sync.nitorel.com) koleksiyonları okur ve günceller. Başlıklar ve adresler özel bilgi içerebilir; çerezler ve parolalar gönderilmez. Uçtan uca şifreli değildir. Önce masaüstü Surf\'te bulut kaydını aç.</string>
+    <string name="sync_collections_consent">Hesap: %1$s\n\nSurf, masaüstü Surf\'ün bulut kopyasındaki (sync.nitorel.com) koleksiyonları okur ve günceller. Başlıklar ve adresler özel bilgi içerebilir; çerezler ve parolalar gönderilmez. Yalnız masaüstü Surf\'te açtıysan uçtan uca şifrelidir. Önce masaüstü Surf\'te bulut kaydını aç.</string>
     <string name="sync_conflict">Masaüstü Surf bu arada bulutu değiştirdi; bir sonraki eşitlemede birleştirilecek.</string>
     <string name="sync_done">Eşitlendi</string>
     <string name="sync_failed">Eşitleme başarısız</string>
@@ -277,4 +277,10 @@
     <string name="agenda_project_created">Proje oluşturuldu</string>
     <string name="agenda_task_created">Görev eklendi</string>
     <string name="agenda_project_limit">Ücretsiz plandaki aktif proje sınırına ulaşıldı.</string>
+    <string name="sync_passphrase">Senkron parolası</string>
+    <string name="sync_passphrase_hint">Koleksiyonlar masaüstünde şifrelendiyse gerekir</string>
+    <string name="sync_unlock">Kilidi aç</string>
+    <string name="sync_not_encrypted">Bulut kopyası şifreli değil</string>
+    <string name="sync_wrong_passphrase">Parola yanlış</string>
+    <string name="sync_locked">Eşitleme: bulut kopyası şifreli, senkron parolasını gir</string>
 </resources>
