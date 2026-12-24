@@ -22,6 +22,7 @@ import {
   TabsServiceEmitterNames,
   type TabsServiceEmitterEvents
 } from './tabs.types'
+import { createNewTabBurstGuard } from './newTabBurst'
 import { ResourceManager, useResourceManager } from '../resources'
 import { useConfig } from '../config'
 import { tick } from 'svelte'
@@ -210,6 +211,7 @@ export class TabsService extends EventEmitterBase<TabsServiceEmitterEvents> {
   private readonly lifecycle = new TabLifecycle()
 
   private _lastTabIndex = -1
+  private newTabBurstGuard = createNewTabBurstGuard()
   private unsubs: Fn[] = []
   private collectionSiteKeys = new Set<string>()
   private sleepSweepTimer: ReturnType<typeof setInterval> | null = null
@@ -1072,13 +1074,16 @@ export class TabsService extends EventEmitterBase<TabsServiceEmitterEvents> {
   }
 
   async openNewTabPage() {
+    const scope = this.workspaceVisibilityProvider?.getActiveWorkspaceId() ?? ''
     try {
-      const prepared = this.viewManager.takePreparedNotebook()
-      if (!prepared) {
-        return this.create('surf://surf/notebook')
-      }
+      return await this.newTabBurstGuard(scope, async () => {
+        const prepared = this.viewManager.takePreparedNotebook()
+        if (!prepared) {
+          return await this.create('surf://surf/notebook')
+        }
 
-      return await this.createWithView(prepared, { activate: true })
+        return await this.createWithView(prepared, { activate: true })
+      })
     } catch (error) {
       this.log.error('Error opening new tab page:', error)
     }
