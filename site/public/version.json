@@ -3,9 +3,9 @@
   "url": "https://nitorel.surf/#kurulum",
   "notes": "Basılı kalan veya takılan Ctrl+T'nin onlarca boş sekme açması giderildi.",
   "windows": {
-    "version": "0.2.0-56",
-    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-56",
-    "sha256": "9d852ab8da1c67012372951de9fd9c51daf49c9f5bc1a54ba0df853890d60753",
-    "notes": "Claude gibi harici uygulama bağlantıları (claude:// vb.) için onaylı açılış, Ajanda'da yeni proje/görev oluşturma ve Dump hızlı eklemede liste seçimi."
+    "version": "0.2.0-57",
+    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-57",
+    "sha256": "d17342176567e81f683b2bda329baf5e6b3ef5f7659726f40db823ee90b8596c",
+    "notes": "Basılı kalan veya takılan Ctrl+T'nin onlarca boş sekme açması giderildi."
   }
 }
