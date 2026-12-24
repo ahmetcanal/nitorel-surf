@@ -255,4 +255,26 @@
     <string name="permission_os_denied">Android izinleri verilmediği için erişim reddedildi.</string>
     <string name="clear_site_permissions">Kamera ve mikrofon izinlerini sıfırla</string>
     <string name="site_permissions_cleared">Site izinleri sıfırlandı</string>
+    <string name="scan_qr">QR kod tara</string>
+    <string name="scan_qr_short">QR tara</string>
+    <string name="qr_hint">QR kodu çerçeve içine hizala</string>
+    <string name="qr_torch">Feneri aç/kapat</string>
+    <string name="qr_no_camera">Kamera kullanılamıyor.</string>
+    <string name="qr_permission_denied">QR kod taramak için kamera izni gerekiyor.</string>
+    <string name="qr_open_settings">Ayarları aç</string>
+    <string name="qr_result_title">QR içerik</string>
+    <string name="qr_search_web">Web\'de ara</string>
+    <string name="dump_list_hint">Liste (isteğe bağlı)</string>
+    <string name="dump_list_inbox">Gelen kutusu</string>
+    <string name="agenda_new_project">Yeni proje</string>
+    <string name="agenda_new_task">Yeni görev</string>
+    <string name="agenda_add_task">Ekle</string>
+    <string name="agenda_project_name_hint">Proje adı</string>
+    <string name="agenda_task_name_hint">Görev adı</string>
+    <string name="agenda_pick_date">Tarih seç</string>
+    <string name="agenda_clear_date">Temizle</string>
+    <string name="agenda_no_projects">Henüz açık proje yok. Görev eklemek için önce bir proje oluştur.</string>
+    <string name="agenda_project_created">Proje oluşturuldu</string>
+    <string name="agenda_task_created">Görev eklendi</string>
+    <string name="agenda_project_limit">Ücretsiz plandaki aktif proje sınırına ulaşıldı.</string>
 </resources>

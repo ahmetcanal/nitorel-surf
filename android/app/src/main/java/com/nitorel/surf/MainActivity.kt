@@ -197,6 +197,13 @@ class MainActivity : AppCompatActivity() {
             notify(getString(if (ok) R.string.markdown_saved else R.string.page_error))
         }
 
+    private val qrLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (result.resultCode != RESULT_OK) return@registerForActivityResult
+            val text = result.data?.getStringExtra(QrScannerActivity.EXTRA_TEXT)?.trim().orEmpty()
+            if (text.isNotEmpty()) handleQrResult(text)
+        }
+
     private val requestDefault =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
             if (!isDefaultBrowser()) openDefaultAppsSettings()
@@ -1687,6 +1694,7 @@ class MainActivity : AppCompatActivity() {
         }
         if (onPage) sheet.action(R.drawable.ic_inbox, getString(R.string.action_save)) { showSaveMenu() }
         sheet.divider()
+        sheet.action(R.drawable.ic_qr_code, getString(R.string.scan_qr)) { openQrScanner() }
         sheet.action(R.drawable.ic_bookmark, getString(R.string.marks)) { marks.show() }
         sheet.action(R.drawable.ic_folder, getString(R.string.collections)) { collections.show() }
         sheet.action(R.drawable.ic_book, getString(R.string.notebooks)) { notebooks.show() }
@@ -1770,21 +1778,52 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
+    private fun bindDumpListSelector(view: DialogNoteBinding, show: Boolean) {
+        if (!show) {
+            view.dumpListLayout.visibility = View.GONE
+            return
+        }
+        view.dumpListLayout.visibility = View.VISIBLE
+        val inboxLabel = getString(R.string.dump_list_inbox)
+        view.dumpList.setAdapter(
+            android.widget.ArrayAdapter(this, android.R.layout.simple_dropdown_item_1line, listOf(inboxLabel)),
+        )
+        bridge.dumpOptions { read ->
+            if (read is NitorelBridge.Read.Ok && view.dumpList.isAttachedToWindow) {
+                val options = listOf(inboxLabel) + read.value
+                view.dumpList.setAdapter(
+                    android.widget.ArrayAdapter(this, android.R.layout.simple_dropdown_item_1line, options),
+                )
+            }
+        }
+    }
+
+    private fun selectedDumpList(view: DialogNoteBinding): String? {
+        val raw = view.dumpList.text?.toString()?.trim().orEmpty()
+        if (raw.isEmpty() || raw.equals(getString(R.string.dump_list_inbox), ignoreCase = true)) return null
+        return raw
+    }
+
     /** A note with no page behind it (start page, the "Note to Dump" shortcut). */
     private fun askFreeNote(toDay: Boolean) {
         val view = DialogNoteBinding.inflate(layoutInflater)
         view.noteLayout.hint = getString(if (toDay) R.string.day_note_hint else R.string.dump_note_hint)
+        bindDumpListSelector(view, show = !toDay)
         MaterialAlertDialogBuilder(this)
             .setTitle(if (toDay) R.string.add_to_day else R.string.dump_note_title)
             .setView(view.root)
             .setNegativeButton(R.string.action_cancel, null)
             .setNeutralButton(if (toDay) R.string.send_to_dump else R.string.add_to_day) { _, _ ->
                 val text = view.note.text?.toString().orEmpty()
-                if (text.isNotBlank()) if (toDay) sendToDump(text) else sendToDay(text)
+                if (text.isNotBlank()) {
+                    if (toDay) sendToDump(NitorelBridge.withDumpList(text, selectedDumpList(view))) else sendToDay(text)
+                }
             }
             .setPositiveButton(R.string.action_send) { _, _ ->
                 val text = view.note.text?.toString().orEmpty()
-                if (text.isNotBlank()) if (toDay) sendToDay(text) else sendToDump(text)
+                if (text.isNotBlank()) {
+                    if (toDay) sendToDay(text) else sendToDump(NitorelBridge.withDumpList(text, selectedDumpList(view)))
+                }
             }
             .show()
         view.note.requestFocus()
@@ -1794,6 +1833,7 @@ class MainActivity : AppCompatActivity() {
     private fun askDumpNote(tab: Tab, selection: String) {
         val view = DialogNoteBinding.inflate(layoutInflater)
         view.noteLayout.hint = getString(R.string.dump_note_hint)
+        bindDumpListSelector(view, show = true)
         val quote = selection.trim()
         view.note.setText(quote)
         MaterialAlertDialogBuilder(this)
@@ -1809,8 +1849,26 @@ class MainActivity : AppCompatActivity() {
                 } else {
                     NitorelBridge.pageNote(text, tab.title, tab.displayUrl)
                 }
-                sendToDump(note)
+                sendToDump(NitorelBridge.withDumpList(note, selectedDumpList(view)))
             }
+            .show()
+    }
+
+    private fun openQrScanner() {
+        qrLauncher.launch(Intent(this, QrScannerActivity::class.java))
+    }
+
+    private fun handleQrResult(raw: String) {
+        if (AddressInput.isWebUrl(raw)) {
+            load(raw)
+            return
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.qr_result_title)
+            .setMessage(raw)
+            .setNegativeButton(R.string.action_close, null)
+            .setNeutralButton(R.string.send_to_dump) { _, _ -> sendToDump(raw) }
+            .setPositiveButton(R.string.qr_search_web) { _, _ -> load(AddressInput.searchUrl(raw)) }
             .show()
     }
 
@@ -1862,6 +1920,7 @@ class MainActivity : AppCompatActivity() {
         override fun openNotebooks() = notebooks.show()
         override fun openCollections() = collections.show()
         override fun writeNote(toDay: Boolean) = askFreeNote(toDay)
+        override fun scanQr() = openQrScanner()
         override fun queuedCount() = queue.size
         override fun private() = active?.isPrivate == true
         override fun loadQuotes(done: (List<Pair<String, NitorelBridge.MarksItem>>) -> Unit) {

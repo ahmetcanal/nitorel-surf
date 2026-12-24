@@ -11,7 +11,7 @@ import { isDev, isMac } from '@deta/utils/system'
 import { PDFViewerParams, parseURL } from '@deta/utils/formatting'
 
 import { IPC_EVENTS_MAIN } from '@deta/services/ipc'
-import { setupPermissionHandlers } from './permissionHandler'
+import { openExternalProtocolWithConsent, setupPermissionHandlers } from './permissionHandler'
 import { applySpellcheckToSession } from './privacyTools'
 import { getUserConfig } from './config'
 import { isBlockedGuestPopup, windowOpenLogSummary } from './guestPopupPolicy'
@@ -724,7 +724,14 @@ function setupMainWindowWebContentsHandlers(
   contents.on('did-attach-webview', (_, contents) => {
     contents.setWindowOpenHandler((details: Electron.HandlerDetails) => {
       // Validate before the authentication-window exception can allow the popup.
-      if (isBlockedGuestPopup(details.url)) return { action: 'deny' }
+      if (isBlockedGuestPopup(details.url)) {
+        void openExternalProtocolWithConsent(
+          contents,
+          details.url,
+          details.referrer?.url || contents.getURL()
+        )
+        return { action: 'deny' }
+      }
 
       // If there is a frame name, features, or a known OAuth popup URL, keep window.opener
       // alive in a child popup window sharing the exact same browser session.
@@ -778,7 +785,14 @@ function guestWindowOpenResponse(
   details: Electron.HandlerDetails
 ): Electron.WindowOpenHandlerResponse {
   // Validate before the authentication-window exception can allow the popup.
-  if (isBlockedGuestPopup(details.url)) return { action: 'deny' }
+  if (isBlockedGuestPopup(details.url)) {
+    void openExternalProtocolWithConsent(
+      contents,
+      details.url,
+      details.referrer?.url || contents.getURL()
+    )
+    return { action: 'deny' }
+  }
 
   // If there is a frame name, features, or a known OAuth popup URL, keep window.opener
   // alive in a child popup window sharing the exact same browser session.
@@ -835,6 +849,7 @@ function bindGuestPopupWindow(childWindow: BrowserWindow) {
     const target = typeof url === 'string' ? url : (event as Electron.Event & { url?: string }).url
     if (typeof target === 'string' && isBlockedGuestPopup(target)) {
       event.preventDefault()
+      void openExternalProtocolWithConsent(popupContents, target, popupContents.getURL())
     }
   }
   popupContents.on('will-navigate', guardNavigation)

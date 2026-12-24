@@ -18,8 +18,8 @@ android {
         applicationId = "com.nitorel.surf"
         minSdk = 29
         targetSdk = 36
-        versionCode = 12
-        versionName = "0.1.11"
+        versionCode = 13
+        versionName = "0.1.12"
     }
 
     signingConfigs {
@@ -63,4 +63,5 @@ dependencies {
     implementation("com.google.android.material:material:1.13.0")
     implementation("androidx.webkit:webkit:1.14.0")
     implementation("androidx.browser:browser:1.9.0")
+    implementation("com.google.zxing:core:3.5.3")
 }

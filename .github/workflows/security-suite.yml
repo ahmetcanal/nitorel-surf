@@ -33,6 +33,7 @@ jobs:
           app/scripts/test-download-policy.mjs
           app/scripts/test-download-protection.mjs
           app/scripts/test-drag-policy.mjs
+          app/scripts/test-external-protocol-and-dump-agenda.mjs
           app/scripts/test-guest-popup-policy.mjs
           app/scripts/test-https-policy.mjs
           app/scripts/test-ipc-sender-policy.mjs

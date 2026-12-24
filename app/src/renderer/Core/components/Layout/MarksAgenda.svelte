@@ -17,10 +17,13 @@
     | { ok: true; version: number; tasks: Task[]; projects: Project[] }
     | { ok: false; reason: 'signed-out' | 'disabled' | 'failed' }
   type DoneInput = { version: number; project_id: string; id: string; done: boolean }
+  type CreateProjectInput = { version: number; title: string; due_date: string | null }
   type CreateInput = { version: number; project_id: string; title: string; due_date: string | null }
   type WriteResult = 'ok' | 'conflict' | 'signed-out' | 'failed'
+  type ProjectWriteResult = 'ok' | 'conflict' | 'plan-limit' | 'signed-out' | 'failed'
   type Api = {
     nitorelMarksAgenda?: () => Promise<AgendaResult>
+    nitorelMarksProjectCreate?: (input: CreateProjectInput) => Promise<ProjectWriteResult>
     nitorelMarksTaskDone?: (input: DoneInput) => Promise<WriteResult>
     nitorelMarksTaskCreate?: (input: CreateInput) => Promise<WriteResult>
     nitorelOpenApp?: (app: 'dump' | 'marks' | 'day') => void
@@ -70,6 +73,16 @@
   let draftProject = $state('')
   let adding = $state(false)
   let addError = $state('')
+
+  // Üst çubuk hızlı formları: yeni proje ve projeye görev ekleme (tarih isteğe bağlı).
+  let composeMode = $state<'none' | 'project' | 'task'>('none')
+  let projectTitle = $state('')
+  let projectDue = $state('')
+  let taskTitle = $state('')
+  let taskProject = $state('')
+  let taskDue = $state('')
+  let composeBusy = $state(false)
+  let composeError = $state('')
 
   const dayKey = (d: Date) => format(d, 'yyyy-MM-dd')
   // Kenar çubuğu günlerce açık kalabilir: "bugün" her yenilemede güncellenir.
@@ -179,11 +192,111 @@
   }
 
   function startAdd(day: string) {
+    composeMode = 'none'
+    composeError = ''
     addingDay = day
     draftTitle = ''
     addError = ''
     const last = localStorage.getItem(LAST_PROJECT_KEY)
     draftProject = projects.some((p) => p.id === last) ? last! : (projects[0]?.id ?? '')
+  }
+
+  function startComposeProject() {
+    addingDay = null
+    addError = ''
+    composeMode = 'project'
+    projectTitle = ''
+    projectDue = ''
+    composeError = ''
+  }
+
+  function startComposeTask() {
+    if (!projects.length) {
+      startComposeProject()
+      return
+    }
+    addingDay = null
+    addError = ''
+    composeMode = 'task'
+    taskTitle = ''
+    taskDue = dayKey(now)
+    composeError = ''
+    const last = localStorage.getItem(LAST_PROJECT_KEY)
+    taskProject = projects.some((p) => p.id === last) ? last! : (projects[0]?.id ?? '')
+  }
+
+  function cancelCompose() {
+    composeMode = 'none'
+    composeError = ''
+  }
+
+  async function submitComposeProject() {
+    const createProject = api().nitorelMarksProjectCreate
+    const title = projectTitle.trim()
+    if (!createProject || composeBusy || !title) return
+    const due_date = projectDue.trim() || null
+    composeBusy = true
+    composeError = ''
+    const send = () => createProject({ version, title, due_date })
+    const prevIds = new Set(projects.map((p) => p.id))
+    let result = await send().catch(() => 'failed' as const)
+    if (result === 'conflict') {
+      await load(true)
+      result = await send().catch(() => 'failed' as const)
+    }
+    composeBusy = false
+    if (result === 'ok') {
+      composeMode = 'none'
+      projectTitle = ''
+      projectDue = ''
+      await load(true)
+      const created = projects.find((p) => !prevIds.has(p.id))
+      if (created) localStorage.setItem(LAST_PROJECT_KEY, created.id)
+    } else if (result === 'plan-limit') {
+      composeError = 'Ücretsiz plandaki aktif proje sınırına ulaşıldı.'
+    } else if (result === 'signed-out') {
+      composeMode = 'none'
+      state = 'signed-out'
+    } else {
+      composeError = 'Proje oluşturulamadı. Tekrar dene.'
+    }
+  }
+
+  async function submitComposeTask() {
+    const createTask = api().nitorelMarksTaskCreate
+    const title = taskTitle.trim()
+    if (!createTask || composeBusy || !title || !taskProject) return
+    const due_date = taskDue.trim() || null
+    composeBusy = true
+    composeError = ''
+    const send = () => createTask({ version, project_id: taskProject, title, due_date })
+    let result = await send().catch(() => 'failed' as const)
+    if (result === 'conflict') {
+      await load(true)
+      result = await send().catch(() => 'failed' as const)
+    }
+    composeBusy = false
+    if (result === 'ok') {
+      localStorage.setItem(LAST_PROJECT_KEY, taskProject)
+      composeMode = 'none'
+      taskTitle = ''
+      void load(true)
+    } else if (result === 'signed-out') {
+      composeMode = 'none'
+      state = 'signed-out'
+    } else {
+      composeError = 'Görev eklenemedi. Tekrar dene.'
+    }
+  }
+
+  function onComposeKey(e: KeyboardEvent, submit: () => void) {
+    if (e.key === 'Enter' && !e.isComposing) {
+      e.preventDefault()
+      submit()
+    } else if (e.key === 'Escape') {
+      e.stopPropagation()
+      cancelCompose()
+    }
   }
 
   function cancelAdd() {
@@ -295,7 +408,117 @@
     </button>
   </nav>
 
+  {#if state === 'ready' && !offline}
+    <div class="compose-toolbar" data-agenda-compose-bar>
+      <button
+        type="button"
+        class="compose-btn"
+        class:active={composeMode === 'project'}
+        data-agenda-new-project
+        onclick={() => (composeMode === 'project' ? cancelCompose() : startComposeProject())}
+      >
+        <Icon name="add" size="0.8rem" />
+        <span>Yeni proje</span>
+      </button>
+      <button
+        type="button"
+        class="compose-btn primary-tint"
+        class:active={composeMode === 'task'}
+        data-agenda-new-task
+        onclick={() => (composeMode === 'task' ? cancelCompose() : startComposeTask())}
+      >
+        <Icon name="add" size="0.8rem" />
+        <span>Yeni görev</span>
+      </button>
+    </div>
+  {/if}
+
   <div class="body">
+    {#if state === 'ready' && composeMode === 'project'}
+      <div class="compose-card" data-agenda-project-form>
+        <span class="compose-label">Yeni proje</span>
+        <input
+          type="text"
+          placeholder="Proje adı"
+          maxlength={TITLE_MAX}
+          bind:value={projectTitle}
+          onkeydown={(e) => onComposeKey(e, () => void submitComposeProject())}
+          disabled={composeBusy}
+          use:focusOnMount
+        />
+        <div class="quick-add-row">
+          <input
+            type="date"
+            aria-label="Proje bitiş tarihi"
+            bind:value={projectDue}
+            disabled={composeBusy}
+          />
+          <button
+            type="button"
+            class="primary"
+            onclick={submitComposeProject}
+            disabled={composeBusy || !projectTitle.trim()}
+          >
+            {composeBusy ? 'Oluşturuluyor…' : 'Oluştur'}
+          </button>
+          <button type="button" class="link" onclick={cancelCompose} disabled={composeBusy}>
+            Vazgeç
+          </button>
+        </div>
+        {#if composeError}<p class="add-error">{composeError}</p>{/if}
+      </div>
+    {:else if state === 'ready' && composeMode === 'task'}
+      <div class="compose-card" data-agenda-task-form>
+        <span class="compose-label">Projeye görev ekle</span>
+        <input
+          type="text"
+          placeholder="Görev adı"
+          maxlength={TITLE_MAX}
+          bind:value={taskTitle}
+          onkeydown={(e) => onComposeKey(e, () => void submitComposeTask())}
+          disabled={composeBusy}
+          use:focusOnMount
+        />
+        <div class="quick-add-row">
+          <select bind:value={taskProject} disabled={composeBusy} aria-label="Proje">
+            {#each projects as p (p.id)}
+              <option value={p.id}>{p.title}</option>
+            {/each}
+          </select>
+          <input
+            type="date"
+            aria-label="Görev tarihi"
+            bind:value={taskDue}
+            disabled={composeBusy}
+          />
+        </div>
+        <div class="quick-add-row end">
+          {#if taskDue}
+            <button
+              type="button"
+              class="link subtle"
+              onclick={() => (taskDue = '')}
+              disabled={composeBusy}
+            >
+              Tarihsiz
+            </button>
+          {/if}
+          <button
+            type="button"
+            class="primary"
+            onclick={submitComposeTask}
+            disabled={composeBusy || !taskTitle.trim() || !taskProject}
+          >
+            {composeBusy ? 'Ekleniyor…' : 'Ekle'}
+          </button>
+          <button type="button" class="link" onclick={cancelCompose} disabled={composeBusy}>
+            Vazgeç
+          </button>
+        </div>
+        {#if composeError}<p class="add-error">{composeError}</p>{/if}
+      </div>
+    {/if}
+
     {#if state === 'loading'}
       <p class="empty">Görevler yükleniyor…</p>
     {:else if state === 'signed-out'}
@@ -318,6 +541,14 @@
         <div class="offline">
           <span>Çevrimdışı · son güncelleme {offlineLabel}</span>
           <button class="link" onclick={() => load(true)}>Tekrar dene</button>
+        </div>
+      {/if}
+      {#if !projects.length && composeMode === 'none' && !offline}
+        <div class="no-projects">
+          <span>Henüz açık proje yok. Görev eklemek için önce bir proje oluştur.</span>
+          <button type="button" class="primary" onclick={startComposeProject}>
+            Yeni proje oluştur
+          </button>
         </div>
       {/if}
       {#if overdue.length}
@@ -501,6 +732,92 @@
       font-size: 0.78rem;
       opacity: 0.6;
     }
+  }
+
+  .compose-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.5rem 0.75rem 0.25rem;
+  }
+
+  .compose-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.3rem 0.65rem;
+    border-radius: 8px;
+    border: 1px solid light-dark(rgba(27, 23, 18, 0.22), rgba(255, 255, 255, 0.16));
+    font-size: 0.78rem;
+    font-weight: 600;
+
+    &:hover,
+    &.active {
+      background: light-dark(rgba(27, 23, 18, 0.08), rgba(255, 255, 255, 0.1));
+    }
+
+    &.primary-tint {
+      background: light-dark(#f9eedc, rgba(231, 187, 135, 0.16));
+      border-color: light-dark(rgba(156, 104, 51, 0.35), rgba(231, 187, 135, 0.32));
+    }
+  }
+
+  .compose-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    margin: 0.15rem 0 0.6rem;
+    padding: 0.6rem;
+    border-radius: 10px;
+    border: 1px solid light-dark(rgba(27, 23, 18, 0.18), rgba(255, 255, 255, 0.16));
+    background: light-dark(#fffdf8, rgba(255, 255, 255, 0.04));
+
+    input,
+    select {
+      font: inherit;
+      font-size: 0.84rem;
+      color: inherit;
+      background: light-dark(#fff, rgba(255, 255, 255, 0.05));
+      border: 1px solid light-dark(rgba(27, 23, 18, 0.25), rgba(255, 255, 255, 0.18));
+      border-radius: 8px;
+      padding: 0.34rem 0.5rem;
+      min-width: 0;
+    }
+
+    input:focus,
+    select:focus {
+      outline: 2px solid light-dark(#9c6833, #d49d63);
+      outline-offset: -1px;
+    }
+  }
+
+  .compose-label {
+    font-size: 0.74rem;
+    font-weight: 600;
+    opacity: 0.7;
+  }
+
+  .no-projects {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.45rem;
+    margin-bottom: 0.5rem;
+    padding: 0.55rem 0.65rem;
+    border-radius: 8px;
+    font-size: 0.8rem;
+    background: light-dark(#f9eedc, rgba(231, 187, 135, 0.12));
+    border: 1px dashed light-dark(rgba(156, 104, 51, 0.35), rgba(231, 187, 135, 0.3));
+  }
+
+  .quick-add-row.end {
+    justify-content: flex-end;
+  }
+
+  .link.subtle {
+    margin-right: auto;
+    border-color: transparent;
+    opacity: 0.75;
   }
 
   .body {

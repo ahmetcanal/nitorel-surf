@@ -77,6 +77,12 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".QrScannerActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
+            android:exported="false"
+            android:theme="@style/Theme.NitorelSurf" />
+
         <!-- The Nitorel consent page returns here from the browser (RFC 8252 private-use scheme). -->
         <activity
             android:name=".OAuthCallbackActivity"
