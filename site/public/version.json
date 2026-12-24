@@ -1,7 +1,7 @@
 {
-  "version": "0.2.0-56",
+  "version": "0.2.0-57",
   "url": "https://nitorel.surf/#kurulum",
-  "notes": "Claude gibi harici uygulama bağlantıları (claude:// vb.) için onaylı açılış, Android çevrimdışı QR kod tarayıcı, Ajanda'da yeni proje/görev oluşturma ve Dump hızlı eklemede liste seçimi.",
+  "notes": "Basılı kalan veya takılan Ctrl+T'nin onlarca boş sekme açması giderildi.",
   "windows": {
     "version": "0.2.0-56",
     "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-56",
