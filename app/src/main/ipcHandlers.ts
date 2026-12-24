@@ -104,10 +104,10 @@ import {
   signIn,
   signOut,
   syncRequest,
-  surfStateAccountIdentity,
-  surfStateRequest
+  surfStateAccountIdentity
 } from './nitorelAccount'
 import { normalizeSurfState, MAX_SURF_STATE_BYTES } from './surfStatePolicy'
+import { surfE2ee } from './surfStateKeyStore'
 import { decideAutoSync, type SyncBaseline } from './surfAutoSyncPolicy'
 import { planSurfReconcile } from './surfReconcilePolicy'
 import { createHash as surfIdentityHash, randomUUID as surfIdentityUUID } from 'node:crypto'
@@ -885,6 +885,46 @@ function setupIpcHandlers(backendRootPath: string) {
     if (Buffer.byteLength(body) > MAX_SURF_STATE_BYTES) throw Error('Yedek 2 MB sınırını aşıyor.')
     return body
   }
+  const encryptionNote = async (accountId: string) =>
+    (await surfE2ee.status(accountId)) === 'on'
+      ? 'Bulut kopyası uçtan uca şifrelenir.'
+      : 'Bulut dosyası uçtan uca şifreli değildir.'
+  ipcMain.handle(
+    'surf-state:e2ee',
+    async (event, action: unknown, passphrase: unknown, raw: unknown) => {
+      const fail = (error: string) => ({ ok: false as const, error })
+      if (!canSurfAuto(event)) return fail('Geçersiz istek.')
+      if (surfAutoBusy || activeSurfLayoutLease()) return fail('Bir işlem sürüyor.')
+      surfAutoBusy = true
+      try {
+        const account = await surfStateAccountIdentity()
+        if (!account) return fail('Önce Nitorel hesabına giriş yapın.')
+        if (action !== 'status') {
+          stopSurfAuto()
+          if (action === 'forget') await surfE2ee.forget()
+          else if (typeof passphrase !== 'string') return fail('Geçersiz istek.')
+          else if (action === 'unlock') await surfE2ee.unlock(account.id, passphrase)
+          else if (action === 'reset')
+            await surfE2ee.reset(
+              account.id,
+              passphrase,
+              JSON.stringify(
+                await canonicalSurfState(
+                  { ...(raw as Record<string, unknown>), collections: await getSurfCollections() },
+                  account.id
+                )
+              )
+            )
+          else return fail('Geçersiz istek.')
+        }
+        return { ok: true as const, state: await surfE2ee.status(account.id) }
+      } catch (err) {
+        return fail(err instanceof Error ? err.message : 'Bilinmeyen hata')
+      } finally {
+        surfAutoBusy = false
+      }
+    }
+  )
   ipcMain.handle('surf-state:auto-stop', (event) => {
     if (!canSurfAuto(event)) return { enabled: false, message: 'Geçersiz istek.' }
     stopSurfAuto()
@@ -906,7 +946,7 @@ function setupIpcHandlers(backendRootPath: string) {
       const account = await surfStateAccountIdentity()
       if (!account) return surfAutoResult('Önce Nitorel hesabına giriş yapın.')
       const body = await getAutoBody(raw, account.id)
-      const remote = await surfStateRequest(account.id, 'GET')
+      const remote = await surfE2ee.request(account.id, 'GET')
       if (remote.status !== 200 || !remote.etag)
         return surfAutoResult(`Önce manuel bulut kaydını doğrulayın (${remote.status}).`)
       if (JSON.stringify(normalizeSurfState(JSON.parse(remote.body))) !== body)
@@ -919,7 +959,7 @@ function setupIpcHandlers(backendRootPath: string) {
         defaultId: 0,
         cancelId: 0,
         message: 'Otomatik R2 kaydı açılsın mı?',
-        detail: `Hesap: ${account.email}\nHer 5 dakikada tarayıcı düzeni kontrol edilir. Başlıklar ve URL yolları özel bilgi içerebilir; çerezler ve parolalar gönderilmez. Bulut değişirse kayıt durur. Uygulama yeniden açıldığında varsayılan olarak kapalıdır. Uçtan uca şifreli değildir.`
+        detail: `Hesap: ${account.email}\nHer 5 dakikada tarayıcı düzeni kontrol edilir. Başlıklar ve URL yolları özel bilgi içerebilir; çerezler ve parolalar gönderilmez. Bulut değişirse kayıt durur. Uygulama yeniden açıldığında varsayılan olarak kapalıdır. ${await encryptionNote(account.id)}`
       })
       if (
         consent.response !== 1 ||
@@ -970,7 +1010,7 @@ function setupIpcHandlers(backendRootPath: string) {
       }
       const body = await getAutoBody(raw, base.accountId)
       if (surfAutoBaseline !== base) return surfAutoResult('Otomatik kayıt durduruldu.')
-      const remote = await surfStateRequest(base.accountId, 'GET')
+      const remote = await surfE2ee.request(base.accountId, 'GET')
       if (surfAutoBaseline !== base) return surfAutoResult('Otomatik kayıt durduruldu.')
       const decision = decideAutoSync(base, account.id, body, remote)
       if (decision === 'pause') {
@@ -1017,7 +1057,7 @@ function setupIpcHandlers(backendRootPath: string) {
                 surfAutoBaseline !== base
               )
                 return surfAutoResult('Hesap değişti.')
-              const saved = await surfStateRequest(base.accountId, 'PUT', body, remote.etag)
+              const saved = await surfE2ee.request(base.accountId, 'PUT', body, remote.etag)
               if (surfAutoBaseline !== base) return surfAutoResult('Otomatik kayıt durduruldu.')
               if (saved.status !== 200 || !saved.etag) {
                 stopSurfAuto()
@@ -1055,7 +1095,7 @@ function setupIpcHandlers(backendRootPath: string) {
       // The actual write uses the last acknowledged ETag, never the latest observed unknown version.
       if ((await surfStateAccountIdentity())?.id !== base.accountId || surfAutoBaseline !== base)
         return surfAutoResult('Hesap veya kayıt durumu değişti.')
-      const saved = await surfStateRequest(base.accountId, 'PUT', body, base.etag)
+      const saved = await surfE2ee.request(base.accountId, 'PUT', body, base.etag)
       if (surfAutoBaseline !== base) return surfAutoResult('Otomatik kayıt durduruldu.')
       if (saved.status === 412 || [401, 402, 403].includes(saved.status)) {
         stopSurfAuto()
@@ -1087,7 +1127,7 @@ function setupIpcHandlers(backendRootPath: string) {
       )
       const text = JSON.stringify(state)
       if (Buffer.byteLength(text) > MAX_SURF_STATE_BYTES) throw Error('Yedek 2 MB sınırını aşıyor.')
-      const remote = await surfStateRequest(account.id, 'GET')
+      const remote = await surfE2ee.request(account.id, 'GET')
       if (remote.status !== 200 && remote.status !== 404)
         throw Error(`R2 erişimi başarısız (${remote.status}). 402: Pro gerekli.`)
       if (remote.status === 200 && !remote.etag) throw Error('Bulut sürümü doğrulanamadı.')
@@ -1104,10 +1144,10 @@ function setupIpcHandlers(backendRootPath: string) {
         message: existing
           ? 'Mevcut bulut anlık görüntüsü değiştirilsin mi?'
           : 'Tarayıcı düzeni R2’ye kaydedilsin mi?',
-        detail: `Hesap: ${account.email}\nYerel: ${state.tabs.length} web sekmesi · ${state.collections.collections.length} koleksiyon · ${state.collections.items.length} bağlantı. ${existing ? `Bulut: ${existing.tabs.length} sekme · ${existing.collections.collections.length} koleksiyon. Mevcut bulut kopyasını önce indirin. ` : ''}Başlıklar ve URL yolları özel bilgi içerebilir. Sorgu ve fragment çıkarılır; çerezler ve parolalar gönderilmez. Bulut dosyası uçtan uca şifreli değildir.`
+        detail: `Hesap: ${account.email}\nYerel: ${state.tabs.length} web sekmesi · ${state.collections.collections.length} koleksiyon · ${state.collections.items.length} bağlantı. ${existing ? `Bulut: ${existing.tabs.length} sekme · ${existing.collections.collections.length} koleksiyon. Mevcut bulut kopyasını önce indirin. ` : ''}Başlıklar ve URL yolları özel bilgi içerebilir. Sorgu ve fragment çıkarılır; çerezler ve parolalar gönderilmez. ${await encryptionNote(account.id)}`
       })
       if (consent.response !== 1) return false
-      const result = await surfStateRequest(
+      const result = await surfE2ee.request(
         account.id,
         'PUT',
         text,
@@ -1145,7 +1185,7 @@ function setupIpcHandlers(backendRootPath: string) {
     try {
       const account = await surfStateAccountIdentity()
       if (!account) throw Error('Nitorel hesabına giriş yapın.')
-      const result = await surfStateRequest(account.id, 'GET')
+      const result = await surfE2ee.request(account.id, 'GET')
       if (result.status !== 200 || !result.etag)
         throw Error(`R2 kaydı alınamadı (${result.status}).`)
       const state = normalizeSurfState(JSON.parse(result.body))
@@ -1271,7 +1311,7 @@ function setupIpcHandlers(backendRootPath: string) {
     try {
       const account = await surfStateAccountIdentity()
       if (!account) throw Error('Nitorel hesabına giriş yapın.')
-      const result = await surfStateRequest(account.id, 'GET')
+      const result = await surfE2ee.request(account.id, 'GET')
       if (result.status !== 200 || !result.etag)
         throw Error(`Bulut kaydı alınamadı (${result.status}).`)
       const state = normalizeSurfState(JSON.parse(result.body))
@@ -1316,7 +1356,7 @@ function setupIpcHandlers(backendRootPath: string) {
     try {
       const account = await surfStateAccountIdentity()
       if (!account) throw Error('Nitorel hesabına giriş yapın.')
-      const result = await surfStateRequest(account.id, 'GET')
+      const result = await surfE2ee.request(account.id, 'GET')
       if (result.status !== 200) throw Error(`Bulut kaydı alınamadı (${result.status}).`)
       const state = normalizeSurfState(JSON.parse(result.body))
       const dest = await dialog.showSaveDialog(parent, {

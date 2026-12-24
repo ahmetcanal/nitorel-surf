@@ -155,7 +155,7 @@
     <string name="suggest_collection">Collection · %1$s</string>
     <string name="suggest_tab">Switch to tab · %1$s</string>
     <string name="sync_collections">Sync collections with Surf desktop</string>
-    <string name="sync_collections_consent">Account: %1$s\n\nSurf reads and updates the collections in the cloud copy Surf desktop keeps (sync.nitorel.com). Titles and addresses can be private; cookies and passwords are never sent. It is not end-to-end encrypted. Turn on cloud saving in Surf desktop first.</string>
+    <string name="sync_collections_consent">Account: %1$s\n\nSurf reads and updates the collections in the cloud copy Surf desktop keeps (sync.nitorel.com). Titles and addresses can be private; cookies and passwords are never sent. It is end-to-end encrypted only if you turned that on in Surf desktop. Turn on cloud saving in Surf desktop first.</string>
     <string name="sync_conflict">Surf desktop changed the cloud copy meanwhile; will merge next time.</string>
     <string name="sync_done">Synced</string>
     <string name="sync_failed">Sync failed</string>
@@ -278,4 +278,10 @@
     <string name="agenda_project_created">Project created</string>
     <string name="agenda_task_created">Task added</string>
     <string name="agenda_project_limit">Active project limit reached on the free plan.</string>
+    <string name="sync_passphrase">Sync passphrase</string>
+    <string name="sync_passphrase_hint">Needed once your collections are encrypted on desktop</string>
+    <string name="sync_unlock">Unlock</string>
+    <string name="sync_not_encrypted">The cloud copy is not encrypted</string>
+    <string name="sync_wrong_passphrase">Wrong passphrase</string>
+    <string name="sync_locked">Sync: the cloud copy is encrypted, enter your sync passphrase</string>
 </resources>

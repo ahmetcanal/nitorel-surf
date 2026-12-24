@@ -307,6 +307,11 @@ class NitorelAccount(context: Context) {
         return generator.generateKey()
     }
 
+    /** For other secrets kept on this device under the same Keystore key. */
+    fun protect(text: String): String = encrypt(text)
+
+    fun unprotect(stored: String): String = decrypt(stored)
+
     private fun encrypt(text: String): String {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key()) }
         val sealed = cipher.iv + cipher.doFinal(text.toByteArray(Charsets.UTF_8))

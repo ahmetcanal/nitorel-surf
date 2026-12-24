@@ -41,3 +41,18 @@ The service has its own key in a dedicated unbilled Google project and never swi
 | `raw.githubusercontent.com` (`/ghostery/adblocker/…`)                                  | at most every 3 days, while the ad-blocker is on | Filter lists: EasyList, EasyPrivacy, uBlock Origin lists and cookie-notice lists                                                      |
 | `malware-filter.gitlab.io` (mirrors: `malware-filter.pages.dev`, `curbengh.github.io`) | once a day, while phishing protection is on      | Phishing and malware host lists. Only the lists are downloaded; visited addresses are checked locally. Turn off in Settings → Privacy |
 | `web.archive.org`                                                                      | only when you click "Arşivi aç" on a 404 page    | The archived copy of that page                                                                                                        |
+
+## Browser state sync: optional end-to-end encryption
+
+Cloud saving of tabs, workspaces and collections (`sync.nitorel.com/api/sync/surf-state`) can be
+encrypted on the device with the **Senkron Şifrelemesi** command. It is off until you turn it on.
+
+- AES-256-GCM. The key is derived from your sync passphrase (PBKDF2-SHA256, 600,000 rounds, random
+  salt). The server stores the salt and ciphertext, never the passphrase or key. Each device keeps the
+  derived key, protected by the OS keystore where one is available.
+- Android joins an already encrypted copy (account sheet → sync passphrase); it does not turn
+  encryption on.
+- Not covered: the notebook/vault sync (plain Markdown), and what the server necessarily sees
+  (account, size and time of each save).
+- A forgotten passphrase cannot be recovered. Reset it from a desktop: the cloud copy is replaced
+  with that device's state.

@@ -1,5 +1,7 @@
 package com.nitorel.surf
 
+import android.widget.EditText
+import android.text.InputType
 import android.annotation.SuppressLint
 import android.app.DownloadManager
 import android.app.SearchManager
@@ -2331,6 +2333,10 @@ class MainActivity : AppCompatActivity() {
                 .setCancelable(false)
                 .show()
         }
+        sheet.row(getString(R.string.sync_passphrase), getString(R.string.sync_passphrase_hint)) {
+            sheet.dismiss()
+            askSyncPassphrase()
+        }
         if (sync.lastRun > 0) {
             sheet.message(getString(R.string.last_sync, java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(java.util.Date(sync.lastRun))))
         }
@@ -2346,6 +2352,29 @@ class MainActivity : AppCompatActivity() {
             notify(getString(R.string.disconnected))
         }
         sheet.show()
+    }
+
+    private fun askSyncPassphrase() {
+        val input = EditText(this).apply {
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.sync_passphrase)
+            .setView(input)
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(R.string.sync_unlock) { _, _ ->
+                notify(getString(R.string.syncing))
+                sync.unlock(input.text.toString()) { result ->
+                    when (result) {
+                        SyncEngine.Unlock.OK -> sync.run(force = true) { reportSync(it, quiet = false) }
+                        SyncEngine.Unlock.NOT_ENCRYPTED -> notify(getString(R.string.sync_not_encrypted))
+                        SyncEngine.Unlock.WRONG_PASSPHRASE -> notify(getString(R.string.sync_wrong_passphrase))
+                        SyncEngine.Unlock.FAILED -> notify(getString(R.string.sync_failed))
+                    }
+                }
+            }
+            .show()
     }
 
     private fun reportSync(results: Map<String, SyncEngine.Outcome>, quiet: Boolean) {
@@ -2364,6 +2393,7 @@ class MainActivity : AppCompatActivity() {
             SyncEngine.Outcome.SIGNED_OUT -> R.string.sync_signed_out
             SyncEngine.Outcome.PRO_REQUIRED -> R.string.pro_required
             SyncEngine.Outcome.NO_CLOUD_STATE -> R.string.sync_no_cloud_state
+            SyncEngine.Outcome.LOCKED -> R.string.sync_locked
             SyncEngine.Outcome.CONFLICT -> R.string.sync_conflict
             SyncEngine.Outcome.OFFLINE -> R.string.sync_offline
             else -> R.string.sync_failed

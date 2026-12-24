@@ -769,6 +769,12 @@ const api = {
   restoreSurfCloudCollections: (): Promise<boolean> =>
     ipcRenderer.invoke('surf-state:cloud-restore-collections'),
   downloadSurfCloudState: (): Promise<boolean> => ipcRenderer.invoke('surf-state:cloud-download'),
+  surfSyncEncryption: (
+    action: 'status' | 'unlock' | 'reset' | 'forget',
+    passphrase?: string,
+    state?: unknown
+  ): Promise<{ ok: true; state: 'new' | 'locked' | 'on' } | { ok: false; error: string }> =>
+    ipcRenderer.invoke('surf-state:e2ee', action, passphrase, state),
   surfCollectionsGet: () => IPC_EVENTS_RENDERER.surfCollectionsGet.invoke(),
   surfCollectionsMutate: (
     input: Parameters<typeof IPC_EVENTS_RENDERER.surfCollectionsMutate.invoke>[0]
