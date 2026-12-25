@@ -40,4 +40,12 @@ object AddressInput {
         val scheme = url?.let { it.toUri().scheme?.lowercase() } ?: return false
         return scheme == "http" || scheme == "https"
     }
+
+    /**
+     * Schemes a frame inside a page may load itself. Payment (3D Secure) and sign-in frames use
+     * them, so they must not be cancelled like a top-level navigation to the same address.
+     */
+    fun loadsInFrame(scheme: String?): Boolean = scheme?.lowercase() in FRAME_SCHEMES
+
+    private val FRAME_SCHEMES = setOf("about", "data", "blob")
 }
