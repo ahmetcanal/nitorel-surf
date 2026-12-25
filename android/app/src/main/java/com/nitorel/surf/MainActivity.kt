@@ -1154,6 +1154,9 @@ class MainActivity : AppCompatActivity() {
                 // A tap can open a menu or close a banner; look again once it has moved.
                 checkAside(ASIDE_AFTER_TAP_MS)
                 checkAside(ASIDE_AFTER_TAP_MS * 3)
+                // A payment window opens only after the server answers.
+                checkAside(ASIDE_AFTER_TAP_MS * 10)
+                checkAside(ASIDE_AFTER_TAP_MS * 23)
             }
         }
     }
@@ -2530,8 +2533,12 @@ class MainActivity : AppCompatActivity() {
          * while the page scrolls: fixed or stuck itself, or placed inside something fixed (a game or map
          * whose panels sit in a full-screen shell). Full-screen backdrops and shells alone do not
          * count, so app-like pages keep the dock.
+         * A framed window inset over the page (a payment or 3D Secure step) counts too.
          */
         const val ASIDE_PROBE = "(function(){var w=innerWidth,h=innerHeight,xs=[.08,.5,.92],ys=[4,40,90];" +
+            "var m=document.elementFromPoint(w/2,h/2);if(m&&m.tagName==='IFRAME'){var b=m.getBoundingClientRect();" +
+            "if(b.width>=w*.6&&b.width<w-2&&b.height>=h*.35)for(;m&&m!==document.documentElement;m=m.parentElement)" +
+            "if(getComputedStyle(m).position==='fixed')return true}" +
             "for(var i=0;i<ys.length;i++)for(var j=0;j<xs.length;j++){" +
             "var c=null,n=document.elementFromPoint(w*xs[j],h-ys[i]);" +
             "for(var d=0;n&&d<40&&n!==document.documentElement;n=n.parentElement,d++){" +
