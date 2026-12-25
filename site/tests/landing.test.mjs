@@ -315,7 +315,7 @@ test('android beta page is routed, listed and points to GitHub', () => {
   for (const id of ['id="theme-toggle"', 'id="hd-burger"', 'class="nf-giant"', 'nitorel-surf-theme']) assert.ok(android.includes(id), id)
   assert.ok(!android.includes('/subpage.css'))
   assert.match(android, /id="senkron"/)
-  assert.match(android, /href="https:\/\/github\.com\/ahmetcanal\/nitorel-surf\/releases\/tag\/android-0\.1\.13"/)
+  assert.match(android, /href="https:\/\/github\.com\/ahmetcanal\/nitorel-surf\/releases\/tag\/android-0\.1\.14"/)
   const ld = JSON.parse(android.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1])
   assert.ok(ld['@graph'].some((x) => x['@type'] === 'SoftwareApplication' && /Android/.test(x.operatingSystem)))
 })
