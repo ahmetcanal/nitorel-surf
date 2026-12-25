@@ -1477,7 +1477,10 @@ class MainActivity : AppCompatActivity() {
 
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
             val uri = request.url
-            if (!AddressInput.isWebUrl(uri.toString())) return openExternally(tab, uri)
+            if (!AddressInput.isWebUrl(uri.toString())) {
+                if (!request.isForMainFrame && AddressInput.loadsInFrame(uri.scheme)) return false
+                return openExternally(tab, uri)
+            }
             // Tracking parameters and HTTPS-first, for links the page opens (see NavigationRules).
             if (request.isForMainFrame && request.method.equals("GET", ignoreCase = true)) {
                 rules.rewrite(uri.toString())?.let { next ->
