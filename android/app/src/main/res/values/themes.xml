@@ -42,7 +42,7 @@
         <item name="listPopupWindowStyle">@style/SurfPopupMenu</item>
     </style>
 
-    <style name="SurfBottomSheetDialog" parent="ThemeOverlay.Material3.BottomSheetDialog">
+    <style name="SurfBottomSheetDialog" parent="ThemeOverlay.Material3.DayNight.BottomSheetDialog">
         <item name="bottomSheetStyle">@style/SurfBottomSheet</item>
         <item name="android:navigationBarColor">@color/surf_sheet</item>
         <item name="android:windowLightNavigationBar">@bool/light_system_bars</item>

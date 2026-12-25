@@ -315,11 +315,40 @@
     cursor: pointer;
 
     input {
-      width: 20px;
-      height: 20px;
-      margin: 2px 0 0;
+      appearance: none;
+      position: relative;
+      order: 1;
       flex: none;
-      accent-color: #c9853e;
+      width: 40px;
+      height: 24px;
+      margin: 0 0 0 auto;
+      border: 1.5px solid var(--nt-ink, #1b1712);
+      border-radius: 999px;
+      background: var(--acc-wash);
+      cursor: pointer;
+
+      &::after {
+        content: '';
+        position: absolute;
+        top: 3px;
+        left: 3px;
+        width: 15px;
+        height: 15px;
+        border-radius: 50%;
+        background: var(--nt-ink, #1b1712);
+        transition: transform 120ms ease;
+      }
+      &:checked {
+        background: var(--nt-peach, #f2c48d);
+      }
+      &:checked::after {
+        background: #1b1712;
+        transform: translateX(16px);
+      }
+      &:focus-visible {
+        outline: 2px solid #c9853e;
+        outline-offset: 2px;
+      }
     }
     span {
       display: grid;
@@ -482,6 +511,6 @@
     margin: 0;
     font-size: 0.85rem;
     font-weight: 600;
-    color: #534f48;
+    color: var(--acc-sub);
   }
 </style>

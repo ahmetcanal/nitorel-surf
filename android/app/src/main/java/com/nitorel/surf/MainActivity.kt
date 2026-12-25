@@ -1,5 +1,11 @@
 package com.nitorel.surf
 
+import android.view.WindowManager
+import androidx.core.widget.doAfterTextChanged
+import com.google.android.material.button.MaterialButton
+import com.nitorel.surf.databinding.DialogPassphraseBinding
+import com.nitorel.surf.databinding.ItemSwitchBinding
+import com.nitorel.surf.databinding.ViewAccountHeadBinding
 import android.widget.EditText
 import android.text.InputType
 import android.annotation.SuppressLint
@@ -20,7 +26,6 @@ import androidx.core.content.edit
 import androidx.webkit.ProfileStore
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
-import com.google.android.material.materialswitch.MaterialSwitch
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -35,6 +40,7 @@ import androidx.core.view.updateLayoutParams
 import android.util.Log
 import android.view.ActionMode
 import android.view.Gravity
+import android.widget.LinearLayout
 import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.Menu
@@ -2290,8 +2296,8 @@ class MainActivity : AppCompatActivity() {
     private fun showAccount() {
         val sheet = Sheet(this)
         sheet.title(getString(R.string.nitorel_account))
-        sheet.message(getString(R.string.account_explainer))
         if (!account.signedIn) {
+            sheet.message(getString(R.string.account_explainer))
             sheet.row(getString(R.string.connect_account), getString(R.string.connect_account_hint)) {
                 sheet.dismiss()
                 account.signIn(this) { error -> onSignedIn(error) }
@@ -2299,15 +2305,43 @@ class MainActivity : AppCompatActivity() {
             sheet.show()
             return
         }
-        sheet.section(account.email.orEmpty())
-        fun toggle(label: Int, checked: Boolean, onChange: (Boolean) -> Unit) = MaterialSwitch(sheet.context).apply {
-            setText(label)
-            isChecked = checked
-            setPadding(sheet.dp(4), sheet.dp(8), 0, sheet.dp(8))
-            setOnCheckedChangeListener { _, on -> onChange(on) }
-            sheet.body.addView(this)
+
+        val head = ViewAccountHeadBinding.inflate(LayoutInflater.from(sheet.context), sheet.body, false)
+        val email = account.email.orEmpty()
+        head.accountAvatar.text = email.take(1).uppercase()
+        head.accountEmail.text = email
+        head.accountLastSync.text = if (sync.lastRun > 0) {
+            val format = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
+            getString(R.string.last_sync, format.format(java.util.Date(sync.lastRun)))
+        } else {
+            getString(R.string.never_synced)
         }
-        toggle(R.string.sync_collections, sync.collectionsEnabled) { on ->
+        head.accountSync.setOnClickListener {
+            sheet.dismiss()
+            notify(getString(R.string.syncing))
+            sync.run(force = true) { reportSync(it, quiet = false) }
+        }
+        sheet.body.addView(head.root)
+
+        sheet.section(getString(R.string.sync_section))
+        val card = LinearLayout(sheet.context).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundResource(R.drawable.tab_row)
+        }
+        sheet.body.addView(card, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            topMargin = sheet.dp(6)
+        })
+        fun toggle(title: Int, subtitle: Int, checked: Boolean, onChange: (Boolean) -> Unit) {
+            val row = ItemSwitchBinding.inflate(LayoutInflater.from(sheet.context), card, false)
+            row.switchTitle.setText(title)
+            row.switchSubtitle.setText(subtitle)
+            row.switchControl.isChecked = checked
+            row.switchControl.contentDescription = getString(title)
+            row.switchControl.setOnCheckedChangeListener { _, on -> onChange(on) }
+            row.root.setOnClickListener { row.switchControl.toggle() }
+            card.addView(row.root)
+        }
+        toggle(R.string.collections, R.string.sync_collections_short, sync.collectionsEnabled) { on ->
             if (!on) {
                 sync.collectionsEnabled = false
                 return@toggle
@@ -2323,7 +2357,14 @@ class MainActivity : AppCompatActivity() {
                 .setCancelable(false)
                 .show()
         }
-        toggle(R.string.sync_vault, sync.vaultEnabled) { on ->
+        card.addView(
+            View(sheet.context).apply { setBackgroundColor(ContextCompat.getColor(context, R.color.surf_line)) },
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, sheet.dp(1)).apply {
+                marginStart = sheet.dp(16)
+                marginEnd = sheet.dp(16)
+            },
+        )
+        toggle(R.string.notebooks, R.string.sync_vault_short, sync.vaultEnabled) { on ->
             if (!on) {
                 sync.vaultEnabled = false
                 return@toggle
@@ -2343,44 +2384,71 @@ class MainActivity : AppCompatActivity() {
             sheet.dismiss()
             askSyncPassphrase()
         }
-        if (sync.lastRun > 0) {
-            sheet.message(getString(R.string.last_sync, java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(java.util.Date(sync.lastRun))))
+        val disconnect = MaterialButton(sheet.context, null, android.R.attr.borderlessButtonStyle).apply {
+            setText(R.string.disconnect_account)
+            isAllCaps = false
+            setTextColor(ContextCompat.getColor(context, R.color.surf_error))
+            setOnClickListener {
+                sheet.dismiss()
+                account.signOut()
+                sync.reset()
+                notify(getString(R.string.disconnected))
+            }
         }
-        sheet.row(getString(R.string.sync_now), null) {
-            sheet.dismiss()
-            notify(getString(R.string.syncing))
-            sync.run(force = true) { reportSync(it, quiet = false) }
-        }
-        sheet.row(getString(R.string.disconnect_account), null) {
-            sheet.dismiss()
-            account.signOut()
-            sync.reset()
-            notify(getString(R.string.disconnected))
-        }
+        sheet.body.addView(disconnect, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            gravity = Gravity.CENTER_HORIZONTAL
+            topMargin = sheet.dp(12)
+        })
         sheet.show()
     }
 
+    /** Stays open until the passphrase works, so a typo is fixed in place. */
     private fun askSyncPassphrase() {
-        val input = EditText(this).apply {
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-            importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
-        }
-        MaterialAlertDialogBuilder(this)
+        val view = DialogPassphraseBinding.inflate(layoutInflater)
+        val dialog = MaterialAlertDialogBuilder(this)
             .setTitle(R.string.sync_passphrase)
-            .setView(input)
+            .setView(view.root)
             .setNegativeButton(R.string.action_cancel, null)
-            .setPositiveButton(R.string.sync_unlock) { _, _ ->
-                notify(getString(R.string.syncing))
-                sync.unlock(input.text.toString()) { result ->
-                    when (result) {
-                        SyncEngine.Unlock.OK -> sync.run(force = true) { reportSync(it, quiet = false) }
-                        SyncEngine.Unlock.NOT_ENCRYPTED -> notify(getString(R.string.sync_not_encrypted))
-                        SyncEngine.Unlock.WRONG_PASSPHRASE -> notify(getString(R.string.sync_wrong_passphrase))
-                        SyncEngine.Unlock.FAILED -> notify(getString(R.string.sync_failed))
+            .setPositiveButton(R.string.sync_unlock, null)
+            .create()
+        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
+        dialog.show()
+        val unlock = dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE)
+        unlock.isEnabled = false
+        view.passphraseInput.requestFocus()
+        view.passphraseInput.doAfterTextChanged {
+            view.passphraseLayout.error = null
+            unlock.isEnabled = !it.isNullOrEmpty()
+        }
+        unlock.setOnClickListener {
+            unlock.isEnabled = false
+            unlock.setText(R.string.sync_unlocking)
+            view.passphraseInput.isEnabled = false
+            sync.unlock(view.passphraseInput.text.toString()) { result ->
+                if (!dialog.isShowing) {
+                    if (result == SyncEngine.Unlock.OK) sync.run(force = true) { reportSync(it, quiet = false) }
+                    return@unlock
+                }
+                unlock.setText(R.string.sync_unlock)
+                view.passphraseInput.isEnabled = true
+                unlock.isEnabled = true
+                when (result) {
+                    SyncEngine.Unlock.OK -> {
+                        dialog.dismiss()
+                        sync.run(force = true) { reportSync(it, quiet = false) }
                     }
+                    SyncEngine.Unlock.NOT_ENCRYPTED -> {
+                        dialog.dismiss()
+                        notify(getString(R.string.sync_not_encrypted))
+                    }
+                    SyncEngine.Unlock.WRONG_PASSPHRASE -> view.passphraseLayout.error = getString(R.string.sync_wrong_passphrase)
+                    SyncEngine.Unlock.FAILED -> view.passphraseLayout.error = getString(R.string.sync_failed)
                 }
             }
-            .show()
+        }
+        view.passphraseInput.setOnEditorActionListener { _, id, _ ->
+            (id == EditorInfo.IME_ACTION_DONE).also { if (it && unlock.isEnabled) unlock.performClick() }
+        }
     }
 
     private fun reportSync(results: Map<String, SyncEngine.Outcome>, quiet: Boolean) {
