@@ -1,11 +1,11 @@
 {
-  "version": "0.2.0-57",
+  "version": "0.2.0-58",
   "url": "https://nitorel.surf/#kurulum",
-  "notes": "Basılı kalan veya takılan Ctrl+T'nin onlarca boş sekme açması giderildi.",
+  "notes": "Sekme ve koleksiyon senkronu için isteğe bağlı uçtan uca şifreleme.",
   "windows": {
-    "version": "0.2.0-57",
-    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-57",
-    "sha256": "d17342176567e81f683b2bda329baf5e6b3ef5f7659726f40db823ee90b8596c",
-    "notes": "Basılı kalan veya takılan Ctrl+T'nin onlarca boş sekme açması giderildi."
+    "version": "0.2.0-58",
+    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-58",
+    "sha256": "1b38ff28083c42a077c7889bd0b4218f8b31f9006d24a0f18eeec4059028c9dc",
+    "notes": "Sekme ve koleksiyon senkronu için isteğe bağlı uçtan uca şifreleme."
   }
 }
