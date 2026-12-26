@@ -7,6 +7,7 @@
   let passphrase = $state('')
   let repeat = $state('')
   let resetting = $state(false)
+  let reveal = $state(false)
   let busy = $state(false)
   let error = $state('')
   let panel: HTMLDialogElement
@@ -85,7 +86,7 @@
   {#if status === 'loading'}<p role="status">Yükleniyor…</p>
   {:else if status === 'error'}<p role="alert">{error}</p>
   {:else if status === 'on' && !resetting}
-    <p role="status">Bu cihazda açık.</p>
+    <p class="on" role="status">Bu cihazda açık.</p>
     {#if error}<p role="alert">{error}</p>{/if}
     <footer>
       <button type="button" disabled={busy} onclick={() => void run('forget')}
@@ -103,8 +104,9 @@
       {#if resetting}<p>Bulut kopyası bu cihazdaki düzenle değiştirilecek.</p>{/if}
       <label
         >Senkron parolası<input
-          type="password"
+          type={reveal ? 'text' : 'password'}
           autocomplete={creating ? 'new-password' : 'current-password'}
+          spellcheck="false"
           maxlength="128"
           bind:value={passphrase}
           required
@@ -114,8 +116,9 @@
       {#if creating}
         <label
           >Parola tekrar<input
-            type="password"
+            type={reveal ? 'text' : 'password'}
             autocomplete="new-password"
+            spellcheck="false"
             maxlength="128"
             bind:value={repeat}
             required
@@ -123,15 +126,18 @@
           /></label
         >
       {/if}
+      <label class="reveal"><input type="checkbox" bind:checked={reveal} />Parolayı göster</label>
+      {#if creating}<p class="hint">En az 12 karakter.</p>{/if}
       {#if error}<p role="alert">{error}</p>{/if}
       <footer>
         {#if status === 'locked' && !resetting}<button
+            class="link"
             type="button"
             disabled={busy}
             onclick={() => (resetting = true)}>Parolamı unuttum</button
           >{/if}
         <button type="button" disabled={busy} onclick={onClose}>Vazgeç</button>
-        <button type="submit" disabled={busy || !passphrase}
+        <button class="primary" type="submit" disabled={busy || !passphrase}
           >{busy ? 'İşleniyor…' : creating ? 'Şifrelemeyi aç' : 'Kilidi aç'}</button
         >
       </footer>
@@ -141,6 +147,12 @@
 
 <style>
   dialog {
+    /* Core sets the --nt-* tokens (assets/nitorel-theme.css); the fallbacks cover its absence. */
+    --ink: var(--nt-ink, light-dark(#1b1712, #efe4cf));
+    --paper: var(--nt-paper, light-dark(#fbf6ec, #1c1915));
+    --card: var(--nt-card, light-dark(#ffffff, #26221c));
+    --edge: var(--nt-line, light-dark(#1b1712, #4a4236));
+    --soft: var(--nt-ink-soft, light-dark(#5b544a, #b9ae9c));
     /* The app's global reset (`* { margin: 0 }`) removed the UA `margin: auto` that centres a
        modal dialog, so it sat in the window's top-left corner and its buttons could fall
        outside the window. */
@@ -152,11 +164,12 @@
     /* A focused field or the error line scrolls clear of the sticky button row;
        --footer-inset follows the row's real height. */
     scroll-padding-bottom: var(--footer-inset, 96px);
-    padding: 20px;
-    border: 1px solid light-dark(#d5cbbb, #544c43);
-    border-radius: 12px;
-    color: light-dark(#201b16, #f4eee3);
-    background: light-dark(#fbf6ec, #211e1b);
+    padding: 24px;
+    border: 1.5px solid var(--edge);
+    border-radius: 16px;
+    color: var(--ink);
+    background: var(--paper);
+    box-shadow: 4px 4px 0 var(--nt-shadow, light-dark(#1b1712, #000000));
   }
   dialog::backdrop {
     background: #0006;
@@ -168,38 +181,99 @@
     align-items: center;
     justify-content: space-between;
   }
+  header button {
+    padding: 0;
+    width: 32px;
+    height: 32px;
+    border: 0;
+    font-size: 1.2rem;
+  }
   h2 {
-    font-size: 1rem;
+    font-size: 1.15rem;
+    font-weight: 700;
     margin: 0;
   }
   p {
     font-size: 0.85rem;
-    line-height: 1.5;
+    line-height: 1.55;
+    margin: 10px 0;
+    color: var(--soft);
+  }
+  p[role='alert'] {
+    color: light-dark(#b3261e, #f2b8b5);
+    font-weight: 600;
+  }
+  p.on {
+    color: var(--ink);
+    font-weight: 600;
+  }
+  p.hint {
+    margin: 0;
   }
   form,
   label {
     display: grid;
-    gap: 8px;
+    gap: 6px;
+  }
+  form {
+    gap: 12px;
   }
   label {
-    font-size: 0.85rem;
+    font-size: 0.82rem;
+    font-weight: 600;
+  }
+  label.reveal {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 500;
+    cursor: pointer;
   }
   input,
   button {
     color: inherit;
-    background: transparent;
-    border: 1px solid light-dark(#d5cbbb, #544c43);
-    padding: 8px;
-    border-radius: 6px;
+    font: inherit;
   }
-  input {
+  input:not([type='checkbox']) {
     min-width: 0;
+    min-height: 42px;
+    padding: 8px 12px;
+    border: 1.5px solid var(--edge);
+    border-radius: 10px;
+    background: var(--card);
+  }
+  input[type='checkbox'] {
+    width: 16px;
+    height: 16px;
+    accent-color: #c9853e;
   }
   button {
+    min-height: 38px;
+    padding: 0 16px;
+    border: 1.5px solid var(--edge);
+    border-radius: 10px;
+    background: transparent;
+    font-size: 0.88rem;
+    font-weight: 600;
     cursor: pointer;
   }
+  button.primary {
+    background: var(--nt-peach, #f2c48d);
+    color: #1b1712;
+  }
+  button.link {
+    margin-right: auto;
+    padding: 0;
+    border: 0;
+    text-decoration: underline;
+  }
+  button:focus-visible,
+  input:focus-visible {
+    outline: 2px solid #c9853e;
+    outline-offset: 2px;
+  }
   button:disabled {
-    opacity: 0.5;
+    opacity: 0.45;
     cursor: default;
   }
   footer {
@@ -208,10 +282,10 @@
     justify-content: flex-end;
     /* The save button stays visible when a short window makes the dialog scroll. */
     position: sticky;
-    bottom: -20px;
-    padding: 8px 0 20px;
-    margin-bottom: -20px;
-    background: light-dark(#fbf6ec, #211e1b);
+    bottom: -24px;
+    padding: 8px 0 24px;
+    margin-bottom: -24px;
+    background: var(--paper);
   }
   footer button {
     white-space: nowrap;

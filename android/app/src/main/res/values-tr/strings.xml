@@ -283,4 +283,10 @@
     <string name="sync_not_encrypted">Bulut kopyası şifreli değil</string>
     <string name="sync_wrong_passphrase">Parola yanlış</string>
     <string name="sync_locked">Eşitleme: bulut kopyası şifreli, senkron parolasını gir</string>
+    <string name="sync_section">Eşitleme</string>
+    <string name="sync_collections_short">Bilgisayardaki Surf ile</string>
+    <string name="sync_vault_short">Vault\'un Surf klasörüyle</string>
+    <string name="never_synced">Henüz eşitlenmedi</string>
+    <string name="sync_unlocking">Kontrol ediliyor…</string>
+    <string name="sync_passphrase_explain">Bilgisayardaki Surf\'te belirlediğin parolayı gir. Parola bu telefonda saklanmaz.</string>
 </resources>

@@ -284,4 +284,10 @@
     <string name="sync_not_encrypted">The cloud copy is not encrypted</string>
     <string name="sync_wrong_passphrase">Wrong passphrase</string>
     <string name="sync_locked">Sync: the cloud copy is encrypted, enter your sync passphrase</string>
+    <string name="sync_section">Sync</string>
+    <string name="sync_collections_short">With Surf on your computer</string>
+    <string name="sync_vault_short">With your vault\'s Surf folder</string>
+    <string name="never_synced">Not synced yet</string>
+    <string name="sync_unlocking">Checking…</string>
+    <string name="sync_passphrase_explain">Enter the passphrase you set in Surf on your computer. It is not stored on this phone.</string>
 </resources>
