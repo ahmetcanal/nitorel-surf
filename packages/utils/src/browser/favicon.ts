@@ -55,7 +55,7 @@ export const siteFavicon = (urlOrHost: string | null | undefined): string => {
  * @returns The calculated size (width * height) or 0 if no dimensions found
  */
 export const getExplicitSize = (url: string): number => {
-  const dims = url.match(/[_-](\d+)[xX](\d+)/) || url.match(/(\d+)[xX](\d+)/)
+  const dims = url.match(/[_-](\d{1,5})[xX](\d{1,5})/) || url.match(/(\d{1,5})[xX](\d{1,5})/)
   return dims ? parseInt(dims[1]) * parseInt(dims[2]) : 0
 }
 

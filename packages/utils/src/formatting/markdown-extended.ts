@@ -1,6 +1,9 @@
 import matter from 'gray-matter'
 import { htmlToMarkdown } from './markdown'
 
+// Backslashes first, or a trailing one would swallow the closing quote.
+const escapeYaml = (value: string) => value.replace(/\\/g, '\\\\').replace(/"/g, '\\"')
+
 export const generateMarkdownWithFrontmatter = async (
   content: string,
   frontmatter: Record<string, any>
@@ -8,17 +11,17 @@ export const generateMarkdownWithFrontmatter = async (
   const frontmatterString = Object.entries(frontmatter)
     .map(([key, value]) => {
       if (typeof value === 'string') {
-        return `${key}: "${value.replace(/"/g, '\\"')}"`
+        return `${key}: "${escapeYaml(value)}"`
       } else if (typeof value === 'number' || typeof value === 'boolean') {
         return `${key}: ${value}`
       } else if (Array.isArray(value)) {
-        return `${key}:\n${value.map((item) => `  - "${item.replace(/"/g, '\\"')}"`).join('\n')}`
+        return `${key}:\n${value.map((item) => `  - "${escapeYaml(item)}"`).join('\n')}`
       } else if (typeof value === 'object' && value !== null) {
         return `${key}:\n${Object.entries(value)
-          .map(([subKey, subValue]) => `  ${subKey}: "${String(subValue).replace(/"/g, '\\"')}"`)
+          .map(([subKey, subValue]) => `  ${subKey}: "${escapeYaml(String(subValue))}"`)
           .join('\n')}`
       } else {
-        return `${key}: "${String(value).replace(/"/g, '\\"')}"`
+        return `${key}: "${escapeYaml(String(value))}"`
       }
     })
     .join('\n')

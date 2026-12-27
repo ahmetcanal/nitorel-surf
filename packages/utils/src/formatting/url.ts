@@ -123,13 +123,16 @@ export const checkIfYoutubeUrl = (url: string) => {
 }
 
 export const getYoutubeVideoId = (url: URL) => {
-  const youtubeVideoIdRegex =
-    /(?:youtube(?:-nocookie)?\.com\/(?:[^/\n\s]+\/\S+\/|(?:v|e(?:mbed)?)\/|\S*?[?&]v=)|youtu\.be\/)([a-zA-Z0-9_-]{11})/
+  if (!checkIfYoutubeUrl(url.href)) return null
 
-  if (checkIfYoutubeUrl(url.href)) {
-    return url.toString().match(youtubeVideoIdRegex)?.[1] ?? null
-  }
-  return null
+  const segments = url.pathname.split('/').filter(Boolean)
+  let candidate: string | null | undefined
+  if (/(^|\.)youtu\.?be$/.test(url.hostname)) candidate = segments[0]
+  else if (url.searchParams.has('v')) candidate = url.searchParams.get('v')
+  else if (['v', 'e', 'embed'].includes(segments[0])) candidate = segments[1]
+  else if (segments.length >= 3) candidate = segments[segments.length - 1]
+
+  return candidate?.match(/^[a-zA-Z0-9_-]{11}/)?.[0] ?? null
 }
 
 export const getInstanceAlias = (url: URL) => {
@@ -218,9 +221,11 @@ export const parseStringIntoBrowserLocation = (raw: string) => {
 export const normalizeURL = (url: string): string => {
   // Remove protocol (http, https), www, and trailing slash from the root domain for consistent comparison
   // Keep path and query string intact
-  return url
-    .replace(/^(https?:\/\/)?(www\.)?/, '') // Remove protocol and www
-    .replace(/\/+$/, '') // Remove trailing slash(es) from the root domain, not affecting paths
+  const bare = url.replace(/^(https?:\/\/)?(www\.)?/, '') // Remove protocol and www
+  // Trailing slashes are trimmed in a loop: /\/+$/ backtracks badly on long runs of slashes.
+  let end = bare.length
+  while (end > 0 && bare[end - 1] === '/') end--
+  return bare.slice(0, end)
 }
 
 /**

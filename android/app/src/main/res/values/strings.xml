@@ -9,6 +9,9 @@
     <string name="action_home">Home</string>
     <string name="share_via">Share link</string>
     <string name="no_app_for_link">No app can open this link.</string>
+    <string name="open_app_title">Open another app?</string>
+    <string name="open_app_message">This page wants to open an app for a %1$s link.</string>
+    <string name="open_app_allow">Open</string>
     <string name="download_started">Downloading %1$s</string>
     <string name="page_error">Could not open the page.</string>
     <string name="action_save">Save to Nitorel</string>

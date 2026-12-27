@@ -8,6 +8,9 @@
     <string name="action_home">Ana sayfa</string>
     <string name="share_via">Linki paylaş</string>
     <string name="no_app_for_link">Bu linki açabilecek uygulama yok.</string>
+    <string name="open_app_title">Başka uygulama açılsın mı?</string>
+    <string name="open_app_message">Bu sayfa %1$s bağlantısı için bir uygulama açmak istiyor.</string>
+    <string name="open_app_allow">Aç</string>
     <string name="download_started">%1$s indiriliyor</string>
     <string name="page_error">Sayfa açılamadı.</string>
     <string name="action_save">Nitorel\'e kaydet</string>

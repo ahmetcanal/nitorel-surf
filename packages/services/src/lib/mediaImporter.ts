@@ -44,9 +44,9 @@ export const SUPPORTED_MIMES = [
 ]
 
 const processHTMLData = async (data: string) => {
-  const div = document.createElement('div')
-  div.innerHTML = data ?? ''
-  const images = Array.from(div.querySelectorAll('img'))
+  // A parsed document is inert: no script or error handler of the pasted HTML runs.
+  const doc = new DOMParser().parseFromString(data ?? '', 'text/html')
+  const images = Array.from(doc.querySelectorAll('img'))
 
   let num = 0
 

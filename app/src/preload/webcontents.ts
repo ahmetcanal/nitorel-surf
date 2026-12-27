@@ -524,7 +524,8 @@ async function createNewDataTransfer(
       if (resource.type === ResourceTypes.DOCUMENT_SPACE_NOTE) {
         const contentHtml = Buffer.from(buffer).toString()
         newDataTransfer.setData('text/html', contentHtml)
-        const contentPlain = contentHtml.replace(/<[^>]+>/g, '')
+        const contentPlain =
+          new DOMParser().parseFromString(contentHtml, 'text/html').body.textContent ?? ''
         newDataTransfer.setData('text/plain', contentPlain)
       }
     } else {

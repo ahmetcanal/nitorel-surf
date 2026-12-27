@@ -253,7 +253,7 @@ export const initSFFS = (opts?: SFFSOptions) => {
         res.end(JSON.stringify(result))
       } catch (error: any) {
         res.writeHead(500, { 'Content-Type': 'application/json' })
-        res.end(JSON.stringify({ error }))
+        res.end(JSON.stringify({ error: error?.message ?? String(error) }))
       }
     })
   }
