@@ -112,6 +112,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "dompurify": "^3.5.0",
     "@deta/editor": "*",
     "@deta/teletype": "*",
     "@deta/utils": "*",

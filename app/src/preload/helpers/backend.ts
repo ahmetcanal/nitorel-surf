@@ -252,8 +252,9 @@ export const initSFFS = (opts?: SFFSOptions) => {
         res.writeHead(200, { 'Content-Type': 'application/json' })
         res.end(JSON.stringify(result))
       } catch (error: any) {
+        console.error(`Debug proxy call ${fn} failed:`, error)
         res.writeHead(500, { 'Content-Type': 'application/json' })
-        res.end(JSON.stringify({ error: error?.message ?? String(error) }))
+        res.end(JSON.stringify({ error: 'Backend call failed' }))
       }
     })
   }
