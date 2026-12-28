@@ -8,7 +8,9 @@
   import Overlay from '../Overlays/Overlay.svelte'
   import {
     extractHostnamePrefixForHistory,
+    formatMarkdownLink,
     rankAddressCompletions,
+    rankOmniboxMatches,
     type AddressCompletionCandidate
   } from './addressAutocomplete'
   import {
@@ -104,6 +106,8 @@
 
   // Input editing, inline web address autocomplete & live search suggestions
   type DropdownEntry =
+    | { kind: 'tab'; tabId: string; label: string; url: string }
+    | { kind: 'bookmark'; label: string; url: string }
     | { kind: 'url'; label: string; url: string }
     | { kind: 'search'; label: string; query: string }
 
@@ -113,6 +117,7 @@
   let completionCandidates = $state<AddressCompletionCandidate[]>([])
   let completionIndex = $state(0)
   let collectionUrls = $state<string[]>([])
+  let collectionBookmarks = $state<{ title: string; url: string }[]>([])
   let searchSuggestions = $state<string[]>([])
   let selectedDropdownIndex = $state(-1)
   let suggestBounds = $state({ x: 120, y: 48, width: 480, height: 280 })
@@ -122,6 +127,21 @@
   let copiedLocation = $state(false)
   let copiedLocationTimer: ReturnType<typeof setTimeout> | null = null
   let pointerDownInLocation = false
+
+  function navigateRawInput(rawInput: string) {
+    const raw = rawInput.trim()
+    if (!raw) return
+    const targetUrl = parseStringIntoBrowserLocation(raw) || browser.getSearchUrl(raw)
+    resetAutocomplete()
+    isEditingUrl = false
+    if (view.leavesLockedSite(targetUrl)) {
+      inputValue = view.urlValue
+      if (inputEl) inputEl.value = view.urlValue
+      tabsService.create(targetUrl, { active: true, activate: true })
+      return
+    }
+    view.webContents.loadURL(targetUrl, true)
+  }
 
   function getCopyableUrl(): string {
     const raw = isEditingUrl ? (inputEl?.value ?? inputValue) : sanitizeLocationInput($viewLocation)
@@ -148,8 +168,9 @@
     isEditingUrl = false
   }
 
-  const locationDisplayContextItems: CtxItem[] = $derived.by(() => {
+  async function buildLocationDisplayContextItems(): Promise<CtxItem[]> {
     const url = sanitizeLocationInput($viewLocation).trim()
+    const pageTitle = ($viewTitle ?? '').trim()
     const items: CtxItem[] = [
       {
         type: 'action',
@@ -159,9 +180,33 @@
         action: () => {
           if (url) void copyToClipboard(url)
         }
+      },
+      {
+        type: 'action',
+        text: 'Markdown bağlantısı kopyala',
+        icon: 'link',
+        disabled: !url,
+        action: () => {
+          const md = formatMarkdownLink(pageTitle, url)
+          if (md) void copyToClipboard(md)
+        }
       }
     ]
     if (!readonly) {
+      try {
+        const clip = ((await window.api?.readClipboardText?.()) ?? '').trim()
+        if (clip) {
+          const isUrl = Boolean(parseStringIntoBrowserLocation(clip))
+          items.push({
+            type: 'action',
+            text: isUrl ? 'Yapıştır ve git' : 'Yapıştır ve ara',
+            icon: 'arrow.right',
+            action: () => navigateRawInput(clip)
+          })
+        }
+      } catch {
+        // Clipboard access is best-effort
+      }
       items.push({
         type: 'action',
         text: 'Adresi düzenle',
@@ -172,26 +217,56 @@
       })
     }
     return items
-  })
+  }
 
   const dropdownItems = $derived.by<DropdownEntry[]>(() => {
     const raw = typedPrefix.trim()
     if (!isEditingUrl || !raw) return []
     const out: DropdownEntry[] = []
+    const seenUrls: string[] = []
     const seenLabels: string[] = []
+
+    const activeTabId = tabsService.activeTabValue?.id ?? null
+    const omnibox = rankOmniboxMatches(raw, {
+      activeTabId,
+      openTabs: tabsService.tabs.map((t) => ({
+        id: t.id,
+        title: t.title,
+        url: t.view?.urlValue ?? ''
+      })),
+      bookmarks: collectionBookmarks
+    })
+
+    for (const match of omnibox) {
+      const urlKey = match.url.toLowerCase()
+      if (seenUrls.includes(urlKey)) continue
+      seenUrls.push(urlKey)
+      seenLabels.push(match.label.toLocaleLowerCase('tr'))
+      if (match.kind === 'tab') {
+        out.push({ kind: 'tab', tabId: match.tabId, label: match.label, url: match.url })
+      } else if (match.kind === 'bookmark') {
+        out.push({ kind: 'bookmark', label: match.label, url: match.url })
+      } else {
+        out.push({ kind: 'url', label: match.label, url: match.url })
+      }
+    }
+
     for (const c of completionCandidates.slice(0, 3)) {
-      const key = c.inlineText.toLowerCase()
-      if (seenLabels.includes(key)) continue
-      seenLabels.push(key)
+      const urlKey = c.url.toLowerCase()
+      const labelKey = c.inlineText.toLowerCase()
+      if (seenUrls.includes(urlKey) || seenLabels.includes(labelKey)) continue
+      seenUrls.push(urlKey)
+      seenLabels.push(labelKey)
       out.push({ kind: 'url', label: c.inlineText, url: c.url })
     }
-    for (const s of searchSuggestions.slice(0, 6)) {
+
+    for (const s of searchSuggestions.slice(0, 5)) {
       const key = s.toLocaleLowerCase('tr')
       if (seenLabels.includes(key)) continue
       seenLabels.push(key)
       out.push({ kind: 'search', label: s, query: s })
     }
-    return out
+    return out.slice(0, 9)
   })
 
   const showSuggestionsOverlay = $derived(isEditingUrl && !readonly && dropdownItems.length > 0)
@@ -285,9 +360,13 @@
   }
 
   function selectDropdownEntry(entry: DropdownEntry) {
-    const targetUrl = entry.kind === 'url' ? entry.url : browser.getSearchUrl(entry.query)
     resetAutocomplete()
     isEditingUrl = false
+    if (entry.kind === 'tab') {
+      void tabsService.setActiveTab(entry.tabId, true)
+      return
+    }
+    const targetUrl = entry.kind === 'search' ? browser.getSearchUrl(entry.query) : entry.url
     if (view.leavesLockedSite(targetUrl)) {
       inputValue = view.urlValue
       if (inputEl) inputEl.value = view.urlValue
@@ -463,7 +542,12 @@
         }
         const picked = dropdownItems[selectedDropdownIndex]
         if (picked && inputEl) {
-          const nextText = picked.kind === 'url' ? picked.label : picked.query
+          const nextText =
+            picked.kind === 'search'
+              ? picked.query
+              : picked.kind === 'url'
+                ? picked.label
+                : picked.url
           inputValue = nextText
           inputEl.value = nextText
           inputEl.setSelectionRange(nextText.length, nextText.length)
@@ -650,6 +734,7 @@
   }
 
   $effect(() => {
+    window.api?.setLocationBarEditing?.(isEditingUrl)
     // Autofocus and select when editing
     if (isEditingUrl) {
       resetAutocomplete()
@@ -689,6 +774,9 @@
     const syncCollectionUrls = (snap: SurfCollectionsSnapshot | null | undefined) => {
       if (!snap || !Array.isArray(snap.items)) return
       collectionUrls = snap.items.map((item) => item.url).filter(Boolean)
+      collectionBookmarks = snap.items
+        .filter((item) => Boolean(item?.url))
+        .map((item) => ({ title: item.title || item.url, url: item.url }))
     }
     if (api?.surfCollectionsGet) {
       void api
@@ -702,6 +790,10 @@
       searchSuggestionsEnabled = next?.search_suggestions === true
     })
     const unsubCollections = api?.onSurfCollectionsChanged?.(syncCollectionUrls)
+    const unsubPasteAndGo = window.api?.onLocationBarPasteAndGo?.((text: string) => {
+      if (readonly) return
+      navigateRawInput(text)
+    })
 
     const unsubs = [
       viewManager.on(ViewManagerEmitterNames.CREATED, (view: WebContents) => {
@@ -726,8 +818,10 @@
         clearTimeout(copiedLocationTimer)
         copiedLocationTimer = null
       }
+      window.api?.setLocationBarEditing?.(false)
       unsubSettings()
       unsubCollections?.()
+      unsubPasteAndGo?.()
       viewStates.values().forEach((state) => {
         state.unsubs.forEach((f) => f())
         state.flowTimers.forEach((e) => {
@@ -806,7 +900,7 @@
       {@attach contextMenu({
         key: '_location-bar',
         canOpen: !readonly || sanitizeLocationInput($viewLocation).trim().length > 0,
-        items: locationDisplayContextItems
+        items: buildLocationDisplayContextItems
       })}
     >
       {#if hostnameText}
@@ -862,7 +956,7 @@
       aria-label="Arama ve adres önerileri"
       data-search-suggestions
     >
-      {#each dropdownItems as item, idx (`${item.kind}:${item.label}`)}
+      {#each dropdownItems as item, idx (`${item.kind}:${item.kind === 'search' ? item.query : item.url}:${item.label}`)}
         <button
           type="button"
           role="option"
@@ -877,7 +971,11 @@
           onmouseenter={() => (selectedDropdownIndex = idx)}
         >
           <span class="suggest-icon" aria-hidden="true">
-            {#if item.kind === 'url'}
+            {#if item.kind === 'tab'}
+              <Icon name="arrow.right" size="14px" />
+            {:else if item.kind === 'bookmark'}
+              <Icon name="bookmark" size="14px" />
+            {:else if item.kind === 'url'}
               <svg
                 width="14"
                 height="14"
@@ -904,7 +1002,15 @@
             {/if}
           </span>
           <span class="suggest-label">{item.label}</span>
-          <span class="suggest-kind">{item.kind === 'url' ? 'Adres' : 'Ara'}</span>
+          <span class="suggest-kind">
+            {item.kind === 'tab'
+              ? 'Sekmeye geç'
+              : item.kind === 'bookmark'
+                ? 'Yer imi'
+                : item.kind === 'url'
+                  ? 'Adres'
+                  : 'Ara'}
+          </span>
         </button>
       {/each}
     </div>

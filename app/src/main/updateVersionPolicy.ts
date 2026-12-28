@@ -206,3 +206,74 @@ export function resolveWindowsGitHubReleaseStatus(
     installHint: 'GitHub Releases (.exe)'
   }
 }
+
+export interface AndroidUpdateStatus {
+  available: boolean
+  current: string
+  latest: string
+  versionCode: number
+  url: string
+  sha256?: string
+  notes: string
+}
+
+const ALLOWED_ANDROID_UPDATE_URL_RE =
+  /^https:\/\/(?:nitorel\.surf\/android(?:[/?#]|$)|github\.com\/ahmetcanal\/nitorel-surf\/releases(?:\/|$))/i
+
+/** Resolves the optional `android` block inside `nitorel.surf/version.json`. */
+export function resolveAndroidUpdateStatus(
+  currentVersion: string,
+  currentCode: number,
+  data: Record<string, unknown> | null | undefined
+): AndroidUpdateStatus {
+  const fallback: AndroidUpdateStatus = {
+    available: false,
+    current: currentVersion,
+    latest: currentVersion,
+    versionCode: currentCode,
+    url: 'https://nitorel.surf/android',
+    notes: ''
+  }
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return fallback
+  const raw = data.android
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return fallback
+  const entry = raw as Record<string, unknown>
+  const latest = typeof entry.version === 'string' ? entry.version.trim() : ''
+  const remoteCode =
+    typeof entry.versionCode === 'number' && Number.isInteger(entry.versionCode)
+      ? entry.versionCode
+      : 0
+  const url =
+    typeof entry.url === 'string' && ALLOWED_ANDROID_UPDATE_URL_RE.test(entry.url.trim())
+      ? entry.url.trim()
+      : 'https://nitorel.surf/android'
+  const sha256 =
+    typeof entry.sha256 === 'string' && SHA256_HEX_RE.test(entry.sha256.trim())
+      ? entry.sha256.trim().toLowerCase()
+      : undefined
+  const notes = typeof entry.notes === 'string' ? entry.notes.trim().slice(0, 240) : ''
+  const available =
+    (remoteCode > 0 && currentCode > 0 && remoteCode > currentCode) ||
+    isNewerPackageVersion(currentVersion, latest)
+  return {
+    available,
+    current: currentVersion,
+    latest: latest || currentVersion,
+    versionCode: remoteCode || currentCode,
+    url,
+    notes,
+    ...(sha256 ? { sha256 } : {})
+  }
+}
+
+/** Builds the verified GitHub Releases Windows `.exe` installer URL for a parsed version. */
+export function resolveWindowsInstallerDownloadUrl(version: string): string | null {
+  const parsed = parsePackageVersion(version)
+  if (!parsed) return null
+  const tag =
+    parsed.pkgrel > 0
+      ? `${parsed.major}.${parsed.minor}.${parsed.patch}-${parsed.pkgrel}`
+      : `${parsed.major}.${parsed.minor}.${parsed.patch}`
+  const url = `https://github.com/ahmetcanal/nitorel-surf/releases/download/${tag}/Nitorel.Surf-${tag}-setup.exe`
+  return ALLOWED_WINDOWS_EXE_DOWNLOAD_RE.test(url) ? url : null
+}

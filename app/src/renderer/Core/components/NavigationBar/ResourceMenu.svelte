@@ -16,7 +16,8 @@
   import { constructBreadcrumbs } from './breadcrumbs'
   import { isWebResourceType, ResourceTypes, ViewType, type Option } from '@deta/types'
   import { closeContextMenu, CONTEXT_MENU_KEY, openContextMenu, type CtxItem } from '@deta/ui'
-  import { conditionalArrayItem, isMac, useLogScope } from '@deta/utils'
+  import { conditionalArrayItem, copyToClipboard, isMac, useLogScope } from '@deta/utils'
+  import { formatMarkdownLink } from './addressAutocomplete'
   import type { WebContentsView } from '@deta/services/views'
 
   let {
@@ -133,6 +134,24 @@
       icon: 'copy',
       action: () => (tab ? tab.copyURL() : view.copyURL())
     },
+
+    ...conditionalArrayItem<CtxItem>(/^https?:\/\//i.test($activeLocation || ''), [
+      {
+        type: 'action',
+        text: 'Markdown Bağlantısı Kopyala',
+        icon: 'link',
+        action: () => {
+          const md = formatMarkdownLink(view.titleValue || '', $activeLocation)
+          if (md) void copyToClipboard(md)
+        }
+      },
+      {
+        type: 'action',
+        text: 'Sayfayı Markdown Kopyala',
+        icon: 'file',
+        action: () => void window.api.copyPageAsMarkdown?.()
+      }
+    ]),
 
     { type: 'separator' },
     {

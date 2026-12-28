@@ -31,6 +31,8 @@ import {
   canManuallySleepTab,
   canSleepTab,
   inspectTabLifecycle,
+  isHostInSleepAllowlist,
+  normalizeTabSleepAllowlist,
   normalizeTabSleepMinutes,
   type TabProtection
 } from './tabLifecycle'
@@ -217,6 +219,7 @@ export class TabsService extends EventEmitterBase<TabsServiceEmitterEvents> {
   private sleepSweepTimer: ReturnType<typeof setInterval> | null = null
   private memorySaverEnabled = false
   private tabSleepMinutes = 30
+  private tabSleepAllowlist: string[] = []
   private workspaceVisibilityProvider: TabWorkspaceVisibilityProvider | null = null
   private manualNavigateListeners = new Set<(tabId: string, url: string) => void>()
 
@@ -776,9 +779,19 @@ export class TabsService extends EventEmitterBase<TabsServiceEmitterEvents> {
     const unsub = config.settings.subscribe((settings) => {
       const nextEnabled = settings?.memory_saver === true
       const nextMinutes = normalizeTabSleepMinutes(settings?.tab_sleep_minutes)
-      if (nextEnabled === this.memorySaverEnabled && nextMinutes === this.tabSleepMinutes) return
+      const nextAllowlist = normalizeTabSleepAllowlist(settings?.tab_sleep_allowlist)
+      const allowlistChanged =
+        nextAllowlist.length !== this.tabSleepAllowlist.length ||
+        nextAllowlist.some((h, idx) => h !== this.tabSleepAllowlist[idx])
+      if (
+        nextEnabled === this.memorySaverEnabled &&
+        nextMinutes === this.tabSleepMinutes &&
+        !allowlistChanged
+      )
+        return
       this.memorySaverEnabled = nextEnabled
       this.tabSleepMinutes = nextMinutes
+      this.tabSleepAllowlist = nextAllowlist
       syncTimer()
       if (this.memorySaverEnabled && this.tabSleepMinutes > 0) {
         this.sweepIdleTabs()
@@ -827,7 +840,8 @@ export class TabsService extends EventEmitterBase<TabsServiceEmitterEvents> {
       formActivityObserved: view.hasObservedFormActivity,
       mediaActivityObserved: view.hasObservedMediaActivity,
       pendingDownload: shared.pendingDownload,
-      pendingAIWork: shared.pendingAIWork
+      pendingAIWork: shared.pendingAIWork,
+      sleepAllowlisted: isHostInSleepAllowlist(view.urlValue, this.tabSleepAllowlist)
     }
   }
 

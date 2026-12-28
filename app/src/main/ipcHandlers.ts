@@ -47,7 +47,11 @@ import {
   listTrackedDownloads,
   openResourceAsFile,
   openTrackedDownload,
-  showTrackedDownloadInFolder
+  pauseTrackedDownload,
+  resumeTrackedDownload,
+  retryTrackedDownload,
+  showTrackedDownloadInFolder,
+  startTrackedDownloadDrag
 } from './downloadManager'
 import {
   applySpellcheckToSession,
@@ -96,7 +100,7 @@ import {
   toggleReadingListRead
 } from './readingListStore'
 import { togglePictureInPictureOnWebContents } from './pipTool'
-import { checkForSurfUpdate } from './updateChecker'
+import { checkForSurfUpdate, downloadAndVerifyWindowsUpdate } from './updateChecker'
 import { getAppMenu } from './appMenu'
 
 import fs from 'fs/promises'
@@ -145,6 +149,7 @@ import {
 } from './nitorelBridge'
 import { isNitorelApp, openNitorelApp } from './nitorelApps'
 import {
+  clipPageToClipboard,
   clipToMarks,
   extractPage,
   getClipperSettings,
@@ -728,6 +733,18 @@ function setupIpcHandlers(backendRootPath: string) {
     const outcome = await clipToMarks(contents)
     notifyClip(outcome)
     return outcome
+  })
+
+  ipcMain.handle('clipper:copy-markdown', async (event) => {
+    if (!validateIPCSender(event)) return { ok: false, title: '' }
+    const contents = getActiveViewWebContents()
+    if (!contents) return { ok: false, title: '', warning: 'Açık sekme yok' }
+    return clipPageToClipboard(contents)
+  })
+
+  ipcMain.handle('update:download-windows', async (event) => {
+    if (!validateIPCSender(event)) return { ok: false, error: 'Yetkisiz istek' }
+    return downloadAndVerifyWindowsUpdate()
   })
 
   IPC_EVENTS_MAIN.nitorelClipperSettingsGet.handle(async (event) => {
@@ -1823,6 +1840,26 @@ function setupIpcHandlers(backendRootPath: string) {
   IPC_EVENTS_MAIN.downloadCancel.handle(async (event, id) => {
     if (!validateIPCSender(event) || typeof id !== 'string') return false
     return cancelTrackedDownload(id)
+  })
+
+  IPC_EVENTS_MAIN.downloadPause.handle(async (event, id) => {
+    if (!validateIPCSender(event) || typeof id !== 'string') return false
+    return pauseTrackedDownload(id)
+  })
+
+  IPC_EVENTS_MAIN.downloadResume.handle(async (event, id) => {
+    if (!validateIPCSender(event) || typeof id !== 'string') return false
+    return resumeTrackedDownload(id)
+  })
+
+  IPC_EVENTS_MAIN.downloadRetry.handle(async (event, id) => {
+    if (!validateIPCSender(event) || typeof id !== 'string') return false
+    return retryTrackedDownload(id)
+  })
+
+  ipcMain.on('download:start-drag', (event, id: unknown) => {
+    if (!validateIPCSender(event) || typeof id !== 'string') return
+    startTrackedDownloadDrag(event.sender, id)
   })
 
   IPC_EVENTS_MAIN.downloadShowInFolder.handle(async (event, id) => {

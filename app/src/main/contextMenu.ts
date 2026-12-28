@@ -1,4 +1,5 @@
-import { clipboard } from 'electron'
+import { clipboard, ipcMain } from 'electron'
+import { isCoreDocument, isTopFrame } from './ipcSenderPolicy'
 import { ipcSenders } from './ipcHandlers'
 import { getCachedSpaces } from './spaces'
 import {
@@ -24,6 +25,37 @@ import { showPageMenu } from './pageMenu'
 import { useLogScope } from '@deta/utils'
 
 const log = useLogScope('ContextMenu')
+
+let addressBarEditingWebContentsId: number | null = null
+let addressBarEditingIpcReady = false
+
+function ensureAddressBarEditingIpc(): void {
+  if (addressBarEditingIpcReady) return
+  addressBarEditingIpcReady = true
+  ipcMain.on('location-bar:editing', (event, editing: unknown) => {
+    if (
+      !event.senderFrame ||
+      !isTopFrame(event.senderFrame, event.sender.mainFrame) ||
+      !isCoreDocument(event.senderFrame.url)
+    ) {
+      return
+    }
+    if (editing === true) {
+      addressBarEditingWebContentsId = event.sender.id
+    } else if (addressBarEditingWebContentsId === event.sender.id) {
+      addressBarEditingWebContentsId = null
+    }
+  })
+}
+
+export function pasteAndGoLabelForClipboard(raw: string): string | undefined {
+  const cleaned = raw.trim().replace(/[\r\n]+/g, ' ')
+  if (!cleaned) return undefined
+  const looksLikeUrl =
+    /^https?:\/\//i.test(cleaned) ||
+    (!/\s/.test(cleaned) && /^[^\s]+\.[a-z]{2,}(?:\/|$)/i.test(cleaned))
+  return looksLikeUrl ? 'Yapıştır ve git' : 'Yapıştır ve ara'
+}
 
 const openNitorelProfile = () => ipcSenders.openURL(NITOREL_PROFILE, true)
 
@@ -182,7 +214,17 @@ export function attachContextMenu(contents: Electron.WebContents): void {
 }
 
 export function attachChromeContextMenu(contents: Electron.WebContents): void {
+  ensureAddressBarEditingIpc()
   contents.on('context-menu', (_event, params) => {
+    const clipText =
+      params.isEditable && addressBarEditingWebContentsId === contents.id
+        ? clipboard
+            .readText()
+            .trim()
+            .replace(/[\r\n]+/g, ' ')
+            .slice(0, 4096)
+        : ''
+    const pasteAndGoLabel = clipText ? pasteAndGoLabelForClipboard(clipText) : undefined
     const entries = buildChromeEditMenu({
       isEditable: params.isEditable,
       selection: params.selectionText,
@@ -194,11 +236,16 @@ export function attachChromeContextMenu(contents: Electron.WebContents): void {
       canCopy: params.editFlags.canCopy,
       canPaste: params.editFlags.canPaste,
       canDelete: params.editFlags.canDelete,
-      canSelectAll: params.editFlags.canSelectAll
+      canSelectAll: params.editFlags.canSelectAll,
+      ...(pasteAndGoLabel ? { pasteAndGoLabel } : {})
     })
     if (entries.length === 0) return
     void showPageMenu(contents, { x: params.x, y: params.y }, entries, (id) => {
       if (contents.isDestroyed()) return
+      if (id === 'paste-and-go' && clipText) {
+        contents.send('location-bar:paste-and-go', clipText)
+        return
+      }
       runAction(contents, params, id).catch((error) => {
         log.error(`chrome menu action ${id} failed`, error)
       })

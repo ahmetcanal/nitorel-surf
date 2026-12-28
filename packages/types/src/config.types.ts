@@ -69,6 +69,7 @@ export type UserSettings = {
   desk_customization?: DeskCustomizationSettings
   memory_saver?: boolean
   tab_sleep_minutes?: number
+  tab_sleep_allowlist?: string[]
   historySwipeGesture: boolean
   has_seen_hero_screen: boolean
   skipped_hero_screen: boolean

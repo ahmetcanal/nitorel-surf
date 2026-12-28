@@ -1,4 +1,4 @@
-import { app, Notification, shell, type WebContents } from 'electron'
+import { app, clipboard, Notification, shell, type WebContents } from 'electron'
 import { promises as fs } from 'fs'
 import path from 'path'
 import { useLogScope } from '@deta/utils'
@@ -7,10 +7,9 @@ import defuddleSource from './vendor/defuddle.full.js?raw'
 import { getConfig, setConfig } from './config'
 import { saveToMarks, type BridgeResult } from './nitorelBridge'
 import { getAccount, putMarksVaultFile } from './nitorelAccount'
-import {
-  CLIP_CONTENT_MISSING_TEXT,
-  runClipExtraction
-} from './nitorelClipExtract'
+import { listWebHighlights } from './webHighlightsStore'
+import { normalizeHighlightUrl } from './webHighlightsPolicy'
+import { CLIP_CONTENT_MISSING_TEXT, runClipExtraction } from './nitorelClipExtract'
 import {
   buildClipMarkdown,
   clipFileName,
@@ -211,11 +210,28 @@ export async function clipToMarks(contents: WebContents): Promise<ClipOutcome> {
   }
 
   const contentMissing = !clip.content.trim()
-  const markdown = buildClipMarkdown(clip, {
-    frontmatter: settings.frontmatter,
-    tags: settings.tags,
-    created: today()
-  })
+  let pageHighlights: string[] = []
+  try {
+    const normalized = normalizeHighlightUrl(url)
+    if (normalized) {
+      const all = await listWebHighlights()
+      pageHighlights = all
+        .filter((h) => h.normalizedUrl === normalized)
+        .map((h) => h.text)
+        .filter(Boolean)
+    }
+  } catch {
+    pageHighlights = []
+  }
+  const markdown = buildClipMarkdown(
+    pageHighlights.length ? { ...clip, highlights: pageHighlights } : clip,
+    {
+      frontmatter: settings.frontmatter,
+      tags: settings.tags,
+      created: today(),
+      includeReadingStats: true
+    }
+  )
   const base = clipFileName(clip.title)
   const results: ClipOutcome['results'] = []
   const savedAs: string[] = []
@@ -285,4 +301,68 @@ export function notifyClip(outcome: ClipOutcome) {
   const body = clipOutcomeLines(outcome).join('\n')
   if (Notification.isSupported()) new Notification({ title, body, silent: true }).show()
   log.log(title, body)
+}
+
+/** Extracts the active web page as clean Obsidian/Nitorel Markdown (with saved highlights) and copies it to clipboard. */
+export async function clipPageToClipboard(
+  contents: WebContents
+): Promise<{ ok: boolean; title: string; warning?: string }> {
+  const url = contents.getURL()
+  if (!/^https?:\/\//i.test(url)) {
+    return { ok: false, title: contents.getTitle(), warning: 'Yalnız web sayfaları kopyalanabilir' }
+  }
+  const settings = getClipperSettings()
+  let clip: ClipData
+  try {
+    clip = await extractPage(contents)
+  } catch (err) {
+    log.warn('clipboard clip extract failed, copying link fallback', err)
+    clip = {
+      url,
+      title: contents.getTitle(),
+      author: '',
+      published: '',
+      description: '',
+      site: '',
+      image: '',
+      wordCount: 0,
+      content: ''
+    }
+  }
+  let pageHighlights: string[] = []
+  try {
+    const normalized = normalizeHighlightUrl(url)
+    if (normalized) {
+      const all = await listWebHighlights()
+      pageHighlights = all
+        .filter((h) => h.normalizedUrl === normalized)
+        .map((h) => h.text)
+        .filter(Boolean)
+    }
+  } catch {
+    pageHighlights = []
+  }
+  const markdown = buildClipMarkdown(
+    pageHighlights.length ? { ...clip, highlights: pageHighlights } : clip,
+    {
+      frontmatter: settings.frontmatter,
+      tags: settings.tags,
+      created: today(),
+      includeReadingStats: true
+    }
+  )
+  clipboard.writeText(markdown)
+  const title = clip.title.trim() || url
+  if (Notification.isSupported()) {
+    new Notification({
+      title: 'Sayfa Markdown olarak kopyalandı',
+      body: title,
+      silent: true
+    }).show()
+  }
+  return {
+    ok: true,
+    title,
+    ...(!clip.content.trim() ? { warning: CLIP_CONTENT_MISSING_TEXT } : {})
+  }
 }

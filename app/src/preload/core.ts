@@ -848,6 +848,30 @@ const api = {
     }
   },
 
+  readClipboardText: (): string => {
+    try {
+      return clipboard
+        .readText()
+        .trim()
+        .replace(/[\r\n]+/g, ' ')
+        .slice(0, 4096)
+    } catch {
+      return ''
+    }
+  },
+
+  setLocationBarEditing: (editing: boolean) => {
+    ipcRenderer.send('location-bar:editing', Boolean(editing))
+  },
+
+  onLocationBarPasteAndGo: (callback: (text: string) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, text: unknown) => {
+      if (typeof text === 'string' && text.trim()) callback(text)
+    }
+    ipcRenderer.on('location-bar:paste-and-go', listener)
+    return () => ipcRenderer.removeListener('location-bar:paste-and-go', listener)
+  },
+
   showAppMenuPopup: () => {
     IPC_EVENTS_RENDERER.showAppMenuPopup.send()
   },
@@ -892,6 +916,14 @@ const api = {
   listDownloads: () => IPC_EVENTS_RENDERER.downloadsList.invoke(),
 
   cancelDownload: (id: string) => IPC_EVENTS_RENDERER.downloadCancel.invoke(id),
+
+  pauseDownload: (id: string) => IPC_EVENTS_RENDERER.downloadPause.invoke(id),
+
+  resumeDownload: (id: string) => IPC_EVENTS_RENDERER.downloadResume.invoke(id),
+
+  retryDownload: (id: string) => IPC_EVENTS_RENDERER.downloadRetry.invoke(id),
+
+  startDownloadDrag: (id: string) => ipcRenderer.send('download:start-drag', id),
 
   showDownloadInFolder: (id: string) => IPC_EVENTS_RENDERER.downloadShowInFolder.invoke(id),
 
@@ -1148,6 +1180,16 @@ const api = {
   togglePictureInPicture: () => IPC_EVENTS_RENDERER.togglePipActive.invoke(),
 
   checkForSurfUpdate: (force?: boolean) => IPC_EVENTS_RENDERER.checkSurfUpdate.invoke(force),
+
+  downloadWindowsUpdate: (): Promise<{
+    ok: boolean
+    filePath?: string
+    version?: string
+    error?: string
+  }> => ipcRenderer.invoke('update:download-windows'),
+
+  copyPageAsMarkdown: (): Promise<{ ok: boolean; title: string; warning?: string }> =>
+    ipcRenderer.invoke('clipper:copy-markdown'),
 
   webContentsViewAction: <T extends WebContentsViewActionType>(
     viewId: string,

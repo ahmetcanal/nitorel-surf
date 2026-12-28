@@ -45,6 +45,7 @@ export type TabProtection = {
   mediaActivityObserved: boolean
   pendingDownload: boolean
   pendingAIWork: boolean
+  sleepAllowlisted?: boolean
 }
 
 /** Diagnostic only. Missing safety signals must never authorize discarding. */
@@ -61,6 +62,7 @@ export function inspectTabLifecycle(activity: TabActivity, protection: TabProtec
   if (protection.mediaActivityObserved) reasons.push('media-activity')
   if (protection.pendingDownload) reasons.push('pending-download')
   if (protection.pendingAIWork) reasons.push('pending-ai-work')
+  if (protection.sleepAllowlisted) reasons.push('sleep-allowlisted')
   return {
     ...activity,
     observedBlockers: reasons,
@@ -81,6 +83,74 @@ export function normalizeTabSleepMinutes(value: unknown): TabSleepMinutes {
     return value as TabSleepMinutes
   }
   return DEFAULT_TAB_SLEEP_MINUTES
+}
+
+const MAX_SLEEP_ALLOWLIST_HOSTS = 100
+const SLEEP_HOST_RE = /^([a-z0-9-]+\.)*[a-z0-9-]+$/
+
+export function extractTabSleepHost(raw: string | null | undefined): string | null {
+  if (typeof raw !== 'string') return null
+  const trimmed = raw.trim()
+  if (!trimmed) return null
+  let host = ''
+  if (/^https?:\/\//i.test(trimmed)) {
+    try {
+      host = new URL(trimmed).hostname.toLowerCase()
+    } catch {
+      return null
+    }
+  } else {
+    host = trimmed.toLowerCase().replace(/^\*\./, '').replace(/\/.*$/, '').replace(/:\d+$/, '')
+  }
+  host = host.replace(/^www\./, '').replace(/\.$/, '')
+  if (
+    !host ||
+    host.length > 253 ||
+    !SLEEP_HOST_RE.test(host) ||
+    (!host.includes('.') && host !== 'localhost')
+  )
+    return null
+  return host
+}
+
+export function normalizeTabSleepAllowlist(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return []
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const entry of raw) {
+    const host = extractTabSleepHost(typeof entry === 'string' ? entry : '')
+    if (!host || seen.has(host)) continue
+    seen.add(host)
+    out.push(host)
+    if (out.length >= MAX_SLEEP_ALLOWLIST_HOSTS) break
+  }
+  return out
+}
+
+export function isHostInSleepAllowlist(
+  urlOrHost: string | null | undefined,
+  allowlist: readonly string[] | undefined
+): boolean {
+  if (!allowlist || allowlist.length === 0) return false
+  const host = extractTabSleepHost(urlOrHost)
+  if (!host) return false
+  return allowlist.some((allowed) => host === allowed || host.endsWith(`.${allowed}`))
+}
+
+export function toggleTabSleepAllowlist(
+  current: readonly string[] | undefined,
+  urlOrHost: string
+): { list: string[]; exempt: boolean } {
+  const host = extractTabSleepHost(urlOrHost)
+  const normalized = normalizeTabSleepAllowlist(current)
+  if (!host) return { list: normalized, exempt: false }
+  if (normalized.includes(host)) {
+    return { list: normalized.filter((h) => h !== host), exempt: false }
+  }
+  return {
+    list: [host, ...normalized].slice(0, MAX_SLEEP_ALLOWLIST_HOSTS),
+    exempt: true
+  }
 }
 
 /**

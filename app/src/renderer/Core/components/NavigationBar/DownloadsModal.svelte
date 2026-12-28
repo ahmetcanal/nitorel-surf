@@ -95,10 +95,13 @@
     switch (item.state) {
       case 'progressing': {
         const pct =
-          item.totalBytes > 0 ? Math.min(100, Math.round((item.receivedBytes / item.totalBytes) * 100)) : 0
+          item.totalBytes > 0
+            ? Math.min(100, Math.round((item.receivedBytes / item.totalBytes) * 100))
+            : 0
+        const statusPrefix = item.isPaused ? 'Duraklatıldı' : 'İndiriliyor'
         return item.totalBytes > 0
-          ? `İndiriliyor · %${pct} (${formatBytes(item.receivedBytes)} / ${formatBytes(item.totalBytes)})`
-          : `İndiriliyor · ${formatBytes(item.receivedBytes)}`
+          ? `${statusPrefix} · %${pct} (${formatBytes(item.receivedBytes)} / ${formatBytes(item.totalBytes)})`
+          : `${statusPrefix} · ${formatBytes(item.receivedBytes)}`
       }
       case 'completed':
         return `Tamamlandı · ${formatBytes(item.totalBytes || item.receivedBytes)}`
@@ -126,6 +129,27 @@
   async function handleCancel(id: string) {
     await window.api.cancelDownload(id)
     await refresh()
+  }
+
+  async function handlePause(id: string) {
+    await window.api.pauseDownload?.(id)
+    await refresh()
+  }
+
+  async function handleResume(id: string) {
+    await window.api.resumeDownload?.(id)
+    await refresh()
+  }
+
+  async function handleRetry(id: string) {
+    await window.api.retryDownload?.(id)
+    await refresh()
+  }
+
+  function handleDragStart(event: DragEvent, item: TrackedDownloadEntry) {
+    if (item.state !== 'completed' || !item.savePath) return
+    event.preventDefault()
+    window.api.startDownloadDrag?.(item.id)
   }
 
   async function handleClearFinished() {
@@ -197,7 +221,15 @@
           </div>
         {:else}
           {#each filtered as item (item.id)}
-            <div class="dl-row" class:done={item.state === 'completed'}>
+            <div
+              class="dl-row"
+              class:done={item.state === 'completed'}
+              draggable={item.state === 'completed' && Boolean(item.savePath)}
+              ondragstart={(e) => handleDragStart(e, item)}
+              title={item.state === 'completed' && item.savePath
+                ? 'Başka uygulamaya sürükleyebilirsiniz'
+                : undefined}
+            >
               <div class="dl-main">
                 <span class="dl-name" title={item.filename}>{item.filename}</span>
                 <span class="dl-meta">{stateLabel(item)}</span>
@@ -210,6 +242,15 @@
 
               <div class="dl-actions">
                 {#if item.state === 'progressing'}
+                  {#if item.isPaused && item.canResume}
+                    <button type="button" class="row-btn" onclick={() => handleResume(item.id)}>
+                      Devam Et
+                    </button>
+                  {:else if !item.isPaused}
+                    <button type="button" class="row-btn" onclick={() => handlePause(item.id)}>
+                      Duraklat
+                    </button>
+                  {/if}
                   <button
                     type="button"
                     class="row-btn danger"
@@ -229,6 +270,10 @@
                   >
                     <Icon name="folder.open" size="14" />
                     Klasör
+                  </button>
+                {:else if (item.state === 'cancelled' || item.state === 'interrupted') && /^https?:\/\//i.test(item.url)}
+                  <button type="button" class="row-btn" onclick={() => handleRetry(item.id)}>
+                    Tekrar Dene
                   </button>
                 {/if}
               </div>

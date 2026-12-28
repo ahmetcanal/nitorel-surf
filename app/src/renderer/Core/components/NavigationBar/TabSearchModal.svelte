@@ -32,13 +32,14 @@
 
   type SearchItem = {
     key: string
-    kind: 'command' | 'tab' | 'collection' | 'history'
+    kind: 'command' | 'tab' | 'collection' | 'highlight' | 'reading-list' | 'history'
     title: string
     subtitle: string
     badge?: string
     shortcut?: string
     tabId?: string
     url?: string
+    readingListId?: string
     run?: () => unknown
   }
 
@@ -47,14 +48,27 @@
   // Rows move under a still cursor while typing; only a real pointer move selects a row.
   const pointerGuard = createPointerSelectGuard()
   let collections = $state<SurfCollectionsSnapshot | null>(null)
+  let highlights = $state<{ id: string; text: string; url: string; title?: string }[]>([])
+  let readingList = $state<
+    { id: string; title: string; url: string; excerpt?: string; read?: boolean }[]
+  >([])
   let inputEl: HTMLInputElement | undefined = $state()
   let viewsHidden = false
 
-  async function loadCollections() {
+  async function loadArchiveSources() {
     try {
-      collections = await window.api.surfCollectionsGet()
+      const [col, hl, rl] = await Promise.all([
+        window.api.surfCollectionsGet().catch(() => null),
+        window.api.listWebHighlights?.().catch(() => []),
+        window.api.listReadingList?.().catch(() => [])
+      ])
+      collections = col
+      highlights = Array.isArray(hl) ? hl : []
+      readingList = Array.isArray(rl) ? rl : []
     } catch {
       collections = null
+      highlights = []
+      readingList = []
     }
   }
 
@@ -67,7 +81,7 @@
       query = initialQuery
       selectedIndex = 0
       pointerGuard.reset()
-      void loadCollections()
+      void loadArchiveSources()
       void tick().then(() => {
         inputEl?.focus()
         if (!initialQuery) {
@@ -159,6 +173,46 @@
       }
     }
 
+    // 2b. Saved Reading List items (local full-text research archive)
+    if (readingList.length > 0 && needle) {
+      let rlCount = 0
+      for (const entry of readingList) {
+        const hay =
+          `${entry.title ?? ''} ${entry.excerpt ?? ''} ${entry.url ?? ''}`.toLocaleLowerCase('tr')
+        if (!hay.includes(needle)) continue
+        items.push({
+          key: `rl:${entry.id}`,
+          kind: 'reading-list',
+          title: entry.title || getCleanHostname(entry.url) || entry.url,
+          subtitle: entry.excerpt
+            ? entry.excerpt.slice(0, 90)
+            : getCleanHostname(entry.url) || entry.url,
+          badge: entry.read ? 'Okuma · Okundu' : 'Okuma listesi',
+          readingListId: entry.id,
+          url: entry.url
+        })
+        if (++rlCount >= 10) break
+      }
+    }
+
+    // 2c. Permanent Web Highlights (offline quote search)
+    if (highlights.length > 0 && needle) {
+      let hlCount = 0
+      for (const hl of highlights) {
+        const hay = `${hl.text ?? ''} ${hl.title ?? ''} ${hl.url ?? ''}`.toLocaleLowerCase('tr')
+        if (!hay.includes(needle)) continue
+        items.push({
+          key: `hl:${hl.id}`,
+          kind: 'highlight',
+          title: `“${(hl.text || '').replace(/\s+/g, ' ').trim().slice(0, 100)}”`,
+          subtitle: `${hl.title || getCleanHostname(hl.url) || hl.url}`,
+          badge: 'Vurgu',
+          url: hl.url
+        })
+        if (++hlCount >= 10) break
+      }
+    }
+
     // 3. Recent history (when typing)
     const map = $historyStore
     if (map && needle) {
@@ -195,6 +249,10 @@
       void item.run()
     } else if (item.kind === 'tab' && item.tabId) {
       void tabsService.setActiveTab(item.tabId, true)
+    } else if (item.kind === 'reading-list' && item.readingListId) {
+      void window.api.openReadingListOffline?.(item.readingListId).catch(() => {
+        if (item.url) void tabsService.create(item.url, { active: true, activate: true })
+      })
     } else if (item.url) {
       void tabsService.create(item.url, { active: true, activate: true })
     }

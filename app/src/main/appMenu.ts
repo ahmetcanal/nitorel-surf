@@ -34,7 +34,7 @@ import {
   sendToDump
 } from './nitorelBridge'
 import { getAccount, signIn, signOut } from './nitorelAccount'
-import { clipToMarks, notifyClip } from './nitorelClipper'
+import { clipPageToClipboard, clipToMarks, notifyClip } from './nitorelClipper'
 import { exportBookmarksHtmlFromStore, importBookmarksHtmlToStore } from './surfCollectionsStore'
 import { createIncognitoWindow } from './incognitoWindow'
 import { createShortcutForActivePage, translateActivePage } from './pageActions'
@@ -583,6 +583,21 @@ class AppMenu {
           label: "Nitorel Profil'i aç",
           accelerator: 'CmdOrCtrl+Shift+N',
           click: openProfile
+        },
+        {
+          label: 'Sayfayı Markdown Olarak Kopyala',
+          click: async () => {
+            const contents = getActiveViewWebContents()
+            if (!contents || contents.isDestroyed()) return
+            const res = await clipPageToClipboard(contents)
+            new Notification({
+              title: 'Nitorel Surf',
+              body: res.ok
+                ? 'Sayfa Markdown olarak panoya kopyalandı.'
+                : res.warning || 'Sayfa Markdown olarak kopyalanamadı.',
+              silent: true
+            }).show()
+          }
         },
         {
           label: 'Nitorel ayarları (Marks, .md)',

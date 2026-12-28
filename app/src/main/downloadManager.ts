@@ -1,4 +1,4 @@
-import { session, ipcMain, app, shell, dialog } from 'electron'
+import { session, ipcMain, app, shell, dialog, Notification, nativeImage } from 'electron'
 import { getMainWindow } from './mainWindow'
 import { randomUUID } from 'crypto'
 import fs, { promises as fsp } from 'fs'
@@ -31,6 +31,8 @@ export interface TrackedDownloadItem {
   receivedBytes: number
   totalBytes: number
   state: 'progressing' | 'completed' | 'cancelled' | 'interrupted'
+  isPaused?: boolean
+  canResume?: boolean
   startTime: number
   endTime?: number
 }
@@ -60,6 +62,66 @@ export function cancelTrackedDownload(id: string): boolean {
   if (!handle) return false
   try {
     handle.cancel()
+    return true
+  } catch {
+    return false
+  }
+}
+
+export function pauseTrackedDownload(id: string): boolean {
+  const handle = activeDownloadHandles.get(id)
+  if (!handle) return false
+  try {
+    if (!handle.isPaused()) handle.pause()
+    const item = trackedDownloads.find((d) => d.id === id)
+    if (item) {
+      item.isPaused = true
+      item.canResume = handle.canResume()
+    }
+    return true
+  } catch {
+    return false
+  }
+}
+
+export function resumeTrackedDownload(id: string): boolean {
+  const handle = activeDownloadHandles.get(id)
+  if (!handle) return false
+  try {
+    if (handle.canResume()) {
+      handle.resume()
+      const item = trackedDownloads.find((d) => d.id === id)
+      if (item) {
+        item.isPaused = false
+        item.canResume = false
+      }
+      return true
+    }
+    return false
+  } catch {
+    return false
+  }
+}
+
+export function retryTrackedDownload(id: string): boolean {
+  const item = trackedDownloads.find((d) => d.id === id)
+  if (!item?.url || !/^https?:\/\//i.test(item.url)) return false
+  try {
+    session.fromPartition('persist:horizon').downloadURL(item.url)
+    return true
+  } catch {
+    return false
+  }
+}
+
+export function startTrackedDownloadDrag(sender: Electron.WebContents, id: string): boolean {
+  const item = trackedDownloads.find((d) => d.id === id)
+  if (!item?.savePath || item.state !== 'completed' || !fs.existsSync(item.savePath)) return false
+  try {
+    const icon = nativeImage.createFromDataURL(
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAQAAAC1+jfqAAAAIElEQVR42mNgGAWjYBSMglEwCkbBKKA8AAAD//wMABQAAAXr8v6YAAAAASUVORK5CYII='
+    )
+    sender.startDrag({ file: item.savePath, icon })
     return true
   } catch {
     return false
@@ -216,18 +278,39 @@ export function initDownloadManager(partition: string) {
         await removeTempDownload(tempDownloadPath)
       }
       activeDownloadHandles.delete(downloadId)
+      const resolvedSavePath =
+        downloadFilePath && fs.existsSync(downloadFilePath) ? downloadFilePath : savePath
       upsertTrackedDownload({
         id: downloadId,
         filename: downloadItem.getFilename(),
         url,
         mimeType,
-        savePath: downloadFilePath && fs.existsSync(downloadFilePath) ? downloadFilePath : savePath,
+        savePath: resolvedSavePath,
         receivedBytes: downloadItem.getReceivedBytes(),
         totalBytes: downloadItem.getTotalBytes(),
         state,
+        isPaused: false,
+        canResume: false,
         startTime: downloadItem.getStartTime() * 1000 || Date.now(),
         endTime: Date.now()
       })
+      if (state === 'completed' && resolvedSavePath) {
+        try {
+          const note = new Notification({
+            title: 'İndirme tamamlandı',
+            body: `${downloadItem.getFilename()} — açmak için tıklayın`,
+            silent: true
+          })
+          note.on('click', () => {
+            void shell.openPath(resolvedSavePath).then((err) => {
+              if (err) shell.showItemInFolder(resolvedSavePath)
+            })
+          })
+          note.show()
+        } catch {
+          // Notification unsupported on headless/minimal environments.
+        }
+      }
       if (webContents.isDestroyed()) return
 
       IPC_EVENTS_MAIN.downloadDone.sendToWebContents(webContents, {
@@ -365,6 +448,8 @@ export function initDownloadManager(partition: string) {
         receivedBytes: downloadItem.getReceivedBytes(),
         totalBytes: downloadItem.getTotalBytes(),
         state: state === 'interrupted' ? 'interrupted' : 'progressing',
+        isPaused: downloadItem.isPaused(),
+        canResume: downloadItem.canResume(),
         startTime: downloadItem.getStartTime() * 1000 || Date.now()
       })
       if (webContents.isDestroyed()) return

@@ -1,5 +1,14 @@
 <script lang="ts">
-  import { useTabs, TabItem } from '@deta/services/tabs'
+  import {
+    useTabs,
+    TabItem,
+    extractTabSleepHost,
+    isHostInSleepAllowlist,
+    toggleTabSleepAllowlist
+  } from '@deta/services/tabs'
+  import { useConfig } from '@deta/services'
+  import { copyToClipboard } from '@deta/utils'
+  import { formatMarkdownLink } from '../NavigationBar/addressAutocomplete'
   import { Favicon, type CtxItem, contextMenu } from '@deta/ui'
   import { Icon } from '@deta/icons'
   import { HTMLDragItem, DragData } from '@deta/dragcula'
@@ -145,6 +154,15 @@
       },
       {
         type: 'action',
+        icon: 'link',
+        text: 'Markdown Bağlantısı Kopyala',
+        action: () => {
+          const md = formatMarkdownLink(displayTitle, tab.view.urlValue || '')
+          if (md) void copyToClipboard(md)
+        }
+      },
+      {
+        type: 'action',
         icon: 'sidebar.right',
         text: 'Kenar Çubuğunda Aç',
         action: () => browser.moveTabToSidebar(tab)
@@ -173,6 +191,21 @@
         icon: 'moon',
         text: 'Sekmeyi Uyut',
         action: () => tabsService.sleepTab(tab.id, { manual: true })
+      })
+    }
+
+    const sleepHost = extractTabSleepHost($url)
+    if (sleepHost && $type === ViewType.Page) {
+      const currentAllowlist = get(useConfig().settings)?.tab_sleep_allowlist
+      const exempt = isHostInSleepAllowlist($url, currentAllowlist)
+      list.push({
+        type: 'action',
+        icon: 'moon',
+        text: exempt ? 'Bu Site Uyutulabilsin' : 'Bu Siteyi Hiç Uyutma',
+        action: () => {
+          const { list: nextList } = toggleTabSleepAllowlist(currentAllowlist, sleepHost)
+          void window.api?.updateUserConfigSettings?.({ tab_sleep_allowlist: nextList })
+        }
       })
     }
 

@@ -101,6 +101,7 @@ export const getUserConfig = (path?: string) => {
       custom_search_bangs: [],
       memory_saver: false,
       tab_sleep_minutes: 30,
+      tab_sleep_allowlist: [],
       historySwipeGesture: false,
       has_seen_hero_screen: false,
       skipped_hero_screen: false,
@@ -219,6 +220,11 @@ export const getUserConfig = (path?: string) => {
     ![0, 15, 30, 60].includes(storedConfig.settings.tab_sleep_minutes)
   ) {
     storedConfig.settings.tab_sleep_minutes = 30
+    changedConfig = true
+  }
+
+  if (!Array.isArray(storedConfig.settings.tab_sleep_allowlist)) {
+    storedConfig.settings.tab_sleep_allowlist = []
     changedConfig = true
   }
 

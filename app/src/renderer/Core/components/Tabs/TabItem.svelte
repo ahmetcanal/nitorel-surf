@@ -1,12 +1,19 @@
 <script lang="ts">
   import { useTabs, TabItem } from '@deta/services/tabs'
+  import {
+    extractTabSleepHost,
+    isHostInSleepAllowlist,
+    toggleTabSleepAllowlist
+  } from '@deta/services/tabs'
+  import { useConfig } from '@deta/services'
   import { Favicon, Button, type CtxItem, contextMenu } from '@deta/ui'
   import { Icon } from '@deta/icons'
   import { HTMLDragItem, DragData } from '@deta/dragcula'
   import { DragTypeNames } from '@deta/types'
-  import { getCleanHostname } from '@deta/utils'
+  import { copyToClipboard, getCleanHostname } from '@deta/utils'
   import { useBrowser } from '@deta/services/browser'
   import { ViewType } from '@deta/services/views'
+  import { formatMarkdownLink } from '../NavigationBar/addressAutocomplete'
 
   let {
     tab,
@@ -28,6 +35,7 @@
 
   const tabsService = useTabs()
   const browser = useBrowser()
+  const config = useConfig()
 
   const title = tab.view.title
   const url = tab.view.url
@@ -35,10 +43,61 @@
   const type = tab.view.type
   const stateIndicator = $derived(tab?.stateIndicator)
 
+  let sleepAllowlist = $state<string[]>([])
+  let mediaPlaying = $state(false)
+  let audioMuted = $state(false)
+
+  $effect(() => {
+    const unsubSettings = config.settings.subscribe((next) => {
+      sleepAllowlist = Array.isArray(next?.tab_sleep_allowlist) ? next.tab_sleep_allowlist : []
+    })
+    const unsubMedia = tab.view.isMediaPlaying.subscribe((v) => {
+      mediaPlaying = Boolean(v)
+    })
+    const unsubMuted = tab.view.isAudioMuted.subscribe((v) => {
+      audioMuted = Boolean(v)
+    })
+    return () => {
+      unsubSettings()
+      unsubMedia()
+      unsubMuted()
+    }
+  })
+
   const hostname = $derived(getCleanHostname($url))
+  const sleepHost = $derived(extractTabSleepHost($url))
+  const isSleepExempt = $derived(isHostInSleepAllowlist($url, sleepAllowlist))
 
   function closeTab(userAction = false) {
     tabsService.delete(tab.id, userAction)
+  }
+
+  function duplicateTab() {
+    const currentUrl = tab.view.urlValue || 'surf://surf/notebook'
+    void tabsService.create(currentUrl, { active: true, activate: true })
+  }
+
+  function closeOtherTabs() {
+    const others = tabsService.tabs.filter((t) => t.id !== tab.id && !t.pinned)
+    for (const other of others) tabsService.delete(other.id, true)
+  }
+
+  function closeTabsToRight() {
+    const idx = tabsService.tabs.findIndex((t) => t.id === tab.id)
+    if (idx === -1) return
+    const right = tabsService.tabs.slice(idx + 1).filter((t) => !t.pinned)
+    for (const other of right) tabsService.delete(other.id, true)
+  }
+
+  function toggleNeverSleepHost() {
+    if (!sleepHost) return
+    const { list } = toggleTabSleepAllowlist(sleepAllowlist, sleepHost)
+    void window.api?.updateUserConfigSettings?.({ tab_sleep_allowlist: list })
+  }
+
+  function handleAudioToggle(event: MouseEvent) {
+    event.stopPropagation()
+    void tab.view.toggleAudioMuted()
   }
 
   function handleClick() {
@@ -58,50 +117,100 @@
     // no-op
   }
 
-  const items = [
-    {
-      type: 'action',
-      icon: 'reload',
-      text: 'Sekmeyi Yenile',
-      action: () => tab.view.webContents?.reload()
-    },
-    {
-      type: 'action',
-      icon: 'copy',
-      text: 'Adresi Kopyala',
-      action: () => tab.copyURL()
-    },
-    {
-      type: 'action',
-      icon: 'sidebar.right',
-      text: 'Kenar Çubuğunda Aç',
-      action: () => browser.moveTabToSidebar(tab)
-    },
-    {
-      type: 'action',
-      icon: tab.pinned ? 'pinned-off' : 'pin',
-      text: tab.pinned ? 'Sabitlemeyi Kaldır' : 'Sekmeyi Sabitle',
-      action: async () => {
-        if (tab.pinned) {
-          // Unpin and move to end of pinned section
-          await tab.unpin()
-          const pinnedCount = tabsService.tabs.filter((t) => t.pinned).length
-          tabsService.reorderTab(tab.id, pinnedCount)
-        } else {
-          // Pin and move to end of pinned tabs
-          await tab.pin()
-          const pinnedCount = tabsService.tabs.filter((t) => t.pinned).length
-          tabsService.reorderTab(tab.id, pinnedCount - 1)
+  const items = $derived.by<CtxItem[]>(() => {
+    const list: CtxItem[] = [
+      {
+        type: 'action',
+        icon: 'reload',
+        text: 'Sekmeyi Yenile',
+        action: () => tab.view.webContents?.reload()
+      },
+      {
+        type: 'action',
+        icon: 'add',
+        text: 'Sekmeyi Çoğalt',
+        action: () => duplicateTab()
+      },
+      {
+        type: 'action',
+        icon: 'copy',
+        text: 'Adresi Kopyala',
+        action: () => tab.copyURL()
+      },
+      {
+        type: 'action',
+        icon: 'link',
+        text: 'Markdown Bağlantısı Kopyala',
+        action: () => {
+          const md = formatMarkdownLink(tab.view.titleValue || '', tab.view.urlValue || '')
+          if (md) void copyToClipboard(md)
+        }
+      },
+      {
+        type: 'action',
+        icon: 'sidebar.right',
+        text: 'Kenar Çubuğunda Aç',
+        action: () => browser.moveTabToSidebar(tab)
+      },
+      {
+        type: 'action',
+        icon: tab.pinned ? 'pinned-off' : 'pin',
+        text: tab.pinned ? 'Sabitlemeyi Kaldır' : 'Sekmeyi Sabitle',
+        action: async () => {
+          if (tab.pinned) {
+            await tab.unpin()
+            const pinnedCount = tabsService.tabs.filter((t) => t.pinned).length
+            tabsService.reorderTab(tab.id, pinnedCount)
+          } else {
+            await tab.pin()
+            const pinnedCount = tabsService.tabs.filter((t) => t.pinned).length
+            tabsService.reorderTab(tab.id, pinnedCount - 1)
+          }
         }
       }
-    },
-    {
-      type: 'action',
-      icon: 'close',
-      text: 'Sekmeyi Kapat',
-      action: () => closeTab(true)
+    ]
+
+    if (mediaPlaying || audioMuted || $type === ViewType.Page) {
+      list.push({
+        type: 'action',
+        icon: audioMuted ? 'unmute' : 'mute',
+        text: audioMuted ? 'Sekmenin Sesini Aç' : 'Sekmeyi Sessize Al',
+        action: () => void tab.view.toggleAudioMuted()
+      })
     }
-  ] satisfies CtxItem[]
+
+    if (sleepHost && $type === ViewType.Page) {
+      list.push({
+        type: 'action',
+        icon: 'moon',
+        text: isSleepExempt ? 'Bu Site Uyutulabilsin' : 'Bu Siteyi Hiç Uyutma',
+        action: () => toggleNeverSleepHost()
+      })
+    }
+
+    list.push(
+      {
+        type: 'action',
+        icon: 'close',
+        text: 'Diğer Sekmeleri Kapat',
+        action: () => closeOtherTabs()
+      },
+      {
+        type: 'action',
+        icon: 'close',
+        text: 'Sağdaki Sekmeleri Kapat',
+        action: () => closeTabsToRight()
+      },
+      {
+        type: 'action',
+        icon: 'close',
+        text: 'Sekmeyi Kapat',
+        action: () => closeTab(true)
+      }
+    )
+
+    return list
+  })
 </script>
 
 <div
@@ -146,6 +255,20 @@
 
   {#if !collapsed && !squished && !tab.pinned}
     <span class="tab-title typo-tab-title">{$title || hostname || 'Untitled'}</span>
+  {/if}
+
+  {#if (mediaPlaying || audioMuted) && !collapsed && !squished && !tab.pinned}
+    <button
+      type="button"
+      class="audio-button"
+      class:muted={audioMuted}
+      data-tab-audio-toggle={tab.id}
+      title={audioMuted ? 'Sekmenin sesini aç' : 'Sekmeyi sessize al'}
+      aria-label={audioMuted ? 'Sekmenin sesini aç' : 'Sekmeyi sessize al'}
+      onclick={handleAudioToggle}
+    >
+      <Icon name={audioMuted ? 'mute' : 'unmute'} size="13px" />
+    </button>
   {/if}
 
   {#if showCloseButton && !collapsed && !squished && !tab.pinned}
@@ -347,6 +470,34 @@
     -webkit-font-smoothing: subpixel-antialiased;
     text-rendering: optimizeLegibility;
     color: light-dark(var(--on-app-background), var(--on-app-background-dark));
+  }
+
+  .audio-button {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: light-dark(var(--on-surface-muted), var(--on-surface-muted-dark));
+    cursor: pointer;
+    margin-right: 1rem;
+    transition:
+      background-color 120ms ease,
+      color 120ms ease;
+
+    &:hover {
+      background: light-dark(rgba(27, 23, 18, 0.08), rgba(255, 255, 255, 0.12));
+      color: light-dark(var(--on-app-background), var(--on-app-background-dark));
+    }
+
+    &.muted {
+      color: light-dark(#b45309, #f59e0b);
+    }
   }
 
   .close-button {

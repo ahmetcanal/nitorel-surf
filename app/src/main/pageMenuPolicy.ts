@@ -201,6 +201,7 @@ export type ChromeEditMenuContext = {
   canPaste: boolean
   canDelete: boolean
   canSelectAll: boolean
+  pasteAndGoLabel?: string
 }
 
 /**
@@ -239,6 +240,9 @@ export function buildChromeEditMenu(ctx: ChromeEditMenuContext): PageMenuEntry[]
     item('copy', 'Kopyala', 'copy', { hint: 'Ctrl C', disabled: !ctx.canCopy || !hasSelection }),
     item('paste', 'Yapıştır', 'save', { hint: 'Ctrl V', disabled: !ctx.canPaste })
   )
+  if (ctx.pasteAndGoLabel) {
+    entries.push(item('paste-and-go', ctx.pasteAndGoLabel, 'arrow.right'))
+  }
   if (hasSelection && ctx.canDelete) {
     entries.push(item('delete', 'Sil'))
   }

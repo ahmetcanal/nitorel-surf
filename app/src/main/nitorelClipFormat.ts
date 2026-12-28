@@ -11,6 +11,8 @@ export type ClipData = {
   wordCount: number
   /** Main content as Markdown (Defuddle). */
   content: string
+  /** Optional saved page highlights to include as blockquotes. */
+  highlights?: string[]
 }
 
 export type ClipFormatOptions = {
@@ -19,6 +21,8 @@ export type ClipFormatOptions = {
   tags: string
   /** Clip day, YYYY-MM-DD. */
   created: string
+  /** Include word_count and reading_time_min in YAML frontmatter when available. */
+  includeReadingStats?: boolean
 }
 
 const yaml = (value: string) => JSON.stringify(value)
@@ -58,12 +62,20 @@ export function buildClipMarkdown(clip: ClipData, opts: ClipFormatOptions): stri
     if (clip.description.trim()) lines.push(`description: ${yaml(clip.description.trim())}`)
     if (clip.site.trim()) lines.push(`site: ${yaml(clip.site.trim())}`)
     if (clip.image.trim()) lines.push(`image: ${yaml(clip.image.trim())}`)
+    if (opts.includeReadingStats && clip.wordCount > 0) {
+      lines.push(`word_count: ${Math.round(clip.wordCount)}`)
+      lines.push(`reading_time_min: ${Math.max(1, Math.round(clip.wordCount / 220))}`)
+    }
     const tags = parseTags(opts.tags)
     if (tags.length) lines.push('tags:', ...tags.map((t) => `  - ${yaml(t)}`))
     lines.push('---', '')
     parts.push(lines.join('\n'))
   }
   parts.push(`# ${title.replace(/\s+/g, ' ')}\n`)
+  const quotes = (clip.highlights ?? []).map((q) => q.replace(/\s+/g, ' ').trim()).filter(Boolean)
+  if (quotes.length > 0) {
+    parts.push(`## Vurgular\n\n${quotes.map((q) => `> ${q}`).join('\n\n')}\n`)
+  }
   const body = clip.content.trim()
   parts.push(body ? `${body}\n` : `[${clip.url}](${clip.url})\n`)
   return parts.join('\n')
