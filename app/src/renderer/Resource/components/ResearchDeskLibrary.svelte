@@ -18,15 +18,24 @@
   } from '@deta/services/ipc'
   import { handleResourceClick } from '../handlers/notebookOpenHandlers'
   import BookCoverEditor from './BookCoverEditor.svelte'
+  import DumpListPicker from './DumpListPicker.svelte'
   import PinnedDumpList from './PinnedDumpList.svelte'
   import {
     formatSourceHost,
     loadWorkspaceState,
     recordWorkedSource,
     DEFAULT_COVER,
+    FOLDER_TAB,
+    MAX_PINNED_DUMPS,
+    pinDump,
+    pinnedDumpKey,
+    pinnedDumpTitle,
+    renamePinnedDump,
     resolveCover,
     resolveCoverPalette,
+    resolveDeskTab,
     saveWorkspaceState,
+    unpinDump,
     type BookCover,
     type ResearchDeskWorkspaceState,
     type WorkedSource
@@ -94,6 +103,35 @@
   const persistWorkspace = (next: ResearchDeskWorkspaceState) => {
     workspace = next
     saveWorkspaceState(next, globalThis.localStorage)
+  }
+
+  /* The desk panel: a tab per pinned Dump list and one for the open folder. */
+  let picking = $state(false)
+  let openCounts = $state<Record<string, number | null>>({})
+  let tabsEl = $state<HTMLElement>()
+
+  const pins = $derived(workspace.pinnedDumpLists)
+  const activeTab = $derived(resolveDeskTab(workspace))
+  const tabKeys = $derived([...pins.map(pinnedDumpKey), FOLDER_TAB])
+
+  const openTab = (deskTab: string) => {
+    picking = false
+    persistWorkspace({ ...workspace, deskTab })
+  }
+
+  /** Opens a folder in the panel, or its resting state for null. */
+  const showFolder = (selectedCollectionId: string | null) => {
+    picking = false
+    persistWorkspace({ ...workspace, selectedCollectionId, deskTab: FOLDER_TAB })
+  }
+
+  const onTabKeydown = (e: KeyboardEvent, index: number) => {
+    const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+    if (step === 0) return
+    e.preventDefault()
+    const next = (index + step + tabKeys.length) % tabKeys.length
+    openTab(tabKeys[next])
+    tabsEl?.querySelectorAll<HTMLElement>('[role="tab"]')[next]?.focus()
   }
 
   const applySnapshot = (snapshot: SurfCollectionsSnapshot | null | undefined) => {
@@ -262,10 +300,9 @@
     addingLink = false
     linkError = ''
     linkFeedback = ''
-    persistWorkspace({
-      ...workspace,
-      selectedCollectionId: workspace.selectedCollectionId === collectionId ? null : collectionId
-    })
+    // The open booklet closes on a second click, but only while it is the one on show.
+    const onShow = activeTab === FOLDER_TAB && !picking
+    showFolder(onShow && workspace.selectedCollectionId === collectionId ? null : collectionId)
   }
 
   const clearSelection = () => {
@@ -273,7 +310,7 @@
     addingLink = false
     linkError = ''
     linkFeedback = ''
-    persistWorkspace({ ...workspace, selectedCollectionId: null })
+    showFolder(null)
   }
 
   const openSingleLink = (
@@ -326,7 +363,7 @@
         e
       )
     } else {
-      persistWorkspace({ ...workspace, selectedCollectionId: collection.id })
+      showFolder(collection.id)
     }
   }
 
@@ -336,7 +373,7 @@
     if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
       e.preventDefault()
       const next = list[(index + 1) % list.length]
-      persistWorkspace({ ...workspace, selectedCollectionId: next.id })
+      showFolder(next.id)
       const btn = document.querySelector<HTMLButtonElement>(
         `[data-desk-cover-id="${CSS.escape(next.id)}"]`
       )
@@ -344,7 +381,7 @@
     } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
       e.preventDefault()
       const prev = list[(index - 1 + list.length) % list.length]
-      persistWorkspace({ ...workspace, selectedCollectionId: prev.id })
+      showFolder(prev.id)
       const btn = document.querySelector<HTMLButtonElement>(
         `[data-desk-cover-id="${CSS.escape(prev.id)}"]`
       )
@@ -399,7 +436,7 @@
         creatingCollection = false
         newCollectionName = ''
         if (res.collectionId) {
-          persistWorkspace({ ...workspace, selectedCollectionId: res.collectionId })
+          showFolder(res.collectionId)
         }
       } else {
         createError = res.error
@@ -490,11 +527,6 @@
     await promptForFilesAndTurnIntoResources(resourceManager)
   }
 </script>
-
-<PinnedDumpList
-  list={workspace.pinnedDumpList}
-  onPin={(pinnedDumpList) => persistWorkspace({ ...workspace, pinnedDumpList })}
-/>
 
 <section class="desk-workspace" aria-label="Yer İmlerin ve yer imi klasörleri">
   <div class="desk-left">
@@ -724,7 +756,7 @@
                   ? `Son yer imini aç: ${lastLink.title}`
                   : `${collection.name} klasörünü seç`}
                 aria-label={lastLink
-                  ? `${collection.name} — son yer imini aç: ${lastLink.title}`
+                  ? `${collection.name}, son yer imini aç: ${lastLink.title}`
                   : `${collection.name} klasörünü seç`}
                 onclick={(e) => openBookmarkRibbon(collection, e)}
               >
@@ -814,9 +846,95 @@
     {/if}
   </div>
 
-  <aside class="desk-right" aria-label="Açık yer imi klasörü">
+  <aside
+    class="desk-right"
+    class:has-pins={pins.length > 0}
+    aria-label="Dump listeleri ve açık klasör"
+  >
+    <div class="tabs">
+      <div class="tab-list" role="tablist" aria-label="Panel sekmeleri" bind:this={tabsEl}>
+        {#each pins as pin, i (pinnedDumpKey(pin))}
+          {@const key = pinnedDumpKey(pin)}
+          {@const selected = !picking && activeTab === key}
+          <button
+            type="button"
+            role="tab"
+            class="tab"
+            aria-selected={selected}
+            tabindex={activeTab === key ? 0 : -1}
+            title={pinnedDumpTitle(pin)}
+            data-desk-tab={key}
+            onclick={() => openTab(key)}
+            onkeydown={(e) => onTabKeydown(e, i)}
+          >
+            {#if selected || pins.length === 1}
+              <span class="tab-icon" aria-hidden="true">📌</span>
+            {/if}
+            <span class="tab-label">{pinnedDumpTitle(pin)}</span>
+            {#if openCounts[key]}
+              <span class="tab-count" aria-label={`${openCounts[key]} açık`}>{openCounts[key]}</span
+              >
+            {/if}
+          </button>
+        {/each}
+        <button
+          type="button"
+          role="tab"
+          class="tab"
+          aria-selected={!picking && activeTab === FOLDER_TAB}
+          tabindex={activeTab === FOLDER_TAB ? 0 : -1}
+          data-desk-tab={FOLDER_TAB}
+          onclick={() => openTab(FOLDER_TAB)}
+          onkeydown={(e) => onTabKeydown(e, pins.length)}
+        >
+          {#if selectedCollection}
+            <span class="tab-icon" aria-hidden="true">
+              {resolveCover(workspace, selectedCollection.id).icon || '📁'}
+            </span>
+          {/if}
+          <span class="tab-label">
+            {selectedCollection?.name ?? (workspace.lastGlobalSource ? 'Kaldığın yer' : 'Klasör')}
+          </span>
+        </button>
+      </div>
+      <button
+        type="button"
+        class="tab tab-add"
+        aria-expanded={picking}
+        title={`Dump listesi sabitle (${pins.length}/${MAX_PINNED_DUMPS})`}
+        aria-label="Dump listesi sabitle"
+        data-pin-dump-list
+        onclick={() => (picking = !picking)}
+      >
+        {pins.length === 0 ? '+ Dump listesi' : '+'}
+      </button>
+    </div>
+
     <div class="open-card">
-      {#if selectedCollection}
+      {#if picking}
+        <DumpListPicker
+          {pins}
+          onPin={(pin) => {
+            picking = false
+            persistWorkspace(pinDump(workspace, pin))
+          }}
+          onUnpin={(key) => persistWorkspace(unpinDump(workspace, key))}
+          onClose={() => (picking = false)}
+        />
+      {/if}
+      {#each pins as pin (pinnedDumpKey(pin))}
+        {@const key = pinnedDumpKey(pin)}
+        <PinnedDumpList
+          list={pin}
+          active={!picking && activeTab === key}
+          onRename={(next) => persistWorkspace(renamePinnedDump(workspace, next))}
+          onUnpin={() => persistWorkspace(unpinDump(workspace, key))}
+          onOpenCount={(n) => (openCounts[key] = n)}
+        />
+      {/each}
+      {#if picking || activeTab !== FOLDER_TAB}
+        <!-- A list or the picker is on show. -->
+      {:else if selectedCollection}
         {@const lastLink = resolveLastLink(selectedCollection.id)}
         <div class="card-top">
           <span class="card-kicker">
@@ -896,11 +1014,7 @@
         {#if selectedSubfolders.length > 0}
           <div class="subfolder-chips" aria-label="Alt klasörler">
             {#each selectedSubfolders as sub (sub.id)}
-              <button
-                type="button"
-                class="sub-chip"
-                onclick={() => persistWorkspace({ ...workspace, selectedCollectionId: sub.id })}
-              >
+              <button type="button" class="sub-chip" onclick={() => showFolder(sub.id)}>
                 <span>{sub.name}</span>
                 <span class="sub-chip-count">{countItemsRecursive(sub.id)}</span>
               </button>
@@ -983,7 +1097,7 @@
           {:else}
             <div class="empty-block">
               <p class="empty-title">
-                Henüz yer imi yok — sol kenar çubuğundan sürükleyip bırak veya yer imi ekle.
+                Henüz yer imi yok. Sol kenar çubuğundan sürükleyip bırak veya yer imi ekle.
               </p>
               <button type="button" class="open-source-btn" onclick={startAddLink}>
                 + Yer imi ekle
@@ -1077,8 +1191,7 @@
             <button
               type="button"
               class="open-source-btn"
-              onclick={() =>
-                persistWorkspace({ ...workspace, selectedCollectionId: collections[0].id })}
+              onclick={() => showFolder(collections[0].id)}
             >
               {collections[0].name} klasörünü aç
             </button>
@@ -1426,7 +1539,11 @@
     text-align: left;
     border-radius: 4px 10px 10px 4px;
     border: 1.5px solid light-dark(rgba(27, 23, 18, 0.55), rgba(239, 228, 207, 0.35));
-    background: var(--book-bg);
+    /* Slightly toned down at night, so the covers do not outshine the page. */
+    background: light-dark(
+      var(--book-bg),
+      color-mix(in srgb, var(--book-bg) 86%, var(--nt-paper, #1c1915))
+    );
     color: var(--book-text);
     cursor: pointer;
     box-shadow: 0 2px 0 light-dark(rgba(27, 23, 18, 0.14), rgba(0, 0, 0, 0.4));
@@ -1654,6 +1771,88 @@
   /* Right panel: Open Local Tab Collection */
   .desk-right {
     min-width: 0;
+
+    /* In one column the pinned lists come first, not below every booklet. */
+    @media screen and (max-width: 899px) {
+      &.has-pins {
+        order: -1;
+      }
+    }
+  }
+
+  /* Tabs sit on the card: the open one shares its surface and hides the line between them. */
+  .tabs,
+  .tab-list {
+    display: flex;
+    align-items: flex-end;
+    min-width: 0;
+  }
+
+  /* Clear of the rounded corners of the card. */
+  .tabs {
+    padding-inline: 0.9rem;
+  }
+
+  .tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-width: 0;
+    padding: 0.55rem 0.7rem;
+    border: 1.5px solid transparent;
+    border-bottom: 0;
+    border-radius: 11px 11px 0 0;
+    background: transparent;
+    color: var(--nt-ink-soft, #5b544a);
+    font: inherit;
+    font-size: 0.86rem;
+    font-weight: 600;
+    cursor: pointer;
+
+    &:hover {
+      color: var(--nt-ink, #1b1712);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--nt-ink, #1b1712);
+      outline-offset: -3px;
+    }
+
+    &[aria-selected='true'],
+    &[aria-expanded='true'] {
+      position: relative;
+      z-index: 1;
+      flex-shrink: 0;
+      margin-bottom: -1.5px;
+      padding-bottom: calc(0.55rem + 1.5px);
+      border-color: light-dark(rgba(27, 23, 18, 0.22), rgba(239, 228, 207, 0.22));
+      background: light-dark(#fffdf8, var(--nt-card, #26221c));
+      color: var(--nt-ink, #1b1712);
+    }
+  }
+
+  .tab-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 10rem;
+  }
+
+  .tab-icon {
+    font-size: 0.8rem;
+  }
+
+  .tab-count {
+    padding: 0.05rem 0.42rem;
+    border-radius: 999px;
+    background: light-dark(#f2c48d, rgba(242, 196, 141, 0.18));
+    color: light-dark(#1b1712, #f2c48d);
+    font-size: 0.7rem;
+  }
+
+  .tab-add {
+    flex-shrink: 0;
+    white-space: nowrap;
   }
 
   .open-card {

@@ -48,16 +48,81 @@ export type ResearchDeskWorkspaceState = {
   quoteLocations: Record<string, SelectionLocation>
   /** Cover look per folder. Kept on this device: the synced folder format only knows a color. */
   covers: Record<string, BookCover>
-  pinnedDumpList: PinnedDump | null
+  /** Dump lists that have a tab in the desk panel, at most MAX_PINNED_DUMPS. */
+  pinnedDumpLists: PinnedDump[]
+  /** Open tab of the desk panel: FOLDER_TAB or the key of a pinned list. Null: not chosen yet. */
+  deskTab: string | null
 }
 
-/** The Dump list on the desk: a personal list by name (empty: the inbox) or a shared one by id. */
+/** A Dump list on the desk: a personal list by name (empty: the inbox) or a shared one by id. */
 export type PinnedDump = string | { id: string; name: string }
+
+export const MAX_PINNED_DUMPS = 3
+export const FOLDER_TAB = 'folder'
+
+export const pinnedDumpKey = (pin: PinnedDump): string =>
+  typeof pin === 'string' ? `list:${pin}` : `shared:${pin.id}`
+
+export const pinnedDumpTitle = (pin: PinnedDump): string =>
+  typeof pin === 'string' ? pin || 'Gelen kutusu' : pin.name
 
 function normalizePinnedDump(value: unknown): PinnedDump | null {
   if (typeof value === 'string') return value
   const { id, name } = (value ?? {}) as { id?: unknown; name?: unknown }
   return typeof id === 'string' && id && typeof name === 'string' ? { id, name } : null
+}
+
+function normalizePinnedDumps(value: unknown): PinnedDump[] {
+  const pins = new Map<string, PinnedDump>()
+  for (const entry of Array.isArray(value) ? value : []) {
+    const pin = normalizePinnedDump(entry)
+    if (pin !== null) pins.set(pinnedDumpKey(pin), pin)
+  }
+  return [...pins.values()].slice(0, MAX_PINNED_DUMPS)
+}
+
+/** The tab to show: the chosen one while it exists, else the first list, else the folder. */
+export function resolveDeskTab(state: ResearchDeskWorkspaceState): string {
+  const keys = state.pinnedDumpLists.map(pinnedDumpKey)
+  if (state.deskTab === FOLDER_TAB || (state.deskTab && keys.includes(state.deskTab))) {
+    return state.deskTab
+  }
+  return keys[0] ?? FOLDER_TAB
+}
+
+/** Pins a list and opens its tab. A full desk stays as it is. */
+export function pinDump(
+  state: ResearchDeskWorkspaceState,
+  pin: PinnedDump
+): ResearchDeskWorkspaceState {
+  const key = pinnedDumpKey(pin)
+  const pins = state.pinnedDumpLists
+  if (pins.some((p) => pinnedDumpKey(p) === key)) return { ...state, deskTab: key }
+  if (pins.length >= MAX_PINNED_DUMPS) return state
+  return { ...state, pinnedDumpLists: [...pins, pin], deskTab: key }
+}
+
+export function unpinDump(
+  state: ResearchDeskWorkspaceState,
+  key: string
+): ResearchDeskWorkspaceState {
+  return {
+    ...state,
+    pinnedDumpLists: state.pinnedDumpLists.filter((p) => pinnedDumpKey(p) !== key),
+    deskTab: state.deskTab === key ? null : state.deskTab
+  }
+}
+
+/** Takes over the new name of a shared list that was renamed in Dump. */
+export function renamePinnedDump(
+  state: ResearchDeskWorkspaceState,
+  pin: PinnedDump
+): ResearchDeskWorkspaceState {
+  const key = pinnedDumpKey(pin)
+  return {
+    ...state,
+    pinnedDumpLists: state.pinnedDumpLists.map((p) => (pinnedDumpKey(p) === key ? pin : p))
+  }
 }
 
 export const COVER_PATTERNS = ['plain', 'lines', 'dots', 'grid'] as const
@@ -158,7 +223,8 @@ export function createEmptyWorkspaceState(): ResearchDeskWorkspaceState {
     lastGlobalSource: null,
     quoteLocations: {},
     covers: {},
-    pinnedDumpList: null
+    pinnedDumpLists: [],
+    deskTab: null
   }
 }
 
@@ -169,7 +235,10 @@ export function loadWorkspaceState(
   try {
     const raw = storage.getItem(RESEARCH_DESK_STORAGE_KEY)
     if (!raw) return createEmptyWorkspaceState()
-    const parsed = JSON.parse(raw) as Partial<ResearchDeskWorkspaceState>
+    const parsed = JSON.parse(raw) as Partial<ResearchDeskWorkspaceState> & {
+      /** 0.2.0-59 kept a single list here. */
+      pinnedDumpList?: unknown
+    }
     return {
       selectedCollectionId:
         typeof parsed.selectedCollectionId === 'string' && parsed.selectedCollectionId.trim()
@@ -188,7 +257,8 @@ export function loadWorkspaceState(
           ? parsed.quoteLocations
           : {},
       covers: normalizeCovers(parsed.covers),
-      pinnedDumpList: normalizePinnedDump(parsed.pinnedDumpList)
+      pinnedDumpLists: normalizePinnedDumps(parsed.pinnedDumpLists ?? [parsed.pinnedDumpList]),
+      deskTab: typeof parsed.deskTab === 'string' ? parsed.deskTab : null
     }
   } catch (err) {
     console.error('[researchDesk] stored workspace state is corrupt, starting empty', err)
