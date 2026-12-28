@@ -10,8 +10,10 @@ import android.widget.EditText
 import android.text.InputType
 import android.annotation.SuppressLint
 import android.app.DownloadManager
+import android.app.PictureInPictureParams
 import android.app.SearchManager
 import android.app.role.RoleManager
+import android.content.pm.PackageManager
 import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
 import android.graphics.drawable.Icon
@@ -101,13 +103,14 @@ class MainActivity : AppCompatActivity() {
     private lateinit var blocker: ContentBlocker
     private lateinit var account: NitorelAccount
     private lateinit var sync: SyncEngine
+    private lateinit var updateChecker: UpdateChecker
     private lateinit var startPage: StartPage
     private var suggestions: ListPopupWindow? = null
     private var suggestionItems: List<Suggestion> = emptyList()
     private var pendingMarkdown: Pair<String, String>? = null
     private var quotesCache: Pair<Long, List<Pair<String, NitorelBridge.MarksItem>>>? = null
 
-    private enum class SuggestionKind { TAB, COLLECTION, HISTORY, SEARCH }
+    private enum class SuggestionKind { PASTE, TAB, COLLECTION, HISTORY, SEARCH }
 
     private data class Suggestion(
         val title: String,
@@ -261,6 +264,8 @@ class MainActivity : AppCompatActivity() {
         )
         notebooks = NotebooksController(this, NotebookStore(this), openUrl = { openTab(it) }, notify = { notify(it) })
         sync = SyncEngine(this, account, collectionStore, notebooks.store)
+        updateChecker = UpdateChecker(this)
+        AddressInput.loadSearchEngine(this)
         marks = MarksPanel(this, bridge, favicons::get, openUrl = { openTab(it) }, signIn = ::signInToNitorel, notify = { notify(it) })
         buildChrome()
         onBackPressedDispatcher.addCallback(this, backCallback)
@@ -273,8 +278,18 @@ class MainActivity : AppCompatActivity() {
         if (!handleIntent(intent) && tabs.isEmpty()) openTab(null)
         blocker.start()
         queue.start()
+        updateChecker.check()
         publishShortcuts()
         if (savedInstanceState == null) binding.root.postDelayed({ maybeAskDefault() }, 1_500)
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (fullscreenView != null && !isInPictureInPictureMode &&
+            packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
+        ) {
+            runCatching { enterPictureInPictureMode(PictureInPictureParams.Builder().build()) }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -550,6 +565,7 @@ class MainActivity : AppCompatActivity() {
                 binding.address.post {
                     if (binding.address.hasFocus() && binding.address.text.toString() == full) {
                         binding.address.selectAll()
+                        showPasteSuggestionIfAny(tab?.displayUrl)
                     }
                 }
             } else {
@@ -562,6 +578,23 @@ class MainActivity : AppCompatActivity() {
 
     // region Address suggestions
 
+    private fun clipboardPasteSuggestion(currentUrl: String?): Suggestion? {
+        val cm = getSystemService(CLIPBOARD_SERVICE) as? ClipboardManager ?: return null
+        val clip = cm.primaryClip?.takeIf { it.itemCount > 0 } ?: return null
+        val raw = clip.getItemAt(0)?.coerceToText(this)?.toString()?.trim().orEmpty()
+        if (raw.isEmpty() || raw.length > 500 || raw.contains('\n')) return null
+        if (currentUrl != null && raw.equals(currentUrl.trim(), ignoreCase = true)) return null
+        val isUrl = AddressInput.looksLikeWebAddress(raw)
+        val target = AddressInput.toUrl(raw)
+        val label = getString(if (isUrl) R.string.paste_and_go else R.string.paste_and_search)
+        return Suggestion(label, raw.take(80), target, SuggestionKind.PASTE)
+    }
+
+    private fun showPasteSuggestionIfAny(currentUrl: String?) {
+        val paste = clipboardPasteSuggestion(currentUrl) ?: return
+        renderSuggestions(listOf(paste))
+    }
+
     /**
      * Open tabs, collection links and history that match what is typed, then the search engine's
      * predictions for it (never in a private tab).
@@ -571,7 +604,8 @@ class MainActivity : AppCompatActivity() {
         val tab = active
         if (query.isEmpty() || query == tab?.displayUrl?.lowercase()) {
             searchSuggest.cancel()
-            suggestions?.dismiss()
+            val paste = clipboardPasteSuggestion(tab?.displayUrl)
+            if (paste != null) renderSuggestions(listOf(paste)) else suggestions?.dismiss()
             return
         }
         val words = query.split(' ').filter { it.isNotBlank() }
@@ -630,7 +664,7 @@ class MainActivity : AppCompatActivity() {
                     // list from seeing row taps.
                     view.setOnClickListener { openSuggestion(item) }
                     val icon = view.findViewById<ImageView>(R.id.suggestion_icon)
-                    val bitmap = if (item.kind == SuggestionKind.SEARCH) null else favicons.get(item.url)
+                    val bitmap = if (item.kind == SuggestionKind.SEARCH || item.kind == SuggestionKind.PASTE) null else favicons.get(item.url)
                     if (bitmap != null) {
                         icon.imageTintList = null
                         icon.setImageBitmap(bitmap)
@@ -638,6 +672,7 @@ class MainActivity : AppCompatActivity() {
                         icon.imageTintList = android.content.res.ColorStateList.valueOf(getColor(R.color.surf_muted))
                         icon.setImageResource(
                             when (item.kind) {
+                                SuggestionKind.PASTE -> R.drawable.ic_copy
                                 SuggestionKind.SEARCH -> R.drawable.ic_search
                                 SuggestionKind.TAB -> R.drawable.ic_tab
                                 SuggestionKind.COLLECTION -> R.drawable.ic_folder
@@ -843,6 +878,29 @@ class MainActivity : AppCompatActivity() {
             }
             view.tabList.addView(row.root)
         }
+        val desktopTabs = sync.desktopTabs()
+        if (desktopTabs.isNotEmpty()) {
+            val header = TextView(sheet.context).apply {
+                text = getString(R.string.desktop_tabs_header, desktopTabs.size)
+                setTextColor(getColor(R.color.surf_muted))
+                textSize = 13f
+                setPadding(dp(4), dp(14), dp(4), dp(6))
+            }
+            view.tabList.addView(header)
+            for (dt in desktopTabs) {
+                val row = ItemTabBinding.inflate(LayoutInflater.from(sheet.context), view.tabList, false)
+                row.tabTitle.text = dt.title.ifBlank { shortUrl(dt.url) }
+                row.tabUrl.text = listOf(dt.workspace, shortUrl(dt.url)).filter { it.isNotBlank() }.joinToString(" · ")
+                row.tabIcon.setImageResource(R.drawable.ic_desktop)
+                row.tabIcon.isVisible = true
+                row.tabClose.isVisible = false
+                row.root.setOnClickListener {
+                    sheet.dismiss()
+                    openTab(dt.url)
+                }
+                view.tabList.addView(row.root)
+            }
+        }
         sheet.setContentView(view.root)
         sheet.setOnDismissListener { if (tabSheet === sheet) tabSheet = null }
         tabSheet = sheet
@@ -857,6 +915,7 @@ class MainActivity : AppCompatActivity() {
     @SuppressLint("SetJavaScriptEnabled", "RequiresFeature")
     private fun createTab(openerId: Long?, isPrivate: Boolean, id: Long = nextTabId++): Tab {
         val web = WebView(this)
+        web.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_YES
         Appearance.restore(this)
         // A private tab gets its own cookie and storage profile, deleted when the last one closes.
         if (isPrivate && privateProfileSupported()) {
@@ -1769,6 +1828,16 @@ class MainActivity : AppCompatActivity() {
         val onPage = tab != null && !tab.start && AddressInput.isWebUrl(tab.displayUrl)
         val sheet = Sheet(this)
         sheet.title(getString(R.string.app_name))
+        val update = updateChecker.latest?.takeIf { it.available }
+        if (update != null) {
+            sheet.action(
+                R.drawable.ic_download,
+                getString(R.string.update_available_title, update.latestVersion),
+                update.notes.ifBlank { getString(R.string.update_available_body) },
+            ) {
+                openTab(update.url)
+            }
+        }
         if (onPage && tab != null) {
             sheet.subtitle(shortUrl(tab.displayUrl))
             sheet.tiles(
@@ -1822,9 +1891,24 @@ class MainActivity : AppCompatActivity() {
             tab?.webView?.reload()
         }
         sheet.action(R.drawable.ic_shield, getString(R.string.privacy_security)) { showPrivacy() }
+        sheet.action(R.drawable.ic_search, getString(R.string.search_engine), AddressInput.activeEngine.label) { showSearchEnginePicker() }
         sheet.action(R.drawable.ic_contrast, getString(R.string.appearance), getString(Appearance.current(this).label)) { showAppearance() }
         sheet.action(R.drawable.ic_account, getString(R.string.nitorel_account), account.email) { showAccount() }
         if (!isDefaultBrowser()) sheet.action(R.drawable.ic_check_circle, getString(R.string.make_default)) { askDefault() }
+        sheet.show()
+    }
+
+    private fun showSearchEnginePicker() {
+        val engines = AddressInput.SearchEngine.entries
+        val sheet = Sheet(this)
+        sheet.title(getString(R.string.search_engine))
+        for (engine in engines) {
+            val activeMark = if (engine == AddressInput.activeEngine) "✓" else null
+            sheet.action(R.drawable.ic_search, engine.label, activeMark) {
+                AddressInput.setSearchEngine(this, engine)
+                notify(getString(R.string.search_engine_changed, engine.label))
+            }
+        }
         sheet.show()
     }
 

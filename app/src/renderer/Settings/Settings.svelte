@@ -42,6 +42,30 @@
   let updateStatus: UpdateInfo | null = null
   let checkingUpdate = false
   let updateChecked = false
+  let downloadingWinUpdate = false
+  let winUpdateStatus = ''
+  let winUpdateError = ''
+
+  const handleDownloadWindowsUpdate = async () => {
+    if (downloadingWinUpdate) return
+    downloadingWinUpdate = true
+    winUpdateStatus = 'Windows kurucusu indiriliyor ve SHA-256 doğrulaması yapılıyor…'
+    winUpdateError = ''
+    try {
+      const res = await window.api.downloadWindowsUpdate?.()
+      if (res?.ok) {
+        winUpdateStatus = `Doğrulandı (SHA-256) ve İndirilenler klasörüne kaydedildi: ${res.filePath}`
+      } else {
+        winUpdateStatus = ''
+        winUpdateError = res?.error || 'Windows kurucusu indirilemedi.'
+      }
+    } catch (err) {
+      winUpdateStatus = ''
+      winUpdateError = err instanceof Error ? err.message : 'Windows kurucusu indirilemedi.'
+    } finally {
+      downloadingWinUpdate = false
+    }
+  }
 
   const checkUpdates = async (force = false) => {
     if (checkingUpdate) return
@@ -102,6 +126,8 @@
   let clearStatus = ''
   let newAllowlistDomain = ''
   let allowlistError = ''
+  let newSleepAllowHost = ''
+  let sleepAllowError = ''
 
   const PERMISSION_LABELS: Record<string, string> = {
     'media:audio': 'Mikrofon',
@@ -384,6 +410,42 @@
     if (!settings) return
     const parsed = Number(raw)
     settings.tab_sleep_minutes = [0, 15, 30, 60].includes(parsed) ? parsed : 30
+    save()
+  }
+
+  const normalizeSleepHostInput = (raw: string): string | null => {
+    const trimmed = raw.trim().toLowerCase()
+    if (!trimmed) return null
+    try {
+      const parsed = new URL(trimmed.includes('://') ? trimmed : `https://${trimmed}`)
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null
+      const host = parsed.hostname.toLowerCase().replace(/^www\./, '')
+      return host.includes('.') || host === 'localhost' ? host : null
+    } catch {
+      return null
+    }
+  }
+
+  const handleAddSleepAllowHost = () => {
+    if (!settings) return
+    sleepAllowError = ''
+    const host = normalizeSleepHostInput(newSleepAllowHost)
+    if (!host) {
+      sleepAllowError = 'Geçerli bir alan adı gir (ör. meet.google.com).'
+      return
+    }
+    const existing = Array.isArray(settings.tab_sleep_allowlist) ? settings.tab_sleep_allowlist : []
+    if (!existing.includes(host)) {
+      settings.tab_sleep_allowlist = [...existing, host]
+      save()
+    }
+    newSleepAllowHost = ''
+  }
+
+  const handleRemoveSleepAllowHost = (host: string) => {
+    if (!settings) return
+    const existing = Array.isArray(settings.tab_sleep_allowlist) ? settings.tab_sleep_allowlist : []
+    settings.tab_sleep_allowlist = existing.filter((h) => h !== host)
     save()
   }
 
@@ -844,6 +906,44 @@
                 {/each}
               </select>
             </label>
+
+            <div class="sleep-allowlist" data-settings-sleep-allowlist>
+              <span class="row-text">
+                <strong>Hiç uyutulmayacak siteler</strong>
+                <small>
+                  E-posta, toplantı veya mesajlaşma sitelerini burada tutabilir ya da sekme sağ tık
+                  menüsünden ekleyebilirsin.
+                </small>
+              </span>
+              <form class="allowlist-form" on:submit|preventDefault={handleAddSleepAllowHost}>
+                <input
+                  type="text"
+                  class="search"
+                  placeholder="mail.google.com"
+                  bind:value={newSleepAllowHost}
+                />
+                <button type="submit" class="btn">Ekle</button>
+              </form>
+              {#if sleepAllowError}
+                <p class="error-note">{sleepAllowError}</p>
+              {/if}
+              {#if (settings.tab_sleep_allowlist ?? []).length > 0}
+                <ul class="privacy-list">
+                  {#each settings.tab_sleep_allowlist ?? [] as host (host)}
+                    <li>
+                      <strong>{host}</strong>
+                      <button
+                        type="button"
+                        class="btn small"
+                        on:click={() => handleRemoveSleepAllowHost(host)}
+                      >
+                        Kaldır
+                      </button>
+                    </li>
+                  {/each}
+                </ul>
+              {/if}
+            </div>
             <label class="row">
               <span class="row-text">
                 <strong>Yazım denetimi</strong>
@@ -1071,17 +1171,37 @@
                 <p class="update-banner-notes">{updateStatus.notes}</p>
               {/if}
               <div class="update-banner-actions">
+                {#if updateStatus.channel === 'windows-installer' && updateStatus.sha256}
+                  <button
+                    type="button"
+                    class="btn primary small"
+                    disabled={downloadingWinUpdate}
+                    on:click={() => void handleDownloadWindowsUpdate()}
+                  >
+                    {downloadingWinUpdate
+                      ? 'Doğrulanıyor ve indiriliyor…'
+                      : 'Windows kurucusunu indir ve doğrula (.exe)'}
+                  </button>
+                {/if}
                 <button
                   type="button"
-                  class="btn primary small"
+                  class="btn {updateStatus.channel === 'windows-installer' && updateStatus.sha256
+                    ? 'small'
+                    : 'primary small'}"
                   on:click={() =>
                     openExternal(updateStatus?.url || 'https://nitorel.surf/#kurulum')}
                 >
                   {updateStatus.channel === 'windows-installer'
-                    ? 'Windows kurucusunu indir (.exe)'
+                    ? 'Sürüm sayfasını aç'
                     : 'Güncelleme yönergelerini aç'}
                 </button>
               </div>
+              {#if winUpdateStatus}
+                <p class="status-note">{winUpdateStatus}</p>
+              {/if}
+              {#if winUpdateError}
+                <p class="error-note">{winUpdateError}</p>
+              {/if}
             </div>
           {:else if updateChecked && updateStatus}
             <p class="update-uptodate" data-settings-update-uptodate>

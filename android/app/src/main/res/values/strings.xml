@@ -297,4 +297,11 @@
     <string name="never_synced">Not synced yet</string>
     <string name="sync_unlocking">Checking…</string>
     <string name="sync_passphrase_explain">Enter the passphrase you set in Surf on your computer. It is not stored on this phone.</string>
+    <string name="search_engine">Search engine</string>
+    <string name="search_engine_changed">Search engine: %1$s</string>
+    <string name="paste_and_go">Paste and go</string>
+    <string name="paste_and_search">Paste and search</string>
+    <string name="desktop_tabs_header">Tabs on your computer (%1$d)</string>
+    <string name="update_available_title">Update available: %1$s</string>
+    <string name="update_available_body">Download signed Android APK</string>
 </resources>

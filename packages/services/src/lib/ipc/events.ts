@@ -569,6 +569,8 @@ export type TrackedDownloadEntry = {
   receivedBytes: number
   totalBytes: number
   state: 'progressing' | 'completed' | 'cancelled' | 'interrupted'
+  isPaused?: boolean
+  canResume?: boolean
   startTime: number
   endTime?: number
 }
@@ -952,6 +954,9 @@ const IPC_EVENTS = ipcService.registerEvents({
     ipcService.addEventWithReturn<AdblockSiteSetExempt>('adblock-site-set-exempt'),
   downloadsList: ipcService.addEventWithReturn<DownloadsList>('downloads-list'),
   downloadCancel: ipcService.addEventWithReturn<DownloadActionById>('download-cancel'),
+  downloadPause: ipcService.addEventWithReturn<DownloadActionById>('download-pause'),
+  downloadResume: ipcService.addEventWithReturn<DownloadActionById>('download-resume'),
+  downloadRetry: ipcService.addEventWithReturn<DownloadActionById>('download-retry'),
   downloadShowInFolder:
     ipcService.addEventWithReturn<DownloadActionById>('download-show-in-folder'),
   downloadOpenFile: ipcService.addEventWithReturn<DownloadActionById>('download-open-file'),

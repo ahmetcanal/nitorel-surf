@@ -41,6 +41,8 @@ class SyncEngine(
 
     enum class Unlock { OK, NOT_ENCRYPTED, WRONG_PASSPHRASE, FAILED }
 
+    data class DesktopTab(val title: String, val url: String, val workspace: String, val pinned: Boolean)
+
     private val prefs = context.getSharedPreferences("nitorel_sync", Context.MODE_PRIVATE)
     private val main = Handler(Looper.getMainLooper())
     @Volatile private var running = false
@@ -137,6 +139,7 @@ class SyncEngine(
             wire
         }
         if (state.optInt("version") != 1 || state.optString("format") != "nitorel-surf-sidebar") return Outcome.ERROR
+        cacheDesktopTabs(state)
         val cloud = state.optJSONObject("collections") ?: JSONObject().put("collections", JSONArray()).put("items", JSONArray())
 
         val remoteFolders = objects(cloud.optJSONArray("collections")).associateBy { it.optString("id") }
@@ -533,6 +536,43 @@ class SyncEngine(
     private fun sha(text: String) =
         MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
 
+    /** Read-only snapshot of open tabs synced from desktop Surf (empty until synced). */
+    fun desktopTabs(): List<DesktopTab> = runCatching {
+        val arr = JSONArray(prefs.getString("desktop_tabs", "[]") ?: "[]")
+        objects(arr).mapNotNull { o ->
+            val url = o.optString("url").takeIf(AddressInput::isWebUrl) ?: return@mapNotNull null
+            DesktopTab(
+                title = clean(o.optString("title"), 200),
+                url = url,
+                workspace = clean(o.optString("workspace"), 40),
+                pinned = o.optBoolean("pinned", false),
+            )
+        }
+    }.getOrDefault(emptyList())
+
+    private fun cacheDesktopTabs(state: JSONObject) {
+        val workspaces = objects(state.optJSONArray("workspaces"))
+            .associate { it.optString("id") to clean(it.optString("name"), 40) }
+        val arr = JSONArray()
+        val seen = mutableSetOf<String>()
+        for (o in objects(state.optJSONArray("tabs"))) {
+            val url = o.optString("url").takeIf(AddressInput::isWebUrl) ?: continue
+            if (!seen.add(url)) continue
+            val customTitle = clean(o.optString("customTitle"), 80)
+            val title = customTitle.ifEmpty { clean(o.optString("title"), 200) }
+            val workspace = workspaces[o.optString("workspaceId")].orEmpty()
+            arr.put(
+                JSONObject()
+                    .put("title", title)
+                    .put("url", url)
+                    .put("workspace", workspace)
+                    .put("pinned", o.optBoolean("pinned", false)),
+            )
+            if (arr.length() >= MAX_DESKTOP_TABS) break
+        }
+        prefs.edit { putString("desktop_tabs", arr.toString()) }
+    }
+
     /** Forgets what was synced (after signing out or switching accounts). */
     fun reset() {
         val keep = collectionsEnabled to vaultEnabled
@@ -546,6 +586,7 @@ class SyncEngine(
         const val AUTO_INTERVAL_MS = 5 * 60_000L
         const val MAX_FOLDERS = 500
         const val MAX_ITEMS = 5000
+        const val MAX_DESKTOP_TABS = 50
         const val MAX_STATE_BYTES = 2 * 1024 * 1024
         val ID = Regex("^[a-zA-Z0-9_-]{1,128}$")
     }

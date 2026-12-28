@@ -215,3 +215,113 @@ export function extractHostnamePrefixForHistory(typed: string): string {
   const slashIdx = withoutWww.indexOf('/')
   return (slashIdx === -1 ? withoutWww : withoutWww.slice(0, slashIdx)).trim().toLowerCase()
 }
+
+/** Formats a page title + URL as a safe Markdown link `[Title](URL)`. */
+export function formatMarkdownLink(title: string, url: string): string {
+  const cleanUrl = (url || '').trim()
+  if (!cleanUrl) return ''
+  const rawTitle = (title || '')
+    .replace(/[\r\n\t]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+  const safeTitle = (rawTitle || cleanUrl)
+    .replace(/\\/g, '\\\\')
+    .replace(/\[/g, '\\[')
+    .replace(/\]/g, '\\]')
+  return `[${safeTitle}](${cleanUrl})`
+}
+
+export type OmniboxMatch =
+  | { kind: 'tab'; tabId: string; title: string; url: string; label: string }
+  | { kind: 'bookmark'; title: string; url: string; label: string }
+  | { kind: 'url'; title: string; url: string; label: string }
+
+export interface OmniboxMatchSources {
+  openTabs?: readonly { id: string; title?: string | null; url?: string | null }[]
+  activeTabId?: string | null
+  bookmarks?: readonly { title?: string | null; url?: string | null }[]
+  historyEntries?: readonly { title?: string | null; url?: string | null }[]
+}
+
+/**
+ * Matches omnibox queries across both titles and URLs of open tabs ("Sekmeye geç"),
+ * bookmarks ("Yer imi"), and history entries. Every whitespace-separated token must match.
+ */
+export function rankOmniboxMatches(
+  typed: string,
+  sources: OmniboxMatchSources = {}
+): OmniboxMatch[] {
+  const query = typed.trim().toLocaleLowerCase('tr')
+  if (!query) return []
+  const tokens = query.split(/\s+/).filter(Boolean)
+  if (tokens.length === 0) return []
+
+  const matchesAll = (title: string, url: string) => {
+    const hay = `${title} ${url}`.toLocaleLowerCase('tr')
+    return tokens.every((tok) => hay.includes(tok))
+  }
+
+  const out: OmniboxMatch[] = []
+  const seenUrls = new Set<string>()
+
+  // 1. Open tabs (excluding the currently active tab so "Sekmeye geç" is genuinely useful)
+  let tabCount = 0
+  for (const tab of sources.openTabs ?? []) {
+    if (!tab?.id || tab.id === sources.activeTabId) continue
+    const rawUrl = (tab.url ?? '').trim()
+    if (!/^https?:\/\//i.test(rawUrl)) continue
+    const title = (tab.title ?? '').trim() || formatCandidateDisplay(rawUrl)
+    if (!matchesAll(title, rawUrl)) continue
+    const key = rawUrl.toLowerCase()
+    if (seenUrls.has(key)) continue
+    seenUrls.add(key)
+    out.push({
+      kind: 'tab',
+      tabId: tab.id,
+      title,
+      url: rawUrl,
+      label: title
+    })
+    if (++tabCount >= 3) break
+  }
+
+  // 2. Bookmarks / Collections (title + URL)
+  let bookmarkCount = 0
+  for (const bm of sources.bookmarks ?? []) {
+    const rawUrl = (bm?.url ?? '').trim()
+    if (!/^https?:\/\//i.test(rawUrl)) continue
+    const title = (bm?.title ?? '').trim() || formatCandidateDisplay(rawUrl)
+    if (!matchesAll(title, rawUrl)) continue
+    const key = rawUrl.toLowerCase()
+    if (seenUrls.has(key)) continue
+    seenUrls.add(key)
+    out.push({
+      kind: 'bookmark',
+      title,
+      url: rawUrl,
+      label: title
+    })
+    if (++bookmarkCount >= 3) break
+  }
+
+  // 3. History entries (title + URL)
+  let histCount = 0
+  for (const entry of sources.historyEntries ?? []) {
+    const rawUrl = (entry?.url ?? '').trim()
+    if (!/^https?:\/\//i.test(rawUrl)) continue
+    const title = (entry?.title ?? '').trim() || formatCandidateDisplay(rawUrl)
+    if (!matchesAll(title, rawUrl)) continue
+    const key = rawUrl.toLowerCase()
+    if (seenUrls.has(key)) continue
+    seenUrls.add(key)
+    out.push({
+      kind: 'url',
+      title,
+      url: rawUrl,
+      label: title
+    })
+    if (++histCount >= 3) break
+  }
+
+  return out
+}

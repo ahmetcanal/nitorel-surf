@@ -296,4 +296,11 @@
     <string name="never_synced">Henüz eşitlenmedi</string>
     <string name="sync_unlocking">Kontrol ediliyor…</string>
     <string name="sync_passphrase_explain">Bilgisayardaki Surf\'te belirlediğin parolayı gir. Parola bu telefonda saklanmaz.</string>
+    <string name="search_engine">Arama motoru</string>
+    <string name="search_engine_changed">Arama motoru: %1$s</string>
+    <string name="paste_and_go">Yapıştır ve git</string>
+    <string name="paste_and_search">Yapıştır ve ara</string>
+    <string name="desktop_tabs_header">Bilgisayardaki sekmeler (%1$d)</string>
+    <string name="update_available_title">Yeni sürüm hazır: %1$s</string>
+    <string name="update_available_body">İmzalı Android APK dosyasını indir</string>
 </resources>
