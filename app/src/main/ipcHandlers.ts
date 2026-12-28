@@ -28,7 +28,7 @@ import { getWebRequestManager } from './webRequestManager'
 import { updateTabOrientationMenuItem, refreshShortcutMenu } from './appMenu'
 import { sanitizeShortcutOverrides } from '../shared/shortcutPolicy'
 import { normalizeDeskCustomization } from '../shared/deskCustomization'
-import { sanitizeDumpListName } from './nitorelDumpPolicy'
+import { isDumpSharedId, sanitizeDumpListName } from './nitorelDumpPolicy'
 import { handlePageMenuAction } from './pageMenu'
 import { createSettingsWindow, getSettingsWindow } from './settingsWindow'
 
@@ -123,12 +123,14 @@ import {
 } from './surfStableIdentity'
 import { planGitHubAppendMerge } from './surfAdditiveMerge'
 import {
+  addDumpSharedNote,
   createMarksCollection,
   createMarksProject,
   createMarksTask,
   editMarksCollection,
   getDumpCaptureOptions,
   getDumpNotes,
+  getDumpSharedLists,
   getMarksAgenda,
   getMarksLibrary,
   MARKS_TASK_TITLE_MAX,
@@ -781,8 +783,34 @@ function setupIpcHandlers(backendRootPath: string) {
   IPC_EVENTS_MAIN.nitorelDumpNotes.handle(async (event, input) => {
     if (!validateIPCSender(event)) return { ok: false, reason: 'failed' }
     const list = input?.list === '' ? '' : sanitizeDumpListName(input?.list)
-    if (list === null) return { ok: false, reason: 'failed' }
-    return getDumpNotes(list)
+    const shared = input?.shared
+    const known = input?.known
+    if (
+      list === null ||
+      (shared !== undefined && !isDumpSharedId(shared)) ||
+      (known !== undefined && (typeof known !== 'string' || known.length > 64))
+    ) {
+      return { ok: false, reason: 'failed' }
+    }
+    return getDumpNotes({ list, shared, known })
+  })
+
+  IPC_EVENTS_MAIN.nitorelDumpSharedLists.handle(async (event) => {
+    if (!validateIPCSender(event)) return { ok: false, reason: 'failed' }
+    return getDumpSharedLists()
+  })
+
+  IPC_EVENTS_MAIN.nitorelDumpSharedAdd.handle(async (event, input) => {
+    if (!validateIPCSender(event)) return 'failed'
+    if (
+      !isDumpSharedId(input?.shared) ||
+      typeof input.id !== 'string' ||
+      !/^[\w-]{16,64}$/.test(input.id) ||
+      typeof input.text !== 'string'
+    ) {
+      return 'failed'
+    }
+    return addDumpSharedNote({ shared: input.shared, id: input.id, text: input.text })
   })
 
   IPC_EVENTS_MAIN.nitorelDumpNoteDone.handle(async (event, input) => {
@@ -790,6 +818,7 @@ function setupIpcHandlers(backendRootPath: string) {
     const list = input?.list === '' ? '' : sanitizeDumpListName(input?.list)
     if (
       list === null ||
+      (input.shared !== undefined && !isDumpSharedId(input.shared)) ||
       typeof input.id !== 'string' ||
       !input.id ||
       input.id.length > 149 ||
@@ -798,7 +827,13 @@ function setupIpcHandlers(backendRootPath: string) {
     ) {
       return 'failed'
     }
-    return setDumpNoteDone({ list, id: input.id, done: input.done, revision: input.revision })
+    return setDumpNoteDone({
+      list,
+      shared: input.shared,
+      id: input.id,
+      done: input.done,
+      revision: input.revision
+    })
   })
 
   IPC_EVENTS_MAIN.nitorelOpenApp.on((event, payload) => {

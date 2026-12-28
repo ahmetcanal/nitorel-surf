@@ -14,7 +14,11 @@ import {
   type DumpNote,
   formatDumpCaptureText,
   parseDumpCaptureLists,
-  parseDumpNotes
+  parseDumpNotes,
+  parseDumpSharedLists,
+  isUnchangedDumpAnswer,
+  DUMP_CAPTURE_TEXT_MAX,
+  type DumpSharedList
 } from './nitorelDumpPolicy'
 import {
   formatSelectionMarksNote,
@@ -53,6 +57,7 @@ const BRIDGE_PAGE = 'https://nitorel.com/robots.txt'
 const AUTH_SESSION = 'https://auth.nitorel.com/api/auth/get-session'
 const DUMP_CAPTURE = 'https://dump.nitorel.com/api/dump/capture'
 const DUMP_NOTES = 'https://dump.nitorel.com/api/dump/one/notes'
+const DUMP_SHARED = 'https://dump.nitorel.com/api/dump/one/shared'
 const MARKS_CAPTURE = 'https://marks.nitorel.com/api/marks/capture'
 const MARKS_PROJECTS = 'https://marks.nitorel.com/api/marks/one/projects'
 const MARKS_LIBRARY = 'https://marks.nitorel.com/api/marks/one/library'
@@ -306,23 +311,62 @@ export async function getDumpCaptureOptions(): Promise<
   }
 }
 
-/** Reads the notes of one Dump list (empty name: the inbox). The server answers 30 at most. */
-export async function getDumpNotes(
-  list: string
-): Promise<
-  | { ok: true; revision: string | null; count: number; notes: DumpNote[] }
-  | { ok: false; reason: 'signed-out' | 'failed' }
+/** The shared Dump lists of the signed-in user. */
+export async function getDumpSharedLists(): Promise<
+  { ok: true; lists: DumpSharedList[] } | { ok: false; reason: 'signed-out' | 'failed' }
 > {
   try {
     const account = await getNitorelAccount()
     if (!account) return { ok: false, reason: 'signed-out' }
     const answer = await bridgeFetch(
-      `${DUMP_NOTES}?${new URLSearchParams({ account: account.id, list })}`,
+      `${DUMP_SHARED}?${new URLSearchParams({ account: account.id })}`,
       { method: 'GET' }
     )
     if (answer.status === 401 || answer.status === 409) return { ok: false, reason: 'signed-out' }
-    const parsed = answer.status === 200 ? parseDumpNotes(answer.body, list) : null
-    return parsed ? { ok: true, ...parsed } : { ok: false, reason: 'failed' }
+    if (answer.status !== 200) return { ok: false, reason: 'failed' }
+    return { ok: true, lists: parseDumpSharedLists(answer.body) }
+  } catch (err) {
+    log.error('getDumpSharedLists failed', err)
+    return { ok: false, reason: 'failed' }
+  }
+}
+
+const isGone = (answer: FetchAnswer) =>
+  answer.status === 404 && (answer.body as { error?: unknown } | null)?.error === 'not_found'
+
+/**
+ * Reads the notes of one Dump list (empty name: the inbox) or of one shared list. The server
+ * answers 30 at most. With `known` it may answer that nothing changed since that revision.
+ */
+export async function getDumpNotes(input: {
+  list: string
+  shared?: string
+  known?: string
+}): Promise<
+  | { ok: true; revision: string | null; count: number; notes: DumpNote[]; name?: string }
+  | { ok: true; unchanged: true }
+  | { ok: false; reason: 'signed-out' | 'gone' | 'failed' }
+> {
+  try {
+    const account = await getNitorelAccount()
+    if (!account) return { ok: false, reason: 'signed-out' }
+    const params = new URLSearchParams({
+      account: account.id,
+      ...(input.shared ? { id: input.shared } : { list: input.list }),
+      ...(input.known ? { known: input.known } : {})
+    })
+    const answer = await bridgeFetch(`${input.shared ? DUMP_SHARED : DUMP_NOTES}?${params}`, {
+      method: 'GET'
+    })
+    if (answer.status === 401 || answer.status === 409) return { ok: false, reason: 'signed-out' }
+    if (input.shared && isGone(answer)) return { ok: false, reason: 'gone' }
+    if (answer.status !== 200) return { ok: false, reason: 'failed' }
+    if (isUnchangedDumpAnswer(answer.body, input.known)) return { ok: true, unchanged: true }
+    const parsed = parseDumpNotes(answer.body, input.shared ? '' : input.list)
+    if (!parsed) return { ok: false, reason: 'failed' }
+    // The owner can rename a shared list, so its name comes with every read.
+    const name = input.shared ? (answer.body as { name?: unknown }).name : undefined
+    return { ok: true, ...parsed, ...(typeof name === 'string' ? { name } : {}) }
   } catch (err) {
     log.error('getDumpNotes failed', err)
     return { ok: false, reason: 'failed' }
@@ -332,6 +376,7 @@ export async function getDumpNotes(
 /** Ticks a Dump note off in its list, or back on. A stale revision answers 'conflict'. */
 export async function setDumpNoteDone(input: {
   list: string
+  shared?: string
   id: string
   done: boolean
   revision: string
@@ -339,24 +384,50 @@ export async function setDumpNoteDone(input: {
   try {
     const account = await getNitorelAccount()
     if (!account) return 'signed-out'
-    const answer = await bridgeFetch(
-      `${DUMP_NOTES}?${new URLSearchParams({ account: account.id })}`,
-      {
-        method: 'POST',
-        body: {
-          action: 'done',
-          id: input.id,
-          done: input.done,
-          list: input.list,
-          revision: input.revision
-        }
-      }
-    )
+    const answer = input.shared
+      ? await bridgeFetch(
+          `${DUMP_SHARED}?${new URLSearchParams({ account: account.id, id: input.shared })}`,
+          { method: 'POST', body: { action: 'done', note: input.id, done: input.done } }
+        )
+      : await bridgeFetch(`${DUMP_NOTES}?${new URLSearchParams({ account: account.id })}`, {
+          method: 'POST',
+          body: {
+            action: 'done',
+            id: input.id,
+            done: input.done,
+            list: input.list,
+            revision: input.revision
+          }
+        })
     if (answer.status === 401) return 'signed-out'
-    if (answer.status === 409) return 'conflict'
+    // A note or list that is gone reads like a conflict: the card reloads and shows it.
+    if (answer.status === 409 || isGone(answer)) return 'conflict'
     return answer.status === 200 ? 'ok' : 'failed'
   } catch (err) {
     log.error('setDumpNoteDone failed', err)
+    return 'failed'
+  }
+}
+
+/** Adds a note to a shared list. The caller picks its id, so a retry cannot add it twice. */
+export async function addDumpSharedNote(input: {
+  shared: string
+  id: string
+  text: string
+}): Promise<'ok' | 'signed-out' | 'failed'> {
+  const text = input.text.trim().slice(0, DUMP_CAPTURE_TEXT_MAX)
+  if (!text) return 'failed'
+  try {
+    const account = await getNitorelAccount()
+    if (!account) return 'signed-out'
+    const answer = await bridgeFetch(
+      `${DUMP_SHARED}?${new URLSearchParams({ account: account.id, id: input.shared })}`,
+      { method: 'POST', body: { action: 'add', note: input.id, text } }
+    )
+    if (answer.status === 401) return 'signed-out'
+    return answer.status === 200 ? 'ok' : 'failed'
+  } catch (err) {
+    log.error('addDumpSharedNote failed', err)
     return 'failed'
   }
 }

@@ -208,18 +208,38 @@ export interface NitorelDumpOptions extends IPCEvent {
 
 export type NitorelDumpNote = { id: string; text: string; createdAt: number; done: boolean }
 
-export type NitorelDumpNotesResult =
-  | { ok: true; revision: string | null; count: number; notes: NitorelDumpNote[] }
+export type NitorelDumpSharedList = { id: string; name: string }
+
+export type NitorelDumpSharedListsResult =
+  | { ok: true; lists: NitorelDumpSharedList[] }
   | { ok: false; reason: 'signed-out' | 'failed' }
 
-/** The notes of one Dump list; an empty name is the inbox. */
+export interface NitorelDumpSharedLists extends IPCEvent {
+  payload: void
+  output: NitorelDumpSharedListsResult
+}
+
+export interface NitorelDumpSharedAdd extends IPCEvent {
+  payload: { shared: string; id: string; text: string }
+  output: 'ok' | 'signed-out' | 'failed'
+}
+
+export type NitorelDumpNotesResult =
+  | { ok: true; revision: string | null; count: number; notes: NitorelDumpNote[]; name?: string }
+  | { ok: true; unchanged: true }
+  | { ok: false; reason: 'signed-out' | 'gone' | 'failed' }
+
+/**
+ * The notes of one Dump list; an empty name is the inbox. `shared` reads a shared list by id
+ * instead, and `known` is the revision the caller already shows.
+ */
 export interface NitorelDumpNotes extends IPCEvent {
-  payload: { list: string }
+  payload: { list: string; shared?: string; known?: string }
   output: NitorelDumpNotesResult
 }
 
 export interface NitorelDumpNoteDone extends IPCEvent {
-  payload: { list: string; id: string; done: boolean; revision: string }
+  payload: { list: string; shared?: string; id: string; done: boolean; revision: string }
   output: 'ok' | 'conflict' | 'signed-out' | 'failed'
 }
 
@@ -857,6 +877,11 @@ const IPC_EVENTS = ipcService.registerEvents({
   nitorelCapture: ipcService.addEventWithReturn<NitorelCapture>('nitorel-capture'),
   nitorelDumpOptions: ipcService.addEventWithReturn<NitorelDumpOptions>('nitorel-dump-options'),
   nitorelDumpNotes: ipcService.addEventWithReturn<NitorelDumpNotes>('nitorel-dump-notes'),
+  nitorelDumpSharedLists: ipcService.addEventWithReturn<NitorelDumpSharedLists>(
+    'nitorel-dump-shared-lists'
+  ),
+  nitorelDumpSharedAdd:
+    ipcService.addEventWithReturn<NitorelDumpSharedAdd>('nitorel-dump-shared-add'),
   nitorelDumpNoteDone: ipcService.addEventWithReturn<NitorelDumpNoteDone>('nitorel-dump-note-done'),
   nitorelOpenApp: ipcService.addEvent<NitorelOpenAppPayload>('nitorel-open-app'),
   nitorelMarksAgenda: ipcService.addEventWithReturn<NitorelMarksAgenda>('nitorel-marks-agenda'),

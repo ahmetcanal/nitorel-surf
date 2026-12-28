@@ -7,7 +7,14 @@ import {
   shortenSelection,
   tidySeparators
 } from '../src/main/pageMenuPolicy.ts'
-import { parseDumpNotes, stripDumpListLink } from '../src/main/nitorelDumpPolicy.ts'
+import {
+  isDumpSharedId,
+  isUnchangedDumpAnswer,
+  parseDumpNotes,
+  parseDumpSharedLists,
+  stripDumpListLink
+} from '../src/main/nitorelDumpPolicy.ts'
+import { nextDumpPollDelay } from '../src/renderer/Resource/components/pinnedDumpPoll.ts'
 import {
   createEmptyWorkspaceState,
   loadWorkspaceState,
@@ -174,6 +181,39 @@ test('booklet covers and the pinned list survive a reload; bad values do not', (
   assert.equal(state.pinnedDumpList, '')
   assert.deepEqual(resolveCover(state, 'constructor'), { icon: '', pattern: 'plain' })
   assert.equal(createEmptyWorkspaceState().pinnedDumpList, null)
+})
+
+test('a shared list can be pinned; a broken pin is dropped', () => {
+  const load = (pinnedDumpList) =>
+    loadWorkspaceState({ getItem: () => JSON.stringify({ pinnedDumpList }) }).pinnedDumpList
+  assert.deepEqual(load({ id: 'a', name: 'Ev', extra: 1 }), { id: 'a', name: 'Ev' })
+  assert.equal(load('içerik fikirleri'), 'içerik fikirleri')
+  for (const bad of [{ id: 1, name: 'Ev' }, { id: '', name: 'Ev' }, { id: 'a' }, 5, null])
+    assert.equal(load(bad), null)
+})
+
+test('shared Dump lists: only well-formed ids and names reach the card', () => {
+  const id = '11111111-1111-4111-8111-111111111111'
+  assert.deepEqual(
+    parseDumpSharedLists({
+      lists: [{ id, name: ' Ev ' }, { id: '../x', name: 'Kötü' }, { id, name: ' ' }, null]
+    }),
+    [{ id, name: 'Ev' }]
+  )
+  assert.deepEqual(parseDumpSharedLists({ error: 'x' }), [])
+  assert.deepEqual(parseDumpSharedLists(null), [])
+  assert.equal(isDumpSharedId(`${id}/..`), false)
+})
+
+test('the pinned list keeps asking Dump for changes and backs off on failures', () => {
+  assert.equal(nextDumpPollDelay(0), 15_000)
+  assert.equal(nextDumpPollDelay(2), 60_000)
+  assert.equal(nextDumpPollDelay(50), 300_000)
+  assert.equal(isUnchangedDumpAnswer({ unchanged: true, revision: 'r' }, 'r'), true)
+  assert.equal(isUnchangedDumpAnswer({ unchanged: true, revision: 'r' }, 'eski'), false)
+  // An older server ignores `known` and sends the notes.
+  assert.equal(isUnchangedDumpAnswer({ revision: 'r', items: [] }, 'r'), false)
+  assert.equal(isUnchangedDumpAnswer({ unchanged: true, revision: undefined }, undefined), false)
 })
 
 test('every folder color has its own cover, whatever its place on the shelf', () => {
