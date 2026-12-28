@@ -3,9 +3,9 @@
   "url": "https://nitorel.surf/#kurulum",
   "notes": "Yeni sekmede en fazla 3 sabit Dump listesi, paylaşılan listeler ve Dump'tan Surf'e kendiliğinden yenilenme.",
   "windows": {
-    "version": "0.2.0-59",
-    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-59",
-    "sha256": "e53bd12d8ffcde632c12dba1754d0263ccf5569662004d63bea9f0d3bccc313e",
-    "notes": "Yeni sağ tık menüsü, özelleştirilebilir yer imi kitapçıkları ve sabit Dump listesi."
+    "version": "0.2.0-60",
+    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-60",
+    "sha256": "59a3b53a63c43f32d0add490ddef30d5bed1bcee0e29bdd170412b7f658c961a",
+    "notes": "Yeni sekmede en fazla 3 sabit Dump listesi, paylaşılan listeler ve Dump'tan Surf'e kendiliğinden yenilenme."
   }
 }
