@@ -27,7 +27,7 @@ test('Surf assistant toolbar is enabled by default, configurable and resettable'
 
 test('Sor toggles the existing sidebar and does not create a new IPC/provider integration', () => {
   const nav = read('../src/renderer/Core/components/NavigationBar/NavigationBar.svelte')
-  const handler = nav.match(/function handleOpenNito\(\) \{[\s\S]*?\n  \}/)?.[0]
+  const handler = nav.match(/function handleOpenNito\(\) \{[\s\S]*?\n {2}\}/)?.[0]
   assert.ok(handler)
   assert.match(handler, /if \(nitoOpen\) viewManager\.setSidebarState\(\{ open: false \}\)/)
   assert.match(handler, /browser\.navigateToUrl\(NITO_PANEL_URL, \{ target: 'sidebar' \}\)/)

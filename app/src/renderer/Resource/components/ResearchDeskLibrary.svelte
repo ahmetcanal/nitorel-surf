@@ -785,9 +785,9 @@
                         {#snippet children(loaded: Resource)}
                           <div class="media-tile">
                             <SourceCard
-                              --width={'30px'}
-                              --height={'36px'}
-                              --max-width={''}
+                              --width="30px"
+                              --height="36px"
+                              --max-width=""
                               resource={loaded}
                               text
                               onclick={(e) => handleResourceClick(loaded.id, e)}

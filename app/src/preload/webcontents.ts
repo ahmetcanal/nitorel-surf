@@ -454,10 +454,7 @@ async function handleSurfResourceDrop(e: DragEvent) {
     )
 
     // TODO: Expand / Improve for specific apps using existing app detection logic
-    if (
-      normalizeURL(location.hostname) === 'notion.so' &&
-      newDataTransfer?.getData('text/html')
-    ) {
+    if (normalizeURL(location.hostname) === 'notion.so' && newDataTransfer?.getData('text/html')) {
       const contentHtml = newDataTransfer!.getData('text/html')
       const contentMarkdown = await htmlToMarkdown(contentHtml)
 
@@ -730,7 +727,7 @@ if (process.isMainFrame) {
   window.addEventListener('dragenter', handleSurfDragEnterLeave('dragenter'), { capture: true })
   window.addEventListener('dragleave', handleSurfDragEnterLeave('dragleave'), { capture: true })
 
-  window.addEventListener('focus', (_event: FocusEvent) => {
+  window.addEventListener('focus', () => {
     sendPageEvent(WebViewEventSendNames.Focus)
   })
 
@@ -738,13 +735,7 @@ if (process.isMainFrame) {
   window.addEventListener(
     'click',
     (event: MouseEvent) => {
-      if (
-        !event.altKey ||
-        event.ctrlKey ||
-        event.metaKey ||
-        event.shiftKey ||
-        event.button !== 0
-      ) {
+      if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.button !== 0) {
         return
       }
       const target = event.target as Element | null
