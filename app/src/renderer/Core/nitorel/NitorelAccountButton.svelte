@@ -348,6 +348,7 @@
 
     &:hover:not(:disabled) {
       transform: translateY(-1px);
+      color: #1b1712;
       background: var(--nt-peach, #f2c48d);
       box-shadow: 0 2px 0 var(--nt-ink, #1b1712);
     }
@@ -375,7 +376,8 @@
     border-radius: 999px;
     font-size: 12px;
     font-weight: 600;
-    color: var(--nt-ink, #1b1712);
+    /* Peach stays light in both themes, so its text stays dark. */
+    color: #1b1712;
     background: var(--nt-peach, #f2c48d);
     border: 1.5px solid var(--nt-ink, #1b1712);
     white-space: nowrap;
