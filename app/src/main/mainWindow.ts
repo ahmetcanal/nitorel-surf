@@ -538,6 +538,10 @@ export function getMainWindow(): BrowserWindow | undefined {
   return mainWindow
 }
 
+export function getViewManager(): WCViewManager | undefined {
+  return viewManager
+}
+
 /** WebContents of the tab the user is looking at, if it is a web page view. */
 export function getActiveViewWebContents(): Electron.WebContents | undefined {
   const id = viewManager?.activeViewId

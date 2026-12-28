@@ -46,6 +46,49 @@ export type ResearchDeskWorkspaceState = {
   lastOpenedByCollection: Record<string, WorkedSource>
   lastGlobalSource: WorkedSource | null
   quoteLocations: Record<string, SelectionLocation>
+  /** Cover look per folder. Kept on this device: the synced folder format only knows a color. */
+  covers: Record<string, BookCover>
+  /** Dump list shown next to the bookmarks: null for none, an empty string for the inbox. */
+  pinnedDumpList: string | null
+}
+
+export const COVER_PATTERNS = ['plain', 'lines', 'dots', 'grid'] as const
+export type CoverPattern = (typeof COVER_PATTERNS)[number]
+export const COVER_ICONS = [
+  '⭐',
+  '❤️',
+  '📚',
+  '🎮',
+  '🎨',
+  '💻',
+  '🤖',
+  '🎵',
+  '🎬',
+  '✍️',
+  '🛒',
+  '💼',
+  '🏠',
+  '✈️',
+  '🍳',
+  '🌱'
+] as const
+export type BookCover = { icon: string; pattern: CoverPattern }
+
+export const DEFAULT_COVER: BookCover = { icon: '', pattern: 'plain' }
+
+function normalizeCovers(raw: unknown): Record<string, BookCover> {
+  if (!raw || typeof raw !== 'object') return {}
+  const covers: Record<string, BookCover> = {}
+  for (const [id, value] of Object.entries(raw as Record<string, Partial<BookCover> | null>)) {
+    const icon = COVER_ICONS.find((known) => known === value?.icon) ?? ''
+    const pattern = COVER_PATTERNS.find((known) => known === value?.pattern) ?? 'plain'
+    if (icon || pattern !== 'plain') covers[id] = { icon, pattern }
+  }
+  return covers
+}
+
+export function resolveCover(state: ResearchDeskWorkspaceState, collectionId: string): BookCover {
+  return Object.hasOwn(state.covers, collectionId) ? state.covers[collectionId] : DEFAULT_COVER
 }
 
 export type DeskQuoteEntry = {
@@ -91,12 +134,23 @@ const DESK_COVER_PALETTES: DeskCoverPalette[] = [
   { bg: '#efe4cf', spine: '#706556', text: '#1b1712', ribbon: '#7c5c36' }
 ]
 
+/** One cover per folder color, so the color picked is always the color shown. */
+const COLLECTION_COLOR_PALETTES = new Map<string, DeskCoverPalette>([
+  ['amber', DESK_COVER_PALETTES[1]],
+  ['teal', DESK_COVER_PALETTES[4]],
+  ['violet', { bg: '#cfc3e6', spine: '#54427a', text: '#1b1712', ribbon: '#6a559a' }],
+  ['rose', DESK_COVER_PALETTES[3]],
+  ['ink', DESK_COVER_PALETTES[0]]
+])
+
 export function createEmptyWorkspaceState(): ResearchDeskWorkspaceState {
   return {
     selectedCollectionId: null,
     lastOpenedByCollection: {},
     lastGlobalSource: null,
-    quoteLocations: {}
+    quoteLocations: {},
+    covers: {},
+    pinnedDumpList: null
   }
 }
 
@@ -124,7 +178,9 @@ export function loadWorkspaceState(
       quoteLocations:
         parsed.quoteLocations && typeof parsed.quoteLocations === 'object'
           ? parsed.quoteLocations
-          : {}
+          : {},
+      covers: normalizeCovers(parsed.covers),
+      pinnedDumpList: typeof parsed.pinnedDumpList === 'string' ? parsed.pinnedDumpList : null
     }
   } catch (err) {
     console.error('[researchDesk] stored workspace state is corrupt, starting empty', err)
@@ -169,6 +225,8 @@ export function resolveCoverPalette(
   index: number
 ): DeskCoverPalette {
   const raw = (color ?? '').trim().toLowerCase()
+  const exact = COLLECTION_COLOR_PALETTES.get(raw)
+  if (exact) return exact
   if (raw) {
     if (
       raw.includes('pink') ||

@@ -2,6 +2,7 @@
 
 <script lang="ts">
   import { onMount, tick } from 'svelte'
+  import { Icon } from '@deta/icons'
   import type {
     NitorelCaptureResult,
     NitorelMarksCollection,
@@ -33,6 +34,7 @@
       location?: NitorelSelectionLocation | null
       operationId: string
     }) => Promise<NitorelSelectionSaveMarksResult>
+    selectionOverlayCopy?: (viewId: string) => Promise<boolean>
     sendSelectionOverlayAction?: (payload: SelectionOverlayActionPayload) => void
   }
 
@@ -187,6 +189,16 @@
     })
   }
 
+  const copySelection = async () => {
+    if (!state || busy) return
+    const current = state
+    const copied = (await api().selectionOverlayCopy?.(current.viewId)) === true
+    if (state?.token !== current.token) return
+    feedback = copied ? { tone: 'ok', text: 'Kopyalandı' } : { tone: 'warn', text: 'Kopyalanamadı' }
+    clearCloseTimer()
+    closeTimer = setTimeout(() => closeOverlay(true), copied ? 700 : 1600)
+  }
+
   const submitDump = async () => {
     if (!state || busy) return
     const saveDump = api().nitorelSelectionSaveDump
@@ -337,6 +349,16 @@
           {/if}
         </div>
       {:else}
+        <button
+          type="button"
+          class="tb-copy"
+          title="Kopyala"
+          aria-label="Seçimi kopyala"
+          disabled={busy !== null}
+          onclick={copySelection}
+        >
+          <Icon name="copy" size="16px" />
+        </button>
         <button type="button" class="tb-dump" disabled={busy !== null} onclick={submitDump}>
           {busy === 'dump' ? 'Gönderiliyor…' : 'Dump’a gönder'}
         </button>
@@ -466,6 +488,7 @@
     user-select: none;
   }
 
+  .tb-copy,
   .tb-dump,
   .tb-marks {
     border: none;
@@ -488,6 +511,20 @@
     &:focus-visible {
       outline: 2px solid #f2c48d;
       outline-offset: 1px;
+    }
+  }
+
+  .tb-copy {
+    display: inline-grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    background: transparent;
+    color: #fbf6ec;
+
+    &:not(:disabled):hover {
+      background: rgba(251, 246, 236, 0.12);
     }
   }
 

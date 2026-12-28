@@ -42,10 +42,16 @@ test('1. Search suggestions policy is opt-in, Google-only, and excludes URLs and
 
   const url = buildSearchSuggestionUrl('tren bileti', 'google', true)
   assert.ok(url)
-  assert.match(url, /^https:\/\/suggestqueries\.google\.com\/complete\/search\?client=firefox&hl=tr&q=tren%20bileti$/)
+  assert.match(
+    url,
+    /^https:\/\/suggestqueries\.google\.com\/complete\/search\?client=firefox&hl=tr&q=tren%20bileti$/
+  )
 
   assert.deepEqual(
-    parseGoogleSuggestions(['tren', ['tren bileti', 'TREN BİLETİ', '  tren saatleri  ', '', 123]], 5),
+    parseGoogleSuggestions(
+      ['tren', ['tren bileti', 'TREN BİLETİ', '  tren saatleri  ', '', 123]],
+      5
+    ),
     ['tren bileti', 'tren saatleri']
   )
   assert.deepEqual(parseGoogleSuggestions({ bad: true }), [])
@@ -108,7 +114,10 @@ test('3. Right-click page summarizer uses header API key, parses Gemini output, 
   })
   assert.equal(req.headers['x-goog-api-key'], validKey)
   assert.doesNotMatch(req.url, new RegExp(validKey))
-  assert.match(req.url, /generativelanguage\.googleapis\.com\/v1beta\/models\/gemini-2\.5-flash:generateContent$/)
+  assert.match(
+    req.url,
+    /generativelanguage\.googleapis\.com\/v1beta\/models\/gemini-2\.5-flash:generateContent$/
+  )
 
   assert.equal(
     parseGeminiResponse({
@@ -130,7 +139,7 @@ test('3. Right-click page summarizer uses header API key, parses Gemini output, 
   assert.match(local, /Giriş/)
   assert.match(local, /ilk anlamlı cümlesidir/)
 
-  const ctx = read('../src/main/contextMenu.ts')
+  const ctx = read('../src/main/pageMenuPolicy.ts')
   assert.match(ctx, /Sayfayı Özetle \(AI\)/)
   assert.match(ctx, /Seçimi Özetle \(AI\)/)
   const settings = read('../src/renderer/Settings/Settings.svelte')

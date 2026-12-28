@@ -10,7 +10,12 @@ import {
   type FlushStepOutcome
 } from './nitorelCaptureQueue'
 import { isTransientCaptureError, type QueuedCapturePayload } from './nitorelCaptureQueuePolicy'
-import { formatDumpCaptureText, parseDumpCaptureLists } from './nitorelDumpPolicy'
+import {
+  type DumpNote,
+  formatDumpCaptureText,
+  parseDumpCaptureLists,
+  parseDumpNotes
+} from './nitorelDumpPolicy'
 import {
   formatSelectionMarksNote,
   hasDuplicateCollectionName,
@@ -47,6 +52,7 @@ export const NITOREL_PROFILE = 'https://nitorel.com/profil'
 const BRIDGE_PAGE = 'https://nitorel.com/robots.txt'
 const AUTH_SESSION = 'https://auth.nitorel.com/api/auth/get-session'
 const DUMP_CAPTURE = 'https://dump.nitorel.com/api/dump/capture'
+const DUMP_NOTES = 'https://dump.nitorel.com/api/dump/one/notes'
 const MARKS_CAPTURE = 'https://marks.nitorel.com/api/marks/capture'
 const MARKS_PROJECTS = 'https://marks.nitorel.com/api/marks/one/projects'
 const MARKS_LIBRARY = 'https://marks.nitorel.com/api/marks/one/library'
@@ -297,6 +303,61 @@ export async function getDumpCaptureOptions(): Promise<
   } catch (err) {
     log.error('getDumpCaptureOptions failed', err)
     return { ok: false, reason: 'failed' }
+  }
+}
+
+/** Reads the notes of one Dump list (empty name: the inbox). The server answers 30 at most. */
+export async function getDumpNotes(
+  list: string
+): Promise<
+  | { ok: true; revision: string | null; count: number; notes: DumpNote[] }
+  | { ok: false; reason: 'signed-out' | 'failed' }
+> {
+  try {
+    const account = await getNitorelAccount()
+    if (!account) return { ok: false, reason: 'signed-out' }
+    const answer = await bridgeFetch(
+      `${DUMP_NOTES}?${new URLSearchParams({ account: account.id, list })}`,
+      { method: 'GET' }
+    )
+    if (answer.status === 401 || answer.status === 409) return { ok: false, reason: 'signed-out' }
+    const parsed = answer.status === 200 ? parseDumpNotes(answer.body, list) : null
+    return parsed ? { ok: true, ...parsed } : { ok: false, reason: 'failed' }
+  } catch (err) {
+    log.error('getDumpNotes failed', err)
+    return { ok: false, reason: 'failed' }
+  }
+}
+
+/** Ticks a Dump note off in its list, or back on. A stale revision answers 'conflict'. */
+export async function setDumpNoteDone(input: {
+  list: string
+  id: string
+  done: boolean
+  revision: string
+}): Promise<'ok' | 'conflict' | 'signed-out' | 'failed'> {
+  try {
+    const account = await getNitorelAccount()
+    if (!account) return 'signed-out'
+    const answer = await bridgeFetch(
+      `${DUMP_NOTES}?${new URLSearchParams({ account: account.id })}`,
+      {
+        method: 'POST',
+        body: {
+          action: 'done',
+          id: input.id,
+          done: input.done,
+          list: input.list,
+          revision: input.revision
+        }
+      }
+    )
+    if (answer.status === 401) return 'signed-out'
+    if (answer.status === 409) return 'conflict'
+    return answer.status === 200 ? 'ok' : 'failed'
+  } catch (err) {
+    log.error('setDumpNoteDone failed', err)
+    return 'failed'
   }
 }
 

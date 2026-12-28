@@ -1,0 +1,185 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+
+import {
+  buildPageMenu,
+  isSelectablePageMenuId,
+  shortenSelection,
+  tidySeparators
+} from '../src/main/pageMenuPolicy.ts'
+import { parseDumpNotes, stripDumpListLink } from '../src/main/nitorelDumpPolicy.ts'
+import {
+  createEmptyWorkspaceState,
+  loadWorkspaceState,
+  resolveCover,
+  resolveCoverPalette,
+  saveWorkspaceState
+} from '../src/renderer/Resource/components/researchDeskState.ts'
+
+const context = (overrides = {}) => ({
+  isWebPage: true,
+  isEditable: false,
+  selection: '',
+  linkURL: '',
+  mediaType: 'none',
+  misspelledWord: '',
+  suggestions: [],
+  canCut: true,
+  canCopy: true,
+  canPaste: true,
+  canGoBack: false,
+  canGoForward: false,
+  canLookUp: false,
+  spaces: [],
+  ...overrides
+})
+const ids = (entries) =>
+  entries.flatMap((e) =>
+    e.type === 'item' ? [e.id] : e.type === 'submenu' ? [`>${e.label}`] : ['-']
+  )
+
+test('an empty spot on a page offers navigation and page actions', () => {
+  assert.deepEqual(ids(buildPageMenu(context())), [
+    'back',
+    'forward',
+    'reload',
+    '-',
+    'page-to-marks',
+    'reading-list',
+    'summarize-page',
+    '-',
+    'select-all',
+    '-',
+    'inspect'
+  ])
+})
+
+test('a selection puts copy first and folds the page actions away', () => {
+  const entries = buildPageMenu(context({ selection: ' rakipleri ' }))
+  assert.deepEqual(ids(entries), [
+    'copy',
+    '-',
+    'selection-to-dump',
+    'highlight',
+    'translate',
+    'search-google',
+    'search-perplexity',
+    '-',
+    '>Sayfa',
+    '-',
+    'inspect'
+  ])
+  assert.ok(
+    ids(buildPageMenu(context({ selection: 'a'.repeat(60) }))).includes('summarize-selection')
+  )
+})
+
+test('links, media and text fields each get their own actions', () => {
+  const link = ids(buildPageMenu(context({ linkURL: 'https://nitorel.com' })))
+  for (const id of [
+    'open-link',
+    'open-link-sidebar',
+    'glance',
+    'copy-link',
+    'link-to-marks',
+    'save-link'
+  ])
+    assert.ok(link.includes(id), id)
+  const mail = ids(buildPageMenu(context({ linkURL: 'mailto:a@example.com' })))
+  assert.ok(mail.includes('copy-link'))
+  assert.ok(!mail.includes('glance') && !mail.includes('link-to-marks'))
+
+  const image = ids(buildPageMenu(context({ mediaType: 'image' })))
+  assert.ok(image.includes('copy-image') && image.includes('save-media'))
+  const video = ids(buildPageMenu(context({ mediaType: 'video' })))
+  assert.ok(video.includes('save-media') && !video.includes('copy-image'))
+
+  const field = buildPageMenu(context({ isWebPage: false, isEditable: true }))
+  assert.deepEqual(ids(field), ['cut', 'copy', 'paste', 'select-all', '-', 'inspect'])
+  assert.equal(field[0].disabled, true)
+  assert.equal(field[2].disabled ?? false, false)
+})
+
+test('spelling suggestions and notebooks keep their identity', () => {
+  const typo = buildPageMenu(
+    context({
+      isEditable: true,
+      selection: 'mrhaba',
+      misspelledWord: 'mrhaba',
+      suggestions: ['merhaba']
+    })
+  )
+  assert.deepEqual(ids(typo).slice(0, 3), ['suggestion:0', 'learn-spelling', '-'])
+
+  const spaces = [
+    { id: 'a', name: 'A', pinned: false, linked: false },
+    { id: 'b', name: 'B', pinned: true, linked: false },
+    { id: 'c', name: 'C', pinned: false, linked: true }
+  ]
+  const menu = buildPageMenu(context({ linkURL: 'https://nitorel.com', spaces }))
+  const notebooks = menu.find((e) => e.type === 'submenu' && e.label === 'Deftere kaydet')
+  assert.deepEqual(ids(notebooks.items), ['save-link-to:b', '-', 'save-link-to:a'])
+})
+
+test('only an enabled entry that was really offered can be run', () => {
+  const entries = buildPageMenu(context({ selection: 'metin' }))
+  assert.equal(isSelectablePageMenuId(entries, 'copy'), true)
+  assert.equal(isSelectablePageMenuId(entries, 'summarize-page'), true)
+  assert.equal(isSelectablePageMenuId(entries, 'paste'), false)
+  assert.equal(isSelectablePageMenuId(buildPageMenu(context()), 'back'), false)
+})
+
+test('labels are shortened by character and separators never double up', () => {
+  assert.equal(shortenSelection('kısa   metin'), 'kısa metin')
+  assert.equal([...shortenSelection('😀'.repeat(40))].length, 25)
+  const sep = { type: 'separator' }
+  const x = { type: 'item', id: 'x', label: 'x' }
+  assert.deepEqual(tidySeparators([sep, x, sep, sep, x, sep]), [x, sep, x])
+})
+
+test('Dump notes: own list tag is hidden, snoozed notes wait, broken answers are not "empty"', () => {
+  assert.equal(stripDumpListLink('Süt al\n[[Alışveriş]]', 'alışveriş'), 'Süt al')
+  assert.equal(stripDumpListLink('Süt [[Ev]] [[Alışveriş]]', 'Alışveriş'), 'Süt [[Ev]]')
+  assert.equal(stripDumpListLink('Süt [[Ev]]', ''), 'Süt [[Ev]]')
+
+  const note = { id: '1', text: 'Süt [[Ev]]', createdAt: 5, done: false }
+  assert.deepEqual(
+    parseDumpNotes(
+      { revision: 'r1', count: 2, items: [note, { ...note, id: '2', snoozedUntil: 200 }] },
+      'Ev',
+      100
+    ),
+    { revision: 'r1', count: 2, notes: [{ id: '1', text: 'Süt', createdAt: 5, done: false }] }
+  )
+  assert.equal(parseDumpNotes({ error: 'x' }, ''), null)
+  assert.equal(parseDumpNotes({ revision: 'r', count: 1, items: [{ id: 1 }] }, ''), null)
+})
+
+test('booklet covers and the pinned list survive a reload; bad values do not', () => {
+  const store = new Map()
+  const storage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) }
+  saveWorkspaceState(
+    {
+      ...createEmptyWorkspaceState(),
+      covers: {
+        a: { icon: '🎮', pattern: 'grid' },
+        b: { icon: '<img>', pattern: 'evil' }
+      },
+      pinnedDumpList: ''
+    },
+    storage
+  )
+  const state = loadWorkspaceState(storage)
+  assert.deepEqual(state.covers, { a: { icon: '🎮', pattern: 'grid' } })
+  assert.equal(state.pinnedDumpList, '')
+  assert.deepEqual(resolveCover(state, 'constructor'), { icon: '', pattern: 'plain' })
+  assert.equal(createEmptyWorkspaceState().pinnedDumpList, null)
+})
+
+test('every folder color has its own cover, whatever its place on the shelf', () => {
+  const backgrounds = ['amber', 'teal', 'violet', 'rose', 'ink'].map((c) => {
+    assert.deepEqual(resolveCoverPalette(c, 0), resolveCoverPalette(c, 3))
+    return resolveCoverPalette(c, 0).bg
+  })
+  assert.equal(new Set(backgrounds).size, 5)
+})

@@ -32,6 +32,8 @@ import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import androidx.core.net.toUri
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import java.util.Locale
 
 /**
@@ -216,7 +218,9 @@ object BrowserTools {
     fun clearSiteData(web: WebView, url: String, done: () -> Unit) {
         val uri = url.toUri()
         val host = uri.host ?: return done()
-        val cookies = CookieManager.getInstance()
+        // A private tab keeps its data in its own profile: clear that one, not the normal one.
+        val profile = if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) WebViewCompat.getProfile(web) else null
+        val cookies = profile?.cookieManager ?: CookieManager.getInstance()
         val domains = host.split('.').let { parts -> (0 until (parts.size - 1).coerceAtLeast(1)).map { parts.drop(it).joinToString(".") } }
         val names = cookies.getCookie(url).orEmpty().split(';').map { it.substringBefore('=').trim() }.filter { it.isNotEmpty() }
         for (name in names) {
@@ -230,7 +234,7 @@ object BrowserTools {
         }
         cookies.flush()
         val origin = "${uri.scheme}://${uri.authority}"
-        WebStorage.getInstance().deleteOrigin(origin)
+        (profile?.webStorage ?: WebStorage.getInstance()).deleteOrigin(origin)
         web.evaluateJavascript(CLEAR_STORAGE_JS) { done() }
     }
 

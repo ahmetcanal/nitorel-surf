@@ -206,6 +206,23 @@ export interface NitorelDumpOptions extends IPCEvent {
   output: NitorelDumpOptionsResult
 }
 
+export type NitorelDumpNote = { id: string; text: string; createdAt: number; done: boolean }
+
+export type NitorelDumpNotesResult =
+  | { ok: true; revision: string | null; count: number; notes: NitorelDumpNote[] }
+  | { ok: false; reason: 'signed-out' | 'failed' }
+
+/** The notes of one Dump list; an empty name is the inbox. */
+export interface NitorelDumpNotes extends IPCEvent {
+  payload: { list: string }
+  output: NitorelDumpNotesResult
+}
+
+export interface NitorelDumpNoteDone extends IPCEvent {
+  payload: { list: string; id: string; done: boolean; revision: string }
+  output: 'ok' | 'conflict' | 'signed-out' | 'failed'
+}
+
 export type NitorelAgendaTask = {
   id: string
   project_id: string
@@ -444,6 +461,58 @@ export type SelectionOverlayActionPayload =
   | { type: 'close'; token: string; restoreFocus?: boolean }
   | { type: 'open-profile'; token: string }
   | { type: 'saved-marks'; token: string; collectionId: string | null; bookmarkId: string }
+
+/** Copies the live selection of the page the selection toolbar belongs to. */
+export interface SelectionOverlayCopy extends IPCEvent {
+  payload: { viewId: string }
+  output: boolean
+}
+
+export type PageMenuIcon =
+  | 'add'
+  | 'arrow.left'
+  | 'arrow.right'
+  | 'book'
+  | 'bookmark'
+  | 'check'
+  | 'code'
+  | 'copy'
+  | 'download'
+  | 'edit'
+  | 'eye'
+  | 'file'
+  | 'language'
+  | 'line-height'
+  | 'link'
+  | 'list-add'
+  | 'marker'
+  | 'message-forward'
+  | 'reload'
+  | 'save'
+  | 'search'
+  | 'sidebar.right'
+  | 'sparkles'
+
+export type PageMenuEntry =
+  | { type: 'separator' }
+  | {
+      type: 'item'
+      id: string
+      label: string
+      icon?: PageMenuIcon
+      hint?: string
+      disabled?: boolean
+    }
+  | { type: 'submenu'; label: string; icon?: PageMenuIcon; items: PageMenuEntry[] }
+
+export type PageMenuPayload =
+  | { visible: false; token: string }
+  | { visible: true; token: string; x: number; y: number; entries: PageMenuEntry[] }
+
+export type PageMenuActionPayload =
+  | { type: 'ready' }
+  | { type: 'close'; token: string }
+  | { type: 'select'; token: string; id: string }
 
 export type SpaceBasicData = {
   id: string
@@ -787,6 +856,8 @@ const IPC_EVENTS = ipcService.registerEvents({
   nitorelSync: ipcService.addEventWithReturn<NitorelSync>('nitorel-sync'),
   nitorelCapture: ipcService.addEventWithReturn<NitorelCapture>('nitorel-capture'),
   nitorelDumpOptions: ipcService.addEventWithReturn<NitorelDumpOptions>('nitorel-dump-options'),
+  nitorelDumpNotes: ipcService.addEventWithReturn<NitorelDumpNotes>('nitorel-dump-notes'),
+  nitorelDumpNoteDone: ipcService.addEventWithReturn<NitorelDumpNoteDone>('nitorel-dump-note-done'),
   nitorelOpenApp: ipcService.addEvent<NitorelOpenAppPayload>('nitorel-open-app'),
   nitorelMarksAgenda: ipcService.addEventWithReturn<NitorelMarksAgenda>('nitorel-marks-agenda'),
   nitorelMarksProjectCreate: ipcService.addEventWithReturn<NitorelMarksProjectCreate>(
@@ -818,6 +889,10 @@ const IPC_EVENTS = ipcService.registerEvents({
     'nitorel-selection-save-marks'
   ),
   selectionOverlayUpdate: ipcService.addEvent<SelectionOverlayPayload>('selection-overlay-update'),
+  selectionOverlayCopy:
+    ipcService.addEventWithReturn<SelectionOverlayCopy>('selection-overlay-copy'),
+  pageMenuUpdate: ipcService.addEvent<PageMenuPayload>('page-menu-update'),
+  pageMenuAction: ipcService.addEvent<PageMenuActionPayload>('page-menu-action'),
   selectionOverlayAction: ipcService.addEvent<SelectionOverlayActionPayload>(
     'selection-overlay-action'
   ),

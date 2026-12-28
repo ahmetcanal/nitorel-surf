@@ -45,6 +45,54 @@ export function parseDumpCaptureLists(body: unknown): string[] {
   return out
 }
 
+export type DumpNote = { id: string; text: string; createdAt: number; done: boolean }
+
+/** Removes the `[[list]]` tag of the list being shown: on its own card it is only noise. */
+export function stripDumpListLink(text: string, list: string): string {
+  const key = list.trim().toLocaleLowerCase('tr')
+  if (!key) return text.trim()
+  return text
+    .replace(WIKILINK_RE, (match, name: string) =>
+      name.trim().toLocaleLowerCase('tr') === key ? '' : match
+    )
+    .trim()
+}
+
+/**
+ * Parses GET `/api/dump/one/notes`. Returns null for anything unexpected, so a broken answer is
+ * never shown as an empty list. Notes snoozed into the future are left out, as in Dump itself.
+ */
+export function parseDumpNotes(
+  body: unknown,
+  list: string,
+  now = Date.now()
+): { revision: string | null; count: number; notes: DumpNote[] } | null {
+  if (!body || typeof body !== 'object') return null
+  const data = body as { revision?: unknown; count?: unknown; items?: unknown }
+  if (data.revision !== null && typeof data.revision !== 'string') return null
+  if (!Number.isSafeInteger(data.count) || !Array.isArray(data.items)) return null
+  const notes: DumpNote[] = []
+  for (const raw of data.items as Array<Record<string, unknown> | null>) {
+    if (
+      !raw ||
+      typeof raw.id !== 'string' ||
+      typeof raw.text !== 'string' ||
+      typeof raw.createdAt !== 'number' ||
+      typeof raw.done !== 'boolean'
+    ) {
+      return null
+    }
+    if (typeof raw.snoozedUntil === 'number' && raw.snoozedUntil > now) continue
+    notes.push({
+      id: raw.id,
+      text: stripDumpListLink(raw.text, list),
+      createdAt: raw.createdAt,
+      done: raw.done
+    })
+  }
+  return { revision: data.revision, count: data.count as number, notes }
+}
+
 /**
  * Attaches a `[[ListName]]` link to quick-capture Dump text so `/api/dump/capture`
  * assigns the note to that list (and registers the list if it is new).

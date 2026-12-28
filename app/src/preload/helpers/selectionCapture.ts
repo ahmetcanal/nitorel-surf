@@ -356,6 +356,10 @@ export function observeWebSelection(opts: {
     timer = setTimeout(evaluate, 40)
   }
 
+  // A right click opens the page menu; the toolbar must not come back on top of it.
+  const onMouseUp = (e: MouseEvent) => {
+    if (e.button !== 2) scheduleCheck()
+  }
   const onPointerDown = () => hide()
   const onScroll = () => hide()
   const onVisibility = () => {
@@ -379,7 +383,7 @@ export function observeWebSelection(opts: {
     }
   }
 
-  document.addEventListener('mouseup', scheduleCheck, { passive: true })
+  document.addEventListener('mouseup', onMouseUp, { passive: true })
   document.addEventListener('keyup', onKeyUp, { passive: true })
   document.addEventListener('keydown', onKeyDown, { passive: true })
   document.addEventListener('pointerdown', onPointerDown, { passive: true })
@@ -389,7 +393,7 @@ export function observeWebSelection(opts: {
 
   return () => {
     if (timer) clearTimeout(timer)
-    document.removeEventListener('mouseup', scheduleCheck)
+    document.removeEventListener('mouseup', onMouseUp)
     document.removeEventListener('keyup', onKeyUp)
     document.removeEventListener('keydown', onKeyDown)
     document.removeEventListener('pointerdown', onPointerDown)

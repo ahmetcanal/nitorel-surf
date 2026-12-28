@@ -17,12 +17,17 @@
     SurfCollectionsSnapshot
   } from '@deta/services/ipc'
   import { handleResourceClick } from '../handlers/notebookOpenHandlers'
+  import BookCoverEditor from './BookCoverEditor.svelte'
+  import PinnedDumpList from './PinnedDumpList.svelte'
   import {
     formatSourceHost,
     loadWorkspaceState,
     recordWorkedSource,
+    DEFAULT_COVER,
+    resolveCover,
     resolveCoverPalette,
     saveWorkspaceState,
+    type BookCover,
     type ResearchDeskWorkspaceState,
     type WorkedSource
   } from './researchDeskState'
@@ -70,6 +75,7 @@
   let createError = $state('')
   let createInputEl = $state<HTMLInputElement>()
 
+  let customizing = $state(false)
   let addingLink = $state(false)
   let addingRootLink = $state(false)
   let rootLinkUrl = $state('')
@@ -263,6 +269,7 @@
   }
 
   const clearSelection = () => {
+    customizing = false
     addingLink = false
     linkError = ''
     linkFeedback = ''
@@ -342,6 +349,29 @@
         `[data-desk-cover-id="${CSS.escape(prev.id)}"]`
       )
       btn?.focus()
+    }
+  }
+
+  const setCover = (collectionId: string, cover: BookCover) => {
+    const covers = { ...workspace.covers }
+    if (cover.icon === DEFAULT_COVER.icon && cover.pattern === DEFAULT_COVER.pattern) {
+      delete covers[collectionId]
+    } else {
+      covers[collectionId] = cover
+    }
+    persistWorkspace({ ...workspace, covers })
+  }
+
+  /** Returns what went wrong, or null once saved. */
+  const editCollection = async (
+    id: string,
+    change: { name?: string; color?: SurfCollectionColor }
+  ): Promise<string | null> => {
+    try {
+      const res = await mutate({ type: 'edit-collection', id, ...change })
+      return res.ok ? null : res.error
+    } catch {
+      return 'Klasör güncellenemedi.'
     }
   }
 
@@ -658,11 +688,13 @@
           {@const palette = resolveCoverPalette(collection.color, idx)}
           {@const count = countItemsRecursive(collection.id)}
           {@const lastLink = resolveLastLink(collection.id)}
+          {@const cover = resolveCover(workspace, collection.id)}
           <div class="book-slot" class:selected={isSelected} role="listitem">
             <button
               type="button"
               class="book-cover"
               class:selected={isSelected}
+              data-pattern={cover.pattern}
               data-desk-cover-id={collection.id}
               aria-pressed={isSelected}
               style:--book-bg={palette.bg}
@@ -673,6 +705,7 @@
             >
               <span class="book-spine" aria-hidden="true"></span>
               <span class="book-title">{collection.name}</span>
+              {#if cover.icon}<span class="book-icon" aria-hidden="true">{cover.icon}</span>{/if}
               <span class="book-meta">{count > 0 ? `${count} yer imi` : 'Boş'}</span>
             </button>
 
@@ -810,6 +843,15 @@
             </button>
             <button
               type="button"
+              class="subtle-link"
+              data-desk-customize
+              aria-expanded={customizing}
+              onclick={() => (customizing = !customizing)}
+            >
+              Özelleştir
+            </button>
+            <button
+              type="button"
               class="subtle-link danger"
               data-desk-delete-collection
               onclick={handleDeleteOpenCollection}
@@ -829,6 +871,22 @@
         </div>
 
         <h3 class="open-title">{selectedCollection.name}</h3>
+
+        {#if customizing}
+          {@const folder = selectedCollection}
+          {#key folder.id}
+            <BookCoverEditor
+              name={folder.name}
+              color={folder.color}
+              cover={resolveCover(workspace, folder.id)}
+              colors={COLORS}
+              onRename={(name) => editCollection(folder.id, { name })}
+              onColor={(color) => editCollection(folder.id, { color })}
+              onCover={(cover) => setCover(folder.id, cover)}
+              onClose={() => (customizing = false)}
+            />
+          {/key}
+        {/if}
 
         {#if selectedSubfolders.length > 0}
           <div class="subfolder-chips" aria-label="Alt klasörler">
@@ -1023,6 +1081,11 @@
         </div>
       {/if}
     </div>
+
+    <PinnedDumpList
+      list={workspace.pinnedDumpList}
+      onPin={(pinnedDumpList) => persistWorkspace({ ...workspace, pinnedDumpList })}
+    />
   </aside>
 </section>
 
@@ -1391,6 +1454,38 @@
     }
   }
 
+  /* Patterns are drawn in the spine color, so they fit every cover. */
+  .book-cover[data-pattern]:not([data-pattern='plain'])::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 0 18px;
+    border-radius: 0 8px 8px 0;
+    opacity: 0.2;
+    pointer-events: none;
+  }
+
+  .book-cover[data-pattern='lines']::before {
+    background: repeating-linear-gradient(var(--book-spine) 0 1px, transparent 1px 11px);
+  }
+
+  .book-cover[data-pattern='dots']::before {
+    background: radial-gradient(var(--book-spine) 1.3px, transparent 1.6px) 0 0 / 10px 10px;
+  }
+
+  .book-cover[data-pattern='grid']::before {
+    background:
+      linear-gradient(var(--book-spine) 1px, transparent 1px) 0 0 / 12px 12px,
+      linear-gradient(90deg, var(--book-spine) 1px, transparent 1px) 0 0 / 12px 12px;
+  }
+
+  .book-icon {
+    position: relative;
+    align-self: center;
+    margin-left: -0.4rem;
+    font-size: 1.7rem;
+    line-height: 1;
+  }
+
   .book-spine {
     position: absolute;
     top: 8px;
@@ -1404,6 +1499,7 @@
   }
 
   .book-title {
+    position: relative;
     font-family: 'Fraunces', 'Gambarino', Georgia, serif;
     font-weight: 700;
     font-size: 0.84rem;
@@ -1419,6 +1515,7 @@
   }
 
   .book-meta {
+    position: relative;
     font-size: 0.67rem;
     font-weight: 600;
     opacity: 0.7;

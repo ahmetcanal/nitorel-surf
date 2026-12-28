@@ -1,9 +1,6 @@
-import contextMenu from 'electron-context-menu'
+import { clipboard } from 'electron'
 import { ipcSenders } from './ipcHandlers'
 import { getCachedSpaces } from './spaces'
-import { type MenuItemConstructorOptions } from 'electron'
-import { SpaceBasicData } from '@deta/services/ipc'
-import { conditionalArrayItem } from '@deta/utils/data'
 import {
   NITOREL_PROFILE,
   notifyResult,
@@ -16,222 +13,147 @@ import { captureAndSaveSelectionHighlight } from './webHighlightsStore'
 import { translateSelectionOnWebContents } from './translateSelection'
 import { summarizeWebContents } from './pageSummarizer'
 import { saveActivePageToReadingList } from './readingListStore'
+import { buildPageMenu, isWebUrl } from './pageMenuPolicy'
+import { showPageMenu } from './pageMenu'
+import { useLogScope } from '@deta/utils'
+
+const log = useLogScope('ContextMenu')
 
 const openNitorelProfile = () => ipcSenders.openURL(NITOREL_PROFILE, true)
 
-const createSpaceAction = (space: SpaceBasicData, handler: () => void) => {
-  return {
-    label: space.name,
-    click: handler
-  } as Electron.MenuItemConstructorOptions
-}
+async function runAction(
+  contents: Electron.WebContents,
+  params: Electron.ContextMenuParams,
+  id: string
+): Promise<void> {
+  const selection = params.selectionText.trim()
+  const { linkURL, srcURL } = params
 
-const createSpaceActions = (
-  pinnedSpaces: SpaceBasicData[],
-  unpinnedSpaces: SpaceBasicData[],
-  handler: (space: SpaceBasicData) => void
-) => {
-  return [
-    ...pinnedSpaces.map((space) => createSpaceAction(space, () => handler(space))),
-    ...conditionalArrayItem<Electron.MenuItemConstructorOptions>(pinnedSpaces.length > 0, {
-      type: 'separator'
-    }),
-    {
-      label: 'Diğer Defterler',
-      submenu: unpinnedSpaces.map((space) => createSpaceAction(space, () => handler(space)))
-    }
-  ]
-}
-
-export function setupContextMenu(window: Electron.WebContents, options: contextMenu.Options = {}) {
-  const defaultOpts: contextMenu.Options = {
-    showSearchWithGoogle: false,
-    showSaveImage: true,
-    showSaveVideo: true,
-    showCopyImage: true,
-    showCopyImageAddress: true,
-    showCopyLink: false,
-    showCopyVideoAddress: true,
-    showInspectElement: true,
-    labels: {
-      cut: 'Kes',
-      copy: 'Kopyala',
-      paste: 'Yapıştır',
-      selectAll: 'Tümünü Seç',
-      saveImage: 'Görseli Kaydet',
-      saveImageAs: 'Görseli Farklı Kaydet…',
-      saveVideo: 'Videoyu Kaydet',
-      saveVideoAs: 'Videoyu Farklı Kaydet…',
-      copyLink: 'Bağlantıyı Kopyala',
-      saveLinkAs: 'Bağlantıyı Farklı Kaydet…',
-      copyImage: 'Görseli Kopyala',
-      copyImageAddress: 'Görsel Adresini Kopyala',
-      copyVideoAddress: 'Video Adresini Kopyala',
-      inspect: 'Öğeyi İncele',
-      services: 'Servisler',
-      searchWithGoogle: 'Google’da Ara',
-      lookUpSelection: '“{selection}” Ara',
-      learnSpelling: 'Yazımı Öğren'
-    },
-    prepend: (defaultActions, parameters) => {
-      const spaces = getCachedSpaces()
-
-      let saveToSpaceItems: MenuItemConstructorOptions[] = []
-
-      const pinnedSpaces = spaces.filter((space) => space.pinned)
-      const unpinnedSpaces = spaces.filter((space) => !space.pinned && !space.linked)
-
-      if (pinnedSpaces.length > 0) {
-        saveToSpaceItems = createSpaceActions(pinnedSpaces, unpinnedSpaces, (space) => {
-          ipcSenders.saveLink(parameters.linkURL, space.id)
-        })
-      } else {
-        saveToSpaceItems = spaces.map((space) =>
-          createSpaceAction(space, () => {
-            ipcSenders.saveLink(parameters.linkURL, space.id)
-          })
-        )
-      }
-
-      const pageURL = window.getURL()
-      const isWebPage = /^https?:\/\//i.test(pageURL)
-      const selection = parameters.selectionText.trim()
-
-      const nitorelItems: MenuItemConstructorOptions[] = [
-        {
-          label: "Seçimi Nitorel Dump'a gönder",
-          visible: selection.length > 0,
-          click: async () => {
-            const note = selectionNote(selection, window.getTitle(), pageURL)
-            notifyResult('Dump', await sendToDump(note), openNitorelProfile)
-          }
-        },
-        {
-          label: "Bağlantıyı Nitorel Marks'a kaydet",
-          visible: /^https?:\/\//i.test(parameters.linkURL),
-          click: async () => {
-            const text = parameters.linkText?.trim() ?? ''
-            notifyResult('Marks', await saveToMarks(parameters.linkURL, text), openNitorelProfile)
-          }
-        },
-        {
-          label: "Sayfayı Marks'a ekle (.md)",
-          visible: isWebPage && parameters.linkURL.length === 0,
-          click: async () => {
-            notifyClip(await clipToMarks(window))
-          }
-        },
-        {
-          label: 'Sayfada Kalıcı Vurgula',
-          visible: isWebPage && selection.length > 0,
-          click: async () => {
-            await captureAndSaveSelectionHighlight(window, selection)
-          }
-        },
-        {
-          label: "Seçili Metni Türkçe'ye Çevir",
-          visible: selection.length > 0,
-          click: async () => {
-            await translateSelectionOnWebContents(window, selection, 'tr')
-          }
-        },
-        {
-          label: 'Seçimi Özetle (AI)',
-          visible: isWebPage && selection.length >= 60,
-          click: async () => {
-            await summarizeWebContents(window, selection)
-          }
-        },
-        {
-          label: 'Sayfayı Özetle (AI)',
-          visible: isWebPage && parameters.linkURL.length === 0,
-          click: async () => {
-            await summarizeWebContents(window)
-          }
-        },
-        {
-          label: 'Çevrimdışı Okuma Listesine Ekle',
-          visible: isWebPage && parameters.linkURL.length === 0,
-          click: async () => {
-            await saveActivePageToReadingList(window)
-          }
-        }
-      ]
-
-      return [
-        ...nitorelItems,
-        defaultActions.separator(),
-        {
-          label: 'Glance ile Önizle (Alt+Tık)',
-          visible: /^https?:\/\//i.test(parameters.linkURL),
-          click: () => {
-            ipcSenders.openGlance(parameters.linkURL)
-          }
-        },
-        {
-          label: 'Yeni Sekmede Aç',
-          visible: parameters.linkURL.length > 0,
-          click: () => {
-            ipcSenders.openURL(parameters.linkURL, false)
-          }
-        },
-        {
-          label: 'Kenar Çubuğunda Aç',
-          visible: parameters.linkURL.length > 0,
-          click: () => {
-            const webContentsId = window.id
-
-            ipcSenders.newWindowRequest({
-              url: parameters.linkURL,
-              disposition: 'new-window',
-              webContentsId: webContentsId,
-              source: 'context-menu'
-            })
-          }
-        },
-        defaultActions.separator(),
-        {
-          label: 'Bağlantıyı Kaydet',
-          visible: parameters.linkURL.length > 0,
-          click: () => {
-            ipcSenders.saveLink(parameters.linkURL)
-          }
-        },
-        {
-          label: 'Bağlantıyı Deftere Kaydet',
-          visible: parameters.linkURL.length > 0,
-          submenu: saveToSpaceItems
-        },
-        defaultActions.copyLink({}),
-        defaultActions.separator(),
-        {
-          label: '“{selection}” için Google’da Ara',
-          visible: parameters.selectionText.trim().length > 0,
-          click: () => {
-            ipcSenders.openURL(
-              `https://google.com/search?q=${encodeURIComponent(parameters.selectionText)}`,
-              true
-            )
-          }
-        },
-        {
-          label: '“{selection}” için Perplexity’de Ara',
-          visible: parameters.selectionText.trim().length > 0,
-          click: () => {
-            ipcSenders.openURL(
-              `https://www.perplexity.ai/?q=${encodeURIComponent(parameters.selectionText)}`,
-              true
-            )
-          }
-        }
-      ]
-    }
+  if (id.startsWith('suggestion:')) {
+    const word = params.dictionarySuggestions[Number(id.slice('suggestion:'.length))]
+    if (word) contents.replaceMisspelling(word)
+    return
+  }
+  if (id.startsWith('save-link-to:')) {
+    ipcSenders.saveLink(linkURL, id.slice('save-link-to:'.length))
+    return
   }
 
-  const opts = Object.assign(defaultOpts, { window }, options)
-  return contextMenu(opts)
+  switch (id) {
+    case 'learn-spelling':
+      contents.session.addWordToSpellCheckerDictionary(params.misspelledWord)
+      return
+    case 'cut':
+      return contents.cut()
+    case 'copy':
+      return contents.copy()
+    case 'paste':
+      return contents.paste()
+    case 'select-all':
+      return contents.selectAll()
+    case 'selection-to-dump': {
+      const note = selectionNote(selection, contents.getTitle(), contents.getURL())
+      notifyResult('Dump', await sendToDump(note), openNitorelProfile)
+      return
+    }
+    case 'highlight':
+      await captureAndSaveSelectionHighlight(contents, selection)
+      return
+    case 'translate':
+      await translateSelectionOnWebContents(contents, selection, 'tr')
+      return
+    case 'summarize-selection':
+      await summarizeWebContents(contents, selection)
+      return
+    case 'search-google':
+      ipcSenders.openURL(`https://google.com/search?q=${encodeURIComponent(selection)}`, true)
+      return
+    case 'search-perplexity':
+      ipcSenders.openURL(`https://www.perplexity.ai/?q=${encodeURIComponent(selection)}`, true)
+      return
+    case 'look-up':
+      return contents.showDefinitionForSelection()
+    case 'open-link':
+      ipcSenders.openURL(linkURL, false)
+      return
+    case 'open-link-sidebar':
+      ipcSenders.newWindowRequest({
+        url: linkURL,
+        disposition: 'new-window',
+        webContentsId: contents.id,
+        source: 'context-menu'
+      })
+      return
+    case 'glance':
+      ipcSenders.openGlance(linkURL)
+      return
+    case 'copy-link':
+      clipboard.write({ bookmark: params.linkText, text: linkURL })
+      return
+    case 'link-to-marks':
+      notifyResult(
+        'Marks',
+        await saveToMarks(linkURL, params.linkText?.trim() ?? ''),
+        openNitorelProfile
+      )
+      return
+    case 'save-link':
+      ipcSenders.saveLink(linkURL)
+      return
+    case 'copy-image':
+      return contents.copyImageAt(params.x, params.y)
+    case 'copy-media-address':
+      clipboard.write({ bookmark: srcURL, text: srcURL })
+      return
+    case 'save-media':
+      return contents.session.downloadURL(srcURL)
+    case 'page-to-marks':
+      notifyClip(await clipToMarks(contents))
+      return
+    case 'reading-list':
+      await saveActivePageToReadingList(contents)
+      return
+    case 'summarize-page':
+      await summarizeWebContents(contents)
+      return
+    case 'back':
+      return contents.navigationHistory.goBack()
+    case 'forward':
+      return contents.navigationHistory.goForward()
+    case 'reload':
+      return contents.reload()
+    case 'inspect':
+      contents.inspectElement(params.x, params.y)
+      if (contents.isDevToolsOpened()) contents.devToolsWebContents?.focus()
+      return
+    default:
+      log.warn('unknown page menu action', id)
+  }
 }
 
-export function attachContextMenu(window: Electron.WebContents) {
-  return setupContextMenu(window)
+export function attachContextMenu(contents: Electron.WebContents): void {
+  contents.on('context-menu', (_event, params) => {
+    const entries = buildPageMenu({
+      isWebPage: isWebUrl(contents.getURL()),
+      isEditable: params.isEditable,
+      selection: params.selectionText,
+      linkURL: params.linkURL,
+      mediaType: params.mediaType,
+      misspelledWord: params.misspelledWord,
+      suggestions: params.dictionarySuggestions,
+      canCut: params.editFlags.canCut,
+      canCopy: params.editFlags.canCopy,
+      canPaste: params.editFlags.canPaste,
+      canGoBack: contents.navigationHistory.canGoBack(),
+      canGoForward: contents.navigationHistory.canGoForward(),
+      canLookUp: process.platform === 'darwin',
+      spaces: getCachedSpaces()
+    })
+    void showPageMenu(contents, { x: params.x, y: params.y }, entries, (id) => {
+      if (contents.isDestroyed()) return
+      runAction(contents, params, id).catch((error) => {
+        log.error(`page menu action ${id} failed`, error)
+      })
+    })
+  })
 }

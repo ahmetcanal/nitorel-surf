@@ -55,6 +55,17 @@ const eventHandlers = {
         console.error(error)
       }
     })
+  },
+  onPageMenuUpdate: (
+    callback: (payload: Parameters<typeof IPC_EVENTS_RENDERER.pageMenuUpdate.send>[0]) => void
+  ) => {
+    return IPC_EVENTS_RENDERER.pageMenuUpdate.on((_, payload) => {
+      try {
+        callback(payload)
+      } catch (error) {
+        console.error(error)
+      }
+    })
   }
 }
 
@@ -108,6 +119,12 @@ const api = {
     location?: { exact: string; prefix: string; suffix: string; unambiguous: boolean } | null
     operationId: string
   }) => IPC_EVENTS_RENDERER.nitorelSelectionSaveMarks.invoke(input),
+
+  selectionOverlayCopy: (viewId: string) =>
+    IPC_EVENTS_RENDERER.selectionOverlayCopy.invoke({ viewId }),
+
+  sendPageMenuAction: (payload: Parameters<typeof IPC_EVENTS_RENDERER.pageMenuAction.send>[0]) =>
+    IPC_EVENTS_RENDERER.pageMenuAction.send(payload),
 
   sendSelectionOverlayAction: (
     payload: Parameters<typeof IPC_EVENTS_RENDERER.selectionOverlayAction.send>[0]
