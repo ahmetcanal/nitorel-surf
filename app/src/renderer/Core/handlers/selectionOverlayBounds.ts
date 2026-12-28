@@ -8,7 +8,7 @@ export type SelectionRect = {
   height: number
 }
 
-export const TOOLBAR_SIZE = { width: 320, height: 58 }
+export const TOOLBAR_SIZE = { width: 344, height: 58 }
 export const PREVIEW_SIZE = { width: 416, height: 392 }
 
 /**

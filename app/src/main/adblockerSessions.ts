@@ -1,3 +1,8 @@
+import type { ElectronBlocker } from '@ghostery/adblocker-electron'
+import type { IpcMainInvokeEvent } from 'electron'
+
+type CosmeticMessage = Parameters<ElectronBlocker['onInjectCosmeticFilters']>[2]
+
 export const ADBLOCKER_INJECT_COSMETIC_CHANNEL = '@ghostery/adblocker/inject-cosmetic-filters'
 export const ADBLOCKER_MUTATION_OBSERVER_CHANNEL =
   '@ghostery/adblocker/is-mutation-observer-enabled'
@@ -8,7 +13,10 @@ export interface AdblockerSessionLike {
 }
 
 export interface AdblockerIpcMainLike {
-  handle(channel: string, listener: (event: any, ...args: any[]) => any): void
+  handle(
+    channel: string,
+    listener: (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown
+  ): void
   removeHandler(channel: string): void
 }
 
@@ -20,8 +28,12 @@ export interface AdblockerSessionHooks {
 export interface AdblockerCosmeticBridge {
   loadCosmeticFilters: boolean
   preloadPath: string | null
-  onInjectCosmeticFilters: (event: any, url: string, msg?: any) => Promise<void> | void
-  onIsMutationObserverEnabled: (event: any) => Promise<boolean> | boolean
+  onInjectCosmeticFilters: (
+    event: IpcMainInvokeEvent,
+    url: string,
+    msg?: CosmeticMessage
+  ) => Promise<void> | void
+  onIsMutationObserverEnabled: (event: IpcMainInvokeEvent) => Promise<boolean> | boolean
 }
 
 type PartitionEntry = {
@@ -80,12 +92,16 @@ export class AdblockerSessionController {
 
   private ensureCosmeticIpc(): void {
     if (this.cosmeticIpcRegistered) return
-    this.ipc.handle(ADBLOCKER_INJECT_COSMETIC_CHANNEL, (event: any, url: string, msg?: any) => {
+    this.ipc.handle(ADBLOCKER_INJECT_COSMETIC_CHANNEL, (event, url, msg) => {
       const senderSession = event?.sender?.session
       if (senderSession && !this.isSessionActive(senderSession)) return
-      return this.cosmeticBridge?.onInjectCosmeticFilters(event, url, msg)
+      return this.cosmeticBridge?.onInjectCosmeticFilters(
+        event,
+        url as string,
+        msg as CosmeticMessage
+      )
     })
-    this.ipc.handle(ADBLOCKER_MUTATION_OBSERVER_CHANNEL, (event: any) => {
+    this.ipc.handle(ADBLOCKER_MUTATION_OBSERVER_CHANNEL, (event) => {
       const senderSession = event?.sender?.session
       if (senderSession && !this.isSessionActive(senderSession)) return false
       return this.cosmeticBridge?.onIsMutationObserverEnabled(event) ?? false

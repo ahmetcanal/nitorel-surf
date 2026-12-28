@@ -80,7 +80,18 @@ export function isolatedWindowOpenDecision(details: {
 }
 
 /** Child window options for an isolated sign-in popup: the opener's own session, no preload. */
-export function isolatedPopupWindowOptions<S>(session: S) {
+export function isolatedPopupWindowOptions<S>(session: S): {
+  autoHideMenuBar: boolean
+  backgroundColor: string
+  webPreferences: {
+    session: S
+    contextIsolation: boolean
+    nodeIntegration: boolean
+    sandbox: boolean
+    webSecurity: boolean
+    webviewTag: boolean
+  }
+} {
   return {
     autoHideMenuBar: true,
     backgroundColor: '#171513',

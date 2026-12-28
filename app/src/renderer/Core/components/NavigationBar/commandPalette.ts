@@ -67,7 +67,10 @@ export function filterPaletteCommands(
  * match for what was typed. `reset()` after typing or arrow keys; the next pointer event only
  * records the position, and a later one at a new position selects.
  */
-export function createPointerSelectGuard() {
+export function createPointerSelectGuard(): {
+  moved(x: number, y: number): boolean
+  reset(): void
+} {
   let last: { x: number; y: number } | null = null
   return {
     moved(x: number, y: number): boolean {

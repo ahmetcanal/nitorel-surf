@@ -5,11 +5,16 @@ import type { ListFetchReply, ListFetchRequest } from './adblockListFetch'
 // app.asar, and the unpacked worker (app.asar.unpacked/out/main/adblockEngine.js) cannot
 // load it, so the ad block engine never builds in packaged apps.
 
+export interface BridgedFetch {
+  fetch(url: string): Promise<{ ok: true; status: 200; text(): Promise<string> }>
+  receive(msg: unknown): void
+}
+
 /**
  * A `fetch` for the worker that only supports what the Ghostery engine uses
  * (`fetch(url).then((r) => r.text())`), served by the main process.
  */
-export function createBridgedFetch(post: (msg: ListFetchRequest) => void) {
+export function createBridgedFetch(post: (msg: ListFetchRequest) => void): BridgedFetch {
   let nextId = 0
   const pending = new Map<number, { resolve: (text: string) => void; reject: (e: Error) => void }>()
   const fetch = (url: string) =>

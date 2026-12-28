@@ -71,17 +71,17 @@
   const badge = $derived.by(() => {
     switch (sync.status) {
       case 'syncing':
-        return { tone: 'busy', text: 'Senkronlanıyor' }
+        return { tone: 'busy', text: 'Senkronlanıyor', compact: true }
       case 'ok':
-        return { tone: 'ok', text: `Senkron · ${ago(sync.lastSyncAt)}` }
+        return { tone: 'ok', text: `Senkron · ${ago(sync.lastSyncAt)}`, compact: true }
       case 'conflict':
-        return { tone: 'warn', text: `${sync.conflicts} çakışma kopyası` }
+        return { tone: 'warn', text: `${sync.conflicts} çakışma kopyası`, compact: false }
       case 'pro-required':
-        return { tone: 'muted', text: 'Senkron kapalı' }
+        return { tone: 'muted', text: 'Senkron kapalı', compact: false }
       case 'offline':
-        return { tone: 'muted', text: 'Çevrimdışı' }
+        return { tone: 'muted', text: 'Çevrimdışı', compact: false }
       case 'error':
-        return { tone: 'warn', text: 'Senkron hatası' }
+        return { tone: 'warn', text: 'Senkron hatası', compact: false }
       default:
         return null
     }
@@ -202,10 +202,12 @@
       <button
         class="sync-badge"
         data-tone={badge.tone}
-        title={sync.lastError ?? 'Notlar Nitorel kasasındaki Surf klasörüyle eşitlenir'}
+        class:compact={badge.compact}
+        title={sync.lastError ?? `${badge.text}. Şimdi senkronlamak için tıkla.`}
+        aria-label={badge.text}
         onclick={() => sync.sync()}
       >
-        <span class="dot"></span><span class="label">{badge.text}</span>
+        <span class="dot"></span>{#if !badge.compact}<span class="label">{badge.text}</span>{/if}
       </button>
     {/if}
     <button
@@ -400,6 +402,19 @@
     font-weight: 600;
     white-space: nowrap;
     border: 1px solid transparent;
+
+    /* Nothing to act on: a dot is enough, the time is in the tooltip. */
+    &.compact {
+      padding: 6px;
+      &[data-tone='ok'] {
+        color: light-dark(#4f7a52, #9ad19c);
+        background: transparent;
+        border-color: transparent;
+        &:hover {
+          background: light-dark(rgba(27, 23, 18, 0.07), rgba(255, 255, 255, 0.1));
+        }
+      }
+    }
 
     .dot {
       width: 7px;

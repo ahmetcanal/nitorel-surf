@@ -9,6 +9,7 @@ import {
   getMainWindow,
   getSurfAssistantSidebarContents,
   getSurfAssistantSourceContents,
+  getViewManager,
   getWebContentsViews
 } from './mainWindow'
 import { getUserConfig, updateUserConfig, updateUserConfigSettings } from './config'
@@ -27,6 +28,8 @@ import { getWebRequestManager } from './webRequestManager'
 import { updateTabOrientationMenuItem, refreshShortcutMenu } from './appMenu'
 import { sanitizeShortcutOverrides } from '../shared/shortcutPolicy'
 import { normalizeDeskCustomization } from '../shared/deskCustomization'
+import { sanitizeDumpListName } from './nitorelDumpPolicy'
+import { handlePageMenuAction } from './pageMenu'
 import { createSettingsWindow, getSettingsWindow } from './settingsWindow'
 
 import { IPC_EVENTS_MAIN, NewWindowRequest, type SurfCollectionsSnapshot } from '@deta/services/ipc'
@@ -125,6 +128,7 @@ import {
   createMarksTask,
   editMarksCollection,
   getDumpCaptureOptions,
+  getDumpNotes,
   getMarksAgenda,
   getMarksLibrary,
   MARKS_TASK_TITLE_MAX,
@@ -132,6 +136,7 @@ import {
   saveSelectionToMarks,
   saveToMarks,
   sendSelectionToDump,
+  setDumpNoteDone,
   sendToDay,
   sendToDump,
   setMarksTaskDone
@@ -771,6 +776,29 @@ function setupIpcHandlers(backendRootPath: string) {
   IPC_EVENTS_MAIN.nitorelDumpOptions.handle(async (event) => {
     if (!validateIPCSender(event)) return { ok: false, reason: 'failed' }
     return getDumpCaptureOptions()
+  })
+
+  IPC_EVENTS_MAIN.nitorelDumpNotes.handle(async (event, input) => {
+    if (!validateIPCSender(event)) return { ok: false, reason: 'failed' }
+    const list = input?.list === '' ? '' : sanitizeDumpListName(input?.list)
+    if (list === null) return { ok: false, reason: 'failed' }
+    return getDumpNotes(list)
+  })
+
+  IPC_EVENTS_MAIN.nitorelDumpNoteDone.handle(async (event, input) => {
+    if (!validateIPCSender(event)) return 'failed'
+    const list = input?.list === '' ? '' : sanitizeDumpListName(input?.list)
+    if (
+      list === null ||
+      typeof input.id !== 'string' ||
+      !input.id ||
+      input.id.length > 149 ||
+      typeof input.done !== 'boolean' ||
+      typeof input.revision !== 'string'
+    ) {
+      return 'failed'
+    }
+    return setDumpNoteDone({ list, id: input.id, done: input.done, revision: input.revision })
   })
 
   IPC_EVENTS_MAIN.nitorelOpenApp.on((event, payload) => {
@@ -1553,6 +1581,20 @@ function setupIpcHandlers(backendRootPath: string) {
         IPC_EVENTS_MAIN.selectionOverlayUpdate.sendToWebContents(view.webContents, payload)
       }
     }
+  })
+
+  IPC_EVENTS_MAIN.selectionOverlayCopy.handle(async (event, input) => {
+    if (!validateIPCSender(event) || typeof input?.viewId !== 'string') return false
+    const view = getViewManager()?.views.get(input.viewId)
+    if (!view || view.isOverlay || view.wcv.webContents.isDestroyed()) return false
+    // The page keeps its selection while the toolbar has focus, so this copies formatting too.
+    view.wcv.webContents.copy()
+    return true
+  })
+
+  IPC_EVENTS_MAIN.pageMenuAction.on((event, payload) => {
+    if (!validateIPCSender(event) || !payload || typeof payload !== 'object') return
+    handlePageMenuAction(event.sender.id, payload)
   })
 
   IPC_EVENTS_MAIN.selectionOverlayAction.on((event, payload) => {

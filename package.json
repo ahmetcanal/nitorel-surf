@@ -90,6 +90,16 @@
     "vite/**/picomatch": "4.0.7",
     "vitest/**/picomatch": "4.0.7",
     "@rollup/pluginutils/picomatch": "4.0.7",
-    "tinyglobby/picomatch": "4.0.7"
+    "tinyglobby/picomatch": "4.0.7",
+    "**/vite-plugin-markdown/markdown-it": "14.3.3",
+    "**/eslint-plugin-tsdoc/**/ajv": "^6.14.0",
+    "**/@microsoft/api-extractor/**/ajv": "^8.18.0",
+    "**/@microsoft/api-extractor/minimatch": "^9.0.9",
+    "**/@microsoft/api-extractor/**/semver": "^7.8.6",
+    "**/@typescript-eslint/typescript-estree/minimatch": "^9.0.9",
+    "**/@tailwindcss/typography/postcss-selector-parser": "^6.1.6",
+    "**/rollup-plugin-license/moment": "^2.31.0",
+    "**/hast-util-raw/parse5": "^8.1.1",
+    "**/hast-util-from-html/parse5": "^8.1.1"
   }
 }

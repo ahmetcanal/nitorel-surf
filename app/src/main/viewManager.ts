@@ -907,7 +907,7 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
     }
   }
 
-  activateView(id: string, opts?: { preserveMainFocus?: boolean }) {
+  activateView(id: string, opts?: { preserveMainFocus?: boolean }): boolean {
     log.log('[main] webcontentsview-activate: activating view with id', id)
 
     const view = this.views.get(id)

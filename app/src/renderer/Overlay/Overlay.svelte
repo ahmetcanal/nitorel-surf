@@ -2,6 +2,7 @@
   import { onMount } from 'svelte'
   import { wait } from '@deta/utils'
   import SelectionCaptureOverlay from './SelectionCaptureOverlay.svelte'
+  import PageMenuOverlay from './PageMenuOverlay.svelte'
 
   const searchParams = new URLSearchParams(window.location.search)
   let overlayId: string = searchParams.get('overlayId') || 'default'
@@ -107,6 +108,8 @@
 
   {#if overlayId === 'selection-capture'}
     <SelectionCaptureOverlay />
+  {:else if overlayId === 'page-menu'}
+    <PageMenuOverlay />
   {/if}
   <div id="wcv-overlay-content"></div>
 </div>
