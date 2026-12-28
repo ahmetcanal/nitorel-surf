@@ -1,11 +1,18 @@
 {
-  "version": "0.2.0-61",
+  "version": "0.2.0-62",
   "url": "https://nitorel.surf/#kurulum",
-  "notes": "Adres çubuğunda kopyalama, tüm giriş alanlarında ve izole pencerelerde sağ tık düzenleme menüleri ve tek tık adres kopyalama düzeltmeleri.",
+  "notes": "Yapıştır ve git, başlık+URL omnibox (Sekmeye geç / Yer imi), yatay sekme sessize alma, site bazlı uyutmama listesi, indirilenler duraklat/devam/sürükle, SHA-256 doğrulamalı Windows güncellemesi ve PKM Kırpıcı v2 / Ctrl+K arşiv araması.",
   "windows": {
-    "version": "0.2.0-61",
-    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-61",
-    "sha256": "894d37c716230f8e2b92c13143c098324e4d2649082334f6419522422e3b0c3a",
-    "notes": "Adres çubuğunda kopyalama, tüm giriş alanlarında ve izole pencerelerde sağ tık düzenleme menüleri ve tek tık adres kopyalama düzeltmeleri."
+    "version": "0.2.0-62",
+    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-62",
+    "sha256": "c15bac480f46b5ad12ecde32cb2ca4078d44ddb6cbb9e5ff098de8d021e776d7",
+    "notes": "Yapıştır ve git, başlık+URL omnibox, yatay sekme sessize alma, site bazlı uyutmama, indirilenler duraklat/devam/sürükle, Ayarlar içinden SHA-256 doğrulamalı Windows güncellemesi ve PKM Kırpıcı v2."
+  },
+  "android": {
+    "version": "0.1.18",
+    "versionCode": 19,
+    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/download/android-0.1.18/nitorel-surf-android-0.1.18.apk",
+    "sha256": "42520552e003eddf571a94cd72e99e7ffd03eb9f04c9e08bfa0bbef2ab6243ec",
+    "notes": "Seçilebilir arama motoru, Yapıştır ve git, Bilgisayardaki sekmeler, uygulama içi güncelleme denetimi, tam ekran video PiP ve Autofill uyumluluğu."
   }
 }
