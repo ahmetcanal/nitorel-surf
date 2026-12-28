@@ -3,6 +3,14 @@ import { defaultHandlers, type State } from 'hast-util-to-mdast'
 import type { Element } from 'hast'
 import type { Nodes as MdastNodes } from 'mdast'
 
+const isYoutubeHost = (url: string) => {
+  try {
+    return /(^|\.)youtube\.com$/.test(new URL(url).hostname)
+  } catch {
+    return false
+  }
+}
+
 type Handled = MdastNodes | MdastNodes[] | undefined
 
 /**
@@ -22,7 +30,7 @@ export const handleCitations = (state: State, node: Element) => {
 
       if (url) {
         // If it's a YouTube URL and has a timestamp, add it to the URL
-        if (url.includes('youtube.com') && timestamp) {
+        if (isYoutubeHost(url) && timestamp) {
           const timestampInSeconds = Math.floor(parseFloat(timestamp)).toString()
           const minutes = Math.floor(parseInt(timestampInSeconds) / 60)
           const seconds = parseInt(timestampInSeconds) % 60

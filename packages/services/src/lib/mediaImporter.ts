@@ -1,3 +1,4 @@
+import DOMPurify from 'dompurify'
 import {
   useLogScope,
   checkIfUrl,
@@ -44,9 +45,15 @@ export const SUPPORTED_MIMES = [
 ]
 
 const processHTMLData = async (data: string) => {
-  const div = document.createElement('div')
-  div.innerHTML = data ?? ''
-  const images = Array.from(div.querySelectorAll('img'))
+  // Pasted HTML is untrusted and only its images matter, so nothing else survives.
+  const fragment = DOMPurify.sanitize(data ?? '', {
+    ALLOWED_TAGS: ['img'],
+    ALLOWED_ATTR: ['src'],
+    // DOMPurify's default, plus the local schemes an image copied inside the app can have.
+    ALLOWED_URI_REGEXP: /^(?:(?:https?|blob|file|surf|data):|[^a-z]|[a-z+.\-]+(?:[^a-z+.\-:]|$))/i,
+    RETURN_DOM_FRAGMENT: true
+  })
+  const images = Array.from(fragment.querySelectorAll('img'))
 
   let num = 0
 

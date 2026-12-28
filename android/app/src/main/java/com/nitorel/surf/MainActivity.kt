@@ -149,6 +149,7 @@ class MainActivity : AppCompatActivity() {
     private var active: Tab? = null
     private var nextTabId = 1L
     private var lastPageTapAt = 0L
+    private var externalPrompt: androidx.appcompat.app.AlertDialog? = null
 
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
     private var fullscreenView: View? = null
@@ -875,7 +876,7 @@ class MainActivity : AppCompatActivity() {
             false
         }
         web.setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
-            startDownload(url, userAgent, contentDisposition, mimeType)
+            startDownload(isPrivate, url, userAgent, contentDisposition, mimeType)
         }
         web.setOnCreateContextMenuListener { menu, _, _ ->
             val hit = web.hitTestResult
@@ -968,7 +969,9 @@ class MainActivity : AppCompatActivity() {
         startActivity(Intent.createChooser(send, getString(R.string.share_via)))
     }
 
-    private fun startDownload(url: String, userAgent: String, contentDisposition: String?, mimeType: String?) {
+    // RequiresFeature: MULTI_PROFILE is checked in privateProfileSupported().
+    @SuppressLint("RequiresFeature")
+    private fun startDownload(isPrivate: Boolean, url: String, userAgent: String, contentDisposition: String?, mimeType: String?) {
         if (!AddressInput.isWebUrl(url)) {
             Toast.makeText(this, R.string.page_error, Toast.LENGTH_SHORT).show()
             return
@@ -977,7 +980,13 @@ class MainActivity : AppCompatActivity() {
         val request = DownloadManager.Request(url.toUri()).apply {
             setMimeType(mimeType)
             addRequestHeader("User-Agent", userAgent)
-            CookieManager.getInstance().getCookie(url)?.let { addRequestHeader("Cookie", it) }
+            // A private tab's download must carry its own profile's cookies, never the normal ones.
+            val cookies = if (isPrivate && privateProfileSupported()) {
+                ProfileStore.getInstance().getOrCreateProfile(PRIVATE_PROFILE).cookieManager
+            } else {
+                CookieManager.getInstance()
+            }
+            cookies.getCookie(url)?.let { addRequestHeader("Cookie", it) }
             setTitle(fileName)
             setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
             setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
@@ -987,7 +996,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** Hands a non-web link (mail, phone, app links) to another app, never to the page. */
-    private fun openExternally(tab: Tab, uri: Uri): Boolean {
+    private fun openExternally(tab: Tab, uri: Uri, tapped: Boolean): Boolean {
         val scheme = uri.scheme?.lowercase() ?: return true
         if (scheme in BLOCKED_SCHEMES) return true
 
@@ -1000,12 +1009,30 @@ class MainActivity : AppCompatActivity() {
             // A page may not pick the exact component or a selector: Android resolves the app.
             parsed.component = null
             parsed.selector = null
+            // Nor grant itself access to our files or change how the activity starts.
+            parsed.flags = 0
+            parsed.clipData = null
             parsed.addCategory(Intent.CATEGORY_BROWSABLE)
             parsed
         } else {
             Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE)
         }
 
+        // A tap opens the app at once. A page or frame acting on its own has to be allowed first.
+        if (tapped) {
+            launchExternal(tab, target)
+        } else if (tab === active && externalPrompt?.isShowing != true) {
+            externalPrompt = MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.open_app_title)
+                .setMessage(getString(R.string.open_app_message, uri.scheme))
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.open_app_allow) { _, _ -> launchExternal(tab, target) }
+                .show()
+        }
+        return true
+    }
+
+    private fun launchExternal(tab: Tab, target: Intent) {
         try {
             startActivity(target)
         } catch (_: ActivityNotFoundException) {
@@ -1016,7 +1043,6 @@ class MainActivity : AppCompatActivity() {
                 Toast.makeText(this, R.string.no_app_for_link, Toast.LENGTH_SHORT).show()
             }
         }
-        return true
     }
 
     private fun updateNavigation() {
@@ -1488,7 +1514,10 @@ class MainActivity : AppCompatActivity() {
             val uri = request.url
             if (!AddressInput.isWebUrl(uri.toString())) {
                 if (!request.isForMainFrame && AddressInput.loadsInFrame(uri.scheme)) return false
-                return openExternally(tab, uri)
+                // A redirect right after a tap still counts, but only for the page itself.
+                val recentTap = request.isForMainFrame && tab === active &&
+                    SystemClock.elapsedRealtime() - lastPageTapAt <= POPUP_GESTURE_WINDOW_MS
+                return openExternally(tab, uri, request.hasGesture() || recentTap)
             }
             // Tracking parameters and HTTPS-first, for links the page opens (see NavigationRules).
             if (request.isForMainFrame && request.method.equals("GET", ignoreCase = true)) {

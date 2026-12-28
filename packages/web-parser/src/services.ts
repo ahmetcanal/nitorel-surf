@@ -5,7 +5,7 @@ export const SERVICES: WebService[] = [
   {
     id: 'reddit',
     name: 'Reddit',
-    matchHostname: /reddit.com/,
+    matchHostname: /(^|\.)reddit\.com$/,
     url: 'https://reddit.com',
     supportedResources: [ResourceTypes.POST_REDDIT]
   },
@@ -68,7 +68,7 @@ export const SERVICES: WebService[] = [
   {
     id: 'slack',
     name: 'Slack',
-    matchHostname: /slack.com/,
+    matchHostname: /(^|\.)slack\.com$/,
     url: 'https://app.slack.com/client/T038ZUQCL/C038ZUQDQ', // TODO!!: This shouldnt be our channel!
     supportedResources: [ResourceTypes.CHAT_MESSAGE_SLACK, ResourceTypes.CHAT_THREAD_SLACK]
   },
@@ -96,7 +96,7 @@ export const SERVICES: WebService[] = [
   {
     id: 'discord',
     name: 'Discord',
-    matchHostname: /discord.com/,
+    matchHostname: /(^|\.)discord\.com$/,
     url: 'https://discord.com/channels/@me',
     supportedResources: []
   },
@@ -105,7 +105,7 @@ export const SERVICES: WebService[] = [
   {
     id: 'tldraw',
     name: 'tldraw',
-    matchHostname: /tldraw.com/,
+    matchHostname: /(^|\.)tldraw\.com$/,
     url: 'https://tldraw.com/new',
     supportedResources: [],
     showBrowserAction: true,
@@ -115,7 +115,7 @@ export const SERVICES: WebService[] = [
   {
     id: 'google.docs',
     name: 'Google Docs',
-    matchHostname: /docs.google.com/, // TODO : Right one?
+    matchHostname: /(^|\.)docs\.google\.com$/, // TODO : Right one?
     matchPathname: /\/document\/([^\s]+)/,
     url: 'https://docs.new',
     supportedResources: [],
@@ -126,7 +126,7 @@ export const SERVICES: WebService[] = [
   {
     id: 'google.sheets',
     name: 'Google Sheets',
-    matchHostname: /docs.google.com/, // TDOO: Right one?
+    matchHostname: /(^|\.)docs\.google\.com$/, // TDOO: Right one?
     matchPathname: /\/spreadsheets\/([^\s]+)/,
     url: 'https://sheets.new',
     supportedResources: [ResourceTypes.TABLE_GOOGLE_SHEET, ResourceTypes.TABLE_COLUMN_GOOGLE_SHEET],
@@ -179,7 +179,7 @@ export const SERVICES: WebService[] = [
   {
     id: 'google.slides',
     name: 'Google Slides',
-    matchHostname: /docs.google.com/, // TODO: right one?
+    matchHostname: /(^|\.)docs\.google\.com$/, // TODO: right one?
     url: 'https://slides.new',
     supportedResources: [],
     showBrowserAction: true,
@@ -189,7 +189,7 @@ export const SERVICES: WebService[] = [
   {
     id: 'google.keep',
     name: 'Google Keep',
-    matchHostname: /keep.google.com/,
+    matchHostname: /(^|\.)keep\.google\.com$/,
     url: 'https://keep.new',
     supportedResources: [],
     showBrowserAction: true,
@@ -199,7 +199,7 @@ export const SERVICES: WebService[] = [
   {
     id: 'dropbox.paper',
     name: 'Dropbox Paper',
-    matchHostname: /dropbox.com/,
+    matchHostname: /(^|\.)dropbox\.com$/,
     url: 'http://paper.new',
     supportedResources: [],
     showBrowserAction: true,
@@ -209,7 +209,7 @@ export const SERVICES: WebService[] = [
   {
     id: 'google.forms',
     name: 'Google Forms',
-    matchHostname: /forms.google.com/,
+    matchHostname: /(^|\.)forms\.google\.com$/,
     url: 'http://form.new',
     supportedResources: [],
     showBrowserAction: true,
@@ -219,7 +219,7 @@ export const SERVICES: WebService[] = [
   {
     id: 'craft',
     name: 'Craft Docs',
-    matchHostname: /craft.com/,
+    matchHostname: /(^|\.)craft\.com$/,
     url: 'https://craft.new',
     supportedResources: [],
     showBrowserAction: true,
@@ -229,7 +229,7 @@ export const SERVICES: WebService[] = [
   {
     id: 'word',
     name: 'Word',
-    matchHostname: /word.com/,
+    matchHostname: /(^|\.)word\.com$/,
     supportedResources: [],
     showBrowserAction: true,
     browserActionUrl: 'https://word.new',
@@ -238,7 +238,7 @@ export const SERVICES: WebService[] = [
   {
     id: 'excel',
     name: 'Excel',
-    matchHostname: /excel.com/,
+    matchHostname: /(^|\.)excel\.com$/,
     supportedResources: [],
     showBrowserAction: true,
     browserActionUrl: 'https://excel.new',
@@ -247,7 +247,7 @@ export const SERVICES: WebService[] = [
   {
     id: 'powerpoint',
     name: 'Powerpoint',
-    matchHostname: /powerpoint.com/,
+    matchHostname: /(^|\.)powerpoint\.com$/,
     supportedResources: [],
     showBrowserAction: true,
     browserActionUrl: 'https://powerpoint.new',
@@ -256,7 +256,7 @@ export const SERVICES: WebService[] = [
   {
     id: 'typeform',
     name: 'Typeform',
-    matchHostname: /typeform.com/,
+    matchHostname: /(^|\.)typeform\.com$/,
     supportedResources: [ResourceTypes.TABLE_TYPEFORM, ResourceTypes.TABLE_COLUMN_TYPEFORM],
     showBrowserAction: false,
     browserActionUrl: undefined,
@@ -296,7 +296,7 @@ export const SERVICES: WebService[] = [
   {
     id: 'figma',
     name: 'Figma',
-    matchHostname: /figma.com/,
+    matchHostname: /(^|\.)figma\.com$/,
     supportedResources: [],
     showBrowserAction: true,
     browserActionUrl: 'https://www.figma.new',
@@ -305,7 +305,7 @@ export const SERVICES: WebService[] = [
   {
     id: 'canva',
     name: 'Canva',
-    matchHostname: /canva.com/,
+    matchHostname: /(^|\.)canva\.com$/,
     supportedResources: [],
     showBrowserAction: true,
     browserActionUrl: 'https://design.new',
@@ -316,7 +316,7 @@ export const SERVICES: WebService[] = [
   {
     id: 'asana',
     name: 'Asana',
-    matchHostname: /asana.com/,
+    matchHostname: /(^|\.)asana\.com$/,
     supportedResources: [],
     showBrowserAction: true,
     browserActionUrl: 'https://task.new',
@@ -325,7 +325,7 @@ export const SERVICES: WebService[] = [
   {
     id: 'trello',
     name: 'Trello',
-    matchHostname: /trello.com/,
+    matchHostname: /(^|\.)trello\.com$/,
     supportedResources: [],
     showBrowserAction: true,
     browserActionUrl: 'https://trello.new',
@@ -334,7 +334,7 @@ export const SERVICES: WebService[] = [
   {
     id: 'google.meet',
     name: 'Google Meet',
-    matchHostname: /meet.google.com/,
+    matchHostname: /(^|\.)meet\.google\.com$/,
     supportedResources: [],
     showBrowserAction: true,
     browserActionUrl: 'https://meet.new',
@@ -345,7 +345,7 @@ export const SERVICES: WebService[] = [
   {
     id: 'github.gists',
     name: 'GitHub Gists',
-    matchHostname: /gist.github.com/,
+    matchHostname: /(^|\.)gist\.github\.com$/,
     url: 'https://gist.github.com',
     supportedResources: [],
     showBrowserAction: true,
@@ -355,7 +355,7 @@ export const SERVICES: WebService[] = [
   {
     id: 'github',
     name: 'GitHub',
-    matchHostname: /github.com/,
+    matchHostname: /(^|\.)github\.com$/,
     url: 'https://github.com',
     supportedResources: [],
     showBrowserAction: true,
@@ -365,7 +365,7 @@ export const SERVICES: WebService[] = [
   {
     id: 'github.codespace',
     name: 'GitHub Codespace',
-    matchHostname: /codespace.github.com/,
+    matchHostname: /(^|\.)codespace\.github\.com$/,
     url: 'https://codespace.github.com',
     supportedResources: [],
     showBrowserAction: true,
@@ -375,7 +375,7 @@ export const SERVICES: WebService[] = [
   {
     id: 'codepen',
     name: 'Codepen',
-    matchHostname: /codepen.com/,
+    matchHostname: /(^|\.)codepen\.com$/,
     url: 'https://codepen.io/',
     supportedResources: [],
     showBrowserAction: true,
@@ -385,7 +385,7 @@ export const SERVICES: WebService[] = [
   {
     id: 'deepnote',
     name: 'Deepnote',
-    matchHostname: /deepnote.com/,
+    matchHostname: /(^|\.)deepnote\.com$/,
     url: 'https://deepnote.new',
     supportedResources: [],
     showBrowserAction: true,
@@ -407,7 +407,7 @@ export const SERVICES: WebService[] = [
   {
     id: 'medium',
     name: 'Medium',
-    matchHostname: /medium.com/,
+    matchHostname: /(^|\.)medium\.com$/,
     url: 'https://medium.com',
     supportedResources: [],
     showBrowserAction: true,
@@ -417,7 +417,7 @@ export const SERVICES: WebService[] = [
   {
     id: 'req',
     name: 'Req',
-    matchHostname: /req.com/,
+    matchHostname: /(^|\.)req\.com$/,
     supportedResources: [],
     showBrowserAction: true,
     browserActionUrl: 'https://req.new',

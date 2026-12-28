@@ -11,6 +11,9 @@ import {
 } from '@deta/types'
 export { SERVICES } from './services'
 
+const escapeHtml = (value: string) =>
+  value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+
 import {
   RedditParser,
   TwitterParser,
@@ -237,7 +240,7 @@ export class WebParser {
       <table>
         <thead>
           <tr>
-            ${data.columns.map((col) => `<th>${col}</th>`).join('')}
+            ${data.columns.map((col) => `<th>${escapeHtml(String(col))}</th>`).join('')}
           </tr>
         </thead>
         <tbody>
@@ -245,7 +248,7 @@ export class WebParser {
             .map(
               (row) => `
           <tr>
-            ${row.map((cell) => `<td>${cell}</td>`).join('')}
+            ${row.map((cell) => `<td>${escapeHtml(String(cell))}</td>`).join('')}
           </tr>
           `
             )

@@ -48,7 +48,7 @@ StyleDictionary.registerFormat({
     const quoteIfNeeded = (v) => {
       const s = String(v)
       // quote if contains whitespace or commas or starts with a digit
-      return /[\s,]/.test(s) || /^\d/.test(s) ? `'${s.replace(/'/g, "\\'")}'` : s
+      return /[\s,]/.test(s) || /^\d/.test(s) ? `'${s.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'` : s
     }
 
     const toFontShorthand = ({ weight, size, lineHeight, family }) => {
