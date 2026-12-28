@@ -12,3 +12,6 @@ jobs:
       - uses: actions/dependency-review-action@2031cfc080254a8a887f58cffee85186f0e49e48 # v4
         with:
           fail-on-severity: high
+          # SvelteKit remote functions DoS: fixed only in 3.1.1, and no remote functions are used here.
+          # Remove this when moving to SvelteKit 3 or before using remote functions.
+          allow-ghsas: GHSA-3r8g-jcqq-3p5j
