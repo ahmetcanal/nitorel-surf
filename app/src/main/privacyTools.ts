@@ -147,3 +147,35 @@ export async function clearBrowsingData(
 
   return { cleared }
 }
+
+export async function clearSiteDataForOrigin(
+  rawOrigin: string,
+  partition = 'persist:horizon'
+): Promise<{ ok: boolean; origin: string }> {
+  assertOrdinarySessionPartition(partition)
+  let parsed: URL
+  try {
+    parsed = new URL(rawOrigin)
+  } catch {
+    return { ok: false, origin: '' }
+  }
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    return { ok: false, origin: '' }
+  }
+  const origin = parsed.origin
+  const targetSession = session.fromPartition(partition)
+  await targetSession.clearStorageData({
+    origin,
+    storages: ['cookies', 'localstorage', 'indexdb', 'serviceworkers', 'cachestorage']
+  })
+  const storagePath = targetSession.getStoragePath()
+  if (storagePath) {
+    const existing = listStoredPermissions().filter(
+      (item) => item.sessionId === storagePath && item.origin === origin
+    )
+    for (const item of existing) {
+      removePermission(item.sessionId, item.origin, item.permission)
+    }
+  }
+  return { ok: true, origin }
+}

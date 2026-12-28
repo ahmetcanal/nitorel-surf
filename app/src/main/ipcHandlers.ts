@@ -57,9 +57,11 @@ import {
   applySpellcheckToSession,
   clearAllStoredPermissions,
   clearBrowsingData,
+  clearSiteDataForOrigin,
   listStoredPermissions,
   revokeStoredPermission
 } from './privacyTools'
+import { createNormalBrowserWindow } from './normalWindow'
 import { toggleReaderModeOnWebContents } from './readerMode'
 import { normalizeGlanceUrl } from './glancePolicy'
 import {
@@ -97,6 +99,7 @@ import {
   listReadingList,
   openOfflineReadingWindow,
   saveActivePageToReadingList,
+  searchReadingListFullText,
   toggleReadingListRead
 } from './readingListStore'
 import { togglePictureInPictureOnWebContents } from './pipTool'
@@ -745,6 +748,55 @@ function setupIpcHandlers(backendRootPath: string) {
   ipcMain.handle('update:download-windows', async (event) => {
     if (!validateIPCSender(event)) return { ok: false, error: 'Yetkisiz istek' }
     return downloadAndVerifyWindowsUpdate()
+  })
+
+  ipcMain.handle('reading-list:search', async (event, query: unknown) => {
+    if (!validateIPCSender(event) || typeof query !== 'string') return []
+    return searchReadingListFullText(query)
+  })
+
+  ipcMain.handle('privacy:clear-site-origin', async (event, origin: unknown) => {
+    if (!validateIPCSender(event) || typeof origin !== 'string') return { ok: false, origin: '' }
+    return clearSiteDataForOrigin(origin)
+  })
+
+  ipcMain.handle('window:open-normal', async (event, rawUrl: unknown) => {
+    if (!validateIPCSender(event)) return false
+    const safeUrl =
+      typeof rawUrl === 'string' && /^https?:\/\//i.test(rawUrl.trim()) ? rawUrl.trim() : undefined
+    createNormalBrowserWindow(safeUrl)
+    return true
+  })
+
+  let latestMobileTabs: { id: string; url: string; title: string; sentAt: string }[] = []
+  const dismissedMobileTabIds = new Set<string>()
+  const captureMobileTabsFromState = (state: SurfWireState) => {
+    const incoming = Array.isArray(state.mobileTabs) ? state.mobileTabs : []
+    latestMobileTabs = incoming.filter((m) => !dismissedMobileTabIds.has(m.id))
+  }
+
+  ipcMain.handle('mobile-tabs:list', async (event) => {
+    if (!validateIPCSender(event)) return []
+    try {
+      const account = await surfStateAccountIdentity()
+      if (account) {
+        const result = await surfE2ee.request(account.id, 'GET')
+        if (result.status === 200 && result.body) {
+          const parsed = normalizeSurfState(JSON.parse(result.body))
+          captureMobileTabsFromState(parsed)
+        }
+      }
+    } catch {
+      // keep cached list on offline/locked error
+    }
+    return latestMobileTabs
+  })
+
+  ipcMain.handle('mobile-tabs:dismiss', async (event, id: unknown) => {
+    if (!validateIPCSender(event) || typeof id !== 'string') return false
+    dismissedMobileTabIds.add(id)
+    latestMobileTabs = latestMobileTabs.filter((m) => m.id !== id)
+    return true
   })
 
   IPC_EVENTS_MAIN.nitorelClipperSettingsGet.handle(async (event) => {

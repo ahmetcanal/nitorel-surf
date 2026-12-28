@@ -303,4 +303,16 @@
     <string name="desktop_tabs_header">Bilgisayardaki sekmeler (%1$d)</string>
     <string name="update_available_title">Yeni sürüm hazır: %1$s</string>
     <string name="update_available_body">İmzalı Android APK dosyasını indir</string>
+    <string name="tab_closed">Sekme kapatıldı</string>
+    <string name="action_undo">Geri al</string>
+    <string name="send_to_desktop">Bilgisayara gönder</string>
+    <string name="sent_to_desktop">Bilgisayardaki Surf\'e gönderildi</string>
+    <string name="send_to_desktop_need_sync">Önce masaüstü Surf\'te bulut kaydını aç.</string>
+    <string name="custom_search_engine">Özel arama motoru (%s)…</string>
+    <string name="custom_search_name_hint">Ad (ör. SearXNG)</string>
+    <string name="custom_search_url_hint">https://ornek.com/search?q=%s</string>
+    <string name="custom_search_invalid">Adres https:// ile başlamalı ve %s içermeli.</string>
+    <string name="widget_label">Nitorel Surf Arama</string>
+    <string name="widget_description">Hızlı arama, QR tarama ve Dump\'a not ekleme çubuğu</string>
+    <string name="widget_search_hint">Nitorel Surf\'te ara…</string>
 </resources>

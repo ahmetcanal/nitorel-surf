@@ -14,6 +14,30 @@
   const urlParams = new URLSearchParams(window.location.search)
   const url = decodeURIComponent(urlParams.get('path'))
 
+  let copiedPdfQuote = false
+
+  function copyPdfSelectionQuote() {
+    const raw = (window.getSelection()?.toString() ?? '').replace(/\s+/g, ' ').trim()
+    if (!raw) return
+    const pageNo = $pdfSlickStore?.pageNumber ?? 1
+    const docTitle = (document.title || 'Belge.pdf').replace(/\s+/g, ' ').trim()
+    const quote = `> “${raw}”\n— ${docTitle}, s. ${pageNo}`
+    void navigator.clipboard?.writeText?.(quote).catch(() => {
+      const ta = document.createElement('textarea')
+      ta.value = quote
+      ta.style.position = 'fixed'
+      ta.style.opacity = '0'
+      document.body.appendChild(ta)
+      ta.select()
+      document.execCommand('copy')
+      ta.remove()
+    })
+    copiedPdfQuote = true
+    setTimeout(() => {
+      copiedPdfQuote = false
+    }, 1400)
+  }
+
   $: currentPageNumber = $pdfSlickStore?.pageNumber ?? 1
   $: wantedPageNumber = currentPageNumber
 </script>
@@ -119,6 +143,15 @@
   </div>
 
   <div class="px-1 space-x-1 flex items-center justify-end">
+    <Button
+      size="md"
+      onclick={copyPdfSelectionQuote}
+      data-pdf-quote-btn
+      title="Seçili metni sayfa numarasıyla Markdown alıntısı olarak kopyala"
+    >
+      <iconify-icon height="1em" icon={copiedPdfQuote ? 'tabler:check' : 'tabler:quote'} />
+      <span class="ml-1">{copiedPdfQuote ? 'Kopyalandı' : 'Alıntı (.md)'}</span>
+    </Button>
     <Button size="md" square onclick={() => $pdfSlickStore?.pdfSlick?.downloadOrSave()}>
       <iconify-icon height="1em" icon="tabler:download" />
       <Tooltip position="bottom" alignX="right">

@@ -103,6 +103,8 @@ export type UserSettings = {
   auto_toggle_pip: boolean
   enable_custom_prompts: boolean
   tab_bar_visible: boolean
+  /** Per-origin persistent page zoom factors (e.g. { "https://example.com": 1.25 }). */
+  site_zoom_levels?: Record<string, number>
   teletype_default_action: 'auto' | 'always_ask' | 'always_search'
   completed_onboarding_examples: string[]
   dismissed_onboarding_examples: boolean

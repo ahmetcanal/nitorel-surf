@@ -102,6 +102,7 @@ export const getUserConfig = (path?: string) => {
       memory_saver: false,
       tab_sleep_minutes: 30,
       tab_sleep_allowlist: [],
+      site_zoom_levels: {},
       historySwipeGesture: false,
       has_seen_hero_screen: false,
       skipped_hero_screen: false,
@@ -305,6 +306,15 @@ export const getUserConfig = (path?: string) => {
 
   if (storedConfig.settings?.tab_bar_visible === undefined) {
     storedConfig.settings.tab_bar_visible = true
+    changedConfig = true
+  }
+
+  if (
+    !storedConfig.settings?.site_zoom_levels ||
+    typeof storedConfig.settings.site_zoom_levels !== 'object' ||
+    Array.isArray(storedConfig.settings.site_zoom_levels)
+  ) {
+    storedConfig.settings.site_zoom_levels = {}
     changedConfig = true
   }
 

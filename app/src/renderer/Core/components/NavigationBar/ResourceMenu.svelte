@@ -12,7 +12,7 @@
   } from '@deta/types'
   import { useNotebookManager } from '@deta/services/notebooks'
   import { useResourceManager, type Resource } from '@deta/services/resources'
-  import type { TabItem } from '@deta/services/tabs'
+  import { useTabs, type TabItem } from '@deta/services/tabs'
   import { constructBreadcrumbs } from './breadcrumbs'
   import { isWebResourceType, ResourceTypes, ViewType, type Option } from '@deta/types'
   import { closeContextMenu, CONTEXT_MENU_KEY, openContextMenu, type CtxItem } from '@deta/ui'
@@ -28,6 +28,7 @@
 
   const log = useLogScope('NoteMenu')
   const browser = useBrowser()
+  const tabsService = useTabs()
   const resourceManager = useResourceManager()
   const notebookManager = useNotebookManager()
   const activeLocation = $derived(view.url ?? writable(''))
@@ -171,6 +172,24 @@
       type: 'action',
       text: 'Bu Site İçin Genel Ayarı Kullan',
       action: () => changeSiteAppearance(null)
+    }),
+
+    { type: 'separator' },
+    {
+      type: 'action',
+      text: 'Yeni Pencere (Ctrl+N)',
+      icon: 'add',
+      action: () => void window.api?.openNormalWindow?.()
+    },
+    ...conditionalArrayItem<CtxItem>(tabsService.recentlyClosedTabsValue.length > 0, {
+      type: 'sub-menu',
+      text: `Son Kapatılan Sekmeler (${Math.min(10, tabsService.recentlyClosedTabsValue.length)})`,
+      icon: 'history',
+      items: tabsService.recentlyClosedTabsValue.slice(0, 10).map((closed, idx) => ({
+        type: 'action',
+        text: (closed.title || closed.url || 'Sekme').slice(0, 48),
+        action: () => void tabsService.reopenClosedTabAt(idx)
+      }))
     }),
 
     ...conditionalArrayItem<CtxItem>(!tab, [

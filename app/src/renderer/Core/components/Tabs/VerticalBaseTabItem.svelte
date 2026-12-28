@@ -163,6 +163,12 @@
       },
       {
         type: 'action',
+        icon: 'add',
+        text: 'Yeni Pencerede Aç',
+        action: () => void window.api?.openNormalWindow?.(tab.view.urlValue || undefined)
+      },
+      {
+        type: 'action',
         icon: 'sidebar.right',
         text: 'Kenar Çubuğunda Aç',
         action: () => browser.moveTabToSidebar(tab)

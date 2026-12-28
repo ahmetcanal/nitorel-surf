@@ -23,21 +23,60 @@ object AddressInput {
     const val HOME_URL = "https://www.google.com/"
     private const val PREFS_NAME = "nitorel_search_engine"
     private const val KEY_ENGINE = "engine"
+    private const val KEY_CUSTOM_NAME = "custom_name"
+    private const val KEY_CUSTOM_TEMPLATE = "custom_template"
 
     @Volatile
     var activeEngine: SearchEngine = SearchEngine.GOOGLE
 
+    @Volatile
+    var customEngineName: String? = null
+
+    @Volatile
+    var customEngineTemplate: String? = null
+
+    fun isUsingCustomEngine(): Boolean =
+        !customEngineTemplate.isNullOrBlank() && isValidCustomTemplate(customEngineTemplate!!)
+
+    fun activeEngineLabel(): String =
+        if (isUsingCustomEngine()) customEngineName?.takeIf { it.isNotBlank() } ?: "Özel" else activeEngine.label
+
+    fun isValidCustomTemplate(template: String): Boolean {
+        val t = template.trim()
+        return t.startsWith("https://", ignoreCase = true) && t.contains("%s") && t.length <= 512 && !t.contains(' ')
+    }
+
     fun loadSearchEngine(context: Context): SearchEngine {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         activeEngine = SearchEngine.fromId(prefs.getString(KEY_ENGINE, SearchEngine.GOOGLE.id))
+        val tpl = prefs.getString(KEY_CUSTOM_TEMPLATE, null)?.takeIf(::isValidCustomTemplate)
+        customEngineTemplate = tpl
+        customEngineName = if (tpl != null) prefs.getString(KEY_CUSTOM_NAME, null) else null
         return activeEngine
     }
 
     fun setSearchEngine(context: Context, engine: SearchEngine) {
         activeEngine = engine
+        customEngineTemplate = null
+        customEngineName = null
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit {
             putString(KEY_ENGINE, engine.id)
+            remove(KEY_CUSTOM_TEMPLATE)
+            remove(KEY_CUSTOM_NAME)
         }
+    }
+
+    fun setCustomSearchEngine(context: Context, name: String, template: String): Boolean {
+        val cleanTemplate = template.trim()
+        if (!isValidCustomTemplate(cleanTemplate)) return false
+        val cleanName = name.trim().take(32).ifEmpty { "Özel" }
+        customEngineTemplate = cleanTemplate
+        customEngineName = cleanName
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit {
+            putString(KEY_CUSTOM_TEMPLATE, cleanTemplate)
+            putString(KEY_CUSTOM_NAME, cleanName)
+        }
+        return true
     }
 
     fun looksLikeWebAddress(raw: String): Boolean {
@@ -64,8 +103,14 @@ object AddressInput {
         return searchUrl(text, engine)
     }
 
-    fun searchUrl(query: String, engine: SearchEngine = activeEngine): String =
-        engine.queryPrefix + Uri.encode(query.trim())
+    fun searchUrl(query: String, engine: SearchEngine = activeEngine): String {
+        val encoded = Uri.encode(query.trim())
+        val custom = customEngineTemplate?.takeIf(::isValidCustomTemplate)
+        if (custom != null && engine == activeEngine) {
+            return custom.replace("%s", encoded)
+        }
+        return engine.queryPrefix + encoded
+    }
 
     /** The first web link inside shared text, if there is one. */
     fun firstWebUrl(text: String): String? {

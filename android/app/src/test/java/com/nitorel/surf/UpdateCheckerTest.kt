@@ -38,4 +38,12 @@ class UpdateCheckerTest {
         assertEquals(AddressInput.SearchEngine.GOOGLE, AddressInput.SearchEngine.fromId("unknown"))
         assertEquals(AddressInput.SearchEngine.GOOGLE, AddressInput.SearchEngine.fromId(null))
     }
+
+    @Test
+    fun validatesCustomSearchEngineTemplates() {
+        assertTrue(AddressInput.isValidCustomTemplate("https://searx.example/search?q=%s"))
+        assertFalse(AddressInput.isValidCustomTemplate("http://insecure.example/search?q=%s"))
+        assertFalse(AddressInput.isValidCustomTemplate("https://missing-placeholder.example/"))
+        assertFalse(AddressInput.isValidCustomTemplate("https://has space.example/?q=%s"))
+    }
 }
