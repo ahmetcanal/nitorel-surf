@@ -41,6 +41,7 @@ import {
   surfletProtocolHandler
 } from './surfProtocolHandlers'
 import { attachWCViewManager, WCViewManager } from './viewManager'
+import { showWhenReady } from './showWhenReady'
 import { useLogScope } from '@deta/utils'
 
 const log = useLogScope('MainWindow')
@@ -487,7 +488,7 @@ export function createWindow() {
     )
   }
 
-  mainWindow.on('ready-to-show', () => {
+  showWhenReady(mainWindow, () => {
     mainWindow?.webContents.setZoomLevel(0)
     mainWindow?.webContents.setZoomFactor(1.0)
     mainWindow?.webContents.setVisualZoomLevelLimits(1, 1)

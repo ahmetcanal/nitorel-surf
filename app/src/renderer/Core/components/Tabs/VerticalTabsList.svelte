@@ -1571,7 +1571,7 @@
     border-radius: 7px;
     border: 1px solid light-dark(rgba(27, 23, 18, 0.14), rgba(239, 228, 207, 0.16));
     background: transparent;
-    color: inherit;
+    color: light-dark(#1b1712, #f3eadb);
     font: inherit;
     font-size: 11px;
     cursor: pointer;
@@ -2033,6 +2033,7 @@
   }
 
   .header-action {
+    color: light-dark(#1b1712, #f3eadb);
     flex: 0 0 26px;
     width: 26px;
     height: 26px;
