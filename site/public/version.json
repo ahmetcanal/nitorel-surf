@@ -1,11 +1,11 @@
 {
-  "version": "0.2.0-60",
+  "version": "0.2.0-61",
   "url": "https://nitorel.surf/#kurulum",
-  "notes": "Yeni sekmede en fazla 3 sabit Dump listesi, paylaşılan listeler ve Dump'tan Surf'e kendiliğinden yenilenme.",
+  "notes": "Adres çubuğunda kopyalama, tüm giriş alanlarında ve izole pencerelerde sağ tık düzenleme menüleri ve tek tık adres kopyalama düzeltmeleri.",
   "windows": {
-    "version": "0.2.0-60",
-    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-60",
-    "sha256": "59a3b53a63c43f32d0add490ddef30d5bed1bcee0e29bdd170412b7f658c961a",
-    "notes": "Yeni sekmede en fazla 3 sabit Dump listesi, paylaşılan listeler ve Dump'tan Surf'e kendiliğinden yenilenme."
+    "version": "0.2.0-61",
+    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-61",
+    "sha256": "894d37c716230f8e2b92c13143c098324e4d2649082334f6419522422e3b0c3a",
+    "notes": "Adres çubuğunda kopyalama, tüm giriş alanlarında ve izole pencerelerde sağ tık düzenleme menüleri ve tek tık adres kopyalama düzeltmeleri."
   }
 }
