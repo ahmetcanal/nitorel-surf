@@ -100,7 +100,12 @@ export function extractTabSleepHost(raw: string | null | undefined): string | nu
       return null
     }
   } else {
-    host = trimmed.toLowerCase().replace(/^\*\./, '').replace(/\/.*$/, '').replace(/:\d+$/, '')
+    host = trimmed.toLowerCase()
+    if (host.startsWith('*.')) host = host.slice(2)
+    const slashIdx = host.indexOf('/')
+    if (slashIdx !== -1) host = host.slice(0, slashIdx)
+    const colonIdx = host.indexOf(':')
+    if (colonIdx !== -1) host = host.slice(0, colonIdx)
   }
   host = host.replace(/^www\./, '').replace(/\.$/, '')
   if (

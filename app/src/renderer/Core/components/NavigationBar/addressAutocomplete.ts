@@ -224,7 +224,10 @@ export function formatMarkdownLink(title: string, url: string): string {
     .replace(/[\r\n\t]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
-  const safeTitle = (rawTitle || cleanUrl).replace(/\[/g, '\\[').replace(/\]/g, '\\]')
+  const safeTitle = (rawTitle || cleanUrl)
+    .replace(/\\/g, '\\\\')
+    .replace(/\[/g, '\\[')
+    .replace(/\]/g, '\\]')
   return `[${safeTitle}](${cleanUrl})`
 }
 
