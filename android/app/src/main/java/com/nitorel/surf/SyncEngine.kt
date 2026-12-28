@@ -550,6 +550,63 @@ class SyncEngine(
         }
     }.getOrDefault(emptyList())
 
+    /** Sends an open mobile tab into E2EE surf-state so desktop Surf can open it in 1 click. */
+    fun sendTabToDesktop(title: String, url: String, done: (Outcome) -> Unit) {
+        if (!account.signedIn) return done(Outcome.SIGNED_OUT)
+        if (!AddressInput.isWebUrl(url)) return done(Outcome.ERROR)
+        account.io.execute {
+            val outcome = guard("send-tab") {
+                val remote = account.sync("GET", "/api/sync/surf-state")
+                statusOutcome(remote)?.let { return@guard it }
+                if (remote.status == 404) return@guard Outcome.NO_CLOUD_STATE
+                if (remote.status != 200 || remote.etag == null) return@guard Outcome.ERROR
+                val wire = JSONObject(remote.body)
+                val stored = storedKey()
+                val sealedBy: SyncKey?
+                val state = if (wire.optString("format") == SurfStateCrypto.FORMAT) {
+                    sealedBy = stored?.takeIf { it.matches(wire) } ?: return@guard Outcome.LOCKED
+                    JSONObject(SurfStateCrypto.open(wire.getString("data"), wire.getString("iv"), sealedBy.key, account.userId.orEmpty()))
+                } else {
+                    if (stored != null) return@guard Outcome.ERROR
+                    sealedBy = null
+                    wire
+                }
+                if (state.optInt("version") != 1 || state.optString("format") != "nitorel-surf-sidebar") {
+                    return@guard Outcome.ERROR
+                }
+                val cleanUrl = url.substringBefore('#').substringBefore('?').take(4096)
+                if (!AddressInput.isWebUrl(cleanUrl)) return@guard Outcome.ERROR
+                val existing = objects(state.optJSONArray("mobileTabs"))
+                    .filterNot { it.optString("url") == cleanUrl }
+                    .take(29)
+                val nextArr = JSONArray()
+                val entryId = "mob-${System.currentTimeMillis().toString(36)}"
+                nextArr.put(
+                    JSONObject()
+                        .put("id", entryId)
+                        .put("url", cleanUrl)
+                        .put("title", clean(title, 200).ifEmpty { cleanUrl })
+                        .put("sentAt", Instant.now().toString()),
+                )
+                for (item in existing) nextArr.put(item)
+                state.put("mobileTabs", nextArr)
+                val body = sealedBy?.let { seal(state.toString(), it) } ?: state.toString()
+                if (body.toByteArray().size > MAX_STATE_BYTES) return@guard Outcome.ERROR
+                val put = account.sync(
+                    "PUT",
+                    "/api/sync/surf-state",
+                    body,
+                    mapOf("content-type" to "application/json", "if-match" to remote.etag),
+                )
+                statusOutcome(put)?.let { return@guard it }
+                if (put.status == 412 || put.status == 409) return@guard Outcome.CONFLICT
+                if (put.status !in 200..299) return@guard Outcome.ERROR
+                Outcome.OK
+            }
+            main.post { done(outcome) }
+        }
+    }
+
     private fun cacheDesktopTabs(state: JSONObject) {
         val workspaces = objects(state.optJSONArray("workspaces"))
             .associate { it.optString("id") to clean(it.optString("name"), 40) }

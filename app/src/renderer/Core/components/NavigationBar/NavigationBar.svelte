@@ -24,8 +24,14 @@
     readFeedcrumbUnreadCount
   } from '../../stores/feedcrumbIntegration'
   import ResourceMenu from './ResourceMenu.svelte'
+  import Overlay from '../Overlays/Overlay.svelte'
   import { ResourceTypes } from '@deta/types'
-  import type { TabItem } from '@deta/services/tabs'
+  import {
+    extractTabSleepHost,
+    isHostInSleepAllowlist,
+    toggleTabSleepAllowlist,
+    type TabItem
+  } from '@deta/services/tabs'
   import { normalizeDeskCustomization } from '../../../../shared/deskCustomization'
 
   let {
@@ -106,12 +112,15 @@
   const zoomPercent = $derived(Math.round(($zoomFactor ?? 1) * 100))
   const showZoomBadge = $derived(zoomPercent !== 100)
 
-  function resetPageZoom() {
-    void view.webContents?.setZoomFactor(1.0)
-  }
-
   const isWebPageUrl = $derived(/^https?:\/\//i.test($activeLocation ?? ''))
   const isHttpsPage = $derived(/^https:\/\//i.test($activeLocation ?? ''))
+  const activePageOrigin = $derived.by(() => {
+    try {
+      return isWebPageUrl ? new URL($activeLocation).origin : ''
+    } catch {
+      return ''
+    }
+  })
   const activePageHost = $derived.by(() => {
     try {
       return isWebPageUrl ? new URL($activeLocation).hostname.toLowerCase() : ''
@@ -119,6 +128,117 @@
       return ''
     }
   })
+  const activeSleepHost = $derived(extractTabSleepHost($activeLocation))
+  const isSiteSleepExempt = $derived(
+    isHostInSleepAllowlist($activeLocation, $settingsStore?.tab_sleep_allowlist)
+  )
+
+  let siteInfoOpen = $state(false)
+  let siteInfoBounds = $state({ x: 240, y: 48, width: 320, height: 340 })
+  let sitePermissionsList = $state<
+    { sessionId: string; origin: string; permission: string; allowed: boolean }[]
+  >([])
+  let clearingSiteData = $state(false)
+  let siteDataFeedback = $state('')
+
+  function saveSiteZoom(nextFactor: number) {
+    const clamped = Math.round(Math.min(2.5, Math.max(0.5, nextFactor)) * 100) / 100
+    void view.webContents?.setZoomFactor(clamped)
+    if (!activePageOrigin) return
+    const current = { ...($settingsStore?.site_zoom_levels ?? {}) }
+    if (Math.abs(clamped - 1) < 0.01) {
+      delete current[activePageOrigin]
+    } else {
+      current[activePageOrigin] = clamped
+    }
+    void window.api?.updateUserConfigSettings?.({ site_zoom_levels: current })
+  }
+
+  function stepSiteZoom(delta: number) {
+    saveSiteZoom(($zoomFactor ?? 1) + delta)
+  }
+
+  function resetPageZoom() {
+    saveSiteZoom(1.0)
+  }
+
+  $effect(() => {
+    const origin = activePageOrigin
+    const savedMap = $settingsStore?.site_zoom_levels
+    if (!origin || !savedMap) return
+    const saved = savedMap[origin]
+    if (typeof saved === 'number' && saved >= 0.5 && saved <= 2.5) {
+      const current = $zoomFactor ?? 1
+      if (Math.abs(current - saved) > 0.02) {
+        void view.webContents?.setZoomFactor(saved)
+      }
+    }
+  })
+
+  async function openSiteInfoPopover(event: MouseEvent) {
+    if (siteInfoOpen) {
+      siteInfoOpen = false
+      return
+    }
+    const trigger = event.currentTarget as HTMLElement | null
+    if (trigger) {
+      const rect = trigger.getBoundingClientRect()
+      const width = 328
+      const x = Math.max(8, Math.min(Math.round(rect.left - 120), window.innerWidth - width - 8))
+      const y = Math.max(40, Math.round(rect.bottom + 6))
+      siteInfoBounds = { x, y, width, height: 360 }
+    }
+    siteDataFeedback = ''
+    siteInfoOpen = true
+    try {
+      const all = (await window.api?.listStoredPermissions?.()) ?? []
+      sitePermissionsList = all.filter((p) => p.origin === activePageOrigin)
+    } catch {
+      sitePermissionsList = []
+    }
+  }
+
+  async function revokeOriginPermission(item: {
+    sessionId: string
+    origin: string
+    permission: string
+  }) {
+    try {
+      const next =
+        (await window.api?.revokeStoredPermission?.(
+          item.sessionId,
+          item.origin,
+          item.permission
+        )) ?? []
+      sitePermissionsList = next.filter((p) => p.origin === activePageOrigin)
+    } catch {
+      // quiet
+    }
+  }
+
+  function toggleSiteNeverSleep() {
+    if (!activeSleepHost) return
+    const { list } = toggleTabSleepAllowlist($settingsStore?.tab_sleep_allowlist, activeSleepHost)
+    void window.api?.updateUserConfigSettings?.({ tab_sleep_allowlist: list })
+  }
+
+  async function handleClearCurrentSiteData() {
+    if (!activePageOrigin || clearingSiteData) return
+    clearingSiteData = true
+    siteDataFeedback = ''
+    try {
+      const res = await window.api?.clearSiteDataForOrigin?.(activePageOrigin)
+      if (res?.ok) {
+        sitePermissionsList = []
+        siteDataFeedback = 'Site çerezleri, depolama ve izinleri temizlendi.'
+        view.webContents?.reload()
+      }
+    } catch {
+      siteDataFeedback = 'Site verileri temizlenemedi.'
+    } finally {
+      clearingSiteData = false
+    }
+  }
   const adblockGloballyEnabled = $derived($settingsStore?.adblockerEnabled !== false)
   const adblockStatus = $derived(
     adblockSiteStatus(activePageHost, $settingsStore?.adblock_allowlist ?? [])
@@ -456,10 +576,10 @@
         class:muted={!adblockGloballyEnabled || isSiteAdblockExempt}
         class:insecure={!isHttpsPage}
         data-site-shield
-        title={shieldTooltip}
-        aria-label={shieldTooltip}
-        aria-disabled={!canToggleSiteAdblock}
-        onclick={toggleSiteAdblockShield}
+        title={`${shieldTooltip} · Site bilgisi, yakınlaştırma ve izinler`}
+        aria-label="Site bilgisi, koruma ve izinler"
+        aria-expanded={siteInfoOpen}
+        onclick={openSiteInfoPopover}
       >
         <Icon
           name={!adblockGloballyEnabled || isSiteAdblockExempt ? 'adblockoff' : 'adblockon'}
@@ -616,6 +736,100 @@
       {#key $activeLocation}
         <ResourceMenu {tab} {view} />
       {/key}
+    {/if}
+
+    {#if siteInfoOpen && isWebPageUrl}
+      <Overlay
+        bounds={siteInfoBounds}
+        autofocus={false}
+        dismissOnWindowClick={true}
+        onDismiss={() => (siteInfoOpen = false)}
+      >
+        <div class="site-info-card" data-site-info-panel>
+          <div class="site-info-head">
+            <span class="site-info-badge" class:insecure={!isHttpsPage}>
+              {isHttpsPage ? 'HTTPS Güvenli' : 'HTTP Şifresiz'}
+            </span>
+            <strong class="site-info-host">{activePageHost}</strong>
+          </div>
+
+          <div class="site-info-row">
+            <span>Reklam engelleme</span>
+            <button
+              type="button"
+              class="site-info-btn"
+              disabled={!canToggleSiteAdblock}
+              onclick={() => {
+                void toggleSiteAdblockShield()
+                siteInfoOpen = false
+              }}
+            >
+              {isSiteAdblockExempt ? 'Aç' : 'Bu sitede duraklat'}
+            </button>
+          </div>
+
+          <div class="site-info-row">
+            <span>Yakınlaştırma (kalıcı)</span>
+            <div class="site-zoom-controls">
+              <button type="button" class="site-info-btn" onclick={() => stepSiteZoom(-0.1)}>
+                −
+              </button>
+              <button
+                type="button"
+                class="site-info-btn"
+                title="Sıfırla (%100)"
+                onclick={resetPageZoom}
+              >
+                %{zoomPercent}
+              </button>
+              <button type="button" class="site-info-btn" onclick={() => stepSiteZoom(0.1)}>
+                +
+              </button>
+            </div>
+          </div>
+
+          {#if activeSleepHost}
+            <div class="site-info-row">
+              <span>Sekme uyutma</span>
+              <button type="button" class="site-info-btn" onclick={toggleSiteNeverSleep}>
+                {isSiteSleepExempt ? 'Hiç uyutulmaz' : 'Hiç uyutma'}
+              </button>
+            </div>
+          {/if}
+
+          {#if sitePermissionsList.length > 0}
+            <div class="site-info-perms">
+              <span class="site-info-subhead">Site izinleri</span>
+              {#each sitePermissionsList as perm (`${perm.sessionId}:${perm.permission}`)}
+                <div class="site-info-row">
+                  <span>{perm.permission} ({perm.allowed ? 'İzinli' : 'Engelli'})</span>
+                  <button
+                    type="button"
+                    class="site-info-btn"
+                    onclick={() => void revokeOriginPermission(perm)}
+                  >
+                    Sıfırla
+                  </button>
+                </div>
+              {/each}
+            </div>
+          {/if}
+
+          <div class="site-info-footer">
+            <button
+              type="button"
+              class="site-info-btn danger"
+              disabled={clearingSiteData}
+              onclick={() => void handleClearCurrentSiteData()}
+            >
+              {clearingSiteData ? 'Temizleniyor…' : 'Bu sitenin çerez ve verilerini sil'}
+            </button>
+            {#if siteDataFeedback}
+              <p class="site-info-feedback">{siteDataFeedback}</p>
+            {/if}
+          </div>
+        </div>
+      </Overlay>
     {/if}
 
     {#if $activeViewType === ViewType.Page}
@@ -1177,5 +1391,121 @@
         animation: none;
       }
     }
+  }
+
+  .site-info-card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px;
+    border-radius: 12px;
+    border: 1px solid light-dark(rgba(27, 23, 18, 0.18), rgba(244, 238, 227, 0.2));
+    background: light-dark(#fffdf8, #221e1a);
+    color: light-dark(#1b1712, #f4eee3);
+    box-shadow: 0 12px 28px light-dark(rgba(27, 23, 18, 0.18), rgba(0, 0, 0, 0.5));
+    font-family: 'Inter', system-ui, sans-serif;
+    font-size: 12.5px;
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .site-info-head {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding-bottom: 8px;
+    border-bottom: 1px dashed light-dark(rgba(27, 23, 18, 0.16), rgba(244, 238, 227, 0.16));
+  }
+
+  .site-info-badge {
+    align-self: flex-start;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: light-dark(#e1f6ec, rgba(134, 216, 176, 0.18));
+    color: light-dark(#1e6c4b, #86d8b0);
+
+    &.insecure {
+      background: light-dark(#fce6e8, rgba(240, 169, 176, 0.2));
+      color: light-dark(#9c3d48, #f0a9b0);
+    }
+  }
+
+  .site-info-host {
+    font-size: 13px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .site-info-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .site-zoom-controls {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .site-info-btn {
+    padding: 4px 8px;
+    border-radius: 7px;
+    border: 1px solid light-dark(rgba(27, 23, 18, 0.18), rgba(244, 238, 227, 0.2));
+    background: light-dark(#faf3e5, #2b261f);
+    color: inherit;
+    font: inherit;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+      background: light-dark(#f2e4ce, #383127);
+    }
+
+    &:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    &.danger {
+      width: 100%;
+      border-color: light-dark(rgba(156, 61, 72, 0.35), rgba(240, 169, 176, 0.35));
+      color: light-dark(#9c3d48, #f0a9b0);
+    }
+  }
+
+  .site-info-perms {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-top: 6px;
+    border-top: 1px dashed light-dark(rgba(27, 23, 18, 0.14), rgba(244, 238, 227, 0.14));
+  }
+
+  .site-info-subhead {
+    font-size: 11px;
+    font-weight: 700;
+    opacity: 0.65;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .site-info-footer {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-top: 6px;
+    border-top: 1px dashed light-dark(rgba(27, 23, 18, 0.14), rgba(244, 238, 227, 0.14));
+  }
+
+  .site-info-feedback {
+    margin: 0;
+    font-size: 11.5px;
+    opacity: 0.78;
   }
 </style>

@@ -178,14 +178,29 @@ export class TabItem extends EventEmitterBase<TabItemEmitterEvents> {
 class ClosedTabs {
   private MAX_CLOSED_TABS = 96
   private closedTabs: KVTabItem[] = []
+  readonly store = writable<KVTabItem[]>([])
+
+  private emit() {
+    this.store.set(this.closedTabs.slice(0, 15))
+  }
 
   push(tab: KVTabItem) {
     this.closedTabs.unshift(tab)
     if (this.closedTabs.length > this.MAX_CLOSED_TABS) this.closedTabs.pop()
+    this.emit()
   }
 
   pop(): KVTabItem | undefined {
-    return this.closedTabs.shift()
+    const item = this.closedTabs.shift()
+    this.emit()
+    return item
+  }
+
+  removeAt(index: number): KVTabItem | undefined {
+    if (index < 0 || index >= this.closedTabs.length) return undefined
+    const [item] = this.closedTabs.splice(index, 1)
+    this.emit()
+    return item
   }
 
   get tabs() {
@@ -1147,6 +1162,27 @@ export class TabsService extends EventEmitterBase<TabsServiceEmitterEvents> {
       return activeTab
     } catch (error) {
       this.log.error('Error changing active tab URL:', error)
+    }
+  }
+
+  get recentlyClosedTabs() {
+    return this.closedTabs.store
+  }
+
+  get recentlyClosedTabsValue(): KVTabItem[] {
+    return this.closedTabs.tabs.slice(0, 15)
+  }
+
+  async reopenClosedTabAt(index: number) {
+    try {
+      const tabData = this.closedTabs.removeAt(index)
+      if (!tabData) return
+      const tab = this.itemToTabItem(tabData, true)
+      if (!tab) return
+      this.tabs = [...this.tabs, tab]
+      this.setActiveTab(tab.id, true)
+    } catch (error) {
+      this.log.error('Error reopening closed tab at index:', error)
     }
   }
 

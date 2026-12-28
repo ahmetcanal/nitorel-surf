@@ -1170,6 +1170,36 @@ const api = {
 
   openReadingListOffline: (id: string) => IPC_EVENTS_RENDERER.readingListOpenOffline.invoke(id),
 
+  searchReadingList: (query: string) =>
+    ipcRenderer.invoke('reading-list:search', query) as Promise<
+      {
+        id: string
+        url: string
+        title: string
+        site: string
+        readMinutes: number
+        savedAt: string
+        read: boolean
+        snippet: string
+        matchedBody: boolean
+      }[]
+    >,
+
+  clearSiteDataForOrigin: (origin: string) =>
+    ipcRenderer.invoke('privacy:clear-site-origin', origin) as Promise<{
+      ok: boolean
+      origin: string
+    }>,
+
+  openNormalWindow: (url?: string) => ipcRenderer.invoke('window:open-normal', url),
+
+  listMobileTabs: () =>
+    ipcRenderer.invoke('mobile-tabs:list') as Promise<
+      { id: string; url: string; title: string; sentAt: string }[]
+    >,
+
+  dismissMobileTab: (id: string) => ipcRenderer.invoke('mobile-tabs:dismiss', id),
+
   toggleReadingListRead: (id: string) => IPC_EVENTS_RENDERER.readingListToggleRead.invoke(id),
 
   deleteReadingListItem: (id: string) => IPC_EVENTS_RENDERER.readingListDelete.invoke(id),

@@ -86,6 +86,8 @@ export type SurfSidebarState = {
     localNotebooksCollapsed: boolean
   }
   githubRepos: string[]
+  /** Optional mobile-to-desktop shared tabs (omitted when absent to preserve strict wire parity). */
+  mobileTabs?: { id: string; url: string; title: string; sentAt: string }[]
 }
 
 export function normalizeSurfState(raw: unknown): SurfSidebarState {
@@ -204,6 +206,19 @@ export function normalizeSurfState(raw: unknown): SurfSidebarState {
     if (!/^[a-z0-9_.-]+\/[a-z0-9_.-]+$/i.test(r)) throw Error('Invalid repository')
     return r
   })
+  const mobileTabs = Array.isArray(x.mobileTabs)
+    ? unique(
+        list(x.mobileTabs, 30).map((v) => {
+          const m = record(v)
+          return {
+            id: id(m.id),
+            url: url(m.url),
+            title: str(m.title, 200),
+            sentAt: str(m.sentAt, 64)
+          }
+        })
+      )
+    : undefined
   return {
     version: 1 as const,
     format: 'nitorel-surf-sidebar' as const,
@@ -232,6 +247,7 @@ export function normalizeSurfState(raw: unknown): SurfSidebarState {
       collectionsSectionCollapsed: bool(ui.collectionsSectionCollapsed),
       localNotebooksCollapsed: bool(ui.localNotebooksCollapsed)
     },
-    githubRepos
+    githubRepos,
+    ...(mobileTabs && mobileTabs.length > 0 ? { mobileTabs } : {})
   }
 }

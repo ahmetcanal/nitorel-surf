@@ -63,6 +63,71 @@ export async function listReadingList(): Promise<ReadingListEntryMeta[]> {
   return [...items].sort((a, b) => Date.parse(b.savedAt) - Date.parse(a.savedAt))
 }
 
+export interface ReadingListFullTextMatch {
+  id: string
+  url: string
+  title: string
+  site: string
+  readMinutes: number
+  savedAt: string
+  read: boolean
+  snippet: string
+  matchedBody: boolean
+}
+
+/**
+ * Full-text offline search across all saved Reading List snapshots (title, site,
+ * excerpt, and full article Markdown body). Bounded to 10 results with a clean snippet.
+ */
+export async function searchReadingListFullText(
+  rawQuery: string
+): Promise<ReadingListFullTextMatch[]> {
+  const query = (rawQuery || '').trim().toLocaleLowerCase('tr')
+  if (!query) return []
+  const tokens = query.split(/\s+/).filter(Boolean)
+  if (tokens.length === 0) return []
+
+  const items = await listReadingList()
+  const matches: ReadingListFullTextMatch[] = []
+
+  for (const item of items) {
+    const metaHay = `${item.title} ${item.site} ${item.excerpt} ${item.url}`.toLocaleLowerCase('tr')
+    const metaHit = tokens.every((tok) => metaHay.includes(tok))
+    let snippet = item.excerpt
+    let matchedBody = false
+
+    if (!metaHit) {
+      const article = await getReadingListArticle(item.id)
+      const body = (article?.markdown || '').replace(/\s+/g, ' ').trim()
+      if (!body) continue
+      const bodyLower = body.toLocaleLowerCase('tr')
+      if (!tokens.every((tok) => bodyLower.includes(tok) || metaHay.includes(tok))) continue
+      matchedBody = true
+      const firstIdx = bodyLower.indexOf(tokens[0])
+      if (firstIdx >= 0) {
+        const start = Math.max(0, firstIdx - 48)
+        const end = Math.min(body.length, firstIdx + 120)
+        snippet = `${start > 0 ? '…' : ''}${body.slice(start, end).trim()}${end < body.length ? '…' : ''}`
+      }
+    }
+
+    matches.push({
+      id: item.id,
+      url: item.url,
+      title: item.title,
+      site: item.site,
+      readMinutes: item.readMinutes,
+      savedAt: item.savedAt,
+      read: item.read,
+      snippet,
+      matchedBody
+    })
+    if (matches.length >= 10) break
+  }
+
+  return matches
+}
+
 export async function getReadingListArticle(id: string): Promise<ReadingListArticle | null> {
   const filePath = getArticlePath(id)
   if (!filePath) return null

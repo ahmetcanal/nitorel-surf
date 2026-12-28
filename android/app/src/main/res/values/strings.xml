@@ -304,4 +304,16 @@
     <string name="desktop_tabs_header">Tabs on your computer (%1$d)</string>
     <string name="update_available_title">Update available: %1$s</string>
     <string name="update_available_body">Download signed Android APK</string>
+    <string name="tab_closed">Tab closed</string>
+    <string name="action_undo">Undo</string>
+    <string name="send_to_desktop">Send to computer</string>
+    <string name="sent_to_desktop">Sent to Surf on your computer</string>
+    <string name="send_to_desktop_need_sync">Turn on cloud sync in desktop Surf first.</string>
+    <string name="custom_search_engine">Custom search engine (%s)…</string>
+    <string name="custom_search_name_hint">Name (e.g. SearXNG)</string>
+    <string name="custom_search_url_hint">https://example.com/search?q=%s</string>
+    <string name="custom_search_invalid">URL must start with https:// and include %s.</string>
+    <string name="widget_label">Nitorel Surf Search</string>
+    <string name="widget_description">Quick search, QR scanner and Dump capture bar</string>
+    <string name="widget_search_hint">Search with Nitorel Surf…</string>
 </resources>

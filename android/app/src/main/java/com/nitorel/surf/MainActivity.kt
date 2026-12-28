@@ -775,6 +775,8 @@ class MainActivity : AppCompatActivity() {
     private fun closeTab(tab: Tab) {
         val index = tabs.indexOf(tab)
         if (index < 0) return
+        val closedUrl = tab.displayUrl.takeIf { !tab.start && AddressInput.isWebUrl(it) }
+        val closedPrivate = tab.isPrivate
         val opener = openerOf(tab)
         tabs.removeAt(index)
         tabs.filter { it.openerId == tab.id }.forEach { it.openerId = null }
@@ -792,6 +794,11 @@ class MainActivity : AppCompatActivity() {
         updateTabCount()
         updateNavigation()
         saveTabs()
+        if (closedUrl != null) {
+            notify(getString(R.string.tab_closed), R.string.action_undo) {
+                openTab(closedUrl, isPrivate = closedPrivate)
+            }
+        }
     }
 
     /**
@@ -1021,7 +1028,7 @@ class MainActivity : AppCompatActivity() {
             return tabs.isNotEmpty()
         }
         when (intent?.action) {
-            ACTION_NEW_TAB, ACTION_PRIVATE_TAB, ACTION_COLLECTIONS, ACTION_DUMP_NOTE -> {
+            ACTION_NEW_TAB, ACTION_PRIVATE_TAB, ACTION_COLLECTIONS, ACTION_DUMP_NOTE, ACTION_SCAN_QR -> {
                 val action = intent.action
                 intent.action = Intent.ACTION_MAIN
                 when (action) {
@@ -1029,6 +1036,7 @@ class MainActivity : AppCompatActivity() {
                     ACTION_PRIVATE_TAB -> { openTab(null, isPrivate = true); focusAddress() }
                     ACTION_COLLECTIONS -> { if (tabs.isEmpty()) openTab(null); collections.show() }
                     ACTION_DUMP_NOTE -> { if (tabs.isEmpty()) openTab(null); askFreeNote(toDay = false) }
+                    ACTION_SCAN_QR -> { if (tabs.isEmpty()) openTab(null); openQrScanner() }
                 }
                 return true
             }
@@ -1853,6 +1861,20 @@ class MainActivity : AppCompatActivity() {
         }
         if (onPage && tab != null) {
             sheet.action(R.drawable.ic_copy, getString(R.string.copy_address)) { copyText(tab.displayUrl, R.string.address_copied) }
+            if (account.signedIn) {
+                sheet.action(R.drawable.ic_desktop, getString(R.string.send_to_desktop)) {
+                    sync.sendTabToDesktop(tab.title, tab.displayUrl) { outcome ->
+                        val msg = when (outcome) {
+                            SyncEngine.Outcome.OK -> getString(R.string.sent_to_desktop)
+                            SyncEngine.Outcome.NO_CLOUD_STATE -> getString(R.string.send_to_desktop_need_sync)
+                            SyncEngine.Outcome.LOCKED -> getString(R.string.sync_locked)
+                            SyncEngine.Outcome.OFFLINE -> getString(R.string.sync_offline)
+                            else -> getString(R.string.sync_failed)
+                        }
+                        notify(msg)
+                    }
+                }
+            }
             sheet.action(R.drawable.ic_inbox, getString(R.string.action_save)) { showSaveMenu() }
         }
         sheet.divider()
@@ -1891,7 +1913,7 @@ class MainActivity : AppCompatActivity() {
             tab?.webView?.reload()
         }
         sheet.action(R.drawable.ic_shield, getString(R.string.privacy_security)) { showPrivacy() }
-        sheet.action(R.drawable.ic_search, getString(R.string.search_engine), AddressInput.activeEngine.label) { showSearchEnginePicker() }
+        sheet.action(R.drawable.ic_search, getString(R.string.search_engine), AddressInput.activeEngineLabel()) { showSearchEnginePicker() }
         sheet.action(R.drawable.ic_contrast, getString(R.string.appearance), getString(Appearance.current(this).label)) { showAppearance() }
         sheet.action(R.drawable.ic_account, getString(R.string.nitorel_account), account.email) { showAccount() }
         if (!isDefaultBrowser()) sheet.action(R.drawable.ic_check_circle, getString(R.string.make_default)) { askDefault() }
@@ -1900,16 +1922,57 @@ class MainActivity : AppCompatActivity() {
 
     private fun showSearchEnginePicker() {
         val engines = AddressInput.SearchEngine.entries
+        val usingCustom = AddressInput.isUsingCustomEngine()
         val sheet = Sheet(this)
         sheet.title(getString(R.string.search_engine))
         for (engine in engines) {
-            val activeMark = if (engine == AddressInput.activeEngine) "✓" else null
+            val activeMark = if (!usingCustom && engine == AddressInput.activeEngine) "✓" else null
             sheet.action(R.drawable.ic_search, engine.label, activeMark) {
                 AddressInput.setSearchEngine(this, engine)
                 notify(getString(R.string.search_engine_changed, engine.label))
             }
         }
+        sheet.action(
+            R.drawable.ic_globe,
+            getString(R.string.custom_search_engine),
+            if (usingCustom) "✓ ${AddressInput.activeEngineLabel()}" else null,
+        ) {
+            askCustomSearchEngine()
+        }
         sheet.show()
+    }
+
+    private fun askCustomSearchEngine() {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(12), dp(20), dp(4))
+        }
+        val nameInput = EditText(this).apply {
+            hint = getString(R.string.custom_search_name_hint)
+            setText(AddressInput.customEngineName.orEmpty())
+            inputType = InputType.TYPE_CLASS_TEXT
+        }
+        val urlInput = EditText(this).apply {
+            hint = getString(R.string.custom_search_url_hint)
+            setText(AddressInput.customEngineTemplate.orEmpty())
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+        }
+        box.addView(nameInput)
+        box.addView(urlInput)
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.custom_search_engine)
+            .setView(box)
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(R.string.action_save_short) { _, _ ->
+                val name = nameInput.text?.toString().orEmpty()
+                val tpl = urlInput.text?.toString().orEmpty()
+                if (AddressInput.setCustomSearchEngine(this, name, tpl)) {
+                    notify(getString(R.string.search_engine_changed, AddressInput.activeEngineLabel()))
+                } else {
+                    notify(getString(R.string.custom_search_invalid))
+                }
+            }
+            .show()
     }
 
     private fun askMarksNote(url: String) {
@@ -2724,22 +2787,24 @@ class MainActivity : AppCompatActivity() {
 
     // endregion
 
-    private companion object {
-        val BLOCKED_SCHEMES = setOf("javascript", "file", "content", "data", "about", "chrome")
-        /** How long after a tap a page's async OAuth/3DS fetch callback may still open a popup tab. */
-        const val POPUP_GESTURE_WINDOW_MS = 3_000L
-        /** The dock's width past 600dp: a large phone's, so the buttons stay within a thumb. */
-        const val DOCK_MAX_WIDTH_DP = 520
-        const val MENU_DUMP_SELECTION = 0x5f01
-        const val MENU_QUOTE_SELECTION = 0x5f02
-        const val MENU_DAY_SELECTION = 0x5f03
-        const val MENU_ASK_SELECTION = 0x5f04
-        const val PRIVATE_PROFILE = "surf-private"
+    companion object {
         const val ACTION_NEW_TAB = "com.nitorel.surf.action.NEW_TAB"
         const val ACTION_PRIVATE_TAB = "com.nitorel.surf.action.PRIVATE_TAB"
         const val ACTION_COLLECTIONS = "com.nitorel.surf.action.COLLECTIONS"
         const val ACTION_DUMP_NOTE = "com.nitorel.surf.action.DUMP_NOTE"
-        const val LOG_TAG = "NitorelSurf"
+        const val ACTION_SCAN_QR = "com.nitorel.surf.action.SCAN_QR"
+
+        private val BLOCKED_SCHEMES = setOf("javascript", "file", "content", "data", "about", "chrome")
+        /** How long after a tap a page's async OAuth/3DS fetch callback may still open a popup tab. */
+        private const val POPUP_GESTURE_WINDOW_MS = 3_000L
+        /** The dock's width past 600dp: a large phone's, so the buttons stay within a thumb. */
+        private const val DOCK_MAX_WIDTH_DP = 520
+        private const val MENU_DUMP_SELECTION = 0x5f01
+        private const val MENU_QUOTE_SELECTION = 0x5f02
+        private const val MENU_DAY_SELECTION = 0x5f03
+        private const val MENU_ASK_SELECTION = 0x5f04
+        private const val PRIVATE_PROFILE = "surf-private"
+        private const val LOG_TAG = "NitorelSurf"
         /** Scroll distance over which the bars fold, finger-tracked. */
         const val FOLD_DISTANCE_DP = 96
         /** A scroll back up shorter than this leaves the bars folded. */

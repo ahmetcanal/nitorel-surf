@@ -37,6 +37,7 @@ import { getAccount, signIn, signOut } from './nitorelAccount'
 import { clipPageToClipboard, clipToMarks, notifyClip } from './nitorelClipper'
 import { exportBookmarksHtmlFromStore, importBookmarksHtmlToStore } from './surfCollectionsStore'
 import { createIncognitoWindow } from './incognitoWindow'
+import { createNormalBrowserWindow } from './normalWindow'
 import { createShortcutForActivePage, translateActivePage } from './pageActions'
 import { toggleReaderModeOnWebContents } from './readerMode'
 import { openExtensionLab, installLabExtension, manageLabExtensions } from './extensionLab'
@@ -300,6 +301,11 @@ class AppMenu {
           label: 'Yeni Sekme',
           accelerator: 'CmdOrCtrl+T',
           click: () => ipcSenders.createNewTab()
+        },
+        {
+          label: 'Yeni Pencere',
+          accelerator: 'CmdOrCtrl+N',
+          click: () => createNormalBrowserWindow()
         },
         {
           label: 'Yeni Gizli Pencere',

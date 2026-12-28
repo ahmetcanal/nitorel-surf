@@ -32,12 +32,22 @@
 
   type SearchItem = {
     key: string
-    kind: 'command' | 'tab' | 'collection' | 'highlight' | 'reading-list' | 'history'
+    kind:
+      | 'command'
+      | 'tab'
+      | 'closed-tab'
+      | 'mobile-tab'
+      | 'collection'
+      | 'highlight'
+      | 'reading-list'
+      | 'history'
     title: string
     subtitle: string
     badge?: string
     shortcut?: string
     tabId?: string
+    closedIndex?: number
+    mobileTabId?: string
     url?: string
     readingListId?: string
     run?: () => unknown
@@ -52,25 +62,67 @@
   let readingList = $state<
     { id: string; title: string; url: string; excerpt?: string; read?: boolean }[]
   >([])
+  let readingFullTextHits = $state<
+    {
+      id: string
+      title: string
+      url: string
+      site: string
+      snippet: string
+      matchedBody: boolean
+      read: boolean
+    }[]
+  >([])
+  let mobileTabs = $state<{ id: string; url: string; title: string; sentAt: string }[]>([])
+  let fullTextSeq = 0
   let inputEl: HTMLInputElement | undefined = $state()
   let viewsHidden = false
 
   async function loadArchiveSources() {
     try {
-      const [col, hl, rl] = await Promise.all([
+      const [col, hl, rl, mt] = await Promise.all([
         window.api.surfCollectionsGet().catch(() => null),
         window.api.listWebHighlights?.().catch(() => []),
-        window.api.listReadingList?.().catch(() => [])
+        window.api.listReadingList?.().catch(() => []),
+        window.api.listMobileTabs?.().catch(() => [])
       ])
       collections = col
       highlights = Array.isArray(hl) ? hl : []
       readingList = Array.isArray(rl) ? rl : []
+      mobileTabs = Array.isArray(mt) ? mt : []
     } catch {
       collections = null
       highlights = []
       readingList = []
+      mobileTabs = []
     }
   }
+
+  $effect(() => {
+    if (!open) {
+      readingFullTextHits = []
+      return
+    }
+    const needle = parsed.commandsOnly ? '' : parsed.needle
+    if (needle.length < 2) {
+      readingFullTextHits = []
+      return
+    }
+    const seq = ++fullTextSeq
+    const timer = setTimeout(() => {
+      void window.api
+        ?.searchReadingList?.(needle)
+        .then((hits) => {
+          if (seq === fullTextSeq && Array.isArray(hits)) {
+            readingFullTextHits = hits
+          }
+        })
+        .catch(() => {
+          if (seq === fullTextSeq) readingFullTextHits = []
+        })
+    }, 120)
+    return () => clearTimeout(timer)
+  })
 
   $effect(() => {
     if (open) {
@@ -155,6 +207,40 @@
       })
     }
 
+    // 1b. Tabs sent from Android (E2EE surf-state)
+    for (const mt of mobileTabs) {
+      const hay = `${mt.title} ${mt.url}`.toLocaleLowerCase('tr')
+      if (needle && !hay.includes(needle)) continue
+      items.push({
+        key: `mob:${mt.id}`,
+        kind: 'mobile-tab',
+        title: mt.title || getCleanHostname(mt.url) || mt.url,
+        subtitle: `Telefondan gönderildi · ${getCleanHostname(mt.url) || mt.url}`,
+        badge: 'Android',
+        mobileTabId: mt.id,
+        url: mt.url
+      })
+    }
+
+    // 1c. Recently closed tabs
+    const closed = tabsService.recentlyClosedTabsValue
+    for (let idx = 0; idx < Math.min(closed.length, needle ? 10 : 5); idx++) {
+      const ct = closed[idx]
+      const url = ct.url || ''
+      const title = ct.title || getCleanHostname(url) || url || 'Kapatılan Sekme'
+      const hay = `${title} ${url}`.toLocaleLowerCase('tr')
+      if (needle && !hay.includes(needle)) continue
+      items.push({
+        key: `closed:${ct.id}:${idx}`,
+        kind: 'closed-tab',
+        title,
+        subtitle: getCleanHostname(url) || url,
+        badge: 'Son kapatılan',
+        closedIndex: idx,
+        url
+      })
+    }
+
     // 2. Collection links
     if (collections) {
       const folderNames = new Map(collections.folders.map((f) => [f.id, f.name]))
@@ -174,9 +260,27 @@
     }
 
     // 2b. Saved Reading List items (local full-text research archive)
-    if (readingList.length > 0 && needle) {
-      let rlCount = 0
+    if (needle) {
+      const seenRl: string[] = []
+      for (const hit of readingFullTextHits) {
+        seenRl.push(hit.id)
+        items.push({
+          key: `rl:${hit.id}`,
+          kind: 'reading-list',
+          title: hit.title || getCleanHostname(hit.url) || hit.url,
+          subtitle: hit.snippet || getCleanHostname(hit.url) || hit.url,
+          badge: hit.matchedBody
+            ? 'Çevrimdışı tam metin'
+            : hit.read
+              ? 'Okuma · Okundu'
+              : 'Okuma listesi',
+          readingListId: hit.id,
+          url: hit.url
+        })
+      }
+      let rlCount = seenRl.length
       for (const entry of readingList) {
+        if (seenRl.includes(entry.id)) continue
         const hay =
           `${entry.title ?? ''} ${entry.excerpt ?? ''} ${entry.url ?? ''}`.toLocaleLowerCase('tr')
         if (!hay.includes(needle)) continue
@@ -249,6 +353,11 @@
       void item.run()
     } else if (item.kind === 'tab' && item.tabId) {
       void tabsService.setActiveTab(item.tabId, true)
+    } else if (item.kind === 'closed-tab' && typeof item.closedIndex === 'number') {
+      void tabsService.reopenClosedTabAt(item.closedIndex)
+    } else if (item.kind === 'mobile-tab' && item.url) {
+      if (item.mobileTabId) void window.api.dismissMobileTab?.(item.mobileTabId)
+      void tabsService.create(item.url, { active: true, activate: true })
     } else if (item.kind === 'reading-list' && item.readingListId) {
       void window.api.openReadingListOffline?.(item.readingListId).catch(() => {
         if (item.url) void tabsService.create(item.url, { active: true, activate: true })

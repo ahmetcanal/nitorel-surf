@@ -154,6 +154,12 @@
       },
       {
         type: 'action',
+        icon: 'add',
+        text: 'Yeni Pencerede Aç',
+        action: () => void window.api?.openNormalWindow?.(tab.view.urlValue || undefined)
+      },
+      {
+        type: 'action',
         icon: tab.pinned ? 'pinned-off' : 'pin',
         text: tab.pinned ? 'Sabitlemeyi Kaldır' : 'Sekmeyi Sabitle',
         action: async () => {
