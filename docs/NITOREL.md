@@ -36,7 +36,7 @@ notlar `Surf/Taslaklar/`. Nitorel web ve Linux uygulamasında `Surf` klasörü o
 | Kasada silindi, Surf'te değişmedi   | Not Surf'te kalır, bağı kopar, tekrar yüklenmez                                      |
 | Surf'te silindi, kasada değişmedi   | Kasadan silinir                                                                      |
 | Kasada yeni dosya (`Surf/` altında) | Surf'te not olur, klasör adındaki deftere girer                                      |
-| Sunucu 402 döner (eski sunucu)     | Rozet "Senkron kapalı", tıklayınca yeniden dener                                     |
+| Sunucu 402 döner (eski sunucu)      | Rozet "Senkron kapalı", tıklayınca yeniden dener                                     |
 
 Sınırlar: not başına 2 MB (aşan notlar atlanır ve uyarı gösterir); resim gömmeleri Markdown'a çevrilen kadarıyla gider; sekme,
 geçmiş, yer imi ve şifre senkronu yok. Defterlerdeki desteklenen web kaynakları, YouTube videoları ve PDF/belge kaynakları ayrıca tek yönlü (Surf → kasa) Markdown olarak dışa aktarılır; video transkripti yalnız erişilebildiğinde eklenir, ikili PDF dosyalarının kendisi yerelde kalırken metin/meta veri kaydı kasaya yazılır.
@@ -64,6 +64,8 @@ Yayın yapılandırması ve yerel testler: [site/README.md](../site/README.md).
 Nitorel imleci (yalnız Surf arayüzünde, web sayfalarında değil). Core ve Resource renderer'ları
 `<html data-nitorel>` koyar; öznitelik kaldırılırsa Surf'ün eski görünümü döner. Yeni sekmede
 selamlama ve Dump / Marks / Day kısa yolları (`Resource/components/NitorelStrip.svelte`).
+Sağdaki panelde en fazla üç sabit Dump listesi ve açık yer imi klasörü birer sekmedir
+(`Resource/components/ResearchDeskLibrary.svelte`, `PinnedDumpList.svelte`).
 
 Testler: `node --test app/scripts/test-nitorel-sync.mjs`.
 
@@ -76,11 +78,11 @@ betikleri onu görmez), ağa hiçbir şey göndermez.
 Nereden: üst çubuktaki **Marks'a ekle** düğmesi · avatar menüsü · sağ tık "Sayfayı Marks'a ekle
 (.md)" · `Ctrl+Shift+M`. Sonuç düğmede (✓/✗, üzerine gelince ayrıntı) ve masaüstü bildiriminde.
 
-| Hedef (Ayarlar → Nitorel'den aç/kapat) | Nereye                                                       | Koşul                                                                       |
-| -------------------------------------- | ------------------------------------------------------------ | --------------------------------------------------------------------------- |
+| Hedef (Ayarlar → Nitorel'den aç/kapat) | Nereye                                                       | Koşul                                                                          |
+| -------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------ |
 | Nitorel kasası                         | `Marks/<başlık>.md`                                          | Surf'te ücretsiz Nitorel girişi. Ana süreç yazar; renderer'lar bu yolu göremez |
-| Bilgisayar                             | `Belgeler/Nitorel Surf/Marks/<başlık>.md` (değiştirilebilir) | Yok                                                                         |
-| Marks gelen kutusu                     | yer imi: URL + başlık + kısa özet + `.md` adı                | nitorel.com çerezi                                                          |
+| Bilgisayar                             | `Belgeler/Nitorel Surf/Marks/<başlık>.md` (değiştirilebilir) | Yok                                                                            |
+| Marks gelen kutusu                     | yer imi: URL + başlık + kısa özet + `.md` adı                | nitorel.com çerezi                                                             |
 
 - Dosya biçimi: YAML özellikler (`title`, `source`, `author`, `published`, `created`,
   `description`, `site`, `image`, `tags`), `# Başlık`, içerik. Obsidian Web Clipper ile uyumlu.

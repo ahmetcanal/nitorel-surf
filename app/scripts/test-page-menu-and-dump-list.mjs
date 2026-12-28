@@ -17,10 +17,15 @@ import {
 import { nextDumpPollDelay } from '../src/renderer/Resource/components/pinnedDumpPoll.ts'
 import {
   createEmptyWorkspaceState,
+  FOLDER_TAB,
   loadWorkspaceState,
+  pinDump,
+  renamePinnedDump,
   resolveCover,
   resolveCoverPalette,
-  saveWorkspaceState
+  resolveDeskTab,
+  saveWorkspaceState,
+  unpinDump
 } from '../src/renderer/Resource/components/researchDeskState.ts'
 
 const context = (overrides = {}) => ({
@@ -162,7 +167,7 @@ test('Dump notes: own list tag is hidden, snoozed notes wait, broken answers are
   assert.equal(parseDumpNotes({ revision: 'r', count: 1, items: [{ id: 1 }] }, ''), null)
 })
 
-test('booklet covers and the pinned list survive a reload; bad values do not', () => {
+test('booklet covers and the pinned lists survive a reload; bad values do not', () => {
   const store = new Map()
   const storage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) }
   saveWorkspaceState(
@@ -172,24 +177,57 @@ test('booklet covers and the pinned list survive a reload; bad values do not', (
         a: { icon: '🎮', pattern: 'grid' },
         b: { icon: '<img>', pattern: 'evil' }
       },
-      pinnedDumpList: ''
+      pinnedDumpLists: ['', { id: 'a', name: 'Ev' }],
+      deskTab: 'shared:a'
     },
     storage
   )
   const state = loadWorkspaceState(storage)
   assert.deepEqual(state.covers, { a: { icon: '🎮', pattern: 'grid' } })
-  assert.equal(state.pinnedDumpList, '')
+  assert.deepEqual(state.pinnedDumpLists, ['', { id: 'a', name: 'Ev' }])
+  assert.equal(resolveDeskTab(state), 'shared:a')
   assert.deepEqual(resolveCover(state, 'constructor'), { icon: '', pattern: 'plain' })
-  assert.equal(createEmptyWorkspaceState().pinnedDumpList, null)
+  assert.deepEqual(createEmptyWorkspaceState().pinnedDumpLists, [])
 })
 
-test('a shared list can be pinned; a broken pin is dropped', () => {
-  const load = (pinnedDumpList) =>
-    loadWorkspaceState({ getItem: () => JSON.stringify({ pinnedDumpList }) }).pinnedDumpList
-  assert.deepEqual(load({ id: 'a', name: 'Ev', extra: 1 }), { id: 'a', name: 'Ev' })
-  assert.equal(load('içerik fikirleri'), 'içerik fikirleri')
-  for (const bad of [{ id: 1, name: 'Ev' }, { id: '', name: 'Ev' }, { id: 'a' }, 5, null])
-    assert.equal(load(bad), null)
+test('the one list pinned in 0.2.0-59 becomes the first tab; broken pins are dropped', () => {
+  const load = (stored) => loadWorkspaceState({ getItem: () => JSON.stringify(stored) })
+  const old = load({ pinnedDumpList: { id: 'a', name: 'Ev', extra: 1 } })
+  assert.deepEqual(old.pinnedDumpLists, [{ id: 'a', name: 'Ev' }])
+  assert.equal(resolveDeskTab(old), 'shared:a')
+  assert.deepEqual(load({ pinnedDumpList: '' }).pinnedDumpLists, [''])
+  assert.deepEqual(load({ pinnedDumpList: null }).pinnedDumpLists, [])
+  assert.deepEqual(load({}).pinnedDumpLists, [])
+  // Unpinning everything stays that way, even with the old value still around.
+  assert.deepEqual(load({ pinnedDumpLists: [], pinnedDumpList: 'x' }).pinnedDumpLists, [])
+  assert.deepEqual(load({ pinnedDumpLists: 'x' }).pinnedDumpLists, [])
+  assert.deepEqual(
+    load({ pinnedDumpLists: ['a', { id: 1, name: 'x' }, 'a', 5, 'b', 'c', 'd'] }).pinnedDumpLists,
+    ['a', 'b', 'c']
+  )
+})
+
+test('up to three lists get a tab, and the open tab always exists', () => {
+  let state = createEmptyWorkspaceState()
+  assert.equal(resolveDeskTab(state), FOLDER_TAB)
+  const home = { id: 'a', name: 'Ev' }
+  for (const pin of ['', 'Etsy', home]) state = pinDump(state, pin)
+  assert.equal(resolveDeskTab(state), 'shared:a')
+  assert.equal(pinDump(state, 'dördüncü'), state)
+  // Pinning a list again only opens it.
+  assert.equal(resolveDeskTab(pinDump(state, 'Etsy')), 'list:Etsy')
+  assert.equal(pinDump(state, 'Etsy').pinnedDumpLists.length, 3)
+
+  state = renamePinnedDump(state, { id: 'a', name: 'Yeni ad' })
+  assert.deepEqual(state.pinnedDumpLists[2], { id: 'a', name: 'Yeni ad' })
+  assert.equal(resolveDeskTab(state), 'shared:a')
+
+  state = unpinDump(state, 'shared:a')
+  assert.equal(resolveDeskTab(state), 'list:')
+  // Removing a list in the background leaves the folder open.
+  state = unpinDump({ ...state, deskTab: FOLDER_TAB }, 'list:Etsy')
+  assert.equal(resolveDeskTab(state), FOLDER_TAB)
+  assert.deepEqual(state.pinnedDumpLists, [''])
 })
 
 test('shared Dump lists: only well-formed ids and names reach the card', () => {

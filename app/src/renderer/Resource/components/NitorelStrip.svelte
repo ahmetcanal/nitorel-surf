@@ -171,6 +171,50 @@
       <span class="hello-placeholder">Nitorel Surf</span>
     {/if}
 
+    {#if visibleApps.length > 0}
+      <div class="apps" aria-label="Nitorel uygulamaları" role="group">
+        {#each visibleApps as app (app.id)}
+          <div class="app-card" style="--tint: {app.tint}">
+            <button
+              type="button"
+              class="app"
+              title={app.hint}
+              onclick={(e) => openApp(app.id, app.url, e.ctrlKey || e.metaKey ? 'tab' : 'sidebar')}
+              onauxclick={(e) => {
+                if (e.button === 1) openApp(app.id, app.url, 'tab')
+              }}
+            >
+              {app.name}
+            </button>
+            <button
+              type="button"
+              class="app-new-tab"
+              data-nitorel-open-tab={app.id}
+              title={`${app.name} uygulamasını yeni sekmede aç`}
+              aria-label={`${app.name} uygulamasını yeni sekmede aç`}
+              onclick={(e) => {
+                e.stopPropagation()
+                openApp(app.id, app.url, 'tab')
+              }}
+            >
+              <svg
+                viewBox="0 0 24 24"
+                width="13"
+                height="13"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M13 5h6v6M19 5l-9 9M19 13v6H5V5h6" />
+              </svg>
+            </button>
+          </div>
+        {/each}
+      </div>
+    {/if}
     <div class="strip-tools">
       <button
         type="button"
@@ -475,51 +519,6 @@
     </div>
   {/if}
 
-  {#if visibleApps.length > 0}
-    <div class="apps" style:--cols={Math.min(3, visibleApps.length)}>
-      {#each visibleApps as app (app.id)}
-        <div class="app-card" style="--tint: {app.tint}">
-          <button
-            type="button"
-            class="app"
-            onclick={(e) => openApp(app.id, app.url, e.ctrlKey || e.metaKey ? 'tab' : 'sidebar')}
-            onauxclick={(e) => {
-              if (e.button === 1) openApp(app.id, app.url, 'tab')
-            }}
-          >
-            <b>{app.name}</b>
-            <span>{app.hint}</span>
-          </button>
-          <button
-            type="button"
-            class="app-new-tab"
-            data-nitorel-open-tab={app.id}
-            title={`${app.name} uygulamasını yeni sekmede aç`}
-            aria-label={`${app.name} uygulamasını yeni sekmede aç`}
-            onclick={(e) => {
-              e.stopPropagation()
-              openApp(app.id, app.url, 'tab')
-            }}
-          >
-            <svg
-              viewBox="0 0 24 24"
-              width="13"
-              height="13"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M13 5h6v6M19 5l-9 9M19 13v6H5V5h6" />
-            </svg>
-          </button>
-        </div>
-      {/each}
-    </div>
-  {/if}
-
   {#if customization.custom_shortcuts.length > 0}
     <div class="custom-row" aria-label="Özel kısayollar">
       {#each customization.custom_shortcuts as sc (sc.id)}
@@ -549,7 +548,8 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 0.75rem;
+    gap: 0.5rem 0.75rem;
+    flex-wrap: wrap;
   }
 
   .hello {
@@ -845,53 +845,32 @@
   }
 
   .apps {
-    display: grid;
-    grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr));
-    gap: 0.7rem;
+    display: flex;
+    gap: 0.4rem;
+    margin-left: auto;
   }
 
   .app-card {
-    position: relative;
     display: flex;
-    border-radius: 13px;
-    border: 1.6px solid var(--nt-line, #1b1712);
+    align-items: center;
+    border-radius: 999px;
+    border: 1.4px solid light-dark(rgba(27, 23, 18, 0.28), rgba(239, 228, 207, 0.22));
     background: light-dark(var(--tint), var(--nt-card, #26221c));
     color: var(--nt-ink, #1b1712);
-    transition:
-      transform 120ms ease-out,
-      box-shadow 120ms ease-out;
+    transition: border-color 120ms ease;
 
     &:hover {
-      transform: translate(-1px, -1px);
-      box-shadow: 3px 3px 0 var(--nt-shadow, #1b1712);
+      border-color: var(--nt-line, #1b1712);
     }
   }
 
-  .app {
-    flex: 1;
-    min-width: 0;
-    text-align: left;
-    padding: 0.65rem 2.2rem 0.65rem 0.85rem;
+  .app,
+  .app-new-tab {
+    height: 28px;
     border: 0;
-    border-radius: 12px;
     background: transparent;
     color: inherit;
     cursor: pointer;
-    font: inherit;
-
-    b {
-      display: block;
-      font-size: 0.9rem;
-      font-weight: 700;
-      line-height: 1.3;
-    }
-
-    span {
-      display: block;
-      margin-top: 0.14rem;
-      font-size: 0.78rem;
-      color: var(--nt-ink-soft, #5b544a);
-    }
 
     &:focus-visible {
       outline: 2px solid var(--nt-ink, #1b1712);
@@ -899,37 +878,23 @@
     }
   }
 
+  .app {
+    padding: 0 0.2rem 0 0.8rem;
+    border-radius: 999px 0 0 999px;
+    font: inherit;
+    font-size: 0.82rem;
+    font-weight: 650;
+  }
+
   .app-new-tab {
-    position: absolute;
-    top: 0.45rem;
-    right: 0.45rem;
     display: inline-grid;
     place-items: center;
-    width: 24px;
-    height: 24px;
-    padding: 0;
-    border-radius: 7px;
-    border: 1px solid transparent;
-    background: transparent;
-    color: var(--nt-ink-soft, #5b544a);
-    cursor: pointer;
-    opacity: 0.72;
-    transition:
-      opacity 120ms ease,
-      background 120ms ease,
-      border-color 120ms ease;
+    padding: 0 0.6rem 0 0.25rem;
+    border-radius: 0 999px 999px 0;
+    opacity: 0.65;
 
     &:hover {
       opacity: 1;
-      color: var(--nt-ink, #1b1712);
-      background: light-dark(rgba(27, 23, 18, 0.08), rgba(255, 255, 255, 0.12));
-      border-color: light-dark(rgba(27, 23, 18, 0.16), rgba(255, 255, 255, 0.2));
-    }
-
-    &:focus-visible {
-      opacity: 1;
-      outline: 2px solid var(--accent, #c9853e);
-      outline-offset: 1px;
     }
   }
 
@@ -969,7 +934,6 @@
   }
 
   @media (max-width: 680px) {
-    .apps,
     .intro-grid,
     .cust-grid {
       grid-template-columns: 1fr;
