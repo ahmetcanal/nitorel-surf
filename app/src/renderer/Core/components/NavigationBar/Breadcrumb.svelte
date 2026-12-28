@@ -7,6 +7,7 @@
     disabled,
     muted,
     separator,
+    asDiv = false,
     onclick,
     children,
     ...restProps
@@ -15,26 +16,48 @@
     disabled?: boolean
     muted?: boolean
     separator?: boolean
+    asDiv?: boolean
     onclick?: Fn
     children?: Snippet
   } = $props()
 </script>
 
-<button
-  {...restProps}
-  class="breadcrumb {restProps['class'] ?? ''}"
-  class:active
-  class:muted
-  class:disabled
-  class:separator
-  {onclick}
->
-  {@render children?.()}
-</button>
+{#if asDiv}
+  <div
+    {...restProps}
+    class="breadcrumb editing {restProps['class'] ?? ''}"
+    class:active
+    class:muted
+    class:disabled
+    class:separator
+    {onclick}
+  >
+    {@render children?.()}
+  </div>
+{:else}
+  <button
+    type="button"
+    {...restProps}
+    class="breadcrumb {restProps['class'] ?? ''}"
+    class:active
+    class:muted
+    class:disabled
+    class:separator
+    {onclick}
+  >
+    {@render children?.()}
+  </button>
+{/if}
 
 <style lang="scss">
   .breadcrumb {
     user-select: none;
+    app-region: no-drag;
+
+    &.editing {
+      user-select: text;
+      -webkit-user-select: text;
+    }
 
     height: min-content;
     width: max-content;

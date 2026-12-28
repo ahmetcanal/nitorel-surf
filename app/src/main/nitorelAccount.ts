@@ -6,6 +6,7 @@ import path from 'path'
 import { useLogScope } from '@deta/utils'
 import { isMarksVaultPath, isSurfVaultPath } from './nitorelVaultPath'
 import { isDefaultBrowser } from './utils'
+import { attachChromeContextMenu } from './contextMenu'
 import {
   launchExternalOAuthTarget,
   resolveExternalOAuthTarget,
@@ -363,6 +364,7 @@ async function authorizeInWindow(
     }
   })
   signInWindow = win
+  attachChromeContextMenu(win.webContents)
 
   return new Promise((resolve, reject) => {
     let done = false

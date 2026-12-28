@@ -8,6 +8,7 @@ import { isMac } from '@deta/utils/system'
 import { SettingsWindowTab } from '@deta/types/src/window.types'
 import { SettingsWindowEntrypoint } from './utils'
 import { getUserConfig } from './config'
+import { attachChromeContextMenu } from './contextMenu'
 
 let settingsWindow: BrowserWindow | undefined
 
@@ -55,6 +56,7 @@ export function createSettingsWindow(tab?: SettingsWindowTab) {
   })
 
   applyCSPToSession(settingsWindowSession)
+  attachChromeContextMenu(settingsWindow.webContents)
 
   settingsWindow.on('ready-to-show', () => {
     if (!is.dev) {

@@ -66,6 +66,7 @@
     computeContextMenuOverlayBounds,
     computeContextMenuPosition
   } from './position'
+  import { shouldAllowNativeContextMenu } from './nativeGuard'
 
   const contextMenuOpen = writable(false)
   const contextMenuKey = writable<string | null>(null)
@@ -89,7 +90,11 @@
     defaultUseOverlay = useOverlay
     if (useOverlay) overlayManager = useOverlayManager()
 
-    const prevent = (e: Event) => !isDev && e.preventDefault()
+    const prevent = (e: Event) => {
+      const selectionText = window.getSelection?.()?.toString() ?? ''
+      if (shouldAllowNativeContextMenu(e.target, selectionText)) return
+      if (!isDev) e.preventDefault()
+    }
     const cbk = async (e: Event) => {
       let target = e.target as HTMLElement | null
 

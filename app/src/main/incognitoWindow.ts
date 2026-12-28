@@ -1,4 +1,5 @@
-import { BrowserWindow, Menu, WebContentsView, dialog, ipcMain, session } from 'electron'
+import { BrowserWindow, Menu, WebContentsView, clipboard, dialog, ipcMain, session } from 'electron'
+import { attachChromeContextMenu, attachIsolatedContextMenu } from './contextMenu'
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { is } from '@electron-toolkit/utils'
@@ -366,6 +367,7 @@ function bindIsolatedPopup(inst: IncognitoInstance, child: BrowserWindow) {
     return { action: 'deny' }
   })
   contents.on('did-create-window', (nested) => bindIsolatedPopup(inst, nested))
+  attachIsolatedContextMenu(contents)
 }
 
 function bindInstanceView(inst: IncognitoInstance, view: WebContentsView) {
@@ -386,6 +388,9 @@ function bindInstanceView(inst: IncognitoInstance, view: WebContentsView) {
     return { action: 'deny' }
   })
   view.webContents.on('did-create-window', (child) => bindIsolatedPopup(inst, child))
+  attachIsolatedContextMenu(view.webContents, {
+    openLink: (url) => openInInstance(inst, view.webContents, url)
+  })
 
   const emit = () => pushState(inst)
   view.webContents.on('did-navigate', emit)
@@ -415,6 +420,12 @@ function bindInstanceView(inst: IncognitoInstance, view: WebContentsView) {
     } else if (workspace && mod && !input.alt && !input.shift && key === 't') {
       event.preventDefault()
       addWorkspaceTab(inst)
+    } else if (mod && !input.alt && input.shift && key === 'c') {
+      const currentUrl = view.webContents.getURL()
+      if (currentUrl) {
+        event.preventDefault()
+        clipboard.writeText(currentUrl)
+      }
     } else if (mod && !input.alt && !input.shift && key === 'w') {
       event.preventDefault()
       if (workspace) closeWorkspaceTab(inst, view.webContents.id)
@@ -431,6 +442,19 @@ function refreshWorkspaceExtensionsMenu(inst: IncognitoInstance): void {
       if (win.isDestroyed()) return
       win.setMenu(
         Menu.buildFromTemplate([
+          {
+            label: 'Düzen',
+            submenu: [
+              { label: 'Geri Al', role: 'undo' },
+              { label: 'Yinele', role: 'redo' },
+              { type: 'separator' },
+              { label: 'Kes', role: 'cut' },
+              { label: 'Kopyala', role: 'copy' },
+              { label: 'Yapıştır', role: 'paste' },
+              { label: 'Sil', role: 'delete' },
+              { label: 'Tümünü Seç', role: 'selectAll' }
+            ]
+          },
           {
             label: 'Eklentiler',
             submenu: [
@@ -621,6 +645,7 @@ export function createIncognitoWindow(
   win.webContents.on('will-navigate', (event) => event.preventDefault())
   win.webContents.on('will-redirect', (event) => event.preventDefault())
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  attachChromeContextMenu(win.webContents)
   bindInstanceView(inst, view)
   if (workspace) {
     refreshWorkspaceExtensionsMenu(inst)

@@ -4,3 +4,12 @@
     user-select: none;
   }
 
+  input,
+  textarea,
+  [contenteditable='true'],
+  [contenteditable=''] {
+    cursor: text;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+

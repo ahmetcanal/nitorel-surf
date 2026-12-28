@@ -188,3 +188,157 @@ export function isSelectablePageMenuId(entries: PageMenuEntry[], id: string): bo
     return false
   })
 }
+
+export type ChromeEditMenuContext = {
+  isEditable: boolean
+  selection: string
+  misspelledWord: string
+  suggestions: string[]
+  canUndo: boolean
+  canRedo: boolean
+  canCut: boolean
+  canCopy: boolean
+  canPaste: boolean
+  canDelete: boolean
+  canSelectAll: boolean
+}
+
+/**
+ * Right-click menu for app chrome inputs (address bar, find bar, settings, dialogs) and
+ * selectable UI text. Returns an empty list on non-editable spots with no selection so empty
+ * chrome does not pop up an unwanted menu.
+ */
+export function buildChromeEditMenu(ctx: ChromeEditMenuContext): PageMenuEntry[] {
+  const hasSelection = ctx.selection.length > 0
+  const entries: PageMenuEntry[] = []
+
+  if (!ctx.isEditable) {
+    if (!hasSelection) return []
+    return [item('copy', 'Kopyala', 'copy', { hint: 'Ctrl C', disabled: !ctx.canCopy })]
+  }
+
+  if (ctx.misspelledWord) {
+    if (ctx.suggestions.length) {
+      entries.push(...ctx.suggestions.map((word, i) => item(`suggestion:${i}`, word, 'check')))
+    } else {
+      entries.push(item('no-suggestion', 'Yazım önerisi yok', undefined, { disabled: true }))
+    }
+    entries.push(item('learn-spelling', 'Sözlüğe ekle', 'add'), separator)
+  }
+
+  if (ctx.canUndo || ctx.canRedo) {
+    entries.push(
+      item('undo', 'Geri al', 'arrow.left', { hint: 'Ctrl Z', disabled: !ctx.canUndo }),
+      item('redo', 'Yinele', 'arrow.right', { hint: 'Ctrl Y', disabled: !ctx.canRedo }),
+      separator
+    )
+  }
+
+  entries.push(
+    item('cut', 'Kes', 'edit', { hint: 'Ctrl X', disabled: !ctx.canCut || !hasSelection }),
+    item('copy', 'Kopyala', 'copy', { hint: 'Ctrl C', disabled: !ctx.canCopy || !hasSelection }),
+    item('paste', 'Yapıştır', 'save', { hint: 'Ctrl V', disabled: !ctx.canPaste })
+  )
+  if (hasSelection && ctx.canDelete) {
+    entries.push(item('delete', 'Sil'))
+  }
+  entries.push(
+    separator,
+    item('select-all', 'Tümünü seç', 'line-height', { hint: 'Ctrl A', disabled: !ctx.canSelectAll })
+  )
+
+  return tidySeparators(entries)
+}
+
+export type IsolatedPageMenuContext = {
+  isWebPage: boolean
+  isEditable: boolean
+  selection: string
+  linkURL: string
+  mediaType: string
+  misspelledWord: string
+  suggestions: string[]
+  canUndo: boolean
+  canRedo: boolean
+  canCut: boolean
+  canCopy: boolean
+  canPaste: boolean
+  canDelete: boolean
+  canSelectAll: boolean
+  canGoBack: boolean
+  canGoForward: boolean
+  canOpenLink: boolean
+}
+
+/**
+ * Right-click menu for incognito, isolated workspace and guest popup pages: keeps every action
+ * inside the isolated window and never leaks URLs or selections to the main profile.
+ */
+export function buildIsolatedPageMenu(ctx: IsolatedPageMenuContext): PageMenuEntry[] {
+  const hasSelection = ctx.selection.length > 0
+  const hasLink = ctx.linkURL.length > 0
+  const isImage = ctx.mediaType === 'image'
+  const isVideo = ctx.mediaType === 'video'
+  const entries: PageMenuEntry[] = []
+
+  if (ctx.isEditable) {
+    entries.push(...buildChromeEditMenu(ctx), separator)
+  } else if (hasSelection) {
+    entries.push(
+      item('copy', 'Kopyala', 'copy', { hint: 'Ctrl C', disabled: !ctx.canCopy }),
+      separator
+    )
+  }
+
+  if (hasLink) {
+    if (ctx.canOpenLink && isWebUrl(ctx.linkURL)) {
+      entries.push(item('open-link', 'Bağlantıyı aç', 'add'))
+    }
+    if (ctx.mediaType === 'none') {
+      entries.push(item('copy-link', 'Bağlantıyı kopyala', 'link'))
+    }
+    entries.push(separator)
+  }
+
+  if (isImage) {
+    entries.push(
+      item('copy-image', 'Görseli kopyala', 'copy'),
+      item('copy-media-address', 'Görsel adresini kopyala', 'link'),
+      separator
+    )
+  }
+  if (isVideo) {
+    entries.push(item('copy-media-address', 'Video adresini kopyala', 'link'), separator)
+  }
+
+  const isSpecific = ctx.isEditable || hasSelection || hasLink || isImage || isVideo
+  if (!isSpecific && ctx.isWebPage) {
+    entries.push(
+      item('back', 'Geri', 'arrow.left', { disabled: !ctx.canGoBack }),
+      item('forward', 'İleri', 'arrow.right', { disabled: !ctx.canGoForward }),
+      item('reload', 'Yenile', 'reload', { hint: 'Ctrl R' }),
+      separator,
+      item('select-all', 'Tümünü seç', 'line-height', { hint: 'Ctrl A' })
+    )
+  }
+
+  entries.push(separator, item('inspect', 'Öğeyi incele', 'code'))
+  return tidySeparators(entries)
+}
+
+/**
+ * Read-only copy/select menu for isolated local documents (Markdown, local HTML, PDF): no
+ * navigation, network or external profile actions.
+ */
+export function buildLocalDocumentMenu(ctx: {
+  selection: string
+  canCopy: boolean
+}): PageMenuEntry[] {
+  const hasSelection = ctx.selection.trim().length > 0
+  const entries: PageMenuEntry[] = []
+  if (hasSelection) {
+    entries.push(item('copy', 'Kopyala', 'copy', { hint: 'Ctrl C', disabled: !ctx.canCopy }))
+  }
+  entries.push(item('select-all', 'Tümünü seç', 'line-height', { hint: 'Ctrl A' }))
+  return tidySeparators(entries)
+}

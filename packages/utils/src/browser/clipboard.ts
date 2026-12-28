@@ -19,7 +19,7 @@ export const useClipboard = (delay = 500) => {
 export const copyToClipboard = async (content: any) => {
   try {
     // @ts-ignore
-    if (window.api.copyToClipboard) {
+    if (window.api?.copyToClipboard) {
       // @ts-ignore
       window.api.copyToClipboard(content)
     } else {

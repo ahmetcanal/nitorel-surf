@@ -59,9 +59,7 @@ export async function getGeminiKeyStatus(): Promise<{ configured: boolean; model
   return { configured: Boolean(key), model: GEMINI_DEFAULT_MODEL }
 }
 
-export async function saveGeminiApiKey(
-  rawKey: string
-): Promise<{ ok: boolean; error?: string }> {
+export async function saveGeminiApiKey(rawKey: string): Promise<{ ok: boolean; error?: string }> {
   const clean = sanitizeGeminiApiKey(rawKey)
   if (!clean) {
     return { ok: false, error: 'Geçerli bir Gemini API anahtarı girin.' }
@@ -306,10 +304,26 @@ async function showSummaryOverlay(
       copyBtn.addEventListener('click', async (e) => {
         e.preventDefault();
         e.stopPropagation();
+        let copied = false;
         try {
-          await navigator.clipboard.writeText(data.summary);
-          copyBtn.textContent = 'Kopyalandı';
+          if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            await navigator.clipboard.writeText(data.summary);
+            copied = true;
+          }
         } catch {}
+        if (!copied) {
+          try {
+            const ta = document.createElement('textarea');
+            ta.value = data.summary;
+            ta.setAttribute('readonly', '');
+            ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;user-select:text;';
+            document.body.appendChild(ta);
+            ta.select();
+            copied = document.execCommand('copy');
+            ta.remove();
+          } catch {}
+        }
+        copyBtn.textContent = copied ? 'Kopyalandı' : 'Kopyalanamadı';
       });
       actions.appendChild(copyBtn);
     }

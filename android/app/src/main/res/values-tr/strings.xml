@@ -38,6 +38,10 @@
     <string name="open_in_new_tab">Yeni sekmede aç</string>
     <string name="save_link_to_marks">Linki Marks\'a kaydet</string>
     <string name="copy_link">Linki kopyala</string>
+    <string name="copy_address">Adresi kopyala</string>
+    <string name="copy_image_address">Görsel adresini kopyala</string>
+    <string name="address_copied">Adres kopyalandı</string>
+    <string name="link_copied">Link kopyalandı</string>
     <string name="share_link">Linki paylaş</string>
     <string name="save_failed_detail">Kaydedilemedi (%1$s). Tekrar dene.</string>
     <string name="collections">Koleksiyonlar</string>
