@@ -1,18 +1,18 @@
 {
-  "version": "0.2.0-62",
+  "version": "0.2.0-63",
   "url": "https://nitorel.surf/#kurulum",
-  "notes": "Yapıştır ve git, başlık+URL omnibox (Sekmeye geç / Yer imi), yatay sekme sessize alma, site bazlı uyutmama listesi, indirilenler duraklat/devam/sürükle, SHA-256 doğrulamalı Windows güncellemesi ve PKM Kırpıcı v2 / Ctrl+K arşiv araması.",
+  "notes": "Çoklu normal pencere (Ctrl+N), Site Bilgi/Kalıcı Zoom/İzin/Çerez paneli, Son Kapatılan Sekmeler listesi, Ctrl+K çevrimdışı tam metin Okuma Listesi ve Android'den gelen sekmeler araması, PDF sayfa numaralı Markdown alıntı.",
   "windows": {
-    "version": "0.2.0-62",
-    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-62",
-    "sha256": "c15bac480f46b5ad12ecde32cb2ca4078d44ddb6cbb9e5ff098de8d021e776d7",
-    "notes": "Yapıştır ve git, başlık+URL omnibox, yatay sekme sessize alma, site bazlı uyutmama, indirilenler duraklat/devam/sürükle, Ayarlar içinden SHA-256 doğrulamalı Windows güncellemesi ve PKM Kırpıcı v2."
+    "version": "0.2.0-63",
+    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-63",
+    "sha256": "a768952ba8531b7c0ed952d31d3275bcda3f040da9e7dfad116379a3aef08822",
+    "notes": "Çoklu normal pencere (Ctrl+N), Site Bilgi/Kalıcı Zoom/İzin paneli, Son Kapatılan Sekmeler, Ctrl+K çevrimdışı tam metin Okuma Listesi ve PDF Markdown alıntı."
   },
   "android": {
-    "version": "0.1.18",
-    "versionCode": 19,
-    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/download/android-0.1.18/nitorel-surf-android-0.1.18.apk",
-    "sha256": "42520552e003eddf571a94cd72e99e7ffd03eb9f04c9e08bfa0bbef2ab6243ec",
-    "notes": "Seçilebilir arama motoru, Yapıştır ve git, Bilgisayardaki sekmeler, uygulama içi güncelleme denetimi, tam ekran video PiP ve Autofill uyumluluğu."
+    "version": "0.1.19",
+    "versionCode": 20,
+    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/download/android-0.1.19/nitorel-surf-android-0.1.19.apk",
+    "sha256": "919db418d25c43d9c831942e78677b0c44a8b168c15194de744fb26ef3807695",
+    "notes": "Kapatılan sekmeyi Geri al, Bilgisayara gönder (E2EE), özel %s arama motoru şablonu ve 4×1 ana ekran Arama/QR/Dump widget'ı."
   }
 }
