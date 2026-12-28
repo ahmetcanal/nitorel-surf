@@ -43,3 +43,9 @@ test('prior choice and scope prevent unexpected Google loads', () => {
   assert.equal(fixture({saved:'accept',href:'https://nitorel.surf/sor'}).scripts.length,0)
   assert.equal(fixture({saved:'accept',href:'https://preview.example/'}).scripts.length,0)
 })
+
+test('preferences box sits at the bottom, not over the page header', () => {
+  const page = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8')
+  // The page-wide `margin: 0` reset removes the browser's own dialog centering.
+  assert.match(page, /<dialog id="surf-analytics-preferences"[^>]*margin:auto auto calc\(16px \+ env\(safe-area-inset-bottom,0px\)\)/)
+})
