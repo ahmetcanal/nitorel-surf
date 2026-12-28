@@ -13,7 +13,13 @@ import { captureAndSaveSelectionHighlight } from './webHighlightsStore'
 import { translateSelectionOnWebContents } from './translateSelection'
 import { summarizeWebContents } from './pageSummarizer'
 import { saveActivePageToReadingList } from './readingListStore'
-import { buildPageMenu, isWebUrl } from './pageMenuPolicy'
+import {
+  buildChromeEditMenu,
+  buildIsolatedPageMenu,
+  buildLocalDocumentMenu,
+  buildPageMenu,
+  isWebUrl
+} from './pageMenuPolicy'
 import { showPageMenu } from './pageMenu'
 import { useLogScope } from '@deta/utils'
 
@@ -43,12 +49,29 @@ async function runAction(
     case 'learn-spelling':
       contents.session.addWordToSpellCheckerDictionary(params.misspelledWord)
       return
+    case 'undo':
+      return contents.undo()
+    case 'redo':
+      return contents.redo()
     case 'cut':
       return contents.cut()
     case 'copy':
-      return contents.copy()
+      contents.copy()
+      // On Wayland/Windows focus transitions right after closing a menu, Electron's
+      // webContents.copy() can race on plain editable inputs. Electron already clears
+      // selectionText for password fields, so falling back here never leaks passwords.
+      if (
+        params.isEditable &&
+        params.selectionText &&
+        clipboard.readText() !== params.selectionText
+      ) {
+        clipboard.writeText(params.selectionText)
+      }
+      return
     case 'paste':
       return contents.paste()
+    case 'delete':
+      return contents.delete()
     case 'select-all':
       return contents.selectAll()
     case 'selection-to-dump': {
@@ -153,6 +176,85 @@ export function attachContextMenu(contents: Electron.WebContents): void {
       if (contents.isDestroyed()) return
       runAction(contents, params, id).catch((error) => {
         log.error(`page menu action ${id} failed`, error)
+      })
+    })
+  })
+}
+
+export function attachChromeContextMenu(contents: Electron.WebContents): void {
+  contents.on('context-menu', (_event, params) => {
+    const entries = buildChromeEditMenu({
+      isEditable: params.isEditable,
+      selection: params.selectionText,
+      misspelledWord: params.misspelledWord,
+      suggestions: params.dictionarySuggestions,
+      canUndo: params.editFlags.canUndo,
+      canRedo: params.editFlags.canRedo,
+      canCut: params.editFlags.canCut,
+      canCopy: params.editFlags.canCopy,
+      canPaste: params.editFlags.canPaste,
+      canDelete: params.editFlags.canDelete,
+      canSelectAll: params.editFlags.canSelectAll
+    })
+    if (entries.length === 0) return
+    void showPageMenu(contents, { x: params.x, y: params.y }, entries, (id) => {
+      if (contents.isDestroyed()) return
+      runAction(contents, params, id).catch((error) => {
+        log.error(`chrome menu action ${id} failed`, error)
+      })
+    })
+  })
+}
+
+export function attachIsolatedContextMenu(
+  contents: Electron.WebContents,
+  opts?: { openLink?: (url: string) => void }
+): void {
+  contents.on('context-menu', (_event, params) => {
+    const entries = buildIsolatedPageMenu({
+      isWebPage: isWebUrl(contents.getURL()),
+      isEditable: params.isEditable,
+      selection: params.selectionText,
+      linkURL: params.linkURL,
+      mediaType: params.mediaType,
+      misspelledWord: params.misspelledWord,
+      suggestions: params.dictionarySuggestions,
+      canUndo: params.editFlags.canUndo,
+      canRedo: params.editFlags.canRedo,
+      canCut: params.editFlags.canCut,
+      canCopy: params.editFlags.canCopy,
+      canPaste: params.editFlags.canPaste,
+      canDelete: params.editFlags.canDelete,
+      canSelectAll: params.editFlags.canSelectAll,
+      canGoBack: contents.navigationHistory.canGoBack(),
+      canGoForward: contents.navigationHistory.canGoForward(),
+      canOpenLink: typeof opts?.openLink === 'function'
+    })
+    if (entries.length === 0) return
+    void showPageMenu(contents, { x: params.x, y: params.y }, entries, (id) => {
+      if (contents.isDestroyed()) return
+      if (id === 'open-link' && opts?.openLink && params.linkURL) {
+        opts.openLink(params.linkURL)
+        return
+      }
+      runAction(contents, params, id).catch((error) => {
+        log.error(`isolated menu action ${id} failed`, error)
+      })
+    })
+  })
+}
+
+export function attachLocalDocumentContextMenu(contents: Electron.WebContents): void {
+  contents.on('context-menu', (_event, params) => {
+    const entries = buildLocalDocumentMenu({
+      selection: params.selectionText,
+      canCopy: params.editFlags.canCopy
+    })
+    if (entries.length === 0) return
+    void showPageMenu(contents, { x: params.x, y: params.y }, entries, (id) => {
+      if (contents.isDestroyed()) return
+      runAction(contents, params, id).catch((error) => {
+        log.error(`local document menu action ${id} failed`, error)
       })
     })
   })

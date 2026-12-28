@@ -109,22 +109,25 @@ export async function showPageMenu(
 
   const manager = getViewManager()
   const token = `menu-${++seq}`
+  const isMainChrome = () =>
+    Boolean(manager && !manager.window.isDestroyed() && manager.window.webContents === target)
   // Popup windows, embedded webviews and overlays are not page views of the main window.
   const findPage = () =>
     [...(manager?.views.values() ?? [])].find(
       (view) => !view.isOverlay && view.attached && view.wcv.webContents === target
     )
-  if (!manager || !findPage()) return showNativeMenu(target, entries, run)
+  if (!manager || (!isMainChrome() && !findPage())) return showNativeMenu(target, entries, run)
 
   const overlay = await ensureOverlay()
   if (token !== `menu-${seq}` || target.isDestroyed() || manager.window.isDestroyed()) return
-  const page = findPage()
-  if (!page) return
+  const mainChrome = isMainChrome()
+  const page = mainChrome ? null : findPage()
+  if (!mainChrome && !page) return
   if (!overlay) return showNativeMenu(target, entries, run)
 
   const close = () => closePageMenu(false)
   target.once('destroyed', close)
-  target.once('did-navigate', close)
+  if (!mainChrome) target.once('did-navigate', close)
   manager.window.once('resize', close)
   session = {
     token,
@@ -133,12 +136,12 @@ export async function showPageMenu(
     run,
     dispose: () => {
       target.removeListener('destroyed', close)
-      target.removeListener('did-navigate', close)
+      if (!mainChrome) target.removeListener('did-navigate', close)
       if (!manager.window.isDestroyed()) manager.window.removeListener('resize', close)
     }
   }
 
-  const bounds = page.getBounds()
+  const bounds = page ? page.getBounds() : { x: 0, y: 0 }
   const { width, height } = manager.window.contentView.getBounds()
   overlay.setBounds({ x: 0, y: 0, width, height })
   IPC_EVENTS_MAIN.pageMenuUpdate.sendToWebContents(overlay.wcv.webContents, {

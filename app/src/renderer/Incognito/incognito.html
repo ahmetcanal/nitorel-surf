@@ -96,6 +96,9 @@
         background: transparent;
         color: #f4eee3;
         font-size: 13.5px;
+        user-select: text;
+        -webkit-user-select: text;
+        cursor: text;
       }
       .url-input::placeholder {
         color: #8b8277;
@@ -283,12 +286,35 @@
         urlInput.select()
       })
 
+      let selectAllOnMouseUp = false
+      urlInput.addEventListener('focus', () => {
+        if (urlInput.value) {
+          urlInput.select()
+          selectAllOnMouseUp = true
+        }
+      })
+      urlInput.addEventListener('mouseup', (e) => {
+        if (selectAllOnMouseUp) {
+          e.preventDefault()
+          selectAllOnMouseUp = false
+        }
+      })
+      urlInput.addEventListener('blur', () => {
+        selectAllOnMouseUp = false
+      })
+
       window.addEventListener('keydown', (e) => {
         const mod = e.ctrlKey || e.metaKey
         if (mod && e.key.toLowerCase() === 'l') {
           e.preventDefault()
           urlInput.focus()
           urlInput.select()
+        } else if (mod && e.shiftKey && !e.altKey && e.key.toLowerCase() === 'c') {
+          const text = urlInput.value.trim()
+          if (text && navigator.clipboard?.writeText) {
+            e.preventDefault()
+            void navigator.clipboard.writeText(text).catch(() => {})
+          }
         } else if (workspaceMode && !e.shiftKey && mod && e.key.toLowerCase() === 't') {
           e.preventDefault()
           api.newWindow()

@@ -147,10 +147,26 @@ async function showTranslationOverlay(
       copyBtn.addEventListener('click', async (e) => {
         e.preventDefault();
         e.stopPropagation();
+        let copied = false;
         try {
-          await navigator.clipboard.writeText(data.translated);
-          copyBtn.textContent = 'Kopyalandı';
+          if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            await navigator.clipboard.writeText(data.translated);
+            copied = true;
+          }
         } catch {}
+        if (!copied) {
+          try {
+            const ta = document.createElement('textarea');
+            ta.value = data.translated;
+            ta.setAttribute('readonly', '');
+            ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;user-select:text;';
+            document.body.appendChild(ta);
+            ta.select();
+            copied = document.execCommand('copy');
+            ta.remove();
+          } catch {}
+        }
+        copyBtn.textContent = copied ? 'Kopyalandı' : 'Kopyalanamadı';
       });
       actions.appendChild(copyBtn);
     }

@@ -1457,6 +1457,11 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
         )
         return
       }
+      if ((input.control || input.meta) && !input.alt && input.shift && key === 'c') {
+        event.preventDefault()
+        IPC_EVENTS_MAIN.copyActiveTabUrl.sendToWebContents(this.window.webContents)
+        return
+      }
       if (!(input.control || input.meta) || input.alt) return
 
       if (key === '+' || key === '=') {

@@ -325,6 +325,12 @@ class MainActivity : AppCompatActivity() {
         startPage.view.isVisible = false
         bindControls()
         binding.miniHost.setOnClickListener { setChromeHidden(false) }
+        binding.miniHost.setOnLongClickListener {
+            val url = active?.takeIf { !it.start }?.displayUrl?.takeIf(AddressInput::isWebUrl)
+                ?: return@setOnLongClickListener false
+            copyText(url, R.string.address_copied)
+            true
+        }
         ContextCompat.getDrawable(this, R.drawable.ic_lock)?.mutate()?.let { lock ->
             lock.setTint(ContextCompat.getColor(this, R.color.surf_muted))
             lock.setBounds(0, 0, dp(12), dp(12))
@@ -491,6 +497,15 @@ class MainActivity : AppCompatActivity() {
                 false
             }
         }
+        binding.copyAddress.setOnClickListener {
+            val url = active?.takeIf { !it.start }?.displayUrl?.takeIf(AddressInput::isWebUrl)
+                ?: binding.address.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }
+                ?: return@setOnClickListener
+            copyText(url, R.string.address_copied)
+            suggestions?.dismiss()
+            hideKeyboard()
+            binding.address.clearFocus()
+        }
         binding.reload.setOnClickListener {
             val web = active?.webView ?: return@setOnClickListener
             if (web.progress < 100) web.stopLoading() else web.reload()
@@ -523,11 +538,20 @@ class MainActivity : AppCompatActivity() {
             // Leaving the address for a page field keeps the keyboard up; the dock then steps aside.
             if (!focused) ViewCompat.requestApplyInsets(binding.root)
             val tab = active
+            val hasWebUrl = tab != null && !tab.start && AddressInput.isWebUrl(tab.displayUrl)
+            binding.copyAddress.isVisible = focused && hasWebUrl
+            binding.reload.isVisible = !(focused && hasWebUrl)
             if (focused) {
                 setAddressIcon(R.drawable.ic_search)
                 val full = if (tab == null || tab.start) "" else searchTerms(tab.displayUrl) ?: tab.displayUrl
                 binding.address.setText(full)
                 binding.address.selectAll()
+                // ACTION_UP after focus gain can collapse the selection on touch; re-apply once posted.
+                binding.address.post {
+                    if (binding.address.hasFocus() && binding.address.text.toString() == full) {
+                        binding.address.selectAll()
+                    }
+                }
             } else {
                 searchSuggest.cancel()
                 suggestions?.dismiss()
@@ -880,6 +904,23 @@ class MainActivity : AppCompatActivity() {
         }
         web.setOnCreateContextMenuListener { menu, _, _ ->
             val hit = web.hitTestResult
+            if (hit.type == WebView.HitTestResult.IMAGE_TYPE || hit.type == WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE) {
+                val imageUrl = hit.extra?.takeIf(AddressInput::isWebUrl) ?: return@setOnCreateContextMenuListener
+                menu.setHeaderTitle(imageUrl)
+                menu.add(R.string.copy_image_address).setOnMenuItemClickListener {
+                    copyText(imageUrl, R.string.link_copied)
+                    true
+                }
+                menu.add(R.string.open_in_new_tab).setOnMenuItemClickListener {
+                    openTab(imageUrl, opener = tab)
+                    true
+                }
+                menu.add(R.string.share_link).setOnMenuItemClickListener {
+                    share(imageUrl, null)
+                    true
+                }
+                return@setOnCreateContextMenuListener
+            }
             if (hit.type != WebView.HitTestResult.SRC_ANCHOR_TYPE) return@setOnCreateContextMenuListener
             val link = hit.extra?.takeIf(AddressInput::isWebUrl) ?: return@setOnCreateContextMenuListener
             menu.setHeaderTitle(link)
@@ -900,8 +941,7 @@ class MainActivity : AppCompatActivity() {
                 true
             }
             menu.add(R.string.copy_link).setOnMenuItemClickListener {
-                getSystemService(ClipboardManager::class.java)
-                    .setPrimaryClip(ClipData.newPlainText(link, link))
+                copyText(link, R.string.link_copied)
                 true
             }
             menu.add(R.string.share_link).setOnMenuItemClickListener {
@@ -958,6 +998,12 @@ class MainActivity : AppCompatActivity() {
         binding.address.clearFocus()
         tab.webView.loadUrl(rules.rewrite(url) ?: url)
         tab.webView.requestFocus()
+    }
+
+    private fun copyText(text: String, messageRes: Int = R.string.address_copied) {
+        getSystemService(ClipboardManager::class.java)
+            .setPrimaryClip(ClipData.newPlainText(text, text))
+        notify(getString(messageRes))
     }
 
     private fun share(url: String, title: String?) {
@@ -1712,6 +1758,7 @@ class MainActivity : AppCompatActivity() {
         sheet.action(R.drawable.ic_book, getString(R.string.save_to_notebook)) {
             notebooks.pickNotebook(R.string.save_to_notebook) { nb -> clipPage(tab) { clip -> saveClipToNotebook(clip, nb) } }
         }
+        sheet.action(R.drawable.ic_copy, getString(R.string.copy_address)) { copyText(url, R.string.address_copied) }
         sheet.action(R.drawable.ic_share, getString(R.string.share_link)) { share(url, tab.title) }
         sheet.show()
     }
@@ -1735,7 +1782,10 @@ class MainActivity : AppCompatActivity() {
         } else {
             sheet.action(R.drawable.ic_private, getString(R.string.new_private_tab)) { openTab(null, isPrivate = true); focusAddress() }
         }
-        if (onPage) sheet.action(R.drawable.ic_inbox, getString(R.string.action_save)) { showSaveMenu() }
+        if (onPage && tab != null) {
+            sheet.action(R.drawable.ic_copy, getString(R.string.copy_address)) { copyText(tab.displayUrl, R.string.address_copied) }
+            sheet.action(R.drawable.ic_inbox, getString(R.string.action_save)) { showSaveMenu() }
+        }
         sheet.divider()
         sheet.action(R.drawable.ic_qr_code, getString(R.string.scan_qr)) { openQrScanner() }
         sheet.action(R.drawable.ic_bookmark, getString(R.string.marks)) { marks.show() }

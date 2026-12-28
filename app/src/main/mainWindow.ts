@@ -3,7 +3,12 @@ import { app, BrowserWindow, session, screen } from 'electron'
 import { appIcon } from './appIcon'
 import path, { join } from 'path'
 import { is } from '@electron-toolkit/utils'
-import { attachContextMenu } from './contextMenu'
+import {
+  attachChromeContextMenu,
+  attachContextMenu,
+  attachIsolatedContextMenu,
+  attachLocalDocumentContextMenu
+} from './contextMenu'
 import { WindowState } from './winState'
 import { initAdblocker } from './adblocker'
 import { initDownloadManager } from './downloadManager'
@@ -514,6 +519,7 @@ export function createWindow() {
   viewManager = attachWCViewManager(mainWindow)
   viewManager.on('create', (view) => {
     if (!view.isLocalDocument) setupWebContentsViewWebContentsHandlers(view.wcv.webContents)
+    else attachLocalDocumentContextMenu(view.wcv.webContents)
   })
 
   setupMainWindowWebContentsHandlers(mainWindow.webContents, viewManager)
@@ -642,6 +648,7 @@ function setupMainWindowWebContentsHandlers(
   contents: Electron.WebContents,
   viewManager: WCViewManager
 ) {
+  attachChromeContextMenu(contents)
   // Prevent direct navigation in the main window by handling the `will-navigate`
   // event and the `setWindowOpenHandler`. The main window should only host the SPA
   // Nitorel Surf frontend and not navigate away from it. Any requested navigations should
@@ -863,6 +870,7 @@ function bindGuestPopupWindow(childWindow: BrowserWindow) {
   popupContents.setWindowOpenHandler((details) => guestWindowOpenResponse(popupContents, details))
   popupContents.on('did-create-window', (nested) => bindGuestPopupWindow(nested))
   attachGoogleRejectedHint(popupContents)
+  attachIsolatedContextMenu(popupContents)
 }
 
 function setupWebContentsViewWebContentsHandlers(contents: Electron.WebContents) {

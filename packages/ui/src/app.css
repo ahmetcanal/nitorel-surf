@@ -32,6 +32,25 @@
     cursor: default;
     user-select: none;
   }
+
+  input,
+  textarea,
+  [contenteditable='true'],
+  [contenteditable=''] {
+    user-select: text;
+    -webkit-user-select: text;
+  }
+
+  textarea,
+  input:not([type='button']):not([type='checkbox']):not([type='color']):not([type='file']):not(
+      [type='hidden']
+    ):not([type='image']):not([type='radio']):not([type='range']):not([type='reset']):not(
+      [type='submit']
+    ),
+  [contenteditable='true'],
+  [contenteditable=''] {
+    cursor: text;
+  }
 }
 
 /*::-webkit-scrollbar {

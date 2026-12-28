@@ -21,6 +21,7 @@
   } from '@deta/services/views'
   import {
     clickOutside,
+    copyToClipboard,
     isInternalRendererURL,
     parseStringIntoBrowserLocation,
     truncate,
@@ -29,7 +30,8 @@
   } from '@deta/utils'
   import Breadcrumb from './Breadcrumb.svelte'
   import { writable } from 'svelte/store'
-  import { RisoText, RisoTextController } from '@deta/ui'
+  import { contextMenu, RisoText, RisoTextController, type CtxItem } from '@deta/ui'
+  import { Icon } from '@deta/icons'
   import { cubicOut, expoOut } from 'svelte/easing'
   import { Tween } from 'svelte/motion'
   import { onMount, tick } from 'svelte'
@@ -117,6 +119,60 @@
   let autocompleteSeq = 0
   let suggestSeq = 0
   let suggestTimer: ReturnType<typeof setTimeout> | null = null
+  let copiedLocation = $state(false)
+  let copiedLocationTimer: ReturnType<typeof setTimeout> | null = null
+  let pointerDownInLocation = false
+
+  function getCopyableUrl(): string {
+    const raw = isEditingUrl ? (inputEl?.value ?? inputValue) : sanitizeLocationInput($viewLocation)
+    return raw.trim()
+  }
+
+  function copyLocationUrl() {
+    const target = getCopyableUrl()
+    if (!target) return
+    void copyToClipboard(target)
+    copiedLocation = true
+    if (copiedLocationTimer) clearTimeout(copiedLocationTimer)
+    copiedLocationTimer = setTimeout(() => {
+      copiedLocation = false
+      copiedLocationTimer = null
+    }, 1200)
+  }
+
+  function handleLocationOutsideClick() {
+    if (pointerDownInLocation) {
+      pointerDownInLocation = false
+      return
+    }
+    isEditingUrl = false
+  }
+
+  const locationDisplayContextItems: CtxItem[] = $derived.by(() => {
+    const url = sanitizeLocationInput($viewLocation).trim()
+    const items: CtxItem[] = [
+      {
+        type: 'action',
+        text: 'Adresi kopyala',
+        icon: 'copy',
+        disabled: !url,
+        action: () => {
+          if (url) void copyToClipboard(url)
+        }
+      }
+    ]
+    if (!readonly) {
+      items.push({
+        type: 'action',
+        text: 'Adresi düzenle',
+        icon: 'edit',
+        action: () => {
+          isEditingUrl = true
+        }
+      })
+    }
+    return items
+  })
 
   const dropdownItems = $derived.by<DropdownEntry[]>(() => {
     const raw = typedPrefix.trim()
@@ -138,9 +194,7 @@
     return out
   })
 
-  const showSuggestionsOverlay = $derived(
-    isEditingUrl && !readonly && dropdownItems.length > 0
-  )
+  const showSuggestionsOverlay = $derived(isEditingUrl && !readonly && dropdownItems.length > 0)
 
   function syncSuggestBounds() {
     if (!inputEl) return
@@ -599,15 +653,19 @@
     // Autofocus and select when editing
     if (isEditingUrl) {
       resetAutocomplete()
+      window.api?.focusMainRenderer?.()
       tick().then(() => {
-        inputEl?.select()
-        inputEl?.focus()
+        if (!isEditingUrl || !inputEl) return
+        inputEl.focus({ preventScroll: true })
+        inputEl.select()
       })
     }
 
     // Reset when exiting editing state
     else {
       resetAutocomplete()
+      pointerDownInLocation = false
+      copiedLocation = false
       inputValue = sanitizeLocationInput($viewLocation)
     }
   })
@@ -664,6 +722,10 @@
         clearTimeout(suggestTimer)
         suggestTimer = null
       }
+      if (copiedLocationTimer) {
+        clearTimeout(copiedLocationTimer)
+        copiedLocationTimer = null
+      }
       unsubSettings()
       unsubCollections?.()
       viewStates.values().forEach((state) => {
@@ -681,62 +743,109 @@
 
 <Breadcrumb
   active={isEditingUrl}
+  asDiv={isEditingUrl}
   class="location-bar"
   disabled={readonly}
   onclick={() => {
-    if (readonly) return
+    if (readonly || isEditingUrl) return
     isEditingUrl = true
   }}
 >
   {#if isEditingUrl}
-    <input
-      bind:this={inputEl}
-      type="text"
-      value={inputValue}
-      placeholder={isNewTabLocation ? 'Adres gir veya web’de ara…' : ''}
-      autocomplete="off"
-      spellcheck="false"
-      oninput={handleLocationInput}
-      onkeydown={handleLocationKeydown}
-      {@attach clickOutside(() => (isEditingUrl = false))}
-    />
+    <div
+      class="location-input-wrap"
+      onmousedown={() => {
+        pointerDownInLocation = true
+        window.addEventListener(
+          'mouseup',
+          () => {
+            setTimeout(() => {
+              pointerDownInLocation = false
+            }, 0)
+          },
+          { once: true, capture: true }
+        )
+      }}
+      {@attach clickOutside(handleLocationOutsideClick)}
+    >
+      <input
+        bind:this={inputEl}
+        type="text"
+        value={inputValue}
+        placeholder={isNewTabLocation ? 'Adres gir veya web’de ara…' : ''}
+        autocomplete="off"
+        spellcheck="false"
+        oninput={handleLocationInput}
+        onkeydown={handleLocationKeydown}
+      />
+      {#if inputValue.trim().length > 0}
+        <button
+          type="button"
+          class="location-copy-btn"
+          class:copied={copiedLocation}
+          data-location-copy-btn
+          title={copiedLocation ? 'Adres kopyalandı' : 'Adresi kopyala'}
+          aria-label={copiedLocation ? 'Adres kopyalandı' : 'Adresi kopyala'}
+          onmousedown={(e) => {
+            e.preventDefault()
+            e.stopPropagation()
+          }}
+          onclick={(e) => {
+            e.preventDefault()
+            e.stopPropagation()
+            copyLocationUrl()
+          }}
+        >
+          <Icon name={copiedLocation ? 'check' : 'copy'} size="14px" />
+        </button>
+      {/if}
+    </div>
   {:else}
-    {#if hostnameText}
-      <div class="hostname">
-        <span style="opacity: 0;">{hostnameText}</span>
-        <RisoText
-          text={hostnameText}
-          incBleed={0.75}
-          textBleed={0.25}
-          rasterDensity={1.75}
-          rasterFill={0.7}
-          animationController={hostnameTextController}
-        />
-      </div>
-    {/if}
-    {#if titleText && activeViewState}
-      <div
-        class="title"
-        style:--progress={`${activeViewState.loadingProgress.current * 100}%`}
-        class:done={activeViewState.loadingProgress.current >= 1}
-      >
-        <span>{titleText}</span>
-        <!--
-          NOTE: This key is ensuring no weird inbetween states.. should work
-                without but let's be sure!
-        -->
-        {#key activeViewState}
+    <div
+      class="location-display"
+      {@attach contextMenu({
+        key: '_location-bar',
+        canOpen: !readonly || sanitizeLocationInput($viewLocation).trim().length > 0,
+        items: locationDisplayContextItems
+      })}
+    >
+      {#if hostnameText}
+        <div class="hostname">
+          <span style="opacity: 0;">{hostnameText}</span>
           <RisoText
-            text={titleText}
-            incBleed={1}
-            textBleed={0.225}
-            rasterDensity={1.55}
-            rasterFill={0.45}
-            animationController={activeViewState.textController}
+            text={hostnameText}
+            incBleed={0.75}
+            textBleed={0.25}
+            rasterDensity={1.75}
+            rasterFill={0.7}
+            animationController={hostnameTextController}
           />
-        {/key}
-      </div>
-    {/if}
+        </div>
+      {/if}
+      {#if titleText && activeViewState}
+        <div
+          class="title"
+          style:--progress={`${activeViewState.loadingProgress.current * 100}%`}
+          class:done={activeViewState.loadingProgress.current >= 1}
+        >
+          <span>{titleText}</span>
+          <!--
+            NOTE: This key is ensuring no weird inbetween states.. should work
+                  without but let's be sure!
+          -->
+          {#key activeViewState}
+            <RisoText
+              text={titleText}
+              incBleed={1}
+              textBleed={0.225}
+              rasterDensity={1.55}
+              rasterFill={0.45}
+              animationController={activeViewState.textController}
+            />
+          {/key}
+        </div>
+      {/if}
+    </div>
   {/if}
 </Breadcrumb>
 
@@ -747,7 +856,12 @@
     dismissOnWindowClick={false}
     onReady={restoreInputFocusPreservingSelection}
   >
-    <div class="suggest-dropdown" role="listbox" aria-label="Arama ve adres önerileri" data-search-suggestions>
+    <div
+      class="suggest-dropdown"
+      role="listbox"
+      aria-label="Arama ve adres önerileri"
+      data-search-suggestions
+    >
       {#each dropdownItems as item, idx (`${item.kind}:${item.label}`)}
         <button
           type="button"
@@ -764,12 +878,26 @@
         >
           <span class="suggest-icon" aria-hidden="true">
             {#if item.kind === 'url'}
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+              >
                 <circle cx="12" cy="12" r="9" />
                 <path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />
               </svg>
             {:else}
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+              >
                 <circle cx="11" cy="11" r="7" />
                 <path d="m20 20-3.5-3.5" />
               </svg>
@@ -869,10 +997,61 @@
       }
     }
   }
+  .location-display {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    width: 100%;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .location-input-wrap {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    width: 100%;
+    min-width: 0;
+    app-region: no-drag;
+  }
+
   input {
+    flex: 1;
+    min-width: 0;
     width: 100%;
     outline: none !important;
     background: none;
+    user-select: text;
+    -webkit-user-select: text;
+    cursor: text;
+    app-region: no-drag;
+  }
+
+  .location-copy-btn {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: inherit;
+    opacity: 0.72;
+    cursor: pointer;
+    app-region: no-drag;
+
+    &:hover {
+      opacity: 1;
+      background: light-dark(rgba(27, 23, 18, 0.08), rgba(255, 255, 255, 0.12));
+    }
+
+    &.copied {
+      opacity: 1;
+      color: light-dark(#2a7d4f, #6ee7b7);
+    }
   }
 
   .suggest-dropdown {

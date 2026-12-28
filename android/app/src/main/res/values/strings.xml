@@ -39,6 +39,10 @@
     <string name="open_in_new_tab">Open in new tab</string>
     <string name="save_link_to_marks">Save link to Marks</string>
     <string name="copy_link">Copy link</string>
+    <string name="copy_address">Copy address</string>
+    <string name="copy_image_address">Copy image address</string>
+    <string name="address_copied">Address copied</string>
+    <string name="link_copied">Link copied</string>
     <string name="share_link">Share link</string>
     <string name="save_failed_detail">Could not save (%1$s). Try again.</string>
     <string name="collections">Collections</string>
