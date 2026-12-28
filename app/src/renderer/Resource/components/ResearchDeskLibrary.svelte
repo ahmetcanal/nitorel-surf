@@ -491,6 +491,11 @@
   }
 </script>
 
+<PinnedDumpList
+  list={workspace.pinnedDumpList}
+  onPin={(pinnedDumpList) => persistWorkspace({ ...workspace, pinnedDumpList })}
+/>
+
 <section class="desk-workspace" aria-label="Yer İmlerin ve yer imi klasörleri">
   <div class="desk-left">
     <div class="library-top">
@@ -1081,11 +1086,6 @@
         </div>
       {/if}
     </div>
-
-    <PinnedDumpList
-      list={workspace.pinnedDumpList}
-      onPin={(pinnedDumpList) => persistWorkspace({ ...workspace, pinnedDumpList })}
-    />
   </aside>
 </section>
 

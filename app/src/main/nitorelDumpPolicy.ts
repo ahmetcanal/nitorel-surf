@@ -93,6 +93,32 @@ export function parseDumpNotes(
   return { revision: data.revision, count: data.count as number, notes }
 }
 
+const SHARED_ID_RE = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
+
+export type DumpSharedList = { id: string; name: string }
+
+export const isDumpSharedId = (value: unknown): value is string =>
+  typeof value === 'string' && SHARED_ID_RE.test(value)
+
+/** Parses GET `/api/dump/one/shared`. Anything unexpected is dropped. */
+export function parseDumpSharedLists(body: unknown): DumpSharedList[] {
+  const lists = (body as { lists?: unknown } | null)?.lists
+  if (!Array.isArray(lists)) return []
+  return lists
+    .filter(
+      (raw): raw is DumpSharedList =>
+        isDumpSharedId(raw?.id) && typeof raw.name === 'string' && raw.name.trim() !== ''
+    )
+    .slice(0, 100)
+    .map(({ id, name }) => ({ id, name: name.trim().slice(0, 120) }))
+}
+
+/** True when the server says that the revision the card already shows is still the latest. */
+export function isUnchangedDumpAnswer(body: unknown, known: string | undefined): boolean {
+  const data = body as { unchanged?: unknown; revision?: unknown } | null
+  return known !== undefined && data?.unchanged === true && data.revision === known
+}
+
 /**
  * Attaches a `[[ListName]]` link to quick-capture Dump text so `/api/dump/capture`
  * assigns the note to that list (and registers the list if it is new).

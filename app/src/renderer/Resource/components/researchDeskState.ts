@@ -48,8 +48,16 @@ export type ResearchDeskWorkspaceState = {
   quoteLocations: Record<string, SelectionLocation>
   /** Cover look per folder. Kept on this device: the synced folder format only knows a color. */
   covers: Record<string, BookCover>
-  /** Dump list shown next to the bookmarks: null for none, an empty string for the inbox. */
-  pinnedDumpList: string | null
+  pinnedDumpList: PinnedDump | null
+}
+
+/** The Dump list on the desk: a personal list by name (empty: the inbox) or a shared one by id. */
+export type PinnedDump = string | { id: string; name: string }
+
+function normalizePinnedDump(value: unknown): PinnedDump | null {
+  if (typeof value === 'string') return value
+  const { id, name } = (value ?? {}) as { id?: unknown; name?: unknown }
+  return typeof id === 'string' && id && typeof name === 'string' ? { id, name } : null
 }
 
 export const COVER_PATTERNS = ['plain', 'lines', 'dots', 'grid'] as const
@@ -180,7 +188,7 @@ export function loadWorkspaceState(
           ? parsed.quoteLocations
           : {},
       covers: normalizeCovers(parsed.covers),
-      pinnedDumpList: typeof parsed.pinnedDumpList === 'string' ? parsed.pinnedDumpList : null
+      pinnedDumpList: normalizePinnedDump(parsed.pinnedDumpList)
     }
   } catch (err) {
     console.error('[researchDesk] stored workspace state is corrupt, starting empty', err)
