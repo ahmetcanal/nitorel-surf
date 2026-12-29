@@ -44,6 +44,7 @@ import { applySiteCustomization, markSiteCustomizationEligible } from './siteCus
 import { syncNitorelAppsThemeCookie, syncNitorelAppsThemeOnWebContents } from './nitorelThemeSync'
 import { matchEditableShortcut } from '../shared/shortcutPolicy'
 import { triggerAutofillForActiveTab } from './passwordAutofillController'
+import { handlePipViewDestroyed } from './pipWindow'
 
 /*
  * Diagnostics (Linux perf hunt):
@@ -68,6 +69,8 @@ export class WCView {
   id: string
   isOverlay: boolean
   attached: boolean
+  inPip = false
+  savedMainBounds: Electron.Rectangle | null = null
   explicitlyFocused = false
   opts: WebContentsViewCreateOptions
   wcv: WebContentsView
@@ -120,7 +123,12 @@ export class WCView {
             ? undefined
             : path.resolve(__dirname, '../preload/localDocument.js')
           : opts.preload || webPagePreload(),
-        additionalArguments: localDocument ? [] : opts.additionalArguments || [],
+        additionalArguments: localDocument
+          ? []
+          : [
+              ...(opts.additionalArguments || []),
+              `--openLinksInGlance=${userConfig.settings?.open_links_in_glance !== false ? '1' : '0'}`
+            ],
         transparent: opts.transparent,
         webviewTag: !localDocument && opts.sandbox === false
       }
@@ -161,6 +169,12 @@ export class WCView {
       'to',
       bounds
     )
+
+    if (this.inPip) {
+      const base = this.savedMainBounds ?? this.wcv.getBounds()
+      this.savedMainBounds = { ...base, ...bounds }
+      return
+    }
 
     const currentBounds = this.wcv.getBounds()
     const fullBounds = {
@@ -864,13 +878,45 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
   }
 
   addChildView(view: WCView) {
+    if (view.inPip) return
     this.window.contentView.addChildView(view.wcv)
     view.attached = true
   }
 
   removeChildView(view: WCView) {
+    if (view.inPip) return
     this.window.contentView.removeChildView(view.wcv)
     view.attached = false
+  }
+
+  detachForPip(view: WCView): void {
+    if (view.inPip) return
+    view.savedMainBounds = view.getBounds()
+    if (view.attached && !this.window.isDestroyed()) {
+      try {
+        this.window.contentView.removeChildView(view.wcv)
+      } catch {
+        // ignore if already detached
+      }
+    }
+    view.attached = false
+    view.inPip = true
+  }
+
+  reattachFromPip(view: WCView, focusInMain = false): void {
+    view.inPip = false
+    if (view.wcv.webContents.isDestroyed() || this.window.isDestroyed()) return
+    if (view.savedMainBounds) {
+      view.wcv.setBounds(view.savedMainBounds)
+    }
+    if (focusInMain || this.activeViewId === view.id) {
+      this.addChildView(view)
+      this.positionOverlays()
+      if (focusInMain) {
+        this.activeViewId = view.id
+        view.focus()
+      }
+    }
   }
 
   bringViewToFront(id: string) {
@@ -881,6 +927,11 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
       if (!view) {
         log.warn('[main] webcontentsview-bringToFront: no view found with id', id)
         return false
+      }
+
+      if (view.inPip) {
+        if (!view.isOverlay) this.activeViewId = view.id
+        return true
       }
 
       // Remove and re-add to bring to front
@@ -925,6 +976,11 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
     const success = this.bringViewToFront(view.id)
 
     this.positionOverlays()
+
+    if (view.inPip) {
+      this.restoreMainWindowFocus()
+      return success
+    }
 
     if (shouldPreserveMainFocus && !view.explicitlyFocused) {
       this.restoreMainWindowFocus()
@@ -999,6 +1055,7 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
     log.log('[main] webcontentsview-hideAllViews: hiding all views with options', options)
     this.views.forEach((view) => {
       try {
+        if (view.inPip) return
         if (view.opts.permanentlyActive && !options.hidePermanentlyActive) {
           log.log(
             '[main] webcontentsview-hideAllViews: skipping permanently active view with id',
@@ -1021,6 +1078,10 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
   destroyView(view: WCView) {
     try {
       log.log('[main] webcontentsview-destroy: destroying view with id', view.id)
+
+      if (view.inPip) {
+        handlePipViewDestroyed(view.id)
+      }
 
       view.onDestroy()
 
@@ -1566,6 +1627,13 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
         if (settings.app_style) {
           log.log('[main] Settings updated, updating color scheme to:', settings.app_style)
           this.updateAllViewsColorScheme(settings.app_style)
+        }
+        if (typeof settings.open_links_in_glance === 'boolean') {
+          this.views.forEach((v) => {
+            if (!v.isOverlay && !v.isLocalDocument && !v.wcv.webContents.isDestroyed()) {
+              v.wcv.webContents.send('nitorel:open-links-in-glance', settings.open_links_in_glance)
+            }
+          })
         }
       }),
 

@@ -117,6 +117,14 @@ const eventHandlers = {
     })
   },
 
+  onPipStateChanged: (callback: (payload: { viewId: string | null }) => void) => {
+    const listener = (_: Electron.IpcRendererEvent, payload: { viewId: string | null }) => {
+      callback(payload ?? { viewId: null })
+    }
+    ipcRenderer.on('pip:state-changed', listener)
+    return () => ipcRenderer.removeListener('pip:state-changed', listener)
+  },
+
   onZenModeChanged: (callback: (active: boolean) => void) => {
     return IPC_EVENTS_RENDERER.zenModeChanged.on((_, active) => callback(active))
   },
@@ -1207,7 +1215,11 @@ const api = {
   saveTabsToCollection: (folderName: string, tabs: { url: string; title: string }[]) =>
     IPC_EVENTS_RENDERER.saveTabsCollection.invoke({ folderName, tabs }),
 
-  togglePictureInPicture: () => IPC_EVENTS_RENDERER.togglePipActive.invoke(),
+  togglePictureInPicture: (
+    payload?:
+      | string
+      | { viewId?: string; action?: 'toggle' | 'focus' | 'restore'; videoFocus?: boolean }
+  ) => IPC_EVENTS_RENDERER.togglePipActive.invoke(payload),
 
   checkForSurfUpdate: (force?: boolean) => IPC_EVENTS_RENDERER.checkSurfUpdate.invoke(force),
 

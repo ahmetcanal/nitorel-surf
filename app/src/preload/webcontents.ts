@@ -33,6 +33,7 @@ import { isInternalViewerURL, normalizeURL } from '@deta/utils/formatting'
 import { htmlToMarkdown } from '@deta/utils/formatting'
 import { indexCitationTexts } from './helpers/citationIndex'
 import { observeFormActivity } from './helpers/formActivity'
+import { shouldOpenArticleLinkInGlance } from '../../../packages/services/src/lib/browser/glanceLinkPolicy'
 import { highlightVerifiedWebQuote, observeWebSelection } from './helpers/selectionCapture'
 import { initPasswordAutofillPreload } from './helpers/passwordAutofill'
 
@@ -731,17 +732,53 @@ if (process.isMainFrame) {
     sendPageEvent(WebViewEventSendNames.Focus)
   })
 
-  // Zen-style Glance preview: Alt+Click on any HTTP(S) link opens a floating preview without creating a tab.
+  // Zen-style Glance preview:
+  // 1) Alt+Click on any HTTP(S) link opens a floating preview without creating a tab.
+  // 2) Plain left-click on an external link inside an <article> (e.g. Medium/blog citations)
+  //    opens in Glance when enabled, keeping the article in place until promoted to a tab.
+  let openLinksInGlanceEnabled = !process.argv.includes('--openLinksInGlance=0')
+  ipcRenderer.on('nitorel:open-links-in-glance', (_event, enabled: boolean) => {
+    openLinksInGlanceEnabled = enabled !== false
+  })
+
   window.addEventListener(
     'click',
     (event: MouseEvent) => {
-      if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.button !== 0) {
-        return
-      }
+      if (event.button !== 0) return
       const target = event.target as Element | null
       const anchor = target?.closest?.('a[href]') as HTMLAnchorElement | null
       if (!anchor?.href) return
       if (!/^https?:\/\//i.test(anchor.href)) return
+
+      const isAltClick = event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey
+      if (isAltClick) {
+        event.preventDefault()
+        event.stopPropagation()
+        ipcRenderer.send('webview-page-event', 'glance_open', { url: anchor.href })
+        return
+      }
+
+      if (
+        !openLinksInGlanceEnabled ||
+        event.defaultPrevented ||
+        event.altKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.shiftKey
+      ) {
+        return
+      }
+      if (anchor.hasAttribute('download')) return
+      const rawHref = (anchor.getAttribute('href') || '').trim()
+      if (!rawHref || rawHref.startsWith('#') || /^javascript:/i.test(rawHref)) return
+      const anchorTarget = (anchor.getAttribute('target') || '').trim().toLowerCase()
+      if (anchorTarget === '_blank') {
+        // Handled cleanly via setWindowOpenHandler -> BrowserService -> Glance (preserves OAuth popups).
+        return
+      }
+      if (!anchor.closest('article')) return
+      if (!shouldOpenArticleLinkInGlance(window.location.href, anchor.href, true)) return
+
       event.preventDefault()
       event.stopPropagation()
       ipcRenderer.send('webview-page-event', 'glance_open', { url: anchor.href })

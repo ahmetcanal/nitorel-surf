@@ -121,6 +121,7 @@ export const getUserConfig = (path?: string) => {
       vision_image_tagging: false,
       turntable_favicons: true,
       auto_toggle_pip: false,
+      open_links_in_glance: true,
       show_resource_contexts: true,
       disable_bookmark_shortcut: false,
       teletype_default_action: 'auto',
@@ -286,6 +287,11 @@ export const getUserConfig = (path?: string) => {
   }
   if (storedConfig.settings.auto_toggle_pip === undefined) {
     storedConfig.settings.auto_toggle_pip = false
+    changedConfig = true
+  }
+
+  if (storedConfig.settings.open_links_in_glance === undefined) {
+    storedConfig.settings.open_links_in_glance = true
     changedConfig = true
   }
 

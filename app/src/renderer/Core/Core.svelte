@@ -97,26 +97,28 @@
     openSplitWithTab,
     addSplitTab,
     removeSplitTab,
-    getSplitTabIds,
-    splitPaneGeometry,
-    closeSplitView,
+    dissolveSplitGroup,
+    swapSplitGroupPanes,
+    findSplitGroupForTab,
+    isTabInAnySplitGroup,
+    splitGroupPaneGeometry,
     setSplitRatio,
+    setSplitSecondaryRatio,
     reconcileSplitView,
-    DEFAULT_SPLIT_RATIO
+    DEFAULT_SPLIT_RATIO,
+    type SplitDropSlot
   } from './stores/splitView'
   import { fromStore } from 'svelte/store'
   import {
     splitDragStore,
     endSplitDrag,
     canAcceptSplitDrop,
-    computeSplitDropOverlayBounds,
-    resolveSplitDropSide,
-    type SplitDropSide,
-    type SplitOverlayBounds
+    resolveSplitDropSlot
   } from './stores/splitDrag'
-  import Overlay from './components/Overlays/Overlay.svelte'
+  import { pipViewIdStore } from './stores/pip'
+  import { WebContentsEmitterNames } from '@deta/services/views'
   import { isLinux, isMac, isWindows, ResourceTag, useDebounce, wait } from '@deta/utils'
-  import { Button, prepareContextMenu } from '@deta/ui'
+  import { Button, Favicon, prepareContextMenu } from '@deta/ui'
   import { debugMode } from './stores/debug'
   import AltWindowControls from './components/AltWindowControls.svelte'
   import { Icon } from '@deta/icons'
@@ -159,9 +161,7 @@
     const activeId = tabsService.activeTab?.id
     const ids = $tabArchiveStore.ids
     const protectedIds = tabsService.tabs
-      .filter(
-        (t) => t.pinned || t.id === activeId || getSplitTabIds($splitViewStore).includes(t.id)
-      )
+      .filter((t) => t.pinned || t.id === activeId || isTabInAnySplitGroup($splitViewStore, t.id))
       .map((t) => t.id)
     if (protectedIds.some((id) => ids.includes(id))) restoreArchivedTabs(protectedIds)
   })
@@ -264,17 +264,23 @@
     }
   })
 
+  const pipViewId = fromStore(pipViewIdStore)
+
   let prevActiveTabId: string | null = null
   $effect(() => {
     const currentTab = tabsService.activeTab
     const nextId = currentTab?.id ?? null
     if (prevActiveTabId && prevActiveTabId !== nextId && config.settingsValue?.auto_toggle_pip) {
       const prevTab = tabsService.tabs.find((t) => t.id === prevActiveTabId)
-      if (prevTab?.view?.isMediaPlayingValue) {
-        void prevTab.view.webContents?.executeJavaScript(
-          `(() => { const v = Array.from(document.querySelectorAll('video')).find((x) => !x.paused && !x.ended && x.readyState >= 2 && !x.disablePictureInPicture); if (v && !document.pictureInPictureElement) v.requestPictureInPicture().catch(() => {}); })()`,
-          true
-        )
+      if (
+        prevTab?.view?.isMediaPlayingValue &&
+        !isTabInAnySplitGroup($splitViewStore, prevTab.id) &&
+        pipViewId.current !== prevTab.view.id
+      ) {
+        void window.api.togglePictureInPicture({
+          viewId: prevTab.view.id,
+          videoFocus: true
+        })
       }
     }
     prevActiveTabId = nextId
@@ -298,6 +304,7 @@
   let syncEncryptionOpen = $state(false)
   let passwordSavePrompt = $state<PasswordSavePrompt | null>(null)
   let glanceUrl = $state<string | null>(null)
+  let glanceModal: GlanceModal | undefined
   let zenMode = $state(false)
 
   function exitZenMode() {
@@ -340,15 +347,27 @@
       !compactSidebarRevealed
   )
 
+  const activeSplitGroup = $derived(
+    findSplitGroupForTab($splitViewStore, tabsService.activeTab?.id ?? null)
+  )
+  const activeSplitGroupTabs = $derived(
+    activeSplitGroup
+      ? activeSplitGroup.tabIds
+          .map((id) => tabsService.tabs.find((t) => t.id === id))
+          .filter((t): t is TabItem => t !== undefined)
+      : []
+  )
+  const splitActive = $derived(Boolean(activeSplitGroup && activeSplitGroupTabs.length >= 2))
   const splitTabs = $derived(
-    getSplitTabIds($splitViewStore)
-      .map((id) => tabsService.tabs.find((t) => t.id === id))
-      .filter((t) => t !== undefined && t.id !== tabsService.activeTab?.id)
+    splitActive ? activeSplitGroupTabs.filter((t) => t.id !== tabsService.activeTab?.id) : []
   )
   const secondarySplitTab = $derived(splitTabs[0] ?? null)
-  const splitActive = $derived(Boolean(splitTabs.length && tabsService.activeTab))
-  const multiSplit = $derived(splitActive && splitTabs.length > 1)
-  const splitPaneCount = $derived(splitTabs.length + 1)
+  const multiSplit = $derived(splitActive && activeSplitGroupTabs.length > 2)
+  const splitPaneCount = $derived(splitActive ? activeSplitGroupTabs.length : 1)
+  const activeSplitRatio = $derived(activeSplitGroup?.ratio ?? $splitViewStore.ratio)
+  const activeSplitSecondaryRatio = $derived(
+    activeSplitGroup?.secondaryRatio ?? DEFAULT_SPLIT_RATIO
+  )
 
   const closeOverlayModals = () => {
     historyModalOpen = false
@@ -432,34 +451,79 @@
   $effect(() => {
     if (!tabsService.hydrated) return
     const active = tabsService.activeTab
-    if (!active) return
+    if (!active || !activeSplitGroup) return
     const ws = active.pinned
       ? $workspacesStore.activeWorkspaceId
       : getTabWorkspaceId($workspacesStore, active.id)
-    for (const tab of splitTabs) {
-      if (!tab.pinned && getTabWorkspaceId($workspacesStore, tab.id) !== ws) removeSplitTab(tab.id)
+    for (const tab of activeSplitGroupTabs) {
+      if (
+        tab.id !== active.id &&
+        !tab.pinned &&
+        getTabWorkspaceId($workspacesStore, tab.id) !== ws
+      ) {
+        removeSplitTab(tab.id)
+      }
     }
   })
 
-  // Keep ViewManager secondary split view synchronized with Split View store
+  const scheduleSyncSplitBounds = () => {
+    requestAnimationFrame(() => {
+      const active = tabsService.activeTab
+      if (active?.view?.webContents) {
+        active.view.webContents.syncWrapperBounds()
+      }
+      for (const tab of splitTabs) {
+        tab.view.webContents?.syncWrapperBounds()
+      }
+    })
+  }
+
+  // Keep ViewManager secondary split view synchronized with the active SplitGroup
   $effect(() => {
     const targetViewIds = splitActive ? splitTabs.map((tab) => tab.view.id) : []
-    const previous = viewManager.splitViewIds
-    if (
-      previous.length !== targetViewIds.length ||
-      previous.some((id, i) => id !== targetViewIds[i])
-    ) {
-      void viewManager.setSplitViewIds(targetViewIds, tabsService.activeTab?.view.id ?? null)
+    const primaryViewId = tabsService.activeTab?.view.id ?? null
+    void viewManager.setSplitViewIds(targetViewIds, primaryViewId).then(() => {
+      scheduleSyncSplitBounds()
+    })
+  })
+
+  // Re-sync native WebContentsView bounds whenever split layout/ratios/chrome geometry changes.
+  // ResizeObserver alone does not fire on position-only shifts (e.g. pane swaps or top bar shifts).
+  $effect(() => {
+    void activeSplitGroup?.id
+    void activeSplitGroup?.layout
+    void activeSplitGroup?.tabIds.join(',')
+    void activeSplitRatio
+    void activeSplitSecondaryRatio
+    void bookmarksBarVisible
+    void findInPageOpen
+    void $compactModeStore.enabled
+    void tabsService.activeTab?.id
+    scheduleSyncSplitBounds()
+  })
+
+  // Clicking inside any visible split pane focuses that tab (syncing the top address bar)
+  // without disturbing the tiled SplitGroup layout.
+  $effect(() => {
+    if (!splitActive) return
+    const cleanups: (() => void)[] = []
+    for (const paneTab of activeSplitGroupTabs) {
+      const wc = paneTab.view.webContents
+      if (!wc) continue
+      const off = wc.on(WebContentsEmitterNames.FOCUS_CHANGED, (focused) => {
+        if (focused && tabsService.activeTab?.id !== paneTab.id) {
+          void tabsService.setActiveTab(paneTab.id, false)
+        }
+      })
+      cleanups.push(off)
+    }
+    return () => {
+      for (const off of cleanups) off()
     }
   })
 
   const switchToWorkspace = (workspaceId: string) => {
     const nextState = setActiveWorkspace(workspaceId)
-    if (
-      splitTabs.some((tab) => !tab.pinned && getTabWorkspaceId(nextState, tab.id) !== workspaceId)
-    ) {
-      closeSplitView()
-    }
     const wsTabs = tabsService.tabs.filter(
       (t) => !t.pinned && getTabWorkspaceId(nextState, t.id) === workspaceId
     )
@@ -481,73 +545,76 @@
   }
 
   const toggleSplitViewAction = async () => {
-    if (splitActive) {
-      closeSplitView()
+    if (splitActive && activeSplitGroup) {
+      dissolveSplitGroup(activeSplitGroup.id)
       return
     }
     const active = tabsService.activeTab
     if (!active) return
     const wsId = $workspacesStore.activeWorkspaceId
     const candidate = tabsService.tabs.find(
-      (t) => t.id !== active.id && !t.pinned && getTabWorkspaceId($workspacesStore, t.id) === wsId
+      (t) =>
+        t.id !== active.id &&
+        !t.pinned &&
+        !isTabInAnySplitGroup($splitViewStore, t.id) &&
+        getTabWorkspaceId($workspacesStore, t.id) === wsId
     )
     if (candidate) {
       restoreArchivedTabs([candidate.id])
       tabsService.activateTab(candidate.id)
-      openSplitWithTab(active.id, candidate.id)
+      openSplitWithTab(active.id, candidate.id, 'right')
+      scheduleSyncSplitBounds()
       return
     }
     const created = await tabsService.create('surf://surf/notebook', {
       active: false,
-      activate: false
+      activate: true
     })
     if (created && created.id !== active.id) {
-      openSplitWithTab(active.id, created.id)
+      openSplitWithTab(active.id, created.id, 'right')
+      scheduleSyncSplitBounds()
     }
   }
 
-  const addPane = async (id: string) => {
+  const addPane = async (id: string, slot: SplitDropSlot = 'bottom-right') => {
     const primary = tabsService.activeTab
     const target = tabsService.tabs.find((t) => t.id === id)
-    if (!primary || !target || id === primary.id || splitTabs.length >= 3 || target.pinned) return
-    if (getTabWorkspaceId($workspacesStore, target.id) !== $workspacesStore.activeWorkspaceId)
-      return
+    if (!primary || !target || id === primary.id || splitPaneCount >= 4) return
+    if (
+      !target.pinned &&
+      getTabWorkspaceId($workspacesStore, target.id) !== $workspacesStore.activeWorkspaceId
+    ) {
+      assignTabToWorkspace(target.id, $workspacesStore.activeWorkspaceId)
+    }
     restoreArchivedTabs([id])
     tabsService.activateTab(id)
-    addSplitTab(primary.id, id)
+    addSplitTab(primary.id, id, splitActive ? slot : 'right')
+    scheduleSyncSplitBounds()
   }
 
-  const openUrlInSplitView = async (url: string, side: SplitDropSide = 'right') => {
+  const openUrlInSplitView = async (url: string, slot: SplitDropSlot = 'right') => {
     const active = tabsService.activeTab
     if (!active) {
       await tabsService.create(url, { active: true, activate: true })
       return
     }
-    const openOnLeft = side === 'left' && !splitActive
+    if (splitPaneCount >= 4) return
     const created = await tabsService.create(url, {
-      active: openOnLeft,
+      active: false,
       activate: true
     })
     if (!created || created.id === active.id) return
-    if (openOnLeft) {
-      assignTabToWorkspace(created.id, $workspacesStore.activeWorkspaceId)
-      restoreArchivedTabs([created.id])
-      tabsService.activateTab(created.id)
-      openSplitWithTab(created.id, active.id)
-      return
-    }
-    if (tabsService.activeTab?.id === active.id && splitTabs.length < 3) {
-      // Explicit split action overrides automatic routing for this new tab.
-      assignTabToWorkspace(created.id, $workspacesStore.activeWorkspaceId)
-      restoreArchivedTabs([created.id])
-      tabsService.activateTab(created.id)
-      addSplitTab(active.id, created.id)
-    }
+    assignTabToWorkspace(created.id, $workspacesStore.activeWorkspaceId)
+    restoreArchivedTabs([created.id])
+    tabsService.activateTab(created.id)
+    addSplitTab(active.id, created.id, slot)
+    scheduleSyncSplitBounds()
   }
 
   const splitDrag = fromStore(splitDragStore)
-  let splitDragHoverSide = $state<SplitDropSide | null>(null)
-  let splitDropBounds = $state<SplitOverlayBounds | null>(null)
+  let splitDragHoverSlot = $state<SplitDropSlot | null>(null)
+  let splitDropSurfaceActive = $state(false)
+  let splitViewsHiddenForDrag = false
 
   const splitDropEligible = $derived(
     splitDrag.current.active &&
@@ -560,127 +627,231 @@
       })
   )
 
+  const activateSplitDropSurface = () => {
+    if (splitDropSurfaceActive) return
+    splitDropSurfaceActive = true
+    if (!splitViewsHiddenForDrag) {
+      splitViewsHiddenForDrag = true
+      const visible = splitActive
+        ? activeSplitGroupTabs
+        : tabsService.activeTab
+          ? [tabsService.activeTab]
+          : []
+      for (const t of visible) {
+        void t.view.webContents?.refreshScreenshot().catch(() => {})
+      }
+      void viewManager.hideAll()
+    }
+  }
+
+  const deactivateSplitDropSurface = (restoreViews = true) => {
+    splitDropSurfaceActive = false
+    splitDragHoverSlot = null
+    if (splitViewsHiddenForDrag) {
+      splitViewsHiddenForDrag = false
+      if (restoreViews && !glanceUrl) {
+        void viewManager.showViews().then(() => {
+          scheduleSyncSplitBounds()
+        })
+      }
+    }
+  }
+
   $effect(() => {
     if (!splitDropEligible || !tabContentsElement) {
-      splitDropBounds = null
-      splitDragHoverSide = null
+      deactivateSplitDropSurface(true)
       return
     }
-    const updateBounds = () => {
+
+    const isVertical = $tabOrientation === TabOrientation.Vertical
+
+    const updateSurfaceFromCoords = (clientX: number, clientY: number) => {
       if (!tabContentsElement) return
-      splitDropBounds = computeSplitDropOverlayBounds(tabContentsElement.getBoundingClientRect())
+      if (clientX === 0 && clientY === 0) return
+      const rect = tabContentsElement.getBoundingClientRect()
+      if (isVertical) {
+        if (clientX >= rect.left - 24) {
+          activateSplitDropSurface()
+        } else if (splitDropSurfaceActive && clientX < rect.left - 34) {
+          deactivateSplitDropSurface(true)
+        }
+      } else {
+        if (clientY >= rect.top - 24) {
+          activateSplitDropSurface()
+        } else if (splitDropSurfaceActive && clientY < rect.top - 34) {
+          deactivateSplitDropSurface(true)
+        }
+      }
     }
-    updateBounds()
+
+    const onWindowDragOver = (event: DragEvent) => {
+      updateSurfaceFromCoords(event.clientX, event.clientY)
+    }
+
+    const onWindowDrag = (event: DragEvent) => {
+      updateSurfaceFromCoords(event.clientX, event.clientY)
+    }
+
+    const onWindowDragLeave = (event: DragEvent) => {
+      if (!tabContentsElement || splitDropSurfaceActive) return
+      const rect = tabContentsElement.getBoundingClientRect()
+      if (isVertical && event.clientX >= rect.left - 36) {
+        activateSplitDropSurface()
+      } else if (!isVertical && event.clientY >= rect.top - 36) {
+        activateSplitDropSurface()
+      }
+    }
+
     const onDragDone = () => {
-      splitDragHoverSide = null
+      deactivateSplitDropSurface(true)
       endSplitDrag()
     }
+
     const onEscape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onDragDone()
     }
+
+    window.addEventListener('dragover', onWindowDragOver, { capture: true })
+    window.addEventListener('drag', onWindowDrag, { capture: true })
+    window.addEventListener('dragleave', onWindowDragLeave, { capture: true })
     window.addEventListener('dragend', onDragDone, { capture: true })
+    window.addEventListener('mouseup', onDragDone, { capture: true })
     window.addEventListener('keydown', onEscape, { capture: true })
-    window.addEventListener('resize', updateBounds)
     return () => {
+      window.removeEventListener('dragover', onWindowDragOver, { capture: true })
+      window.removeEventListener('drag', onWindowDrag, { capture: true })
+      window.removeEventListener('dragleave', onWindowDragLeave, { capture: true })
       window.removeEventListener('dragend', onDragDone, { capture: true })
+      window.removeEventListener('mouseup', onDragDone, { capture: true })
       window.removeEventListener('keydown', onEscape, { capture: true })
-      window.removeEventListener('resize', updateBounds)
     }
   })
 
-  const handleSplitDragOver = (event: DragEvent, forcedSide?: SplitDropSide) => {
+  const handleSplitDragOver = (event: DragEvent, forcedSlot?: SplitDropSlot) => {
     event.preventDefault()
     if (event.dataTransfer) {
       event.dataTransfer.dropEffect = 'move'
     }
-    if (forcedSide) {
-      splitDragHoverSide = forcedSide
+    if (forcedSlot) {
+      splitDragHoverSlot = forcedSlot
       return
     }
     const target = event.currentTarget as HTMLElement | null
     if (!target) return
     const rect = target.getBoundingClientRect()
-    splitDragHoverSide = resolveSplitDropSide(event.clientX, rect.left, rect.width)
+    splitDragHoverSlot = resolveSplitDropSlot(
+      event.clientX,
+      event.clientY,
+      rect,
+      splitPaneCount,
+      activeSplitGroup?.layout ?? 'columns'
+    )
   }
 
-  const handleSplitDragDrop = async (event: DragEvent, forcedSide?: SplitDropSide) => {
+  const handleSplitDragDrop = async (event: DragEvent, forcedSlot?: SplitDropSlot) => {
     event.preventDefault()
     event.stopPropagation()
     const drag = splitDrag.current
-    const side = forcedSide ?? splitDragHoverSide ?? 'right'
-    splitDragHoverSide = null
+    const slot: SplitDropSlot =
+      forcedSlot ?? splitDragHoverSlot ?? (splitActive ? 'bottom-right' : 'right')
+    deactivateSplitDropSurface(false)
     endSplitDrag()
 
-    if (!drag.active) return
     const primary = tabsService.activeTab
-    if (!primary) return
+    if (!drag.active || !primary) {
+      void viewManager.showViews().then(() => scheduleSyncSplitBounds())
+      return
+    }
 
     if (drag.tabId) {
       const target = tabsService.tabs.find((t) => t.id === drag.tabId)
-      if (!target || target.id === primary.id || splitTabs.length >= 3) return
+      if (!target || target.id === primary.id || splitPaneCount >= 4) {
+        void viewManager.showViews().then(() => scheduleSyncSplitBounds())
+        return
+      }
       if (!target.pinned) {
         assignTabToWorkspace(target.id, $workspacesStore.activeWorkspaceId)
       }
       restoreArchivedTabs([target.id])
       tabsService.activateTab(target.id)
-      if (side === 'left' && !splitActive) {
-        openSplitWithTab(target.id, primary.id)
-        await tabsService.setActiveTab(target.id, true)
-      } else if (!splitActive) {
-        openSplitWithTab(primary.id, target.id)
-      } else {
-        addSplitTab(primary.id, target.id)
-      }
+      addSplitTab(primary.id, target.id, slot)
+      await tick()
+      await viewManager.showViews()
+      scheduleSyncSplitBounds()
       return
     }
 
     if (drag.url) {
-      await openUrlInSplitView(drag.url, side)
+      await openUrlInSplitView(drag.url, slot)
+      await tick()
+      await viewManager.showViews()
+      scheduleSyncSplitBounds()
     }
   }
 
-  const swapSplitTabs = async () => {
-    const primary = tabsService.activeTab
-    const secondary = secondarySplitTab
-    if (!primary || !secondary) return
-    openSplitWithTab(secondary.id, primary.id)
-    await tabsService.setActiveTab(secondary.id, true)
+  const swapSplitTabs = () => {
+    if (!activeSplitGroup) return
+    swapSplitGroupPanes(activeSplitGroup.id)
+    scheduleSyncSplitBounds()
   }
 
-  const promoteSplitToPrimary = async () => {
-    const secondary = secondarySplitTab
-    if (!secondary) return
-    closeSplitView()
-    await tabsService.setActiveTab(secondary.id, true)
+  const promoteSplitToPrimary = async (tabId?: string) => {
+    const target =
+      (tabId ? tabsService.tabs.find((t) => t.id === tabId) : secondarySplitTab) ??
+      secondarySplitTab
+    if (!target) return
+    if (activeSplitGroup) dissolveSplitGroup(activeSplitGroup.id)
+    await tabsService.setActiveTab(target.id, true)
+    scheduleSyncSplitBounds()
   }
 
-  const handleSplitDividerMouseDown = (event: MouseEvent) => {
-    if (!tabContentsElement) return
+  const handleSplitDividerMouseDown = (
+    event: MouseEvent,
+    axis: 'vertical' | 'horizontal' = 'vertical'
+  ) => {
+    if (!tabContentsElement || !activeSplitGroup) return
+    const groupId = activeSplitGroup.id
     event.preventDefault()
     event.stopPropagation()
     draggingSplitDivider = true
     document.body.style.userSelect = 'none'
-    document.body.style.cursor = 'col-resize'
+    document.body.style.cursor = axis === 'vertical' ? 'col-resize' : 'row-resize'
 
     const onMove = (moveEvent: MouseEvent) => {
       if (!tabContentsElement) return
       const rect = tabContentsElement.getBoundingClientRect()
-      if (rect.width <= 0) return
-      const pct = ((moveEvent.clientX - rect.left) / rect.width) * 100
-      setSplitRatio(pct)
+      if (axis === 'vertical') {
+        if (rect.width <= 0) return
+        const pct = ((moveEvent.clientX - rect.left) / rect.width) * 100
+        setSplitRatio(pct, groupId)
+      } else {
+        if (rect.height <= 0) return
+        const pct = ((moveEvent.clientY - rect.top) / rect.height) * 100
+        setSplitSecondaryRatio(pct, groupId)
+      }
+      scheduleSyncSplitBounds()
     }
     const onUp = () => {
       draggingSplitDivider = false
       document.body.style.userSelect = ''
       document.body.style.cursor = ''
       window.removeEventListener('mousemove', onMove, { capture: true })
+      scheduleSyncSplitBounds()
     }
     window.addEventListener('mousemove', onMove, { capture: true })
     window.addEventListener('mouseup', onUp, { capture: true, once: true })
   }
 
-  const openGlancePreview = (url: string) => {
+  const openGlancePreview = (url: string, sourceWebContentsId?: number) => {
     if (!/^https?:\/\//i.test(url)) return
+    if (
+      glanceUrl &&
+      sourceWebContentsId &&
+      glanceModal?.isGlanceWebContentsId(sourceWebContentsId)
+    ) {
+      glanceModal.navigateInGlance(url)
+      return
+    }
     window.api.focusMainRenderer()
     closeOverlayModals()
     glanceUrl = url
@@ -1844,11 +2015,32 @@
     unsubs.push(() => window.removeEventListener('surf:switch-workspace', onSwitchWorkspaceEvent))
 
     const onOpenGlanceEvent = (event: Event) => {
-      const targetUrl = (event as CustomEvent<string>).detail
-      if (targetUrl) openGlancePreview(targetUrl)
+      const detail = (event as CustomEvent<string | { url?: string; sourceWebContentsId?: number }>)
+        .detail
+      if (typeof detail === 'string') {
+        openGlancePreview(detail)
+      } else if (detail && typeof detail.url === 'string') {
+        openGlancePreview(detail.url, detail.sourceWebContentsId)
+      }
     }
     window.addEventListener('surf:open-glance', onOpenGlanceEvent)
     unsubs.push(() => window.removeEventListener('surf:open-glance', onOpenGlanceEvent))
+
+    const onAddSplitPaneEvent = (event: Event) => {
+      const detail = (event as CustomEvent<{ tabId?: string; slot?: SplitDropSlot }>).detail
+      if (detail?.tabId) void addPane(detail.tabId, detail.slot ?? 'bottom-right')
+    }
+    window.addEventListener('surf:add-split-pane', onAddSplitPaneEvent)
+    unsubs.push(() => window.removeEventListener('surf:add-split-pane', onAddSplitPaneEvent))
+
+    if (window.preloadEvents?.onPipStateChanged) {
+      unsubs.push(
+        window.preloadEvents.onPipStateChanged(({ viewId }) => {
+          pipViewIdStore.set(viewId ?? null)
+          scheduleSyncSplitBounds()
+        })
+      )
+    }
 
     unsubs.push(
       keyboardManager.register('Escape', () => {
@@ -2207,14 +2399,14 @@
                 Odak
               </button>
             {/if}
-            {#if splitActive}
+            {#if splitActive && activeSplitGroup}
               <button
                 type="button"
                 class="nav-pill-btn split-pill"
-                title="Bölünmüş görünümü kapat (Ctrl+Alt+V)"
-                onclick={() => closeSplitView()}
+                title="Bölünmüş grubu ayır (sekmeler açık kalır · Ctrl+Alt+V)"
+                onclick={() => dissolveSplitGroup(activeSplitGroup.id)}
               >
-                Bölünmüş ✕
+                Bölünmüş ({splitPaneCount}) ✕
               </button>
             {/if}
             <NitorelAccountButton sync={nitorelSync} />
@@ -2237,185 +2429,387 @@
         class:split-active={splitActive}
         class:multi-split={multiSplit}
         class:dragging-split={draggingSplitDivider}
-        style:--split-ratio={`${$splitViewStore.ratio}%`}
+        style:--split-ratio={`${activeSplitRatio}%`}
+        style:--split-ratio-y={`${activeSplitSecondaryRatio}%`}
         bind:this={tabContentsElement}
       >
         {#each tabsService.tabs as tab, idx (tab.id)}
-          {#if tabsService.activatedTabs.includes(tab.id) || (splitActive && splitTabs.some((t) => t.id === tab.id))}
-            {@const isPrimary = tabsService.activeTab?.id === tab.id}
-            {@const paneIndex = isPrimary ? 0 : splitTabs.findIndex((t) => t.id === tab.id) + 1}
-            {@const isSecondary = splitActive && !isPrimary && paneIndex > 0}
-            {@const geometry = splitPaneGeometry(paneIndex, splitPaneCount)}
+          {@const paneIndex =
+            splitActive && activeSplitGroup
+              ? activeSplitGroupTabs.findIndex((t) => t.id === tab.id)
+              : -1}
+          {@const inActiveSplit = splitActive && paneIndex >= 0}
+          {@const isFocusedTab = tabsService.activeTab?.id === tab.id}
+          {@const isVisiblePane = inActiveSplit || (!splitActive && isFocusedTab)}
+          {#if tabsService.activatedTabs.includes(tab.id) || inActiveSplit}
+            {@const geometry =
+              inActiveSplit && activeSplitGroup
+                ? splitGroupPaneGeometry(paneIndex, activeSplitGroup)
+                : null}
+            {@const tabInPip = pipViewId.current === tab.view.id}
             <div
               class="tab-slot"
-              class:primary-split={splitActive && isPrimary}
-              class:secondary-split={isSecondary}
-              class:multi-pane={multiSplit && (isPrimary || isSecondary)}
-              style:--pane-x={geometry.x}
-              style:--pane-y={geometry.y}
-              style:--pane-width={geometry.width}
-              style:--pane-height={geometry.height}
+              class:split-pane={inActiveSplit}
+              class:focused-pane={inActiveSplit && isFocusedTab}
+              class:hidden-slot={!isVisiblePane}
+              style:--pane-x={geometry?.x ?? '0px'}
+              style:--pane-y={geometry?.y ?? '0px'}
+              style:--pane-width={geometry?.width ?? '100%'}
+              style:--pane-height={geometry?.height ?? '100%'}
             >
-              {#if multiSplit && (isPrimary || isSecondary)}
-                <div class="multi-pane-bar">
-                  <span title={tab.view.urlValue || ''}
-                    >{paneIndex + 1} · {tab.customTitle || tab.view.titleValue || 'Sekme'}</span
-                  >
-                  {#if isSecondary}
+              {#if inActiveSplit && activeSplitGroup}
+                <!-- svelte-ignore a11y_no_static_element_interactions -->
+                <div
+                  class="split-pane-header"
+                  class:focused={isFocusedTab}
+                  onclick={() => {
+                    if (!isFocusedTab) void tabsService.setActiveTab(tab.id, true)
+                  }}
+                >
+                  <span class="pane-favicon" aria-hidden="true">
+                    <Favicon
+                      url={tab.view.faviconURLValue || tab.view.urlValue}
+                      title={tab.customTitle || tab.view.titleValue || 'Sekme'}
+                    />
+                  </span>
+                  <span class="pane-title" title={tab.view.urlValue || ''}>
+                    {tab.customTitle || tab.view.titleValue || tab.view.urlValue || 'Sekme'}
+                  </span>
+                  <div class="pane-actions">
+                    {#if splitPaneCount === 2 && paneIndex === 1}
+                      <button
+                        type="button"
+                        class="pane-action-btn"
+                        title="Sol ve sağ bölmeyi takas et"
+                        aria-label="Bölmeleri takas et"
+                        onclick={(e) => {
+                          e.stopPropagation()
+                          swapSplitTabs()
+                        }}
+                      >
+                        ⇄
+                      </button>
+                    {/if}
                     <button
                       type="button"
-                      title="Ana görünümde aç"
+                      class="pane-action-btn"
+                      title="Tam ekrana büyüt (grubu ayır)"
                       aria-label="Sekmeyi büyüt"
-                      onclick={() => {
-                        closeSplitView()
-                        void tabsService.setActiveTab(tab.id, true)
-                      }}>↗</button
+                      onclick={(e) => {
+                        e.stopPropagation()
+                        void promoteSplitToPrimary(tab.id)
+                      }}
                     >
+                      ↗
+                    </button>
                     <button
                       type="button"
-                      title="Bölmeyi kaldır (sekme açık kalır)"
-                      aria-label="Bölmeyi kaldır"
-                      onclick={() => removeSplitTab(tab.id)}>×</button
+                      class="pane-action-btn"
+                      title="Bölmeden çıkar (sekme açık kalır)"
+                      aria-label="Bölmeden çıkar"
+                      onclick={(e) => {
+                        e.stopPropagation()
+                        removeSplitTab(tab.id)
+                      }}
                     >
-                  {:else}
+                      ⊟
+                    </button>
                     <button
                       type="button"
-                      title="Bölünmüş görünümü kapat"
-                      aria-label="Bölünmüş görünümü kapat"
-                      onclick={() => closeSplitView()}>×</button
+                      class="pane-action-btn"
+                      title="Sekmeyi kapat"
+                      aria-label="Sekmeyi kapat"
+                      onclick={(e) => {
+                        e.stopPropagation()
+                        tabsService.delete(tab.id, true)
+                      }}
                     >
-                  {/if}
+                      ×
+                    </button>
+                  </div>
                 </div>
               {/if}
-              <WebContentsView
-                view={tabsService.tabs[idx].view}
-                active={isPrimary || isSecondary}
-                location={ViewLocation.Tab}
-              />
+              <div class="split-pane-body">
+                <WebContentsView
+                  view={tabsService.tabs[idx].view}
+                  active={isVisiblePane && !tabInPip}
+                  location={ViewLocation.Tab}
+                />
+                {#if tabInPip && isVisiblePane}
+                  <div class="pip-placeholder" role="status">
+                    <div class="pip-placeholder-card">
+                      <span class="pip-placeholder-pill">PiP</span>
+                      <h3>Bu sekme küçük pencerede oynatılıyor</h3>
+                      <p>{tab.customTitle || tab.view.titleValue || tab.view.urlValue}</p>
+                      <div class="pip-placeholder-actions">
+                        <button
+                          type="button"
+                          class="pip-btn"
+                          onclick={() =>
+                            void window.api.togglePictureInPicture({
+                              viewId: tab.view.id,
+                              action: 'focus'
+                            })}
+                        >
+                          Pencereyi Öne Getir
+                        </button>
+                        <button
+                          type="button"
+                          class="pip-btn primary"
+                          onclick={() =>
+                            void window.api.togglePictureInPicture({
+                              viewId: tab.view.id,
+                              action: 'restore'
+                            })}
+                        >
+                          Sekmeye Geri Al
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                {/if}
+              </div>
             </div>
           {/if}
         {/each}
 
-        {#if splitActive && secondarySplitTab && !multiSplit}
+        {#if splitActive && activeSplitGroup}
           <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
           <div
-            class="split-divider"
+            class="split-divider vertical"
             role="separator"
             aria-orientation="vertical"
-            aria-label="Bölünmüş görünüm boyutunu ayarla"
+            aria-label="Bölünmüş görünüm genişliğini ayarla"
             title="Sürükleyerek boyutlandır · Çift tıkla %50 sıfırla"
-            onmousedown={handleSplitDividerMouseDown}
-            ondblclick={() => setSplitRatio(DEFAULT_SPLIT_RATIO)}
+            onmousedown={(e) => handleSplitDividerMouseDown(e, 'vertical')}
+            ondblclick={() => {
+              setSplitRatio(DEFAULT_SPLIT_RATIO, activeSplitGroup.id)
+              scheduleSyncSplitBounds()
+            }}
           ></div>
 
-          <div class="split-secondary-bar">
-            <span class="split-badge">Yan Sekme</span>
-            <span class="split-title" title={secondarySplitTab.view.urlValue || ''}>
-              {secondarySplitTab.customTitle ||
-                secondarySplitTab.view.titleValue ||
-                secondarySplitTab.view.urlValue ||
-                'Sekme'}
-            </span>
-            <div class="split-bar-actions">
-              <button
-                type="button"
-                class="split-bar-btn"
-                title="Sol ve sağ sekmeyi takas et"
-                onclick={() => void swapSplitTabs()}
+          {#if splitPaneCount >= 3}
+            <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+            <div
+              class="split-divider horizontal"
+              class:right-only={splitPaneCount === 3 && activeSplitGroup.layout === 'left-main'}
+              class:left-only={splitPaneCount === 3 && activeSplitGroup.layout === 'right-main'}
+              role="separator"
+              aria-orientation="horizontal"
+              aria-label="Bölünmüş görünüm yüksekliğini ayarla"
+              title="Sürükleyerek dikey yüksekliği ayarla · Çift tıkla %50 sıfırla"
+              onmousedown={(e) => handleSplitDividerMouseDown(e, 'horizontal')}
+              ondblclick={() => {
+                setSplitSecondaryRatio(DEFAULT_SPLIT_RATIO, activeSplitGroup.id)
+                scheduleSyncSplitBounds()
+              }}
+            ></div>
+          {/if}
+        {/if}
+
+        {#if splitDropEligible && splitDropSurfaceActive}
+          <!-- svelte-ignore a11y_no_static_element_interactions -->
+          <div
+            class="split-drop-overlay"
+            class:quad-mode={splitActive}
+            data-split-drop-overlay
+            ondragover={(e) => handleSplitDragOver(e)}
+            ondragleave={(e) => {
+              if (e.currentTarget === e.target) splitDragHoverSlot = null
+            }}
+            ondrop={(e) => void handleSplitDragDrop(e)}
+          >
+            {#if !splitActive}
+              <div
+                class="split-drop-zone"
+                class:hovered={splitDragHoverSlot === 'left'}
+                data-split-drop-zone="left"
+                ondragover={(e) => {
+                  e.stopPropagation()
+                  handleSplitDragOver(e, 'left')
+                }}
+                ondrop={(e) => void handleSplitDragDrop(e, 'left')}
               >
-                ⇄ Takas
-              </button>
-              <button
-                type="button"
-                class="split-bar-btn"
-                title="Bu sekmeyi ana görünüme büyüt"
-                onclick={() => void promoteSplitToPrimary()}
+                <div class="split-drop-card">
+                  <svg
+                    class="split-drop-icon"
+                    viewBox="0 0 28 20"
+                    width="28"
+                    height="20"
+                    aria-hidden="true"
+                  >
+                    <rect
+                      x="1.5"
+                      y="1.5"
+                      width="25"
+                      height="17"
+                      rx="3"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.6"
+                    />
+                    <rect
+                      x="3.5"
+                      y="3.5"
+                      width="10"
+                      height="13"
+                      rx="1.5"
+                      fill="currentColor"
+                      opacity="0.28"
+                    />
+                    <line x1="14" y1="2" x2="14" y2="18" stroke="currentColor" stroke-width="1.4" />
+                  </svg>
+                  <span class="split-drop-label">Sola Bölünmüş Görünüm</span>
+                  <span class="split-drop-sub">Sekme + Ekran</span>
+                  {#if splitDrag.current.title}
+                    <span class="split-drop-title">{splitDrag.current.title}</span>
+                  {/if}
+                </div>
+              </div>
+              <div
+                class="split-drop-zone"
+                class:hovered={splitDragHoverSlot === 'right'}
+                data-split-drop-zone="right"
+                ondragover={(e) => {
+                  e.stopPropagation()
+                  handleSplitDragOver(e, 'right')
+                }}
+                ondrop={(e) => void handleSplitDragDrop(e, 'right')}
               >
-                Büyüt
-              </button>
-              <button
-                type="button"
-                class="split-bar-btn"
-                title="Bölünmüş görünümü kapat (Ctrl+Alt+V)"
-                onclick={() => closeSplitView()}
-              >
-                ✕
-              </button>
-            </div>
+                <div class="split-drop-card">
+                  <svg
+                    class="split-drop-icon"
+                    viewBox="0 0 28 20"
+                    width="28"
+                    height="20"
+                    aria-hidden="true"
+                  >
+                    <rect
+                      x="1.5"
+                      y="1.5"
+                      width="25"
+                      height="17"
+                      rx="3"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.6"
+                    />
+                    <rect
+                      x="14.5"
+                      y="3.5"
+                      width="10"
+                      height="13"
+                      rx="1.5"
+                      fill="currentColor"
+                      opacity="0.28"
+                    />
+                    <line x1="14" y1="2" x2="14" y2="18" stroke="currentColor" stroke-width="1.4" />
+                  </svg>
+                  <span class="split-drop-label">Sağa Bölünmüş Görünüm</span>
+                  <span class="split-drop-sub">Sekme + Ekran</span>
+                  {#if splitDrag.current.title}
+                    <span class="split-drop-title">{splitDrag.current.title}</span>
+                  {/if}
+                </div>
+              </div>
+            {:else}
+              {@const slots: { slot: SplitDropSlot; label: string }[] = [
+                {
+                  slot: 'top-left',
+                  label: splitPaneCount === 2 ? 'Sol Üste Bölme Ekle' : 'Sol Üst (2×2 Döşeme)'
+                },
+                {
+                  slot: 'top-right',
+                  label: splitPaneCount === 2 ? 'Sağ Üste Bölme Ekle' : 'Sağ Üst (2×2 Döşeme)'
+                },
+                {
+                  slot: 'bottom-left',
+                  label: splitPaneCount === 2 ? 'Sol Alta Bölme Ekle' : 'Sol Alt (2×2 Döşeme)'
+                },
+                {
+                  slot: 'bottom-right',
+                  label: splitPaneCount === 2 ? 'Sağ Alta Bölme Ekle' : 'Sağ Alt (2×2 Döşeme)'
+                }
+              ]}
+              {#each slots as item (item.slot)}
+                <div
+                  class="split-drop-zone quad"
+                  class:hovered={splitDragHoverSlot === item.slot}
+                  data-split-drop-zone={item.slot}
+                  ondragover={(e) => {
+                    e.stopPropagation()
+                    handleSplitDragOver(e, item.slot)
+                  }}
+                  ondrop={(e) => void handleSplitDragDrop(e, item.slot)}
+                >
+                  <div class="split-drop-card compact">
+                    <svg
+                      class="split-drop-icon"
+                      viewBox="0 0 28 20"
+                      width="26"
+                      height="18"
+                      aria-hidden="true"
+                    >
+                      <rect
+                        x="1.5"
+                        y="1.5"
+                        width="25"
+                        height="17"
+                        rx="3"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.5"
+                      />
+                      <line
+                        x1="14"
+                        y1="2"
+                        x2="14"
+                        y2="18"
+                        stroke="currentColor"
+                        stroke-width="1.3"
+                      />
+                      {#if item.slot.endsWith('right') || splitPaneCount >= 3}
+                        <line
+                          x1="14"
+                          y1="10"
+                          x2="26"
+                          y2="10"
+                          stroke="currentColor"
+                          stroke-width="1.3"
+                        />
+                      {/if}
+                      {#if item.slot.endsWith('left') || splitPaneCount >= 3}
+                        <line
+                          x1="2"
+                          y1="10"
+                          x2="14"
+                          y2="10"
+                          stroke="currentColor"
+                          stroke-width="1.3"
+                        />
+                      {/if}
+                      <rect
+                        x={item.slot.endsWith('right') ? 15.5 : 3}
+                        y={item.slot.startsWith('bottom') ? 11.2 : 3}
+                        width="9.5"
+                        height="5.8"
+                        rx="1"
+                        fill="currentColor"
+                        opacity="0.34"
+                      />
+                    </svg>
+                    <span class="split-drop-label">{item.label}</span>
+                    {#if splitDrag.current.title}
+                      <span class="split-drop-title">{splitDrag.current.title}</span>
+                    {/if}
+                  </div>
+                </div>
+              {/each}
+            {/if}
           </div>
         {/if}
       </div>
     </div>
-
-    {#if splitDropEligible && splitDropBounds}
-      <Overlay bounds={splitDropBounds}>
-        <!-- svelte-ignore a11y_no_static_element_interactions -->
-        <div
-          class="split-drop-overlay"
-          data-split-drop-overlay
-          ondragover={(e) => handleSplitDragOver(e)}
-          ondragleave={(e) => {
-            if (e.currentTarget === e.target) splitDragHoverSide = null
-          }}
-          ondrop={(e) => void handleSplitDragDrop(e)}
-        >
-          {#if !splitActive}
-            <div
-              class="split-drop-zone"
-              class:hovered={splitDragHoverSide === 'left'}
-              data-split-drop-zone="left"
-              ondragover={(e) => {
-                e.stopPropagation()
-                handleSplitDragOver(e, 'left')
-              }}
-              ondrop={(e) => void handleSplitDragDrop(e, 'left')}
-            >
-              <div class="split-drop-card">
-                <span class="split-drop-label">Solda Bölünmüş Ekran</span>
-                {#if splitDrag.current.title}
-                  <span class="split-drop-title">{splitDrag.current.title}</span>
-                {/if}
-              </div>
-            </div>
-            <div
-              class="split-drop-zone"
-              class:hovered={splitDragHoverSide === 'right'}
-              data-split-drop-zone="right"
-              ondragover={(e) => {
-                e.stopPropagation()
-                handleSplitDragOver(e, 'right')
-              }}
-              ondrop={(e) => void handleSplitDragDrop(e, 'right')}
-            >
-              <div class="split-drop-card">
-                <span class="split-drop-label">Sağda Bölünmüş Ekran</span>
-                {#if splitDrag.current.title}
-                  <span class="split-drop-title">{splitDrag.current.title}</span>
-                {/if}
-              </div>
-            </div>
-          {:else}
-            <div
-              class="split-drop-zone full"
-              class:hovered={splitDragHoverSide !== null}
-              data-split-drop-zone="right"
-              ondragover={(e) => {
-                e.stopPropagation()
-                handleSplitDragOver(e, 'right')
-              }}
-              ondrop={(e) => void handleSplitDragDrop(e, 'right')}
-            >
-              <div class="split-drop-card">
-                <span class="split-drop-label">Bölme Ekle ({splitPaneCount + 1}/4)</span>
-                {#if splitDrag.current.title}
-                  <span class="split-drop-title">{splitDrag.current.title}</span>
-                {/if}
-              </div>
-            </div>
-          {/if}
-        </div>
-      </Overlay>
-    {/if}
 
     <AppSidebar hidden={zenMode} />
   </main>
@@ -2441,6 +2835,7 @@
     }}
   />
   <GlanceModal
+    bind:this={glanceModal}
     url={glanceUrl}
     getPrimaryViewId={() => tabsService.activeTab?.view.id}
     onClose={() => {
@@ -2452,6 +2847,7 @@
     onOpenInSplit={(targetUrl) => {
       void openUrlInSplitView(targetUrl)
     }}
+    onRestored={scheduleSyncSplitBounds}
   />
   <ScreenshotModal
     open={screenshotModalOpen}
@@ -2630,11 +3026,8 @@
     .tab-view > :global(nav.navbar) {
       display: none;
     }
-    .split-secondary-bar {
+    .split-pane-header {
       display: none;
-    }
-    .tab-slot.secondary-split {
-      top: 0;
     }
   }
 
@@ -2991,81 +3384,222 @@
   .tab-slot {
     position: absolute;
     inset: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
 
-    &.primary-split {
+    &.hidden-slot {
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    &.split-pane {
+      left: var(--pane-x);
+      top: var(--pane-y);
       right: auto;
-      width: var(--split-ratio, 50%);
+      bottom: auto;
+      width: var(--pane-width);
+      height: var(--pane-height);
+      border-radius: 8px;
+      border: 1px solid light-dark(rgba(27, 23, 18, 0.14), rgba(244, 233, 215, 0.14));
+      box-sizing: border-box;
     }
 
-    &.secondary-split {
-      left: calc(var(--split-ratio, 50%) + 6px);
-      top: 34px;
-      right: 0;
-      bottom: 0;
-      width: auto;
-      height: auto;
+    &.focused-pane {
+      border-color: light-dark(rgba(201, 133, 62, 0.72), rgba(240, 149, 89, 0.72));
     }
   }
 
-  .multi-split .tab-slot.multi-pane {
-    left: var(--pane-x);
-    top: calc(var(--pane-y) + 34px);
-    right: auto;
-    bottom: auto;
-    width: var(--pane-width);
-    height: calc(var(--pane-height) - 34px);
-  }
-  .multi-pane-bar {
-    position: absolute;
-    z-index: 36;
-    top: -34px;
-    left: 0;
-    right: 0;
-    height: 34px;
+  .split-pane-header {
+    height: 30px;
+    flex-shrink: 0;
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: 6px;
     padding: 0 8px;
     box-sizing: border-box;
     background: light-dark(var(--nt-paper, #fbf6ec), #1f1c19);
     color: light-dark(var(--nt-ink, #1b1712), #f4eee3);
-    border-bottom: 1px solid light-dark(#1b171222, #ffffff22);
+    border-bottom: 1px solid light-dark(rgba(27, 23, 18, 0.1), rgba(255, 255, 255, 0.1));
+    cursor: pointer;
+    user-select: none;
     app-region: no-drag;
+
+    &.focused {
+      background: light-dark(#fffdf8, #28231d);
+      border-bottom-color: light-dark(rgba(201, 133, 62, 0.35), rgba(240, 149, 89, 0.38));
+    }
   }
-  .multi-pane-bar span {
+
+  .pane-favicon {
+    width: 15px;
+    height: 15px;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .pane-title {
     flex: 1;
     min-width: 0;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
     font-size: 12px;
+    font-weight: 560;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
-  .multi-pane-bar button {
-    color: inherit;
-    background: transparent;
+
+  .pane-actions {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    flex-shrink: 0;
+  }
+
+  .pane-action-btn {
+    width: 22px;
+    height: 22px;
     border: 0;
     border-radius: 5px;
-    width: 26px;
-    height: 26px;
+    background: transparent;
+    color: inherit;
+    font-size: 13px;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     cursor: pointer;
+    opacity: 0.72;
+
+    &:hover {
+      opacity: 1;
+      background: light-dark(rgba(27, 23, 18, 0.09), rgba(255, 255, 255, 0.12));
+    }
+
+    &:focus-visible {
+      outline: 2px solid #c9853e;
+    }
   }
-  .multi-pane-bar button:hover {
-    background: light-dark(#1b171212, #ffffff16);
+
+  .split-pane-body {
+    flex: 1;
+    min-height: 0;
+    position: relative;
   }
-  .multi-pane-bar button:focus-visible {
-    outline: 2px solid #c9853e;
+
+  .pip-placeholder {
+    position: absolute;
+    inset: 0;
+    z-index: 25;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: light-dark(#fbf6ec, #1b1712);
+    color: light-dark(#1b1712, #f4eee3);
+  }
+
+  .pip-placeholder-card {
+    max-width: 380px;
+    width: 100%;
+    padding: 22px 24px;
+    border-radius: 16px;
+    border: 1px solid light-dark(rgba(27, 23, 18, 0.14), rgba(244, 233, 215, 0.16));
+    background: light-dark(#fffdf8, #26211c);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+
+    h3 {
+      margin: 2px 0 0;
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    p {
+      margin: 0;
+      font-size: 12.5px;
+      opacity: 0.72;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+
+  .pip-placeholder-pill {
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    background: light-dark(rgba(201, 133, 62, 0.18), rgba(201, 133, 62, 0.3));
+    color: light-dark(#8b4f12, #f4c892);
+  }
+
+  .pip-placeholder-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 8px;
+  }
+
+  .pip-btn {
+    padding: 6px 12px;
+    border-radius: 8px;
+    border: 1px solid light-dark(rgba(27, 23, 18, 0.16), rgba(244, 233, 215, 0.2));
+    background: transparent;
+    color: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+
+    &:hover {
+      background: light-dark(rgba(27, 23, 18, 0.06), rgba(255, 255, 255, 0.08));
+    }
+
+    &.primary {
+      background: light-dark(#c9853e, #d4924d);
+      border-color: transparent;
+      color: #fffaf2;
+
+      &:hover {
+        filter: brightness(1.06);
+      }
+    }
   }
 
   .split-divider {
     position: absolute;
-    top: 0;
-    bottom: 0;
-    left: var(--split-ratio, 50%);
-    width: 6px;
     z-index: 40;
-    cursor: col-resize;
-    background: light-dark(rgba(27, 23, 18, 0.12), rgba(255, 255, 255, 0.14));
+    background: light-dark(rgba(27, 23, 18, 0.1), rgba(255, 255, 255, 0.12));
     transition: background-color 120ms ease;
+
+    &.vertical {
+      top: 0;
+      bottom: 0;
+      left: calc(var(--split-ratio, 50%) - 3px);
+      width: 6px;
+      cursor: col-resize;
+    }
+
+    &.horizontal {
+      left: 0;
+      right: 0;
+      top: calc(var(--split-ratio-y, 50%) - 3px);
+      height: 6px;
+      cursor: row-resize;
+
+      &.right-only {
+        left: calc(var(--split-ratio, 50%) + 3px);
+      }
+
+      &.left-only {
+        right: calc(100% - var(--split-ratio, 50%) + 3px);
+      }
+    }
 
     &:hover,
     .dragging-split & {
@@ -3073,121 +3607,87 @@
     }
   }
 
-  .split-secondary-bar {
+  .split-drop-overlay {
     position: absolute;
-    top: 0;
-    left: calc(var(--split-ratio, 50%) + 6px);
-    right: 0;
-    height: 34px;
-    z-index: 35;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 0 10px;
-    background: light-dark(var(--nt-paper, #fbf6ec), #1f1c19);
-    color: light-dark(var(--nt-ink, #1b1712), #f4eee3);
-    border-bottom: 1px solid light-dark(rgba(27, 23, 18, 0.12), rgba(255, 255, 255, 0.12));
-  }
-
-  .split-badge {
-    font-size: 0.68rem;
-    font-weight: 700;
-    padding: 2px 7px;
-    border-radius: 999px;
-    background: light-dark(rgba(73, 130, 165, 0.16), rgba(73, 130, 165, 0.28));
-    color: light-dark(#2a5d7d, #9fd0ec);
-    flex-shrink: 0;
-  }
-
-  .split-title {
-    flex: 1;
-    min-width: 0;
-    font-size: 0.78rem;
-    font-weight: 600;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .split-bar-actions {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    flex-shrink: 0;
-  }
-
-  .split-bar-btn {
-    padding: 3px 8px;
-    border-radius: 6px;
-    border: 1px solid light-dark(rgba(27, 23, 18, 0.14), rgba(255, 255, 255, 0.16));
-    background: transparent;
-    color: inherit;
-    font-size: 0.72rem;
-    font-weight: 600;
-    cursor: pointer;
-
-    &:hover {
-      background: light-dark(rgba(27, 23, 18, 0.07), rgba(255, 255, 255, 0.1));
-    }
-  }
-
-  :global(.split-drop-overlay) {
-    position: fixed;
     inset: 0;
+    z-index: 9500;
     display: flex;
     gap: 10px;
     padding: 12px;
     box-sizing: border-box;
-    background: light-dark(rgba(251, 246, 236, 0.32), rgba(20, 17, 13, 0.36));
+    background: light-dark(rgba(251, 246, 236, 0.36), rgba(20, 17, 13, 0.44));
+    backdrop-filter: blur(2px);
     font-family: 'Inter', system-ui, sans-serif;
+
+    &.quad-mode {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: 1fr 1fr;
+      gap: 10px;
+    }
   }
 
-  :global(.split-drop-zone) {
+  .split-drop-zone {
     flex: 1;
     display: flex;
     align-items: center;
     justify-content: center;
     border-radius: 16px;
-    border: 2px dashed light-dark(rgba(27, 23, 18, 0.32), rgba(244, 233, 215, 0.32));
-    background: light-dark(rgba(251, 246, 236, 0.55), rgba(34, 30, 25, 0.55));
+    border: 2px dashed light-dark(rgba(27, 23, 18, 0.28), rgba(244, 233, 215, 0.28));
+    background: light-dark(rgba(251, 246, 236, 0.56), rgba(34, 30, 25, 0.58));
     transition:
       background-color 110ms ease,
       border-color 110ms ease,
-      box-shadow 110ms ease;
+      box-shadow 110ms ease,
+      transform 110ms ease;
+
+    &.hovered {
+      border-style: solid;
+      border-color: light-dark(#1b1712, #f2c48d);
+      background: light-dark(rgba(242, 196, 141, 0.36), rgba(242, 196, 141, 0.2));
+      box-shadow: 0 6px 24px rgba(27, 23, 18, 0.16);
+    }
   }
 
-  :global(.split-drop-zone.hovered) {
-    border-style: solid;
-    border-color: light-dark(#1b1712, #f2c48d);
-    background: light-dark(rgba(242, 196, 141, 0.42), rgba(242, 196, 141, 0.2));
-    box-shadow: 0 6px 24px rgba(27, 23, 18, 0.18);
-  }
-
-  :global(.split-drop-card) {
+  .split-drop-card {
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 4px;
     max-width: 280px;
-    padding: 12px 18px;
-    border-radius: 12px;
-    border: 1.5px solid light-dark(#1b1712, rgba(244, 233, 215, 0.55));
-    background: light-dark(#fbf6ec, #24201a);
+    padding: 14px 20px;
+    border-radius: 13px;
+    border: 1.5px solid light-dark(rgba(27, 23, 18, 0.72), rgba(244, 233, 215, 0.55));
+    background: light-dark(rgba(251, 246, 236, 0.96), rgba(36, 32, 26, 0.96));
     color: light-dark(#1b1712, #f7f2e8);
-    box-shadow: 0 3px 0 light-dark(#1b1712, rgba(0, 0, 0, 0.5));
+    box-shadow: 0 4px 16px light-dark(rgba(27, 23, 18, 0.12), rgba(0, 0, 0, 0.45));
     pointer-events: none;
     text-align: center;
+
+    &.compact {
+      padding: 10px 14px;
+    }
   }
 
-  :global(.split-drop-label) {
+  .split-drop-icon {
+    margin-bottom: 2px;
+    color: light-dark(#5a4b38, #f2c48d);
+  }
+
+  .split-drop-label {
     font-size: 0.86rem;
     font-weight: 700;
   }
 
-  :global(.split-drop-title) {
+  .split-drop-sub {
+    font-size: 0.72rem;
+    opacity: 0.65;
+  }
+
+  .split-drop-title {
     font-size: 0.74rem;
     opacity: 0.78;
-    max-width: 240px;
+    max-width: 220px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;

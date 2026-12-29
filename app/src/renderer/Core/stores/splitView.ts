@@ -1,14 +1,18 @@
 import { get, writable } from 'svelte/store'
 import {
-  addSplitState,
-  removeSplitState,
   clampSplitRatio,
   closeSplitState,
+  dissolveSplitGroupState,
   loadSplitViewState,
-  openSplitState,
-  reconcileSplitState,
+  reconcileSplitGroupsState,
+  removeTabFromSplitGroupsState,
   saveSplitRatio,
   saveSplitViewState,
+  setSplitGroupRatioState,
+  setSplitGroupSecondaryRatioState,
+  swapSplitGroupPanesState,
+  tileTabIntoSplitGroup,
+  type SplitDropSlot,
   type SplitViewState
 } from './splitViewModel'
 
@@ -27,33 +31,62 @@ function updateSplit(fn: (curr: SplitViewState) => SplitViewState): void {
   }
 }
 
-export function openSplitWithTab(primaryTabId: string | null, secondaryTabId: string): void {
-  updateSplit((curr) => openSplitState(curr, primaryTabId, secondaryTabId))
+export function openSplitWithTab(
+  primaryTabId: string | null,
+  secondaryTabId: string,
+  slot: SplitDropSlot = 'right'
+): void {
+  updateSplit((curr) => tileTabIntoSplitGroup(curr, primaryTabId, secondaryTabId, slot))
 }
 
-export function addSplitTab(primary: string | null, id: string): void {
-  updateSplit((curr) => addSplitState(curr, primary, id))
+export function addSplitTab(
+  primary: string | null,
+  id: string,
+  slot: SplitDropSlot = 'bottom-right'
+): void {
+  updateSplit((curr) => tileTabIntoSplitGroup(curr, primary, id, slot))
 }
 
 export function removeSplitTab(id: string): void {
-  updateSplit((curr) => removeSplitState(curr, id))
+  updateSplit((curr) => removeTabFromSplitGroupsState(curr, id))
 }
 
-export function closeSplitView(): void {
+export function dissolveSplitGroup(groupId: string): void {
+  updateSplit((curr) => dissolveSplitGroupState(curr, groupId))
+}
+
+export function swapSplitGroupPanes(groupId: string): void {
+  updateSplit((curr) => swapSplitGroupPanesState(curr, groupId))
+}
+
+export function closeSplitView(groupId?: string): void {
+  if (groupId) {
+    dissolveSplitGroup(groupId)
+    return
+  }
   updateSplit((curr) => closeSplitState(curr))
 }
 
-export function setSplitRatio(ratio: number): void {
+export function setSplitRatio(ratio: number, groupId?: string): void {
   const clamped = clampSplitRatio(ratio)
   saveSplitRatio(clamped, storage)
-  updateSplit((curr) => (curr.ratio === clamped ? curr : { ...curr, ratio: clamped }))
+  updateSplit((curr) => {
+    if (groupId) return setSplitGroupRatioState(curr, groupId, clamped)
+    return curr.ratio === clamped ? curr : { ...curr, ratio: clamped }
+  })
+}
+
+export function setSplitSecondaryRatio(ratio: number, groupId: string): void {
+  const clamped = clampSplitRatio(ratio)
+  updateSplit((curr) => setSplitGroupSecondaryRatioState(curr, groupId, clamped))
 }
 
 export function reconcileSplitView(
   openTabIds: readonly string[],
-  activeTabId: string | null
+  activeTabId?: string | null
 ): void {
-  updateSplit((curr) => reconcileSplitState(curr, openTabIds, activeTabId))
+  void activeTabId
+  updateSplit((curr) => reconcileSplitGroupsState(curr, openTabIds))
 }
 
 export * from './splitViewModel'

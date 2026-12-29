@@ -5,7 +5,7 @@
   import { Icon } from '@deta/icons'
   import { useViewManager, type WebContentsView as ViewModel } from '@deta/services/views'
   import { ViewLocation } from '@deta/types'
-  import { getCleanHostname } from '@deta/utils'
+  import { getCleanHostname, copyToClipboard } from '@deta/utils'
   import WebContentsView from '../WebContentsView.svelte'
 
   let {
@@ -13,13 +13,15 @@
     onClose,
     getPrimaryViewId,
     onPromoteToTab,
-    onOpenInSplit
+    onOpenInSplit,
+    onRestored
   }: {
     url: string | null
     onClose: () => void
     getPrimaryViewId: () => string | undefined
     onPromoteToTab: (url: string) => void
     onOpenInSplit: (url: string) => void
+    onRestored?: () => void
   } = $props()
 
   const viewManager = useViewManager()
@@ -27,10 +29,23 @@
   let glanceView = $state<ViewModel | null>(null)
   let currentUrl = $state('')
   let currentTitle = $state('')
+  let copiedUrl = $state(false)
   let viewsHidden = false
   let requestGeneration = 0
   let requestedUrl: string | null = null
   let capturedPrimaryId: string | undefined
+
+  export function isGlanceWebContentsId(webContentsId: number | undefined): boolean {
+    if (!webContentsId || !glanceView?.webContents) return false
+    return glanceView.webContents.webContentsId === webContentsId
+  }
+
+  export function navigateInGlance(targetUrl: string): boolean {
+    if (!glanceView?.webContents || !/^https?:\/\//i.test(targetUrl)) return false
+    currentUrl = targetUrl
+    void glanceView.webContents.loadURL(targetUrl)
+    return true
+  }
 
   function restorePrimary() {
     if (!viewsHidden) return
@@ -42,7 +57,9 @@
     if (id && viewManager.getViewById(id)?.webContents) {
       viewManager.activeViewId.set(id)
     }
-    void viewManager.showViews()
+    void viewManager.showViews().then(() => {
+      onRestored?.()
+    })
   }
   let savedToMarks = $state(false)
   let unsubs: (() => void)[] = []
@@ -59,6 +76,13 @@
 
   async function openPreview(targetUrl: string, generation: number) {
     try {
+      const activeBefore = viewManager.getActiveView()
+      if (activeBefore?.webContents) {
+        await Promise.race([
+          activeBefore.webContents.refreshScreenshot().catch(() => {}),
+          new Promise((resolve) => setTimeout(resolve, 90))
+        ])
+      }
       await viewManager.hideAll()
       if (generation !== requestGeneration || requestedUrl !== targetUrl) return
       currentUrl = targetUrl
@@ -122,6 +146,15 @@
     const target = effectiveUrl
     onClose()
     if (target) onOpenInSplit(target)
+  }
+
+  function handleCopyUrl() {
+    if (!effectiveUrl) return
+    void copyToClipboard(effectiveUrl)
+    copiedUrl = true
+    setTimeout(() => {
+      copiedUrl = false
+    }, 1400)
   }
 
   async function handleSaveMarks() {
@@ -196,12 +229,21 @@
         </div>
 
         <div class="glance-url" title={effectiveUrl}>
-          <span class="glance-pill">Glance</span>
+          <span class="glance-pill">Açılır Pencere</span>
           <span class="glance-title">{currentTitle || hostname}</span>
           <span class="glance-host">{hostname}</span>
         </div>
 
         <div class="glance-actions">
+          <button
+            type="button"
+            class="icon-btn"
+            title={copiedUrl ? 'Adres kopyalandı' : 'Adresi kopyala'}
+            aria-label="Adresi kopyala"
+            onclick={handleCopyUrl}
+          >
+            <Icon name={copiedUrl ? 'check' : 'copy'} size="14" />
+          </button>
           <button
             type="button"
             class="action-btn"
@@ -221,10 +263,10 @@
           <button
             type="button"
             class="action-btn primary"
-            title="Tam sekme olarak aç"
+            title="Bu sayfayı yeni sekmeye taşı"
             onclick={handlePromote}
           >
-            Sekmede Aç
+            Yeni Sekmeye Taşı
           </button>
           <button
             type="button"

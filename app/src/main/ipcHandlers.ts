@@ -103,6 +103,7 @@ import {
   toggleReadingListRead
 } from './readingListStore'
 import { togglePictureInPictureOnWebContents } from './pipTool'
+import { focusPipWindow, restorePipView, togglePipForView } from './pipWindow'
 import { checkForSurfUpdate, downloadAndVerifyWindowsUpdate } from './updateChecker'
 import { getAppMenu } from './appMenu'
 
@@ -2173,8 +2174,30 @@ function setupIpcHandlers(backendRootPath: string) {
     return { folderId: res.folderId, linksAdded: res.linksAdded }
   })
 
-  IPC_EVENTS_MAIN.togglePipActive.handle(async (event) => {
+  IPC_EVENTS_MAIN.togglePipActive.handle(async (event, rawPayload) => {
     if (!validateIPCSender(event)) return false
+    const opts =
+      typeof rawPayload === 'string'
+        ? { viewId: rawPayload }
+        : rawPayload && typeof rawPayload === 'object'
+          ? rawPayload
+          : {}
+    if (opts.action === 'restore') {
+      return restorePipView({ focusMain: true })
+    }
+    if (opts.action === 'focus') {
+      return focusPipWindow()
+    }
+    const vm = getViewManager()
+    const targetId = typeof opts.viewId === 'string' && opts.viewId ? opts.viewId : vm?.activeViewId
+    const targetView = targetId ? vm?.views.get(targetId) : undefined
+    if (targetView) {
+      const res = await togglePipForView(targetView, {
+        action: opts.action,
+        videoFocus: opts.videoFocus
+      })
+      return res.active || (!res.active && res.viewId === null)
+    }
     const active = getActiveViewWebContents()
     if (!active) return false
     return togglePictureInPictureOnWebContents(active)
