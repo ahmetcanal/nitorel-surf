@@ -1,12 +1,12 @@
 {
-  "version": "0.2.0-65",
+  "version": "0.2.0-66",
   "url": "https://nitorel.surf/#kurulum",
-  "notes": "Google Chrome Web Mağazası eklenti desteği (CRX3 kriptografik doğrulama, tek tık + Surf'e Ekle, araç çubuğu simgeleri/popup ve *.nitorel.com koruması), Çalışma Masası yer imi/Dump düzeltmesi ve bellek önbellekli hız iyileştirmeleri.",
+  "notes": "Bölünmüş sekmelerdeki odak/IPC fırtınası ve yüksek CPU kullanımı giderildi; Linux Wayland varsayılan başlatıcısına donanım video çözme (VA-API) eklendi.",
   "windows": {
-    "version": "0.2.0-65",
-    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-65",
-    "sha256": "029ca891c9dd49f92dbfd9dddb903c46c750d757ed5526f06c04d358ce1237eb",
-    "notes": "Google Chrome Web Mağazası eklenti desteği (CRX3 doğrulamalı kurulum, araç çubuğu simgeleri ve popup köprüsü), Çalışma Masası düzeltmesi ve performans iyileştirmeleri."
+    "version": "0.2.0-66",
+    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-66",
+    "sha256": "522561ee9228eaf58ff020e5d9b52c7d05d0dd7ee6722d35ef9e2b27ec99aa6f",
+    "notes": "Bölünmüş sekmelerdeki odak/IPC döngüsü ve CPU/RAM artışı giderildi; Chrome Web Mağazası eklentileri ve Çalışma Masası kararlılığı iyileştirildi."
   },
   "android": {
     "version": "0.1.19",
