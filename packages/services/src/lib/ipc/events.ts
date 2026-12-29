@@ -739,8 +739,17 @@ export interface SaveTabsCollection extends IPCEvent {
   output: { folderId: string | null; linksAdded: number }
 }
 
+export type TogglePipPayload =
+  | string
+  | {
+      viewId?: string
+      action?: 'toggle' | 'focus' | 'restore'
+      videoFocus?: boolean
+    }
+  | void
+
 export interface TogglePipActive extends IPCEvent {
-  payload: void
+  payload: TogglePipPayload
   output: boolean
 }
 

@@ -8,6 +8,8 @@
   import { siteIconsStore, siteIconSrc, requestSiteIcon } from '../../stores/siteIcons'
   import { ViewType } from '@deta/services/views'
   import { endSplitDrag, startSplitDrag } from '../../stores/splitDrag'
+  import { pipViewIdStore } from '../../stores/pip'
+  import { fromStore } from 'svelte/store'
 
   let {
     tab,
@@ -29,7 +31,9 @@
   const type = tab.view.type
   const isMediaPlaying = tab.view.isMediaPlaying
   const isAudioMuted = tab.view.isAudioMuted
+  const pipViewId = fromStore(pipViewIdStore)
   const showAudioBadge = $derived($isMediaPlaying || $isAudioMuted)
+  const isInPip = $derived(pipViewId.current === tab.view.id)
 
   function handleToggleMute(event: MouseEvent | KeyboardEvent) {
     event.stopPropagation()
@@ -124,6 +128,28 @@
         icon: $isAudioMuted ? 'unmute' : 'mute',
         text: $isAudioMuted ? 'Sekmenin Sesini Aç' : 'Sekmeyi Sessize Al',
         action: () => void tab.view.toggleAudioMuted()
+      })
+    }
+    if ($isMediaPlaying || $type === ViewType.Page) {
+      list.push({
+        type: 'action',
+        icon: 'sidebar.right',
+        text: isInPip ? 'Küçük Pencereden Geri Al (PiP)' : 'Küçük Pencerede Oynat (PiP)',
+        action: () => void window.api.togglePictureInPicture({ viewId: tab.view.id })
+      })
+    }
+    if (tabsService.activeTab && tabsService.activeTab.id !== tab.id) {
+      list.push({
+        type: 'action',
+        icon: 'sidebar.right',
+        text: 'Yan Yana Böl (Bölmeye Ekle)',
+        action: () => {
+          window.dispatchEvent(
+            new CustomEvent('surf:add-split-pane', {
+              detail: { tabId: tab.id }
+            })
+          )
+        }
       })
     }
     list.push(

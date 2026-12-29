@@ -18,7 +18,14 @@
   import { spawnBoxSmoke } from '@deta/ui/src/lib/components/Effects/index'
   import { ViewType } from '@deta/services/views'
   import { endSplitDrag, startSplitDrag } from '../../stores/splitDrag'
-  import { get } from 'svelte/store'
+  import {
+    splitViewStore,
+    findSplitGroupForTab,
+    removeSplitTab,
+    dissolveSplitGroup
+  } from '../../stores/splitView'
+  import { pipViewIdStore } from '../../stores/pip'
+  import { fromStore, get } from 'svelte/store'
   import { workspacesStore, isTabInActiveWorkspace } from '../../stores/workspaces'
 
   let {
@@ -55,8 +62,12 @@
   const tabTooltip = $derived(
     tab.sleeping ? `${displayTitle} — Uyuyor (tıklayınca uyanır)` : displayTitle
   )
+  const pipViewId = fromStore(pipViewIdStore)
+  const splitView = fromStore(splitViewStore)
   const canSleepNow = $derived(!active && tabsService.canManuallySleep(tab.id))
   const showAudioButton = $derived($isMediaPlaying || $isAudioMuted)
+  const isInPip = $derived(pipViewId.current === tab.view.id)
+  const tabSplitGroup = $derived(findSplitGroupForTab(splitView.current, tab.id))
 
   function handleToggleMute(event: MouseEvent) {
     event.stopPropagation()
@@ -228,10 +239,39 @@
       list.push({
         type: 'action',
         icon: 'sidebar.right',
-        text: 'Küçük Pencerede Oynat (PiP)',
-        action: async () => {
-          if (!active) await tabsService.setActiveTab(tab.id, true)
-          void window.api.togglePictureInPicture()
+        text: isInPip ? 'Küçük Pencereden Geri Al (PiP)' : 'Küçük Pencerede Oynat (PiP)',
+        action: () => {
+          void window.api.togglePictureInPicture({ viewId: tab.view.id })
+        }
+      })
+    }
+
+    if (tabSplitGroup) {
+      list.push(
+        {
+          type: 'action',
+          icon: 'sidebar.right',
+          text: 'Bölünmüş Gruptan Çıkar',
+          action: () => removeSplitTab(tab.id)
+        },
+        {
+          type: 'action',
+          icon: 'sidebar.right',
+          text: 'Bölünmüş Grubu Ayır',
+          action: () => dissolveSplitGroup(tabSplitGroup.id)
+        }
+      )
+    } else if (tabsService.activeTab && tabsService.activeTab.id !== tab.id) {
+      list.push({
+        type: 'action',
+        icon: 'sidebar.right',
+        text: 'Yan Yana Böl (Bölmeye Ekle)',
+        action: () => {
+          window.dispatchEvent(
+            new CustomEvent('surf:add-split-pane', {
+              detail: { tabId: tab.id }
+            })
+          )
         }
       })
     }
@@ -304,6 +344,21 @@
   {#if showTitle}
     <div class="tab-content">
       <span class="tab-title typo-tab-title">{displayTitle}</span>
+
+      {#if isInPip}
+        <button
+          type="button"
+          class="pip-badge-btn"
+          title="Küçük Pencerede (PiP) açık — öne getirmek için tıkla"
+          aria-label="PiP penceresini öne getir"
+          onclick={(e) => {
+            e.stopPropagation()
+            void window.api.togglePictureInPicture({ viewId: tab.view.id, action: 'focus' })
+          }}
+        >
+          PiP
+        </button>
+      {/if}
 
       {#if showAudioButton}
         <button
@@ -461,6 +516,24 @@
     font-size: 13.5px;
     font-weight: 480;
     line-height: 1.3;
+  }
+
+  .pip-badge-btn {
+    flex-shrink: 0;
+    border: 1px solid light-dark(rgba(201, 133, 62, 0.42), rgba(240, 149, 89, 0.45));
+    border-radius: 999px;
+    padding: 1px 6px;
+    background: light-dark(rgba(201, 133, 62, 0.16), rgba(201, 133, 62, 0.28));
+    color: light-dark(#8b4f12, #f4c892);
+    font: inherit;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1.4;
+    cursor: pointer;
+
+    &:hover {
+      filter: brightness(1.08);
+    }
   }
 
   .audio-button {

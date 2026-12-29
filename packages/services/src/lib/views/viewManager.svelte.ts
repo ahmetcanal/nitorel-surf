@@ -408,12 +408,42 @@ export class ViewManager extends EventEmitterBase<ViewManagerEmitterEvents> {
   async setSplitViewIds(ids: readonly string[], primaryId = this.activeViewIdValue) {
     const next = [...new Set(ids)].filter((id) => id && id !== primaryId).slice(0, 3)
     const prev = this.splitViewIds
-    if (prev.length === next.length && prev.every((id, i) => id === next[i])) return
+    const prevPrimary = this.activeViewIdValue
+    const sameSet =
+      prev.length === next.length &&
+      prev.every((id, i) => id === next[i]) &&
+      prevPrimary === primaryId
+    if (sameSet) return
+
+    // Check if the total visible set {primary, ...siblings} is identical (only focus switched
+    // between panes of the SAME split group). In that case, avoid hideAll() flicker!
+    const prevVisible = new Set([prevPrimary, ...prev].filter(Boolean))
+    const nextVisible = new Set([primaryId, ...next].filter(Boolean))
+    const sameVisibleGroup =
+      prevVisible.size > 1 &&
+      prevVisible.size === nextVisible.size &&
+      [...nextVisible].every((id) => prevVisible.has(id))
+
     this.secondaryViewId = next[0] ?? null
     this.extraSplitViewIds = next.slice(1)
     const active = this.getActiveView()
     if (active?.permanentlyActiveValue || this.shouldHideViewsValue) return
-    if (primaryId) await this.activate(primaryId)
+    if (primaryId) {
+      if (sameVisibleGroup) {
+        const target = this.getViewById(primaryId)
+        if (target?.webContents) {
+          this.activeViewId.set(primaryId)
+          target.webContents.syncWrapperBounds()
+          for (const id of next) {
+            this.getViewById(id)?.webContents?.syncWrapperBounds()
+          }
+          await target.webContents.action(WebContentsViewActionType.ACTIVATE)
+          this.emit(ViewManagerEmitterNames.ACTIVATED, target.webContents)
+          return
+        }
+      }
+      await this.activate(primaryId)
+    }
   }
   /**
    * Activates a specific web contents view, making it visible and focused.
@@ -441,6 +471,28 @@ export class ViewManager extends EventEmitterBase<ViewManagerEmitterEvents> {
     }
 
     const keepOthers = Boolean(opts?.keepOthers)
+    const alreadyInCurrentSplit =
+      !keepOthers &&
+      !view.dataValue.permanentlyActive &&
+      this.splitViewIds.includes(view.id) &&
+      this.activeViewIdValue !== null &&
+      this.activeViewIdValue !== view.id
+
+    if (alreadyInCurrentSplit) {
+      // Switching focus to a sibling pane of the active split group: keep all panes attached!
+      const prevPrimary = this.activeViewIdValue!
+      const nextSiblings = [prevPrimary, ...this.splitViewIds.filter((id) => id !== view.id)]
+      this.secondaryViewId = nextSiblings[0] ?? null
+      this.extraSplitViewIds = nextSiblings.slice(1)
+      view.webContents.syncWrapperBounds()
+      const activated = await view.webContents.action(WebContentsViewActionType.ACTIVATE)
+      if (view.isPermanentlyClosed) return false
+      this.activeViewId.set(view.id)
+      if (activated === true) this.reclaimInactivePreviews(view)
+      this.emit(ViewManagerEmitterNames.ACTIVATED, view.webContents)
+      return true
+    }
+
     if (!view.dataValue.permanentlyActive && !keepOthers) {
       await this.hideAll()
     }
@@ -468,10 +520,12 @@ export class ViewManager extends EventEmitterBase<ViewManagerEmitterEvents> {
         if (id === view.id) continue
         const secondary = this.viewsValue.find((v) => v.id === id)
         if (secondary && !secondary.isPermanentlyClosed && secondary.webContents) {
+          secondary.webContents.syncWrapperBounds()
           await secondary.webContents.action(WebContentsViewActionType.ACTIVATE)
         }
       }
     }
+    view.webContents.syncWrapperBounds()
     const activated = await view.webContents.action(WebContentsViewActionType.ACTIVATE)
     if (view.isPermanentlyClosed) return false
     if (!keepOthers) {

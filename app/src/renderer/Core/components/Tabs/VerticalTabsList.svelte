@@ -24,6 +24,14 @@
     type TabGroup
   } from '../../stores/tabGroups'
   import { tabArchiveStore, setArchiveMinutes, restoreArchivedTabs } from '../../stores/tabArchive'
+  import {
+    splitViewStore,
+    getSplitGroups,
+    addSplitTab,
+    dissolveSplitGroup,
+    type SplitGroup
+  } from '../../stores/splitView'
+  import { fromStore } from 'svelte/store'
   import { ARCHIVE_MINUTES, normalizeArchiveMinutes } from '../../stores/tabArchiveModel'
   import { isMac, useDebounce } from '@deta/utils'
   import {
@@ -157,7 +165,10 @@
     (tab) =>
       isTabInActiveWorkspace($workspacesStore, tab.id, tab.pinned) &&
       (tab.pinned ||
-        (!$tabArchiveStore.ids.includes(tab.id) && !groupForTab(tab.id) && matchesTabFilter(tab)))
+        (!$tabArchiveStore.ids.includes(tab.id) &&
+          !groupForTab(tab.id) &&
+          !splitGroupedUnpinnedIds.has(tab.id) &&
+          matchesTabFilter(tab)))
   )
 
   const persistUiState = (next: SidebarUiState) => {
@@ -218,7 +229,51 @@
     $tabGroupsStore.groups.filter((g) => g.workspaceId === $workspacesStore.activeWorkspaceId)
   )
   const groupForTab = (id: string) => workspaceGroups.find((g) => g.tabIds.includes(id))
-  const looseTabs = $derived(unpinnedTabs.filter((t) => !groupForTab(t.id)))
+  const splitView = fromStore(splitViewStore)
+  const workspaceSplitGroups = $derived.by(() => {
+    const groups = getSplitGroups(splitView.current)
+    return groups
+      .map((group) => ({
+        group,
+        tabs: group.tabIds
+          .map(
+            (id) => unpinnedTabs.find((t) => t.id === id) ?? allPinnedTabs.find((t) => t.id === id)
+          )
+          .filter((t): t is TabItem => t !== undefined)
+      }))
+      .filter((entry) => entry.tabs.length >= 2)
+  })
+  const splitGroupedUnpinnedIds = $derived(
+    new Set(
+      workspaceSplitGroups.flatMap((entry) => entry.tabs.filter((t) => !t.pinned).map((t) => t.id))
+    )
+  )
+  const looseTabs = $derived(
+    unpinnedTabs.filter((t) => !groupForTab(t.id) && !splitGroupedUnpinnedIds.has(t.id))
+  )
+  let dragSplitGroupId = $state<string | null>(null)
+
+  function splitGroupDragOver(e: DragEvent, group: SplitGroup) {
+    if (!e.dataTransfer?.types.includes('application/x-nitorel-tab-id')) return
+    if (group.tabIds.length >= 4) return
+    e.preventDefault()
+    e.stopPropagation()
+    e.dataTransfer.dropEffect = 'move'
+    dragSplitGroupId = group.id
+  }
+
+  function splitGroupDrop(e: DragEvent, group: SplitGroup) {
+    dragSplitGroupId = null
+    const id = e.dataTransfer?.getData('application/x-nitorel-tab-id')
+    if (!id || group.tabIds.includes(id) || group.tabIds.length >= 4) return
+    const tab = tabsService.tabs.find((t) => t.id === id)
+    if (!tab) return
+    e.preventDefault()
+    e.stopPropagation()
+    restoreArchivedTabs([tab.id])
+    tabsService.activateTab(tab.id)
+    addSplitTab(group.tabIds[0], tab.id, 'bottom-right')
+  }
   let editingGroup = $state<string | null>(null)
   let groupName = $state('')
   let dragGroup = $state<string | null>(null)
@@ -998,6 +1053,66 @@
           Klasör dışına taşı
         </div>
       {/if}
+      {#each workspaceSplitGroups as entry (entry.group.id)}
+        {@const groupActive = entry.tabs.some((t) => t.id === tabsService.activeTab?.id)}
+        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        <div
+          class="split-tab-group"
+          class:active={groupActive}
+          class:drop-over={dragSplitGroupId === entry.group.id}
+          data-split-group-card={entry.group.id}
+          ondragover={(e) => splitGroupDragOver(e, entry.group)}
+          ondragleave={() => {
+            if (dragSplitGroupId === entry.group.id) dragSplitGroupId = null
+          }}
+          ondrop={(e) => splitGroupDrop(e, entry.group)}
+        >
+          <div class="split-group-head">
+            <span class="split-group-label">
+              <svg
+                width="13"
+                height="13"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <rect x="3" y="4" width="18" height="16" rx="2" />
+                <line x1="12" y1="4" x2="12" y2="20" />
+                {#if entry.tabs.length >= 3}
+                  <line x1="12" y1="12" x2="21" y2="12" />
+                {/if}
+              </svg>
+              <span>Bölünmüş · {entry.tabs.length}</span>
+            </span>
+            <button
+              type="button"
+              class="split-group-unsplit"
+              title="Bölünmüş grubu ayır (sekmeler açık kalır)"
+              aria-label="Bölünmüş grubu ayır"
+              onclick={() => dissolveSplitGroup(entry.group.id)}
+            >
+              Ayır
+            </button>
+          </div>
+          <div class="split-group-items">
+            {#each entry.tabs as tab, tabIdx (tab.id)}
+              <div class="split-group-item" class:has-sep={tabIdx > 0}>
+                <VerticalUnpinnedTab
+                  {tab}
+                  active={tabsService.activeTab?.id === tab.id}
+                  height={34}
+                  showCloseButton={true}
+                  {isResizing}
+                />
+              </div>
+            {/each}
+          </div>
+        </div>
+      {/each}
       <div
         class="ungrouped-tabs"
         axis="vertical"
@@ -1275,6 +1390,70 @@
   .open-tab-group {
     margin: 2px 0;
     app-region: no-drag;
+  }
+  .split-tab-group {
+    margin: 4px 0 6px;
+    padding: 4px;
+    border-radius: 12px;
+    border: 1px solid light-dark(rgba(27, 23, 18, 0.14), rgba(239, 228, 207, 0.16));
+    background: light-dark(rgba(255, 253, 248, 0.72), rgba(42, 38, 32, 0.65));
+    app-region: no-drag;
+    transition:
+      border-color 120ms ease,
+      background-color 120ms ease,
+      box-shadow 120ms ease;
+
+    &.active {
+      border-color: light-dark(rgba(201, 133, 62, 0.52), rgba(240, 149, 89, 0.55));
+      background: light-dark(rgba(255, 252, 244, 0.94), rgba(50, 44, 37, 0.88));
+      box-shadow: 0 2px 8px light-dark(rgba(201, 133, 62, 0.12), rgba(0, 0, 0, 0.3));
+    }
+
+    &.drop-over {
+      border-style: dashed;
+      border-color: light-dark(#c9853e, #f09559);
+      background: light-dark(rgba(201, 133, 62, 0.14), rgba(201, 133, 62, 0.22));
+    }
+  }
+  .split-group-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 2px 6px 4px;
+    gap: 6px;
+  }
+  .split-group-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    font-weight: 650;
+    color: light-dark(#7c5223, #f0c28a);
+  }
+  .split-group-unsplit {
+    border: 0;
+    background: transparent;
+    color: light-dark(#6c6356, #b5ab9c);
+    font: inherit;
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 2px 6px;
+    border-radius: 5px;
+    cursor: pointer;
+
+    &:hover {
+      background: light-dark(rgba(27, 23, 18, 0.08), rgba(255, 255, 255, 0.12));
+      color: light-dark(#1b1712, #ffffff);
+    }
+  }
+  .split-group-items {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .split-group-item.has-sep {
+    border-top: 1px solid light-dark(rgba(27, 23, 18, 0.07), rgba(239, 228, 207, 0.08));
+    padding-top: 2px;
   }
   .group-head,
   .group-form,

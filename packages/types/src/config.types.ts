@@ -101,6 +101,7 @@ export type UserSettings = {
   vision_image_tagging: boolean
   turntable_favicons: boolean
   auto_toggle_pip: boolean
+  open_links_in_glance?: boolean
   enable_custom_prompts: boolean
   tab_bar_visible: boolean
   /** Per-origin persistent page zoom factors (e.g. { "https://example.com": 1.25 }). */

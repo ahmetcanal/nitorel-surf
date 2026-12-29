@@ -44,6 +44,7 @@ import {
 import { useConfig } from '../config'
 import type { NewWindowRequest, OpenURL } from '../ipc/events'
 import { resolveNavigationInput } from './newTabNavigation'
+import { shouldOpenNewWindowInGlance } from './glanceLinkPolicy'
 import { useAI } from '../ai'
 import { extractAndCreateWebResource } from '../mediaImporter'
 
@@ -158,6 +159,24 @@ export class BrowserService {
 
     if (details.disposition === 'new-window') {
       this.viewManager.openURLInSidebar(details.url)
+      return
+    }
+
+    if (
+      typeof window !== 'undefined' &&
+      shouldOpenNewWindowInGlance(
+        details,
+        this.config.settingsValue?.open_links_in_glance !== false
+      )
+    ) {
+      window.dispatchEvent(
+        new CustomEvent('surf:open-glance', {
+          detail: {
+            url: details.url,
+            sourceWebContentsId: details.webContentsId
+          }
+        })
+      )
       return
     }
 

@@ -254,6 +254,12 @@
     save()
   }
 
+  const setOpenLinksInGlance = (on: boolean) => {
+    if (!settings) return
+    settings.open_links_in_glance = on
+    save()
+  }
+
   let newBangShortcut = ''
   let newBangName = ''
   let newBangTemplate = ''
@@ -988,6 +994,22 @@
                 class="switch"
                 checked={!!settings.auto_toggle_pip}
                 on:change={(e) => setAutoTogglePip(e.currentTarget.checked)}
+              />
+            </label>
+
+            <label class="row">
+              <span class="row-text">
+                <strong>Sayfa içi bağlantıları açılır pencerede (Glance) aç</strong>
+                <small>
+                  Makale içi dış bağlantıları ve yeni sekme bağlantılarını açılır önizleme
+                  penceresinde açar; tek tıkla yeni sekmeye taşıyabilirsin.
+                </small>
+              </span>
+              <input
+                type="checkbox"
+                class="switch"
+                checked={settings.open_links_in_glance !== false}
+                on:change={(e) => setOpenLinksInGlance(e.currentTarget.checked)}
               />
             </label>
           </section>

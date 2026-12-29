@@ -14,6 +14,15 @@
   import { useBrowser } from '@deta/services/browser'
   import { ViewType } from '@deta/services/views'
   import { formatMarkdownLink } from '../NavigationBar/addressAutocomplete'
+  import { endSplitDrag, startSplitDrag } from '../../stores/splitDrag'
+  import {
+    splitViewStore,
+    findSplitGroupForTab,
+    removeSplitTab,
+    dissolveSplitGroup
+  } from '../../stores/splitView'
+  import { pipViewIdStore } from '../../stores/pip'
+  import { fromStore } from 'svelte/store'
 
   let {
     tab,
@@ -64,9 +73,13 @@
     }
   })
 
+  const pipViewId = fromStore(pipViewIdStore)
+  const splitView = fromStore(splitViewStore)
   const hostname = $derived(getCleanHostname($url))
   const sleepHost = $derived(extractTabSleepHost($url))
   const isSleepExempt = $derived(isHostInSleepAllowlist($url, sleepAllowlist))
+  const isInPip = $derived(pipViewId.current === tab.view.id)
+  const tabSplitGroup = $derived(findSplitGroupForTab(splitView.current, tab.id))
 
   function closeTab(userAction = false) {
     tabsService.delete(tab.id, userAction)
@@ -109,12 +122,20 @@
     tabsService.delete(tab.id, true)
   }
 
-  function handleDragStart() {
-    tabsService.setActiveTab(tab.id, false)
+  function handleDragStart(event: DragEvent) {
+    event.dataTransfer?.setData('application/x-nitorel-tab-id', tab.id)
+    event.dataTransfer?.setData('text/plain', tab.view.urlValue || tab.id)
+    if (event.dataTransfer) {
+      event.dataTransfer.effectAllowed = 'copyMove'
+    }
+    startSplitDrag({
+      tabId: tab.id,
+      title: tab.customTitle || tab.view.titleValue || hostname || ''
+    })
   }
 
   function handleDragEnd() {
-    // no-op
+    endSplitDrag()
   }
 
   const items = $derived.by<CtxItem[]>(() => {
@@ -182,6 +203,45 @@
         icon: audioMuted ? 'unmute' : 'mute',
         text: audioMuted ? 'Sekmenin Sesini Aç' : 'Sekmeyi Sessize Al',
         action: () => void tab.view.toggleAudioMuted()
+      })
+    }
+
+    if (mediaPlaying || $type === ViewType.Page) {
+      list.push({
+        type: 'action',
+        icon: 'sidebar.right',
+        text: isInPip ? 'Küçük Pencereden Geri Al (PiP)' : 'Küçük Pencerede Oynat (PiP)',
+        action: () => void window.api.togglePictureInPicture({ viewId: tab.view.id })
+      })
+    }
+
+    if (tabSplitGroup) {
+      list.push(
+        {
+          type: 'action',
+          icon: 'sidebar.right',
+          text: 'Bölünmüş Gruptan Çıkar',
+          action: () => removeSplitTab(tab.id)
+        },
+        {
+          type: 'action',
+          icon: 'sidebar.right',
+          text: 'Bölünmüş Grubu Ayır',
+          action: () => dissolveSplitGroup(tabSplitGroup.id)
+        }
+      )
+    } else if (tabsService.activeTab && tabsService.activeTab.id !== tab.id) {
+      list.push({
+        type: 'action',
+        icon: 'sidebar.right',
+        text: 'Yan Yana Böl (Bölmeye Ekle)',
+        action: () => {
+          window.dispatchEvent(
+            new CustomEvent('surf:add-split-pane', {
+              detail: { tabId: tab.id }
+            })
+          )
+        }
       })
     }
 
@@ -261,6 +321,12 @@
 
   {#if !collapsed && !squished && !tab.pinned}
     <span class="tab-title typo-tab-title">{$title || hostname || 'Untitled'}</span>
+  {/if}
+
+  {#if isInPip && !collapsed && !squished && !tab.pinned}
+    <span class="pip-chip" title="Küçük Pencerede (PiP) açık">PiP</span>
+  {:else if tabSplitGroup && !collapsed && !squished && !tab.pinned}
+    <span class="split-chip" title="Bölünmüş görünüm grubunda">⊞</span>
   {/if}
 
   {#if (mediaPlaying || audioMuted) && !collapsed && !squished && !tab.pinned}
@@ -476,6 +542,18 @@
     -webkit-font-smoothing: subpixel-antialiased;
     text-rendering: optimizeLegibility;
     color: light-dark(var(--on-app-background), var(--on-app-background-dark));
+  }
+
+  .pip-chip,
+  .split-chip {
+    flex-shrink: 0;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1.3;
+    padding: 1px 5px;
+    border-radius: 999px;
+    background: light-dark(rgba(201, 133, 62, 0.16), rgba(201, 133, 62, 0.28));
+    color: light-dark(#8b4f12, #f4c892);
   }
 
   .audio-button {
