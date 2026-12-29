@@ -481,10 +481,13 @@
     })
   }
 
+  let suppressSplitFocusSyncUntil = 0
+
   // Keep ViewManager secondary split view synchronized with the active SplitGroup
   $effect(() => {
     const targetViewIds = splitActive ? splitTabs.map((tab) => tab.view.id) : []
     const primaryViewId = tabsService.activeTab?.view.id ?? null
+    suppressSplitFocusSyncUntil = Date.now() + 250
     void viewManager.setSplitViewIds(targetViewIds, primaryViewId).then(() => {
       scheduleSyncSplitBounds()
     })
@@ -514,7 +517,9 @@
       const wc = paneTab.view.webContents
       if (!wc) continue
       const off = wc.on(WebContentsEmitterNames.FOCUS_CHANGED, (focused) => {
-        if (focused && tabsService.activeTab?.id !== paneTab.id) {
+        if (!focused || Date.now() < suppressSplitFocusSyncUntil) return
+        if (tabsService.activeTab?.id !== paneTab.id) {
+          suppressSplitFocusSyncUntil = Date.now() + 250
           void tabsService.setActiveTab(paneTab.id, false)
         }
       })

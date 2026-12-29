@@ -219,4 +219,10 @@ test('PiP window, Glance modal, and Sidebar Split Group wiring invariants hold',
   assert.match(core, /data-split-drop-overlay/)
   assert.match(core, /split-pane-header/)
   assert.match(core, /pip-placeholder/)
+
+  // Split pane activation must never steal focus from primary pane or ping-pong FOCUS_CHANGED
+  const svcViewMgr = read('../../packages/services/src/lib/views/viewManager.svelte.ts')
+  assert.match(svcViewMgr, /WebContentsViewActionType\.ACTIVATE,\s*\{\s*focus:\s*false\s*\}/)
+  assert.match(viewMgr, /opts\?\.focus === false && !view\.isOverlay/)
+  assert.match(core, /suppressSplitFocusSyncUntil/)
 })

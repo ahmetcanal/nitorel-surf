@@ -958,7 +958,7 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
     }
   }
 
-  activateView(id: string, opts?: { preserveMainFocus?: boolean }): boolean {
+  activateView(id: string, opts?: { preserveMainFocus?: boolean; focus?: boolean }): boolean {
     log.log('[main] webcontentsview-activate: activating view with id', id)
 
     const view = this.views.get(id)
@@ -967,13 +967,31 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
       return false
     }
 
+    // Secondary split panes are attached without stealing focus or churning Wayland
+    // subsurfaces — otherwise attaching sibling panes emits focus events that trigger
+    // a recursive focus ping-pong loop across split panes.
+    if (opts?.focus === false && !view.isOverlay) {
+      if (!view.inPip && !view.attached) {
+        this.addChildView(view)
+      }
+      this.positionOverlays()
+      return true
+    }
+
     const shouldPreserveMainFocus =
       view.isOverlay && Boolean(opts?.preserveMainFocus || view.opts.preserveMainFocus)
     if (shouldPreserveMainFocus) {
       view.explicitlyFocused = false
     }
 
-    const success = this.bringViewToFront(view.id)
+    // Avoid removeChildView + addChildView subsurface teardown when focusing an
+    // already-attached non-overlay view (e.g. clicking between split panes on Wayland).
+    let success = true
+    if (!view.isOverlay && view.attached && !view.inPip) {
+      this.activeViewId = view.id
+    } else {
+      success = this.bringViewToFront(view.id)
+    }
 
     this.positionOverlays()
 
@@ -989,7 +1007,7 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
           this.restoreMainWindowFocus()
         }
       })
-    } else {
+    } else if (!view.wcv.webContents.isFocused()) {
       view.focus()
     }
     return success

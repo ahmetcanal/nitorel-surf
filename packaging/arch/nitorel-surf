@@ -10,7 +10,8 @@ if [[ -f $flags_file ]]; then
     [[ -n $line ]] && flags+=("$line")
   done <"$flags_file"
 else
-  flags=(--ozone-platform-hint=auto --enable-features=WaylandWindowDecorations
+  flags=(--ozone-platform-hint=auto
+         --enable-features=WaylandWindowDecorations,AcceleratedVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL,AcceleratedVideoEncoder
          --enable-wayland-ime --wayland-text-input-version=3)
 fi
 app=/opt/nitorel-surf/nitorel-surf

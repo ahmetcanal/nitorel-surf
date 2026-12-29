@@ -437,7 +437,9 @@ export class ViewManager extends EventEmitterBase<ViewManagerEmitterEvents> {
           for (const id of next) {
             this.getViewById(id)?.webContents?.syncWrapperBounds()
           }
-          await target.webContents.action(WebContentsViewActionType.ACTIVATE)
+          if (!target.isFocusedValue) {
+            await target.webContents.action(WebContentsViewActionType.ACTIVATE)
+          }
           this.emit(ViewManagerEmitterNames.ACTIVATED, target.webContents)
           return
         }
@@ -485,7 +487,9 @@ export class ViewManager extends EventEmitterBase<ViewManagerEmitterEvents> {
       this.secondaryViewId = nextSiblings[0] ?? null
       this.extraSplitViewIds = nextSiblings.slice(1)
       view.webContents.syncWrapperBounds()
-      const activated = await view.webContents.action(WebContentsViewActionType.ACTIVATE)
+      const activated = view.isFocusedValue
+        ? true
+        : await view.webContents.action(WebContentsViewActionType.ACTIVATE)
       if (view.isPermanentlyClosed) return false
       this.activeViewId.set(view.id)
       if (activated === true) this.reclaimInactivePreviews(view)
@@ -513,15 +517,15 @@ export class ViewManager extends EventEmitterBase<ViewManagerEmitterEvents> {
     }
 
     if (view.isPermanentlyClosed || !view.webContents) return false
-    // Split view: show the secondary pane first, because the main process focuses
-    // whichever view it activates last and keyboard focus belongs to the primary tab.
+    // Split view: attach secondary panes with focus:false so they never steal focus
+    // or emit FOCUS_CHANGED events that ping-pong active tab selection across panes.
     if (!keepOthers && !view.permanentlyActiveValue) {
       for (const id of this.splitViewIds) {
         if (id === view.id) continue
         const secondary = this.viewsValue.find((v) => v.id === id)
         if (secondary && !secondary.isPermanentlyClosed && secondary.webContents) {
           secondary.webContents.syncWrapperBounds()
-          await secondary.webContents.action(WebContentsViewActionType.ACTIVATE)
+          await secondary.webContents.action(WebContentsViewActionType.ACTIVATE, { focus: false })
         }
       }
     }
