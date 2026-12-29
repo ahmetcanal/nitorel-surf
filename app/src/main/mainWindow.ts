@@ -383,7 +383,10 @@ export function createWindow() {
           details.webContents?.loadURL(`surf://surf/resource/${url.pathname.slice(1)}`)
         } else if (url.hostname === 'notebook') {
           callback({ cancel: true })
-          details.webContents?.loadURL(`surf://surf/notebook/${url.pathname.slice(1)}`)
+          const suffix = url.pathname.replace(/^\/+/, '')
+          details.webContents?.loadURL(
+            suffix ? `surf://surf/notebook/${suffix}` : 'surf://surf/notebook'
+          )
         } else {
           callback({ cancel: false })
         }

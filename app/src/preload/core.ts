@@ -125,6 +125,14 @@ const eventHandlers = {
     return () => ipcRenderer.removeListener('pip:state-changed', listener)
   },
 
+  onBrowserExtensionsChanged: (callback: (extensions: unknown[]) => void) => {
+    const listener = (_: Electron.IpcRendererEvent, extensions: unknown[]) => {
+      callback(Array.isArray(extensions) ? extensions : [])
+    }
+    ipcRenderer.on('browser-extensions:changed', listener)
+    return () => ipcRenderer.removeListener('browser-extensions:changed', listener)
+  },
+
   onZenModeChanged: (callback: (active: boolean) => void) => {
     return IPC_EVENTS_RENDERER.zenModeChanged.on((_, active) => callback(active))
   },
@@ -1220,6 +1228,22 @@ const api = {
       | string
       | { viewId?: string; action?: 'toggle' | 'focus' | 'restore'; videoFocus?: boolean }
   ) => IPC_EVENTS_RENDERER.togglePipActive.invoke(payload),
+
+  browserExtensionsList: () => ipcRenderer.invoke('browser-extensions:list'),
+  browserExtensionsInstallWebStore: (urlOrId: string) =>
+    ipcRenderer.invoke('browser-extensions:install-webstore', urlOrId),
+  browserExtensionsInstallCrx: () => ipcRenderer.invoke('browser-extensions:install-crx'),
+  browserExtensionsInstallUnpacked: () => ipcRenderer.invoke('browser-extensions:install-unpacked'),
+  browserExtensionsSetEnabled: (extensionId: string, enabled: boolean) =>
+    ipcRenderer.invoke('browser-extensions:set-enabled', { extensionId, enabled }),
+  browserExtensionsSetPinned: (extensionId: string, pinned: boolean) =>
+    ipcRenderer.invoke('browser-extensions:set-pinned', { extensionId, pinned }),
+  browserExtensionsRemove: (extensionId: string) =>
+    ipcRenderer.invoke('browser-extensions:remove', extensionId),
+  browserExtensionsOpenAction: (extensionId: string, anchor?: { x: number; y: number }) =>
+    ipcRenderer.invoke('browser-extensions:open-action', { extensionId, anchor }),
+  browserExtensionsOpenOptions: (extensionId: string) =>
+    ipcRenderer.invoke('browser-extensions:open-options', extensionId),
 
   checkForSurfUpdate: (force?: boolean) => IPC_EVENTS_RENDERER.checkSurfUpdate.invoke(force),
 

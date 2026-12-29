@@ -77,6 +77,17 @@ import {
   removeWorkspaceExtension
 } from './workspaceExtensions'
 import {
+  installExtensionFromChromeWebStore,
+  installExtensionFromCrxFile,
+  installExtensionFromUnpackedFolder,
+  listBrowserExtensions,
+  openBrowserExtensionAction,
+  openBrowserExtensionOptions,
+  removeBrowserExtension,
+  setBrowserExtensionEnabled,
+  setBrowserExtensionPinned
+} from './browserExtensions'
+import {
   authenticateWorkspace,
   removeWorkspaceLock,
   setWorkspaceLock,
@@ -2089,6 +2100,99 @@ function setupIpcHandlers(backendRootPath: string) {
       return openWorkspaceExtensionPage(parent, workspace.id, input.extensionId, input.path)
     }
   )
+
+  ipcMain.handle('browser-extensions:list', async (event) => {
+    if (!validateIPCSender(event)) return []
+    return listBrowserExtensions()
+  })
+
+  ipcMain.handle('browser-extensions:install-webstore', async (event, rawUrlOrId: unknown) => {
+    if (!validateIPCSender(event)) {
+      return { ok: false, error: 'Yetkisiz istek.', extensions: [] }
+    }
+    const parent = BrowserWindow.fromWebContents(event.sender) ?? getMainWindow()
+    if (!parent || parent.isDestroyed() || typeof rawUrlOrId !== 'string') {
+      return {
+        ok: false,
+        error: 'Geçersiz Chrome Web Mağazası bağlantısı veya kimliği.',
+        extensions: await listBrowserExtensions()
+      }
+    }
+    return installExtensionFromChromeWebStore(parent, rawUrlOrId)
+  })
+
+  ipcMain.handle('browser-extensions:install-crx', async (event) => {
+    if (!validateIPCSender(event)) {
+      return { ok: false, error: 'Yetkisiz istek.', extensions: [] }
+    }
+    const parent = BrowserWindow.fromWebContents(event.sender) ?? getMainWindow()
+    if (!parent || parent.isDestroyed()) {
+      return { ok: false, error: 'Pencere bulunamadı.', extensions: await listBrowserExtensions() }
+    }
+    return installExtensionFromCrxFile(parent)
+  })
+
+  ipcMain.handle('browser-extensions:install-unpacked', async (event) => {
+    if (!validateIPCSender(event)) {
+      return { ok: false, error: 'Yetkisiz istek.', extensions: [] }
+    }
+    const parent = BrowserWindow.fromWebContents(event.sender) ?? getMainWindow()
+    if (!parent || parent.isDestroyed()) {
+      return { ok: false, error: 'Pencere bulunamadı.', extensions: await listBrowserExtensions() }
+    }
+    return installExtensionFromUnpackedFolder(parent)
+  })
+
+  ipcMain.handle(
+    'browser-extensions:set-enabled',
+    async (event, input: { extensionId?: unknown; enabled?: unknown }) => {
+      if (!validateIPCSender(event) || typeof input?.extensionId !== 'string') {
+        return { ok: false, extensions: [] }
+      }
+      return setBrowserExtensionEnabled(input.extensionId, Boolean(input.enabled))
+    }
+  )
+
+  ipcMain.handle(
+    'browser-extensions:set-pinned',
+    async (event, input: { extensionId?: unknown; pinned?: unknown }) => {
+      if (!validateIPCSender(event) || typeof input?.extensionId !== 'string') {
+        return { ok: false, extensions: [] }
+      }
+      return setBrowserExtensionPinned(input.extensionId, Boolean(input.pinned))
+    }
+  )
+
+  ipcMain.handle('browser-extensions:remove', async (event, extensionId: unknown) => {
+    if (!validateIPCSender(event) || typeof extensionId !== 'string') {
+      return { ok: false, extensions: [] }
+    }
+    return removeBrowserExtension(extensionId)
+  })
+
+  ipcMain.handle(
+    'browser-extensions:open-action',
+    async (
+      event,
+      input: { extensionId?: unknown; anchor?: { x?: unknown; y?: unknown } } | undefined
+    ) => {
+      if (!validateIPCSender(event) || typeof input?.extensionId !== 'string') return false
+      const parent = BrowserWindow.fromWebContents(event.sender) ?? getMainWindow()
+      if (!parent || parent.isDestroyed()) return false
+      const anchor =
+        typeof input.anchor?.x === 'number' && typeof input.anchor?.y === 'number'
+          ? { x: input.anchor.x, y: input.anchor.y }
+          : undefined
+      return openBrowserExtensionAction(parent, input.extensionId, anchor)
+    }
+  )
+
+  ipcMain.handle('browser-extensions:open-options', async (event, extensionId: unknown) => {
+    if (!validateIPCSender(event) || typeof extensionId !== 'string') return false
+    const parent = BrowserWindow.fromWebContents(event.sender) ?? getMainWindow()
+    if (!parent || parent.isDestroyed()) return false
+    return openBrowserExtensionOptions(parent, extensionId)
+  })
 
   IPC_EVENTS_MAIN.openIncognitoWindow.handle(async (event, initialUrl) => {
     if (!validateIPCSender(event)) return false

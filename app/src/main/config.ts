@@ -69,8 +69,16 @@ export const setAnnouncementsState = (state: any) => {
 
 let userConfig: UserConfig | null = null
 
-export const getUserConfig = (path?: string) => {
-  const storedConfig = getConfig<UserConfig>(path ?? app.getPath('userData'), USER_CONFIG_NAME)
+export const getUserConfig = (configPath?: string): UserConfig => {
+  // Hot paths (webRequest adblocker/phishing/tracking hooks, before-input-event, dom-ready)
+  // call getUserConfig() thousands of times per minute. Serve the in-memory cache once loaded
+  // instead of synchronously reading and JSON-parsing user.json on the main event loop.
+  if (!configPath && userConfig) {
+    return userConfig
+  }
+
+  const resolvedPath = configPath || app?.getPath?.('userData') || ''
+  const storedConfig = getConfig<UserConfig>(resolvedPath, USER_CONFIG_NAME)
 
   /*
     --- Default settings values for new users ---
@@ -144,7 +152,7 @@ export const getUserConfig = (path?: string) => {
       tab_bar_visible: true,
       enable_custom_prompts: true
     }
-    setUserConfig(storedConfig as UserConfig)
+    setUserConfig(storedConfig as UserConfig, resolvedPath)
   }
 
   let changedConfig = false
@@ -433,16 +441,19 @@ export const getUserConfig = (path?: string) => {
   }
 
   if (changedConfig) {
-    setUserConfig(storedConfig as UserConfig)
+    setUserConfig(storedConfig as UserConfig, resolvedPath)
   }
 
   userConfig = storedConfig as UserConfig
   return userConfig
 }
 
-export const setUserConfig = (config: UserConfig) => {
+export const setUserConfig = (config: UserConfig, configPath?: string): void => {
   userConfig = config
-  setConfig(app.getPath('userData'), config, USER_CONFIG_NAME)
+  const dir = configPath || app?.getPath?.('userData')
+  if (dir) {
+    setConfig(dir, config, USER_CONFIG_NAME)
+  }
 }
 
 export const updateUserConfigSettings = (settings: Partial<UserConfig['settings']>) => {
