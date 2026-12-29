@@ -82,7 +82,7 @@ export enum WebContentsViewActionType {
 }
 
 export interface WebContentsViewActionPayloads {
-  [WebContentsViewActionType.ACTIVATE]: { preserveMainFocus?: boolean } | undefined
+  [WebContentsViewActionType.ACTIVATE]: { preserveMainFocus?: boolean; focus?: boolean } | undefined
   [WebContentsViewActionType.BRING_TO_FRONT]: undefined
   [WebContentsViewActionType.DESTROY]: undefined
   [WebContentsViewActionType.HIDE]: undefined
