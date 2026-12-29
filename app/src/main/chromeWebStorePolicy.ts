@@ -98,8 +98,19 @@ export function buildChromeWebStoreCrxUrl(
 }
 
 export function isNitorelProtectedHostPattern(pattern: string): boolean {
-  const lower = pattern.trim().toLowerCase()
-  return lower.includes('nitorel.com') || lower.includes('nitorel.surf')
+  const match = pattern
+    .trim()
+    .toLowerCase()
+    .match(/^[a-z*]+:\/\/([^/]+)/)
+  if (!match) return false
+  const rawHost = match[1].split(':')[0]
+  const host = rawHost.startsWith('*.') ? rawHost.slice(2) : rawHost
+  return (
+    host === 'nitorel.com' ||
+    host.endsWith('.nitorel.com') ||
+    host === 'nitorel.surf' ||
+    host.endsWith('.nitorel.surf')
+  )
 }
 
 /**
