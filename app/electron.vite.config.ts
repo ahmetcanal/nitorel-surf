@@ -83,7 +83,8 @@ export default defineConfig({
           overlay: resolve(__dirname, 'src/preload/overlay.ts'),
           resource: resolve(__dirname, 'src/preload/resource.ts'),
           localDocument: resolve(__dirname, 'src/preload/localDocument.ts'),
-          incognito: resolve(__dirname, 'src/preload/incognito.ts')
+          incognito: resolve(__dirname, 'src/preload/incognito.ts'),
+          extensionPopup: resolve(__dirname, 'src/preload/extensionPopup.ts')
         }
       },
       sourcemap: false,

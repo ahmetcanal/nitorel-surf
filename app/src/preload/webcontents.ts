@@ -603,17 +603,17 @@ if (process.isMainFrame) {
     })
   })
 
-  window.addEventListener('click', (event: MouseEvent) => {
-    sendPageEvent(WebViewEventSendNames.MouseClick, {
-      button: event.button,
-      clientX: event.clientX,
-      clientY: event.clientY
-    })
-  })
-
-  window.addEventListener('keyup', (event: KeyboardEvent) => {
-    sendPageEvent(WebViewEventSendNames.KeyUp, { key: event.key })
-  })
+  window.addEventListener(
+    'click',
+    (event: MouseEvent) => {
+      sendPageEvent(WebViewEventSendNames.MouseClick, {
+        button: event.button,
+        clientX: event.clientX,
+        clientY: event.clientY
+      })
+    },
+    { passive: true }
+  )
 
   window.addEventListener('keydown', async (event: KeyboardEvent) => {
     // Ignore synthetic events that are not user generated
@@ -650,21 +650,6 @@ if (process.isMainFrame) {
       metaKey: event.metaKey,
       shiftKey: event.shiftKey,
       altKey: event.altKey
-    })
-  })
-
-  window.addEventListener('wheel', (event: WheelEvent) => {
-    sendPageEvent(WebViewEventSendNames.Wheel, {
-      deltaX: event.deltaX,
-      deltaY: event.deltaY,
-      deltaZ: event.deltaZ,
-      deltaMode: event.deltaMode,
-      clientX: event.clientX,
-      clientY: event.clientY,
-      pageX: event.pageX,
-      pageY: event.pageY,
-      screenX: event.screenX,
-      screenY: event.screenY
     })
   })
 

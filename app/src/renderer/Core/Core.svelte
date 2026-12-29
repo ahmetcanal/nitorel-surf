@@ -466,8 +466,11 @@
     }
   })
 
+  let splitBoundsRafId: number | null = null
   const scheduleSyncSplitBounds = () => {
-    requestAnimationFrame(() => {
+    if (splitBoundsRafId !== null) return
+    splitBoundsRafId = requestAnimationFrame(() => {
+      splitBoundsRafId = null
       const active = tabsService.activeTab
       if (active?.view?.webContents) {
         active.view.webContents.syncWrapperBounds()
@@ -1558,6 +1561,22 @@
         keywords: ['iletişim', 'profil', 'adres', 'form', 'autofill', 'contact'],
         category: 'Araçlar',
         run: () => void window.api.contactProfileFillActive()
+      },
+      {
+        id: 'chrome-extensions-settings',
+        title: 'Chrome Eklentilerini Yönet',
+        subtitle: 'Chrome Web Mağazası eklentilerini kur, sabitle veya kaldır',
+        keywords: ['eklenti', 'extension', 'chrome', 'web store', 'crx', 'mağaza'],
+        category: 'Araçlar',
+        run: () => void window.api.openSettings('extensions')
+      },
+      {
+        id: 'chrome-web-store',
+        title: 'Chrome Web Mağazası’nı Aç',
+        subtitle: 'chromewebstore.google.com adresini yeni sekmede aç',
+        keywords: ['eklenti', 'chrome', 'web store', 'mağaza', 'extension'],
+        category: 'Araçlar',
+        run: () => window.api.openURL('https://chromewebstore.google.com/', true)
       },
       {
         id: 'browser-migration-settings',

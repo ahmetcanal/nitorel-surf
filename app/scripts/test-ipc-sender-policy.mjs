@@ -17,7 +17,12 @@ test('subframes and other renderer processes are not main frames', () => {
 })
 
 test('resource documents use exact scheme, host and route', () => {
-  for (const url of ['surf://surf/resource/abc', 'surf://surf/notebook/abc?view=1'])
+  for (const url of [
+    'surf://surf/resource/abc',
+    'surf://surf/notebook',
+    'surf://surf/notebook/',
+    'surf://surf/notebook/abc?view=1'
+  ])
     assert.equal(isResourceDocument(url), true, url)
   for (const url of [
     'https://surf/resource/abc',

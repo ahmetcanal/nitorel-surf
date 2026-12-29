@@ -24,6 +24,7 @@
     readFeedcrumbUnreadCount
   } from '../../stores/feedcrumbIntegration'
   import ResourceMenu from './ResourceMenu.svelte'
+  import ExtensionsToolbar from './ExtensionsToolbar.svelte'
   import Overlay from '../Overlays/Overlay.svelte'
   import { ResourceTypes } from '@deta/types'
   import {
@@ -978,6 +979,7 @@
           <span class="custom-shortcut-badge" aria-hidden="true">{shortcutInitial(sc.name)}</span>
         </button>
       {/each}
+      <ExtensionsToolbar currentUrl={$activeLocation ?? ''} />
     {/if}
     {#if !viewManager.sidebarViewOpen && deskConfig.toolbar_agenda}
       <Button

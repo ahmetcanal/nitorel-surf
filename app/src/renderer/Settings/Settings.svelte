@@ -10,6 +10,7 @@
   import appIcon from '../assets/icon.png'
   import NitorelSettings from './components/NitorelSettings.svelte'
   import PasswordsAndMigrationSettings from './components/PasswordsAndMigrationSettings.svelte'
+  import ChromeExtensionsSettings from './components/ChromeExtensionsSettings.svelte'
 
   type License = { name: string; version: string; license: string; text: string }
 
@@ -92,19 +93,22 @@
   const tabParam = new URLSearchParams(window.location.search).get(
     'tab'
   ) as SettingsWindowTab | null
-  const activeTab = writable<'nitorel' | 'general' | 'passwords' | 'privacy'>(
+  const activeTab = writable<'nitorel' | 'general' | 'extensions' | 'passwords' | 'privacy'>(
     tabParam === 'general'
       ? 'general'
-      : tabParam === 'passwords'
-        ? 'passwords'
-        : tabParam === 'privacy'
-          ? 'privacy'
-          : 'nitorel'
+      : tabParam === 'extensions'
+        ? 'extensions'
+        : tabParam === 'passwords'
+          ? 'passwords'
+          : tabParam === 'privacy'
+            ? 'privacy'
+            : 'nitorel'
   )
 
   const tabs = [
     { id: 'nitorel', label: 'Nitorel', icon: 'bookmark' },
     { id: 'general', label: 'Genel', icon: 'settings' },
+    { id: 'extensions', label: 'Eklentiler', icon: 'puzzle' },
     { id: 'passwords', label: 'Şifreler ve Geçiş', icon: 'user' },
     { id: 'privacy', label: 'Gizlilik', icon: 'adblockon' }
   ] as const
@@ -597,6 +601,14 @@
           <p>Hesap, Marks'a ekle ve Markdown kaydı.</p>
         </header>
         <NitorelSettings />
+      </article>
+    {:else if $activeTab === 'extensions'}
+      <article class="page">
+        <header class="page-head">
+          <h2>Chrome Eklentileri</h2>
+          <p>Chrome Web Mağazası’ndan CRX3 doğrulamalı eklenti kurulumu ve yönetimi.</p>
+        </header>
+        <ChromeExtensionsSettings />
       </article>
     {:else if $activeTab === 'passwords'}
       <article class="page">

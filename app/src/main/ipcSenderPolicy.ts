@@ -21,7 +21,8 @@ export function isResourceDocument(url: string): boolean {
       !parsed.port &&
       (!parsed.searchParams.has('raw') || parsed.searchParams.get('raw') === 'false') &&
       (/^\/(resource|notebook)\/[^/]+\/?$/.test(parsed.pathname) ||
-        parsed.pathname === '/notebook') &&
+        parsed.pathname === '/notebook' ||
+        parsed.pathname === '/notebook/') &&
       !/%2f|%5c/i.test(parsed.pathname)
     )
   } catch {
