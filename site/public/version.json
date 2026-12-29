@@ -1,12 +1,12 @@
 {
-  "version": "0.2.0-63",
+  "version": "0.2.0-64",
   "url": "https://nitorel.surf/#kurulum",
-  "notes": "Çoklu normal pencere (Ctrl+N), Site Bilgi/Kalıcı Zoom/İzin/Çerez paneli, Son Kapatılan Sekmeler listesi, Ctrl+K çevrimdışı tam metin Okuma Listesi ve Android'den gelen sekmeler araması, PDF sayfa numaralı Markdown alıntı.",
+  "notes": "Canlı yüzen Picture-in-Picture (PiP) penceresi, sayfa içi bağlantıların Açılır Pencere (Glance) önizlemesi ve tek tıkla yeni sekmeye taşıma, kalıcı Bölünmüş Sekme grupları, 2-4 bölmeli sürükle-bırak döşeme ve sol kenar çubuğunda bölünmüş sekme gruplama.",
   "windows": {
-    "version": "0.2.0-63",
-    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-63",
-    "sha256": "a768952ba8531b7c0ed952d31d3275bcda3f040da9e7dfad116379a3aef08822",
-    "notes": "Çoklu normal pencere (Ctrl+N), Site Bilgi/Kalıcı Zoom/İzin paneli, Son Kapatılan Sekmeler, Ctrl+K çevrimdışı tam metin Okuma Listesi ve PDF Markdown alıntı."
+    "version": "0.2.0-64",
+    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-64",
+    "sha256": "5f025018db530e811889ca3250a42a8f93e4f3c99b79e18f5ceb0ba61eaa9040",
+    "notes": "Canlı yüzen PiP penceresi, sayfa içi bağlantılarda Glance açılır pencere önizlemesi + yeni sekmeye taşıma, kalıcı Bölünmüş Sekme grupları ve 2-4 bölmeli döşeme."
   },
   "android": {
     "version": "0.1.19",
