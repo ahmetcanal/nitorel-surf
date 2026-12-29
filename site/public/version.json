@@ -1,12 +1,12 @@
 {
-  "version": "0.2.0-64",
+  "version": "0.2.0-65",
   "url": "https://nitorel.surf/#kurulum",
-  "notes": "Canlı yüzen Picture-in-Picture (PiP) penceresi, sayfa içi bağlantıların Açılır Pencere (Glance) önizlemesi ve tek tıkla yeni sekmeye taşıma, kalıcı Bölünmüş Sekme grupları, 2-4 bölmeli sürükle-bırak döşeme ve sol kenar çubuğunda bölünmüş sekme gruplama.",
+  "notes": "Google Chrome Web Mağazası eklenti desteği (CRX3 kriptografik doğrulama, tek tık + Surf'e Ekle, araç çubuğu simgeleri/popup ve *.nitorel.com koruması), Çalışma Masası yer imi/Dump düzeltmesi ve bellek önbellekli hız iyileştirmeleri.",
   "windows": {
-    "version": "0.2.0-64",
-    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-64",
-    "sha256": "5f025018db530e811889ca3250a42a8f93e4f3c99b79e18f5ceb0ba61eaa9040",
-    "notes": "Canlı yüzen PiP penceresi, sayfa içi bağlantılarda Glance açılır pencere önizlemesi + yeni sekmeye taşıma, kalıcı Bölünmüş Sekme grupları ve 2-4 bölmeli döşeme."
+    "version": "0.2.0-65",
+    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-65",
+    "sha256": "029ca891c9dd49f92dbfd9dddb903c46c750d757ed5526f06c04d358ce1237eb",
+    "notes": "Google Chrome Web Mağazası eklenti desteği (CRX3 doğrulamalı kurulum, araç çubuğu simgeleri ve popup köprüsü), Çalışma Masası düzeltmesi ve performans iyileştirmeleri."
   },
   "android": {
     "version": "0.1.19",

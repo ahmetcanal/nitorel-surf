@@ -78,6 +78,16 @@
   <p class="sp-lead">Linux (Arch/Omarchy), Windows 10/11 (x64) ve Android (Beta) sürümlerinde nelerin değiştiğini buradan takip edebilirsin. Tüm sürümlerin tam arşivi <a href="https://github.com/ahmetcanal/nitorel-surf/releases" target="_blank" rel="noopener">GitHub Releases</a> sayfasında.</p>
 
   <div class="sp-content">
+    <section class="sp-sec" id="v0-2-0-65">
+      <h2>0.2.0-65 · Linux & Windows · 29 Aralık 2026</h2>
+      <ul>
+        <li><strong>Google Chrome Web Mağazası Eklenti Desteği (CRX3 Doğrulamalı):</strong> Chrome Web Mağazası sayfalarında adres çubuğunda tek tıkla <em>+ Surf’e Ekle</em> düğmesi görünür; indirilen ve yerel <code>.crx</code> paketleri kriptografik CRX3 yayıncı imzasıyla doğrulanır. <code>*.nitorel.com</code> / <code>*.nitorel.surf</code> koruması, <code>file://</code> kapalı sınırı ve izole çalışma alanlarının ayrımı korunur.</li>
+        <li><strong>Araç Çubuğu Eklenti Simgeleri, Popup Köprüsü ve Ayarlar:</strong> Sabitlenebilir eklenti düğmeleri, açılır pencereler için <code>chrome.tabs</code> / <code>chrome.windows</code> Electron 42 uyumluluk köprüsü, Ayarlar → <em>Eklentiler</em> sekmesi ve <code>Ctrl+K</code> kısayolları eklendi.</li>
+        <li><strong>Çalışma Masası ve Performans Düzeltmeleri:</strong> Yeni sekme Çalışma Masası’nda yer imlerinin ve Dump listesinin yüklenmesini engelleyen preload/URL doğrulama hataları giderildi; ana süreçte yapılandırma bellek önbelleği ve gereksiz kaydırma IPC temizliğiyle tarayıcı tepkiselliği hızlandırıldı.</li>
+      </ul>
+      <p>Windows kurucusu: <a href="https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-65" target="_blank" rel="noopener">GitHub Releases 0.2.0-65</a> (<code>SHA256SUMS.txt</code> ile doğrulanır). Linux: <code>sudo pacman -Syu</code> (GPG imzalı).</p>
+    </section>
+
     <section class="sp-sec" id="v0-2-0-64">
       <h2>0.2.0-64 · Linux & Windows · 29 Aralık 2026</h2>
       <ul>
