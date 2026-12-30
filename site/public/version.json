@@ -1,12 +1,12 @@
 {
-  "version": "0.2.0-67",
+  "version": "0.2.0-68",
   "url": "https://nitorel.surf/#kurulum",
-  "notes": "Genel performans ve tepkisellik iyileştirildi: 541 KB'a ulaşan sekme geçmişi SQLite/IPC şişmesi giderildi, sekme geçişlerindeki çift yüzey yenilemesi ve 200 ms montaj gecikmesi kaldırıldı, HTTP istek/reklam engelleyici ve klavye/otomatik doldurma sıcak yolları hızlandırıldı.",
+  "notes": "PKM performans güncellemesi: arka plan ve klasör sekmelerinde tembel yükleme, akıllı LRU canlı sekme kotası (maks. 6), eski SQLite geçmişinin otomatik sıkıştırılması, %40 daha hafif web preload paketi, GPU katman/reflow temizliği ve donanım GPU rasterization.",
   "windows": {
-    "version": "0.2.0-67",
-    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-67",
-    "sha256": "7e49820d9c7fe4cbe642c2afc8a0a93a6a3555ee638a9d080b63f3c52bc1c2b8",
-    "notes": "Genel performans ve tepkisellik iyileştirildi: sekme geçmişi SQLite/IPC şişmesi, 200 ms montaj gecikmesi, modal öncesi ekran görüntüsü bloklaması ve HTTP/klavye sıcak yol gecikmeleri giderildi."
+    "version": "0.2.0-68",
+    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-68",
+    "sha256": "22d7fa1c370bcbfe502f2c6b63ea298d0e71e9add7a62c9e61c4f4e79efb1ab3",
+    "notes": "PKM performans güncellemesi: tembel arka plan sekmeleri, akıllı LRU canlı sekme kotası, %40 daha hafif web preload paketi, eski SQLite sıkıştırma ve donanım GPU rasterization."
   },
   "android": {
     "version": "0.1.19",
