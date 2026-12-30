@@ -286,23 +286,25 @@ export function createWindow() {
     const { requestHeaders, url, id, resourceType } = details
     const isMainFrame = resourceType === 'mainFrame'
 
-    let hostname = ''
-    try {
-      hostname = new URL(url).hostname.toLowerCase()
-    } catch {
-      callback({})
-      return
+    let isTwitch = false
+    if (url.includes('twitch.tv') || url.includes('TWITCH.TV')) {
+      try {
+        const hostname = new URL(url).hostname.toLowerCase()
+        isTwitch = hostname === 'twitch.tv' || hostname.endsWith('.twitch.tv')
+      } catch {
+        callback({})
+        return
+      }
     }
-    const isTwitch = hostname === 'twitch.tv' || hostname.endsWith('.twitch.tv')
 
     // Client Hints say exactly what navigator.userAgentData says across main frames,
     // verification subframes (Turnstile, reCAPTCHA, hCaptcha) and XHR/fetch (see userAgent.ts).
-    let nextHeaders: Record<string, string | string[]> = withChromiumClientHints(
+    const nextHeaders: Record<string, string | string[]> = withChromiumClientHints(
       requestHeaders,
       url
     )
     if (!isTwitch) {
-      nextHeaders = { ...nextHeaders, 'User-Agent': webviewSessionUserAgent }
+      nextHeaders['User-Agent'] = webviewSessionUserAgent
     }
 
     // Only main frames are read back (PDF handling). Recording every subresource

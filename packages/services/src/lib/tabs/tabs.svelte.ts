@@ -11,6 +11,7 @@ import { KVStore, useKVTable } from '../kv'
 import { ViewLocation, type Fn } from '@deta/types'
 import { useViewManager, WebContentsView, ViewManager } from '../views'
 import { buildCollectionSiteKeys, matchesCollectionSite } from '../views/siteLock'
+import { compactNavigationHistory } from '../views/navigationRestore'
 import { derived, get, writable, type Readable } from 'svelte/store'
 import { ViewManagerEmitterNames, ViewType, WebContentsViewEmitterNames } from '../views/types'
 import { spawnBoxSmoke } from '@deta/ui'
@@ -73,6 +74,7 @@ export class TabItem extends EventEmitterBase<TabItemEmitterEvents> {
   stateIndicator = $state<'none' | 'success'>('none')
 
   private unsubs: Fn[] = []
+  private lastPersistedSnapshot = ''
 
   constructor(manager: TabsService, view: WebContentsView, data: KVTabItem) {
     super()
@@ -89,6 +91,7 @@ export class TabItem extends EventEmitterBase<TabItemEmitterEvents> {
     this.syncSiteLock()
 
     this.title = derived(this.view.title, (title) => title)
+    this.lastPersistedSnapshot = this.serializePersistedData(this.dataValue)
 
     this.unsubs.push(
       view.on(WebContentsViewEmitterNames.DATA_CHANGED, (data) => {
@@ -101,6 +104,14 @@ export class TabItem extends EventEmitterBase<TabItemEmitterEvents> {
     )
   }
 
+  private serializePersistedData(value: KVTabItem): string {
+    try {
+      return JSON.stringify(value)
+    } catch {
+      return ''
+    }
+  }
+
   syncSiteLock() {
     const locked = this.pinned || this.manager.isCollectionSiteUrl(this.view.urlValue)
     this.view.setLockedToSite(locked)
@@ -111,6 +122,11 @@ export class TabItem extends EventEmitterBase<TabItemEmitterEvents> {
   }
 
   get dataValue(): KVTabItem {
+    const rawView = this.view.dataValue
+    const compacted = compactNavigationHistory(
+      rawView.navigationHistory,
+      rawView.navigationHistoryIndex
+    )
     return {
       id: this.id,
       index: this.index,
@@ -118,7 +134,11 @@ export class TabItem extends EventEmitterBase<TabItemEmitterEvents> {
       ...(this.customTitle ? { customTitle: this.customTitle } : {}),
       createdAt: this.createdAt.toISOString(),
       updatedAt: this.updatedAt.toISOString(),
-      view: this.view.dataValue,
+      view: {
+        ...rawView,
+        navigationHistory: compacted.entries as Electron.NavigationEntry[],
+        navigationHistoryIndex: compacted.index
+      },
       pinned: this.pinned
     }
   }
@@ -136,7 +156,14 @@ export class TabItem extends EventEmitterBase<TabItemEmitterEvents> {
 
     this.log.debug(`Updating tab ${this.id} with data:`, data)
 
-    this.manager.update(this.id, this.dataValue)
+    const payload = this.dataValue
+    const serialized = this.serializePersistedData(payload)
+    if (serialized && serialized === this.lastPersistedSnapshot) {
+      return
+    }
+    this.lastPersistedSnapshot = serialized
+
+    this.manager.update(this.id, payload)
 
     this.emit(TabItemEmitterNames.UPDATE, this)
   }
@@ -144,7 +171,7 @@ export class TabItem extends EventEmitterBase<TabItemEmitterEvents> {
   debouncedUpdate = useDebounce((data: Partial<KVTabItem>) => {
     this.log.debug(`Debounced update for tab ${this.id}:`, data)
     this.update(data)
-  }, 200)
+  }, 1000)
 
   copyURL() {
     this.view.copyURL()
@@ -430,9 +457,18 @@ export class TabsService extends EventEmitterBase<TabsServiceEmitterEvents> {
   }
 
   private itemToTabItem(item: KVTabItem, freshView = false): TabItem | null {
+    const compactedHistory = compactNavigationHistory(
+      item.view?.navigationHistory,
+      item.view?.navigationHistoryIndex
+    )
+    const compactViewData = {
+      ...item.view,
+      navigationHistory: compactedHistory.entries as Electron.NavigationEntry[],
+      navigationHistoryIndex: compactedHistory.index
+    }
     const view = freshView
-      ? this.viewManager.create({ ...item.view, id: undefined }, true)
-      : this.viewManager.create(item.view)
+      ? this.viewManager.create({ ...compactViewData, id: undefined }, true)
+      : this.viewManager.create(compactViewData)
     if (!view) {
       this.log.warn(`View for tab with id "${item.id}" not found`)
       return null

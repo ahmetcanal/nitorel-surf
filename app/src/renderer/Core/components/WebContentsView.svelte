@@ -5,7 +5,6 @@
   import { ViewLocation, type Fn } from '@deta/types'
 
   import { useLogScope } from '@deta/utils/io'
-  import { wait } from '@deta/utils/data'
   import { type WebContentsView } from '@deta/services/views'
   import { useConfig } from '@deta/services'
   import ErrorPage from './ErrorPage.svelte'
@@ -43,7 +42,12 @@
 
     log.debug('Mounting web contents view', view.id)
 
-    await wait(200)
+    // Wait at most one animation frame if the wrapper has not been laid out yet,
+    // instead of stalling every tab/split mount for 200ms.
+    const initialRect = webContentsWrapper.getBoundingClientRect()
+    if (initialRect.width === 0 || initialRect.height === 0) {
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+    }
 
     if (componentDestroyed || view.isPermanentlyClosed || !webContentsWrapper) return
 

@@ -72,6 +72,18 @@ export function initPasswordAutofillPreload(): void {
 
   const reportCredentialsFromRoot = (root: ParentNode) => {
     if (window.location.protocol !== 'https:') return
+    // Fast path: avoid querying all inputs or calling getComputedStyle/getBoundingClientRect
+    // (which forces synchronous layout reflow on every web button click) unless a password
+    // input in this scope actually holds a value.
+    const passwordFields = root.querySelectorAll('input[type="password"]')
+    let hasFilledPassword = false
+    for (let i = 0; i < passwordFields.length; i++) {
+      if ((passwordFields[i] as HTMLInputElement).value.length > 0) {
+        hasFilledPassword = true
+        break
+      }
+    }
+    if (!hasFilledPassword) return
     const inputs = collectInputs(root)
     if (inputs.length === 0) return
     const descriptors = inputs.map(describeInput)

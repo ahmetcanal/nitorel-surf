@@ -27,6 +27,19 @@ const log = useLogScope('Adblocker')
 let blocker: ElectronBlocker | null = null
 let cachedPreloadPath: string | null | undefined
 
+const EMPTY_ALLOWLIST: string[] = []
+let cachedAllowlistSource: unknown = undefined
+let cachedAllowlistResult: string[] = EMPTY_ALLOWLIST
+
+function getCachedAllowlistHosts(): string[] {
+  const raw = getUserConfig().settings?.adblock_allowlist
+  if (raw === cachedAllowlistSource) return cachedAllowlistResult
+  cachedAllowlistSource = raw
+  const sanitized = sanitizeAllowlistHosts(raw)
+  cachedAllowlistResult = sanitized.length > 0 ? sanitized : EMPTY_ALLOWLIST
+  return cachedAllowlistResult
+}
+
 const sessionController = new AdblockerSessionController(ipcMain)
 
 function getAdblockerPreloadPath(): string | null {
@@ -64,7 +77,7 @@ function configureBlocker(instance: ElectronBlocker) {
   // webRequest, so the allowlist has to be applied here as well.
   const injectCosmetics = instance.onInjectCosmeticFilters
   instance.onInjectCosmeticFilters = async (event, url, msg) => {
-    const userAllowlist = sanitizeAllowlistHosts(getUserConfig().settings?.adblock_allowlist)
+    const userAllowlist = getCachedAllowlistHosts()
     let pageUrl: string | undefined
     try {
       pageUrl = event?.sender?.getURL?.() || event?.senderFrame?.top?.url
@@ -244,7 +257,7 @@ export function setAdblockerState(
         } catch {
           pageUrl = undefined
         }
-        const userAllowlist = sanitizeAllowlistHosts(getUserConfig().settings?.adblock_allowlist)
+        const userAllowlist = getCachedAllowlistHosts()
         return isAdblockExempt(details.url, pageUrl, userAllowlist)
       }
       sessionController.enable(

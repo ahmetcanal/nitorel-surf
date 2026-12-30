@@ -415,6 +415,11 @@ export class ViewManager extends EventEmitterBase<ViewManagerEmitterEvents> {
       prevPrimary === primaryId
     if (sameSet) return
 
+    // Normal single-tab switching (neither before nor after has split panes):
+    // tabsService.setActiveTab already activated the target view — never trigger a
+    // redundant second HIDE_ALL + ACTIVATE subsurface teardown cycle.
+    if (prev.length === 0 && next.length === 0) return
+
     // Check if the total visible set {primary, ...siblings} is identical (only focus switched
     // between panes of the SAME split group). In that case, avoid hideAll() flicker!
     const prevVisible = new Set([prevPrimary, ...prev].filter(Boolean))
@@ -497,12 +502,11 @@ export class ViewManager extends EventEmitterBase<ViewManagerEmitterEvents> {
       return true
     }
 
-    if (!view.dataValue.permanentlyActive && !keepOthers) {
-      await this.hideAll()
-    }
-
     const overlayViewId = this.viewOverlays.get(view.id)
     if (overlayViewId) {
+      if (!view.dataValue.permanentlyActive && !keepOthers) {
+        await this.hideAll()
+      }
       this.log.debug(`Overlay view ID found for ${view.id}: ${overlayViewId}`, view)
       // If this view is an overlay, we might want to handle the parent view's state
       const overlayView = this.webContentsViews.get(overlayViewId)
@@ -517,20 +521,35 @@ export class ViewManager extends EventEmitterBase<ViewManagerEmitterEvents> {
     }
 
     if (view.isPermanentlyClosed || !view.webContents) return false
+
+    const splitTargets =
+      !keepOthers && !view.permanentlyActiveValue
+        ? this.splitViewIds.filter((id) => id !== view.id)
+        : []
+
+    // Atomic single-tab switch: when no split siblings need attaching, let main detach
+    // other views inside ACTIVATE directly (avoids HIDE_ALL -> focus main -> ACTIVATE flicker).
+    const useAtomicHideOthers =
+      !view.dataValue.permanentlyActive && !keepOthers && splitTargets.length === 0
+
+    if (!view.dataValue.permanentlyActive && !keepOthers && !useAtomicHideOthers) {
+      await this.hideAll()
+    }
+
     // Split view: attach secondary panes with focus:false so they never steal focus
     // or emit FOCUS_CHANGED events that ping-pong active tab selection across panes.
-    if (!keepOthers && !view.permanentlyActiveValue) {
-      for (const id of this.splitViewIds) {
-        if (id === view.id) continue
-        const secondary = this.viewsValue.find((v) => v.id === id)
-        if (secondary && !secondary.isPermanentlyClosed && secondary.webContents) {
-          secondary.webContents.syncWrapperBounds()
-          await secondary.webContents.action(WebContentsViewActionType.ACTIVATE, { focus: false })
-        }
+    for (const id of splitTargets) {
+      const secondary = this.viewsValue.find((v) => v.id === id)
+      if (secondary && !secondary.isPermanentlyClosed && secondary.webContents) {
+        secondary.webContents.syncWrapperBounds()
+        await secondary.webContents.action(WebContentsViewActionType.ACTIVATE, { focus: false })
       }
     }
     view.webContents.syncWrapperBounds()
-    const activated = await view.webContents.action(WebContentsViewActionType.ACTIVATE)
+    const activated = await view.webContents.action(
+      WebContentsViewActionType.ACTIVATE,
+      useAtomicHideOthers ? { hideOthers: true } : undefined
+    )
     if (view.isPermanentlyClosed) return false
     if (!keepOthers) {
       this.activeViewId.set(view.id)
@@ -643,7 +662,7 @@ export class ViewManager extends EventEmitterBase<ViewManagerEmitterEvents> {
   }
 
   async hideViews(emitEvent = true) {
-    if (emitEvent) {
+    if (emitEvent && this.config.settingsValue.memory_saver !== true) {
       const activeView = this.getActiveView()
       if (activeView?.webContents) {
         await activeView.webContents.refreshScreenshot()

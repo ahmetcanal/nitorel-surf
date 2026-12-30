@@ -640,14 +640,6 @@
     splitDropSurfaceActive = true
     if (!splitViewsHiddenForDrag) {
       splitViewsHiddenForDrag = true
-      const visible = splitActive
-        ? activeSplitGroupTabs
-        : tabsService.activeTab
-          ? [tabsService.activeTab]
-          : []
-      for (const t of visible) {
-        void t.view.webContents?.refreshScreenshot().catch(() => {})
-      }
       void viewManager.hideAll()
     }
   }

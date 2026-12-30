@@ -42,27 +42,54 @@ export const chromiumBrands = (chromeVersion: string): ClientHintBrand[] => {
 
 /** `navigator.userAgentData.platform` for this OS. */
 export const clientHintPlatform = (platform: string = process.platform): string =>
-  platform === 'win32' ? 'Windows' : platform === 'darwin' ? 'macOS' : platform === 'linux' ? 'Linux' : ''
+  platform === 'win32'
+    ? 'Windows'
+    : platform === 'darwin'
+      ? 'macOS'
+      : platform === 'linux'
+        ? 'Linux'
+        : ''
 
 const sfString = (value: string) => `"${value.replace(/[\\"]/g, (c) => `\\${c}`)}"`
+
+const clientHintHeaderCache = new Map<string, Record<string, string>>()
 
 /** Chromium's default (low-entropy) Client Hints for a request, matching navigator.userAgentData. */
 export const chromiumClientHintHeaders = (
   chromeVersion: string = process.versions?.chrome || '',
   platform: string = process.platform
 ): Record<string, string> => {
+  const cacheKey = `${chromeVersion}\0${platform}`
+  const cached = clientHintHeaderCache.get(cacheKey)
+  if (cached) return cached
+
   const brands = chromiumBrands(chromeVersion)
   const os = clientHintPlatform(platform)
-  if (!brands.length || !os) return {}
-  return {
-    'Sec-CH-UA': brands.map((b) => `${sfString(b.brand)};v=${sfString(b.version)}`).join(', '),
-    'Sec-CH-UA-Mobile': '?0',
-    'Sec-CH-UA-Platform': sfString(os)
+  const headers: Record<string, string> =
+    !brands.length || !os
+      ? {}
+      : {
+          'Sec-CH-UA': brands
+            .map((b) => `${sfString(b.brand)};v=${sfString(b.version)}`)
+            .join(', '),
+          'Sec-CH-UA-Mobile': '?0',
+          'Sec-CH-UA-Platform': sfString(os)
+        }
+  if (clientHintHeaderCache.size < 32) {
+    clientHintHeaderCache.set(cacheKey, headers)
   }
+  return headers
 }
 
 /** Client Hints are sent to secure origins only, as Chromium does. */
 export const sendsClientHints = (targetUrl: string): boolean => {
+  if (
+    (targetUrl.startsWith('https://') || targetUrl.startsWith('wss://')) &&
+    targetUrl.length > 8 &&
+    !/\s/.test(targetUrl)
+  ) {
+    return true
+  }
   try {
     const parsed = new URL(targetUrl)
     return (
@@ -86,17 +113,20 @@ export const withChromiumClientHints = (
   platform: string = process.platform
 ): Record<string, string | string[]> => {
   const next: Record<string, string | string[]> = {}
-  for (const [key, value] of Object.entries(headers)) {
-    if (!key.toLowerCase().startsWith('sec-ch-ua')) next[key] = value
+  for (const key in headers) {
+    if (!key.toLowerCase().startsWith('sec-ch-ua')) {
+      next[key] = headers[key]
+    }
   }
   if (!sendsClientHints(targetUrl)) return next
-  return { ...next, ...chromiumClientHintHeaders(chromeVersion, platform) }
+  const hints = chromiumClientHintHeaders(chromeVersion, platform)
+  for (const key in hints) {
+    next[key] = hints[key]
+  }
+  return next
 }
 
-export const normalizeElectronUserAgent = (
-  current: string,
-  _isGoogleAccounts = false
-): string => {
+export const normalizeElectronUserAgent = (current: string, _isGoogleAccounts = false): string => {
   void _isGoogleAccounts
   // Electron puts "<app name>/<version>" between "(KHTML, like Gecko)" and "Chrome/", plus an
   // "Electron/<version>" token. Bot protection (Cloudflare, OpenAI, …) treats unknown app
