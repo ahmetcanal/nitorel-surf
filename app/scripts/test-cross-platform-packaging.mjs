@@ -10,6 +10,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 
 test('desktop platform build scripts avoid premature electron-builder publishing', () => {
   const appPkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'app/package.json'), 'utf8'))
+  assert.equal(appPkg.homepage, 'https://nitorel.surf')
+  assert.ok(typeof appPkg.description === 'string' && appPkg.description.length >= 20)
   for (const scriptName of [
     'build:mac',
     'build:mac:x64',
