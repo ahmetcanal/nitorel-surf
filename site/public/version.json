@@ -1,18 +1,18 @@
 {
-  "version": "0.2.0-70",
+  "version": "0.2.0-71",
   "url": "https://nitorel.surf/#kurulum",
-  "notes": "Chrome eklentileri çalışma zamanı uyumluluğu: Electron 42'de chrome.storage.sync çağrıları yerel depolamaya yönlendirildi ve eksik Chrome API'leri (action, permissions, contextMenus, notifications) içerik betikleri, MV3 servis işçileri ve popup/ayar sayfalarında desteklendi (Hover Zoom+ vb. eklentiler artık sorunsuz çalışır).",
+  "notes": "Passkey/WebAuthn çoklu hesap seçici (select-webauthn-account), Linux AppImage/.deb ve macOS/WinGet paketleme iyileştirmeleri ile nitorel.surf/en İngilizce açılış sayfası.",
   "windows": {
-    "version": "0.2.0-70",
-    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-70",
-    "sha256": "f69d98a8207f3f31e559f07d71b7ab6b1fadeb9ee435628330676233c7578d1d",
-    "notes": "Chrome eklentileri çalışma zamanı uyumluluğu: chrome.storage.sync yerel köprüsü ve MV3 servis işçisi / içerik betiği / popup API uyumluluğu eklendi (Hover Zoom+ ve benzeri eklentiler artık doğrudan çalışır)."
+    "version": "0.2.0-71",
+    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-71",
+    "sha256": "b933f7e4676926c6d0b7873f272bd681917510384bd0e968a02a4c469ef10839",
+    "notes": "Passkey/WebAuthn çoklu hesap seçici (select-webauthn-account), WinGet machine-scope manifest güncellemesi ve nitorel.surf/en İngilizce açılış sayfası."
   },
   "android": {
-    "version": "0.1.19",
-    "versionCode": 20,
-    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/download/android-0.1.19/nitorel-surf-android-0.1.19.apk",
-    "sha256": "919db418d25c43d9c831942e78677b0c44a8b168c15194de744fb26ef3807695",
-    "notes": "Kapatılan sekmeyi Geri al, Bilgisayara gönder (E2EE), özel %s arama motoru şablonu ve 4×1 ana ekran Arama/QR/Dump widget'ı."
+    "version": "0.1.20",
+    "versionCode": 21,
+    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/download/android-0.1.20/nitorel-surf-android-0.1.20.apk",
+    "sha256": "c6862fc26dd7c66db93c81aa9c0040e5bfe06c25068a98abc4f5af395c0eefb0",
+    "notes": "Tam ekran videoda sensör tabanlı otomatik yatay ekran yönü ve PiP geçişinde yön kilidi yönetimi."
   }
 }
