@@ -392,7 +392,19 @@ test('Chrome Web Store extension support and setup steps are documented across l
     /<summary>Google Chrome eklentileri kurulabiliyor mu\? Nasıl kurulur\?<\/summary>\s*<p>([\s\S]*?)<\/p>/
   )
   assert.ok(visibleExtFaq, 'Visible FAQ missing Chrome extensions question')
-  const plainVisible = visibleExtFaq[1].replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim()
+  let plainOut = ''
+  let inTag = false
+  for (let i = 0; i < visibleExtFaq[1].length; i += 1) {
+    const ch = visibleExtFaq[1][i]
+    if (ch === '<') {
+      inTag = true
+    } else if (ch === '>') {
+      inTag = false
+    } else if (!inTag) {
+      plainOut += ch
+    }
+  }
+  const plainVisible = plainOut.replace(/\s+/g, ' ').trim()
   assert.equal(plainVisible, extFaq.acceptedAnswer.text)
 
   assert.match(softwareApp.featureList.join('\n'), /Chrome Web Mağazası eklenti desteği/i)
