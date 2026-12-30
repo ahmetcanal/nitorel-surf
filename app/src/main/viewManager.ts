@@ -33,7 +33,10 @@ import {
 import { MessageChannelMain } from 'electron/main'
 import { getUserConfig } from './config'
 import { ListenerScope } from './listenerScope'
-import { planNavigationRestore } from '@deta/services/dist/views/navigationRestore.js'
+import {
+  compactNavigationHistory,
+  planNavigationRestore
+} from '@deta/services/dist/views/navigationRestore.js'
 import { isCrossSiteNavigation } from '@deta/services/dist/views/siteLock.js'
 import { toggleReaderModeOnWebContents } from './readerMode'
 import { normalizeGlanceUrl } from './glancePolicy'
@@ -178,8 +181,19 @@ export class WCView {
 
     const currentBounds = this.wcv.getBounds()
     const fullBounds = {
-      ...currentBounds,
-      ...bounds
+      x: Math.round(bounds.x ?? currentBounds.x),
+      y: Math.round(bounds.y ?? currentBounds.y),
+      width: Math.round(bounds.width ?? currentBounds.width),
+      height: Math.round(bounds.height ?? currentBounds.height)
+    }
+
+    if (
+      fullBounds.x === currentBounds.x &&
+      fullBounds.y === currentBounds.y &&
+      fullBounds.width === currentBounds.width &&
+      fullBounds.height === currentBounds.height
+    ) {
+      return
     }
 
     this.wcv.setBounds(fullBounds)
@@ -418,7 +432,7 @@ export class WCView {
     const entries = this.wcv.webContents.navigationHistory.getAllEntries()
     const index = this.wcv.webContents.navigationHistory.getActiveIndex()
 
-    return { entries, index }
+    return compactNavigationHistory(entries, index)
   }
 
   async capturePage(rect?: Electron.Rectangle, quality: 'low' | 'medium' | 'high' = 'low') {
@@ -958,7 +972,10 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
     }
   }
 
-  activateView(id: string, opts?: { preserveMainFocus?: boolean; focus?: boolean }): boolean {
+  activateView(
+    id: string,
+    opts?: { preserveMainFocus?: boolean; focus?: boolean; hideOthers?: boolean }
+  ): boolean {
     log.log('[main] webcontentsview-activate: activating view with id', id)
 
     const view = this.views.get(id)
@@ -976,6 +993,28 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
       }
       this.positionOverlays()
       return true
+    }
+
+    // Atomic single-tab switch: detach other non-overlay, non-permanent views without
+    // bouncing focus back to the main window in between (avoids Wayland focus/subsurface churn).
+    if (opts?.hideOthers && !view.isOverlay && !view.opts.permanentlyActive) {
+      this.views.forEach((other) => {
+        if (
+          other.id === view.id ||
+          other.inPip ||
+          other.isOverlay ||
+          other.opts.permanentlyActive
+        ) {
+          return
+        }
+        if (other.attached) {
+          try {
+            this.removeChildView(other)
+          } catch (e) {
+            log.warn('[main] Could not hide sibling WebContentsView', e)
+          }
+        }
+      })
     }
 
     const shouldPreserveMainFocus =

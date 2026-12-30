@@ -643,6 +643,16 @@ if (process.isMainFrame) {
       }
     }
 
+    // Only forward shortcut-eligible keydowns across IPC to Core; regular typing
+    // keys never trigger browser shortcuts and previously caused 2 IPC messages per keystroke.
+    const isShortcutCandidate =
+      event.ctrlKey ||
+      event.metaKey ||
+      event.altKey ||
+      event.key === 'Escape' ||
+      /^F([1-9]|1[0-2])$/.test(event.key)
+    if (!isShortcutCandidate) return
+
     sendPageEvent(WebViewEventSendNames.KeyDown, {
       key: event.key,
       code: event.code,
@@ -778,7 +788,6 @@ function sendPageEvent<T extends keyof WebViewSendEvents>(
 ): void {
   console.debug('Sending page event', name, data)
   ipcRenderer.send('webview-page-event', name, data)
-  ipcRenderer.sendToHost('webview-page-event', name, data)
 }
 
 ipcRenderer.on('webview-event', (_event, payload) => {

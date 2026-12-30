@@ -4,6 +4,8 @@ import { ShortcutPriority } from './shortcutsManager'
 interface KeyboardShortcut {
   id: string
   combo: string
+  key: string
+  modifiers: string[]
   handler: () => boolean
   priority: ShortcutPriority
 }
@@ -52,48 +54,55 @@ export class KeyboardManager {
     return { key, modifiers }
   }
 
-  private matchesCombo(event: KeyboardEvent, combo: string): boolean {
-    const { key, modifiers } = this.parseKeyCombo(combo)
+  private matchesParsed(
+    pressedKey: string,
+    pressedMeta: boolean,
+    pressedCtrl: boolean,
+    pressedAlt: boolean,
+    pressedShift: boolean,
+    activeModifierCount: number,
+    shortcut: KeyboardShortcut
+  ): boolean {
+    if (pressedKey !== shortcut.key) return false
+    if (activeModifierCount !== shortcut.modifiers.length) return false
 
-    const pressedKey = event.key.toLowerCase()
-    const pressedModifiers = {
-      meta: event.metaKey,
-      ctrl: event.ctrlKey,
-      alt: event.altKey,
-      shift: event.shiftKey
+    for (let i = 0; i < shortcut.modifiers.length; i++) {
+      const mod = shortcut.modifiers[i]
+      if (mod === 'meta' && !pressedMeta) return false
+      if (mod === 'ctrl' && !pressedCtrl) return false
+      if (mod === 'alt' && !pressedAlt) return false
+      if (mod === 'shift' && !pressedShift) return false
     }
 
-    // Disable double meta ctrl key
-    if (!isMac() && pressedModifiers.meta && pressedModifiers.ctrl) pressedModifiers.meta = false
-
-    // Check if the main key matches
-    if (pressedKey !== key) return false
-
-    // Check that all required modifiers are pressed
-    for (const mod of modifiers) {
-      if (!pressedModifiers[mod as keyof typeof pressedModifiers]) return false
-    }
-
-    // Check that no extra modifiers are pressed
-    const activeModifiers = Object.entries(pressedModifiers)
-      .filter(([mod, pressed]) => {
-        // On macOS, ignore ctrl when meta (cmd) is pressed
-        if (isMac() && mod === 'ctrl' && pressedModifiers.meta) {
-          return false
-        }
-        return pressed
-      })
-      .map(([mod]) => mod)
-
-    return activeModifiers.length === modifiers.length
+    return true
   }
 
   handleKeyDown = (event: KeyboardEvent): void => {
-    // Sort shortcuts by priority (highest first)
-    const sortedShortcuts = [...this.shortcuts].sort((a, b) => b.priority - a.priority)
+    const shortcuts = this.shortcuts
+    if (shortcuts.length === 0) return
 
-    for (const shortcut of sortedShortcuts) {
-      if (this.matchesCombo(event, shortcut.combo)) {
+    const pressedKey = event.key.toLowerCase()
+    const mac = isMac()
+    const pressedCtrl = mac && event.metaKey ? false : event.ctrlKey
+    const pressedMeta = !mac && event.metaKey && event.ctrlKey ? false : event.metaKey
+    const pressedAlt = event.altKey
+    const pressedShift = event.shiftKey
+    const activeModifierCount =
+      (pressedMeta ? 1 : 0) + (pressedCtrl ? 1 : 0) + (pressedAlt ? 1 : 0) + (pressedShift ? 1 : 0)
+
+    for (let i = 0; i < shortcuts.length; i++) {
+      const shortcut = shortcuts[i]
+      if (
+        this.matchesParsed(
+          pressedKey,
+          pressedMeta,
+          pressedCtrl,
+          pressedAlt,
+          pressedShift,
+          activeModifierCount,
+          shortcut
+        )
+      ) {
         const wasHandled = shortcut.handler()
         if (wasHandled) {
           event.preventDefault()
@@ -110,14 +119,18 @@ export class KeyboardManager {
     priority: ShortcutPriority = ShortcutPriority.Normal
   ): () => void {
     const id = this.generateId()
+    const { key, modifiers } = this.parseKeyCombo(combo)
     const shortcut: KeyboardShortcut = {
       id,
       combo,
+      key,
+      modifiers,
       handler,
       priority
     }
 
     this.shortcuts.push(shortcut)
+    this.shortcuts.sort((a, b) => b.priority - a.priority)
 
     // Return unregister function
     return () => {

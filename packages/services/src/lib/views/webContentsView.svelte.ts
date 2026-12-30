@@ -225,8 +225,6 @@ export class WebContents extends EventEmitterBase<WebContentsEmitterEvents> {
   private async handleDidFinishLoad() {
     // dispatch('did-finish-load')
     this.view.didFinishLoad.set(true)
-    const url = await this.getURL()
-    // handleNavigation(url)
 
     this.emit(WebContentsEmitterNames.LOADING_CHANGED, false, null)
 
@@ -442,7 +440,10 @@ export class WebContents extends EventEmitterBase<WebContentsEmitterEvents> {
       (event: WebContentsViewEvent) => {
         let skipDispatch = false
 
-        if (event.type === WebContentsViewEventType.DID_FINISH_LOAD) {
+        if (
+          event.type === WebContentsViewEventType.DID_FINISH_LOAD &&
+          this.config?.settingsValue?.memory_saver !== true
+        ) {
           this.refreshBackgroundColor()
         }
 
