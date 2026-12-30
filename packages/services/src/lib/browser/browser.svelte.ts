@@ -154,6 +154,14 @@ export class BrowserService {
     )
   }
 
+  /**
+   * When memory saver is enabled, background tabs stay lazy/dormant in the tab strip
+   * (0 CPU, 0 RAM) until the user focuses them instead of spawning parallel renderers.
+   */
+  private shouldMountNewTab(active: boolean): boolean {
+    return active || this.config.settingsValue?.memory_saver !== true
+  }
+
   handleNewWindowRequest(details: NewWindowRequest) {
     this.log.debug('New window request received', details)
 
@@ -238,7 +246,7 @@ export class BrowserService {
         () =>
           this.tabsManager.create(details.url, {
             active,
-            activate: true
+            activate: this.shouldMountNewTab(active)
           })
       )
       return
@@ -246,7 +254,7 @@ export class BrowserService {
 
     void this.tabsManager.create(details.url, {
       active,
-      activate: true
+      activate: this.shouldMountNewTab(active)
     })
   }
 
@@ -254,7 +262,7 @@ export class BrowserService {
     this.log.debug('Open URL request received', details)
     this.tabsManager.create(details.url, {
       active: details.active,
-      activate: true
+      activate: this.shouldMountNewTab(Boolean(details.active))
     })
   }
 
@@ -850,9 +858,10 @@ export class BrowserService {
       const tab = await this.tabsManager.changeActiveTabURL(url)
       return tab?.view
     } else {
+      const active = target === 'tab'
       const tab = await this.tabsManager.create(url, {
-        active: target === 'tab',
-        activate: true
+        active,
+        activate: this.shouldMountNewTab(active)
       })
 
       return tab.view
@@ -939,7 +948,11 @@ export class BrowserService {
       const tab = await this.tabsManager.changeActiveTabURL(url)
       return tab?.view
     } else {
-      const tab = await this.tabsManager.create(url, { active: target === 'tab', activate: true })
+      const active = target === 'tab'
+      const tab = await this.tabsManager.create(url, {
+        active,
+        activate: this.shouldMountNewTab(active)
+      })
       return tab?.view
     }
   }

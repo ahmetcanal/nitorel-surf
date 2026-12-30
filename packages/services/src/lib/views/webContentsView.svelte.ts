@@ -1016,9 +1016,17 @@ export class WebContents extends EventEmitterBase<WebContentsEmitterEvents> {
   }
 
   runAppDetection = useDebounce(async () => {
-    this.log.debug('Running app detection')
-    this.sendPageAction(WebViewEventReceiveNames.GetApp)
-  }, 350)
+    const trigger = () => {
+      if (this.view.isPermanentlyClosed || this.view.webContents !== this) return
+      this.log.debug('Running app detection')
+      this.sendPageAction(WebViewEventReceiveNames.GetApp)
+    }
+    if (typeof requestIdleCallback === 'function') {
+      requestIdleCallback(trigger, { timeout: 3000 })
+    } else {
+      trigger()
+    }
+  }, 1500)
 
   detectResource(totalTimeout = 10000, pageLoadTimeout = 5000) {
     return new Promise<DetectedResource | null>((resolve) => {

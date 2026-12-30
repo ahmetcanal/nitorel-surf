@@ -11,7 +11,9 @@ if [[ -f $flags_file ]]; then
   done <"$flags_file"
 else
   flags=(--ozone-platform-hint=auto
-         --enable-features=WaylandWindowDecorations,AcceleratedVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL,AcceleratedVideoEncoder
+         --enable-gpu-rasterization
+         --enable-zero-copy
+         --enable-features=WaylandWindowDecorations,AcceleratedVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL,AcceleratedVideoEncoder,CanvasOopRasterization
          --enable-wayland-ime --wayland-text-input-version=3)
 fi
 app=/opt/nitorel-surf/nitorel-surf

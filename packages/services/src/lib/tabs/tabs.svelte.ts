@@ -28,6 +28,8 @@ import { ResourceManager, useResourceManager } from '../resources'
 import { useConfig } from '../config'
 import { tick } from 'svelte'
 import {
+  DEFAULT_MAX_LIVE_UNPINNED_TABS,
+  LRU_MIN_BACKGROUND_MS,
   TabLifecycle,
   canManuallySleepTab,
   canSleepTab,
@@ -35,6 +37,7 @@ import {
   isHostInSleepAllowlist,
   normalizeTabSleepAllowlist,
   normalizeTabSleepMinutes,
+  selectLruTabsToSleep,
   type TabProtection
 } from './tabLifecycle'
 import { hasPendingDownload } from './downloadProtection'
@@ -262,6 +265,7 @@ export class TabsService extends EventEmitterBase<TabsServiceEmitterEvents> {
   private memorySaverEnabled = false
   private tabSleepMinutes = 30
   private tabSleepAllowlist: string[] = []
+  private legacyBloatedTabIds: string[] = []
   private workspaceVisibilityProvider: TabWorkspaceVisibilityProvider | null = null
   private manualNavigateListeners = new Set<(tabId: string, url: string) => void>()
 
@@ -438,7 +442,34 @@ export class TabsService extends EventEmitterBase<TabsServiceEmitterEvents> {
       }
     } finally {
       this.hydrated = true
+      this.scheduleLegacyTabCompaction()
     }
+  }
+
+  private scheduleLegacyTabCompaction() {
+    if (this.legacyBloatedTabIds.length === 0) return
+    const queue = [...this.legacyBloatedTabIds]
+    this.legacyBloatedTabIds = []
+
+    const compactNext = () => {
+      const nextId = queue.shift()
+      if (!nextId) return
+      const tab = this.tabs.find((t) => t.id === nextId)
+      if (tab) {
+        void this.kv.update(tab.id, tab.dataValue).catch(() => {})
+      }
+      if (queue.length > 0) {
+        setTimeout(compactNext, 150)
+      }
+    }
+
+    setTimeout(() => {
+      if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(() => compactNext(), { timeout: 10_000 })
+      } else {
+        compactNext()
+      }
+    }, 5000)
   }
 
   private async getLastTabIndex(): Promise<number> {
@@ -485,6 +516,19 @@ export class TabsService extends EventEmitterBase<TabsServiceEmitterEvents> {
       this.log.debug('No tabs found')
       return []
     }
+
+    const bloatedIds: string[] = []
+    for (const item of raw) {
+      const hist = item.view?.navigationHistory
+      if (
+        Array.isArray(hist) &&
+        (hist.length > 50 ||
+          hist.some((entry) => entry && typeof entry === 'object' && 'pageState' in entry))
+      ) {
+        bloatedIds.push(item.id)
+      }
+    }
+    this.legacyBloatedTabIds = bloatedIds
 
     const tabs = raw
       .map((item) => this.itemToTabItem(item))
@@ -823,7 +867,7 @@ export class TabsService extends EventEmitterBase<TabsServiceEmitterEvents> {
       if (this.memorySaverEnabled && this.tabSleepMinutes > 0) {
         this.sleepSweepTimer = setInterval(() => {
           this.sweepIdleTabs()
-        }, 60_000)
+        }, 30_000)
       }
     }
 
@@ -953,6 +997,33 @@ export class TabsService extends EventEmitterBase<TabsServiceEmitterEvents> {
     if (sleptIds.length > 0) {
       const sleptSet = new Set(sleptIds)
       this.activatedTabs = this.activatedTabs.filter((tabId) => !sleptSet.has(tabId))
+    }
+
+    // Enforce a soft LRU budget on live unpinned background tabs so heavy PKM sessions
+    // stay fast and memory-bounded even before the full idle timer elapses.
+    const lruCandidates = this.tabs
+      .filter((tab) => !tab.pinned && !tab.sleeping && this.activatedTabs.includes(tab.id))
+      .map((tab) => ({
+        id: tab.id,
+        activity: this.lifecycle.activity(tab.id, now),
+        protection: this.buildTabProtection(tab, shared)
+      }))
+
+    const lruSleepIds = selectLruTabsToSleep(
+      lruCandidates,
+      DEFAULT_MAX_LIVE_UNPINNED_TABS,
+      Math.min(LRU_MIN_BACKGROUND_MS, idleThresholdMs)
+    )
+    if (lruSleepIds.length > 0) {
+      const lruSet = new Set(lruSleepIds)
+      for (const tab of this.tabs) {
+        if (lruSet.has(tab.id)) {
+          this.log.debug('Sleeping LRU background tab to stay within memory budget:', tab.id)
+          tab.sleeping = true
+          sleptIds.push(tab.id)
+        }
+      }
+      this.activatedTabs = this.activatedTabs.filter((tabId) => !lruSet.has(tabId))
     }
 
     return sleptIds

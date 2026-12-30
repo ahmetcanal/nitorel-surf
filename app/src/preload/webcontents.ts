@@ -29,13 +29,75 @@ import {
 
 // import CommentIndicator from './components/CommentIndicator.svelte'
 import { type ResourceArticle, type Resource } from '@deta/services/resources'
-import { isInternalViewerURL, normalizeURL } from '@deta/utils/formatting'
-import { htmlToMarkdown } from '@deta/utils/formatting'
 import { indexCitationTexts } from './helpers/citationIndex'
 import { observeFormActivity } from './helpers/formActivity'
 import { shouldOpenArticleLinkInGlance } from '../../../packages/services/src/lib/browser/glanceLinkPolicy'
 import { highlightVerifiedWebQuote, observeWebSelection } from './helpers/selectionCapture'
 import { initPasswordAutofillPreload } from './helpers/passwordAutofill'
+
+// Lightweight local helpers avoid pulling @deta/utils/formatting (unified/rehype/remark/parse5,
+// >1.2 MB) into the preload bundle that executes in every web tab and every iframe.
+function isInternalViewerURL(url: string, entryPoint: string): boolean {
+  return Boolean(entryPoint && url.startsWith(entryPoint))
+}
+
+function normalizeURL(url: string): string {
+  return url.replace(/^www\./i, '').toLowerCase()
+}
+
+function simpleHtmlToMarkdown(html: string): string {
+  try {
+    const doc = new DOMParser().parseFromString(html, 'text/html')
+    const walk = (node: Node): string => {
+      if (node.nodeType === Node.TEXT_NODE) return node.textContent ?? ''
+      if (node.nodeType !== Node.ELEMENT_NODE) return ''
+      const el = node as HTMLElement
+      const tag = el.tagName.toLowerCase()
+      const inner = Array.from(el.childNodes).map(walk).join('')
+      switch (tag) {
+        case 'h1':
+          return `# ${inner.trim()}\n\n`
+        case 'h2':
+          return `## ${inner.trim()}\n\n`
+        case 'h3':
+          return `### ${inner.trim()}\n\n`
+        case 'h4':
+        case 'h5':
+        case 'h6':
+          return `#### ${inner.trim()}\n\n`
+        case 'strong':
+        case 'b':
+          return inner.trim() ? `**${inner.trim()}**` : ''
+        case 'em':
+        case 'i':
+          return inner.trim() ? `*${inner.trim()}*` : ''
+        case 'code':
+          return inner ? `\`${inner}\`` : ''
+        case 'pre':
+          return `\`\`\`\n${inner.trim()}\n\`\`\`\n\n`
+        case 'a': {
+          const href = el.getAttribute('href') || ''
+          return href ? `[${inner.trim() || href}](${href})` : inner
+        }
+        case 'li':
+          return `- ${inner.trim()}\n`
+        case 'br':
+          return '\n'
+        case 'p':
+        case 'div':
+        case 'blockquote':
+          return inner.trim() ? `${tag === 'blockquote' ? '> ' : ''}${inner.trim()}\n\n` : ''
+        default:
+          return inner
+      }
+    }
+    return walk(doc.body)
+      .replace(/\n{3,}/g, '\n\n')
+      .trim()
+  } catch {
+    return html
+  }
+}
 
 const PDFViewerEntryPoint =
   process.argv.find((arg) => arg.startsWith('--pdf-viewer-entry-point='))?.split('=')[1] || ''
@@ -457,7 +519,7 @@ async function handleSurfResourceDrop(e: DragEvent) {
     // TODO: Expand / Improve for specific apps using existing app detection logic
     if (normalizeURL(location.hostname) === 'notion.so' && newDataTransfer?.getData('text/html')) {
       const contentHtml = newDataTransfer!.getData('text/html')
-      const contentMarkdown = await htmlToMarkdown(contentHtml)
+      const contentMarkdown = simpleHtmlToMarkdown(contentHtml)
 
       await navigator.clipboard.writeText(contentMarkdown)
       const pasteEvent = new ClipboardEvent('paste', {

@@ -412,6 +412,12 @@ const setupApplication = () => {
   }
   // Chromium arayüz dili (yerleşik diyaloglar, tarih seçiciler, PDF görüntüleyici) Türkçe olsun.
   if (!app.commandLine.hasSwitch('lang')) app.commandLine.appendSwitch('lang', 'tr')
+  if (
+    !app.commandLine.hasSwitch('disable-gpu') &&
+    !app.commandLine.hasSwitch('enable-gpu-rasterization')
+  ) {
+    app.commandLine.appendSwitch('enable-gpu-rasterization')
+  }
   // On tiling Wayland/X11 desktops (e.g. Hyprland/Omarchy, Sway), Chromium defaults to
   // basic_text unless libsecret is selected; prefer gnome-libsecret when D-Bus is active.
   if (

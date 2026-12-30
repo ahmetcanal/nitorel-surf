@@ -1426,11 +1426,15 @@ export class WCViewManager extends EventEmitterBase<WCViewManagerEvents> {
       }
     )
 
+    let lastTargetUrl = ''
     view.attachEventListener('update-target-url', (_e, url) => {
+      const nextUrl = url || ''
+      if (nextUrl === lastTargetUrl) return
+      lastTargetUrl = nextUrl
       IPC_EVENTS_MAIN.webContentsViewEvent.sendToWebContents(this.window.webContents, {
         type: WebContentsViewEventType.UPDATE_TARGET_URL,
         viewId: view.id,
-        payload: { url }
+        payload: { url: nextUrl }
       })
     })
 

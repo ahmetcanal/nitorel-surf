@@ -188,6 +188,49 @@ export function canSleepTab(
   }
 }
 
+export const DEFAULT_MAX_LIVE_UNPINNED_TABS = 6
+export const LRU_MIN_BACKGROUND_MS = 2 * 60_000
+
+export type LruTabCandidate = {
+  id: string
+  activity: TabActivity
+  protection: TabProtection
+}
+
+/**
+ * Keeps live unpinned background renderers bounded under memory saver so opening many
+ * PKM research tabs never balloons RAM/CPU, while still respecting every safety protection
+ * and a minimum background grace period before sleeping.
+ */
+export function selectLruTabsToSleep(
+  candidates: readonly LruTabCandidate[],
+  maxLiveUnpinned = DEFAULT_MAX_LIVE_UNPINNED_TABS,
+  minBackgroundMs = LRU_MIN_BACKGROUND_MS
+): string[] {
+  const limit = Math.max(1, Math.floor(maxLiveUnpinned))
+  const liveUnpinnedCount = candidates.filter(
+    (c) => !c.protection.pinned && c.protection.mounted
+  ).length
+  if (liveUnpinnedCount <= limit) return []
+
+  const excess = liveUnpinnedCount - limit
+  const eligible = candidates
+    .filter((c) => {
+      if (c.protection.pinned || !c.protection.mounted) return false
+      return canSleepTab(c.activity, c.protection, {
+        enabled: true,
+        idleThresholdMs: minBackgroundMs
+      }).canSleep
+    })
+    .sort((a, b) => {
+      const aIdle = a.activity.state === 'background' ? a.activity.idleMs : 0
+      const bIdle = b.activity.state === 'background' ? b.activity.idleMs : 0
+      return bIdle - aIdle
+    })
+
+  return eligible.slice(0, excess).map((c) => c.id)
+}
+
 /**
  * Guard for an explicit user-triggered "Sleep Tab" action from the tab context menu.
  */
