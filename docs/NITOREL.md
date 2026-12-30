@@ -115,6 +115,7 @@ biçimi (özellikler, etiketler, canlı önizleme), kısayollar. Avatar menüsü
 | `Ctrl+Shift+M` | Sayfayı Marks'a ekle (.md)        | Kırpıcı: kasa + bilgisayar `.md`, Marks yer imi (yukarıda) |
 |                | Bağlantıyı Nitorel Marks'a kaydet | Marks gelen kutusu (link + link metni)                     |
 | `Ctrl+Shift+D` | Seçimi Nitorel Dump'a gönder      | Dump gelen kutusu (alıntı + "Kaynak: başlık · URL")        |
+|                | Akademik kaynak ara (Marks)       | Marks Araştırma > Keşfet, seçim forma yazılı (aramaz)      |
 | `Ctrl+Shift+N` |                                   | nitorel.com/profil'i yeni sekmede açar                     |
 
 Sonuç masaüstü bildirimi olarak gelir (Omarchy'de mako). Oturum yoksa Profil sekmesi açılır.
