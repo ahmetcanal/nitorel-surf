@@ -4,6 +4,7 @@ export const MAX_BROWSER_EXTENSIONS = 30
 export const MAX_CRX_DOWNLOAD_BYTES = 50 * 1024 * 1024
 export const MAX_CRX_UNPACKED_BYTES = 80 * 1024 * 1024
 export const MAX_CRX_FILES = 2500
+export const COMPAT_CHROME_PROD_VERSION = '9999.0.9999.0'
 
 export const EXTENSION_ID_RE = /^[a-p]{32}$/
 
@@ -113,13 +114,53 @@ export function isNitorelProtectedHostPattern(pattern: string): boolean {
   )
 }
 
+export interface HardenExtensionManifestOptions {
+  currentChromeVersion?: string
+  crxPublicKeyBase64?: string
+}
+
+function parseVersionTuple(raw: unknown): number[] | null {
+  if (typeof raw !== 'string') return null
+  const trimmed = raw.trim()
+  if (!/^\d+(?:\.\d+){0,3}$/.test(trimmed)) return null
+  return trimmed.split('.').map((part) => Number.parseInt(part, 10))
+}
+
+/**
+ * Returns true when an extension's `minimum_chrome_version` is strictly newer
+ * than the currently running Electron Chromium version.
+ */
+export function isMinimumChromeVersionExceeding(
+  minVersion: unknown,
+  currentChromeVersion: string
+): boolean {
+  const minParts = parseVersionTuple(minVersion)
+  const curParts = parseVersionTuple(currentChromeVersion)
+  if (!minParts || !curParts) return false
+  const len = Math.max(minParts.length, curParts.length)
+  for (let i = 0; i < len; i++) {
+    const a = minParts[i] ?? 0
+    const b = curParts[i] ?? 0
+    if (a > b) return true
+    if (a < b) return false
+  }
+  return false
+}
+
 /**
  * Hardens a third-party extension's manifest before loading into normal browsing:
  * - Always injects Nitorel protected `exclude_matches` into every `content_scripts` entry.
  * - Strips any explicit `nitorel.com` / `nitorel.surf` host permission entries.
+ * - Optionally embeds the verified CRX3 SPKI public key as `manifest.key` so Chromium assigns
+ *   the canonical Chrome Web Store extension ID instead of a path-derived unpacked ID.
+ * - Optionally strips `minimum_chrome_version` when it exceeds Electron's bundled Chromium
+ *   so compatible store extensions can still load in compatibility mode.
  * - Does not mutate the input object.
  */
-export function hardenExtensionManifestForSurf<T extends Record<string, unknown>>(manifest: T): T {
+export function hardenExtensionManifestForSurf<T extends Record<string, unknown>>(
+  manifest: T,
+  options?: HardenExtensionManifestOptions
+): T {
   const clone = JSON.parse(JSON.stringify(manifest)) as Record<string, unknown>
 
   if (Array.isArray(clone.content_scripts)) {
@@ -144,6 +185,21 @@ export function hardenExtensionManifestForSurf<T extends Record<string, unknown>
     clone.permissions = clone.permissions.filter(
       (p) => typeof p !== 'string' || !isNitorelProtectedHostPattern(p)
     )
+  }
+
+  if (
+    options?.currentChromeVersion &&
+    isMinimumChromeVersionExceeding(clone.minimum_chrome_version, options.currentChromeVersion)
+  ) {
+    delete clone.minimum_chrome_version
+  }
+
+  if (
+    options?.crxPublicKeyBase64 &&
+    typeof clone.key !== 'string' &&
+    options.crxPublicKeyBase64.trim().length > 0
+  ) {
+    clone.key = options.crxPublicKeyBase64.trim()
   }
 
   return clone as T

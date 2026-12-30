@@ -16,6 +16,7 @@
   let extensions = $state<BrowserExtensionSummary[]>([])
   let popoverOpen = $state(false)
   let popoverBounds = $state({ x: 300, y: 48, width: 344, height: 420 })
+  let puzzleBtnEl = $state<HTMLButtonElement | null>(null)
   let storeInput = $state('')
   let busy = $state(false)
   let statusMessage = $state('')
@@ -46,27 +47,29 @@
     }
   })
 
+  function syncPopoverBounds(el: HTMLElement | null) {
+    if (!el) return
+    const rect = el.getBoundingClientRect()
+    const width = 348
+    const height = 430
+    const x = Math.max(8, Math.min(Math.round(rect.right - width), window.innerWidth - width - 8))
+    const y = Math.max(40, Math.round(rect.bottom + 6))
+    popoverBounds = { x, y, width, height }
+  }
+
   function openPopover(event: MouseEvent) {
     if (popoverOpen) {
       popoverOpen = false
       return
     }
-    const el = event.currentTarget as HTMLElement | null
-    if (el) {
-      const rect = el.getBoundingClientRect()
-      const width = 348
-      const height = 430
-      const x = Math.max(8, Math.min(Math.round(rect.right - width), window.innerWidth - width - 8))
-      const y = Math.max(40, Math.round(rect.bottom + 6))
-      popoverBounds = { x, y, width, height }
-    }
+    syncPopoverBounds((event.currentTarget as HTMLElement | null) ?? puzzleBtnEl)
     statusMessage = ''
     errorMessage = ''
     popoverOpen = true
     void refreshList()
   }
 
-  async function installFromWebStore(rawUrlOrId: string) {
+  async function installFromWebStore(rawUrlOrId: string, opts?: { revealOnError?: boolean }) {
     if (busy || !rawUrlOrId.trim()) return
     busy = true
     errorMessage = ''
@@ -82,10 +85,18 @@
       } else {
         statusMessage = ''
         errorMessage = res?.error || 'Eklenti kurulamadı.'
+        if (opts?.revealOnError && !popoverOpen) {
+          syncPopoverBounds(puzzleBtnEl)
+          popoverOpen = true
+        }
       }
     } catch (err) {
       statusMessage = ''
       errorMessage = err instanceof Error ? err.message : 'Eklenti kurulamadı.'
+      if (opts?.revealOnError && !popoverOpen) {
+        syncPopoverBounds(puzzleBtnEl)
+        popoverOpen = true
+      }
     } finally {
       busy = false
     }
@@ -179,7 +190,7 @@
         : 'Bu Chrome eklentisini CRX3 imza doğrulamasıyla Nitorel Surf’e kur'}
       onclick={() => {
         if (storePageExtensionId && !storePageAlreadyInstalled) {
-          void installFromWebStore(storePageExtensionId)
+          void installFromWebStore(storePageExtensionId, { revealOnError: true })
         }
       }}
     >
@@ -212,6 +223,7 @@
 
   <button
     type="button"
+    bind:this={puzzleBtnEl}
     class="ext-icon-btn puzzle-btn ignore-click-outside"
     class:active={popoverOpen}
     data-ext-puzzle-trigger

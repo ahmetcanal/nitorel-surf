@@ -108,6 +108,7 @@ export function crxIdBytesToExtensionId(crxId: Buffer): string {
 export interface VerifiedCrx3 {
   extensionId: string
   publicKeySha256Hex: string
+  publicKeyBase64: string
   verifiedProofCount: number
   zipBytes: Buffer
 }
@@ -195,6 +196,7 @@ export function verifyCrx3Buffer(
 
   let verifiedProofCount = 0
   let publisherKeyHashHex = ''
+  let publisherPublicKeyBase64 = ''
 
   for (const proof of proofs) {
     let keyObj
@@ -220,10 +222,11 @@ export function verifyCrx3Buffer(
     const fullHash = createHash('sha256').update(proof.publicKey).digest()
     if (fullHash.subarray(0, 16).equals(crxId)) {
       publisherKeyHashHex = fullHash.toString('hex')
+      publisherPublicKeyBase64 = proof.publicKey.toString('base64')
     }
   }
 
-  if (verifiedProofCount === 0 || !publisherKeyHashHex) {
+  if (verifiedProofCount === 0 || !publisherKeyHashHex || !publisherPublicKeyBase64) {
     throw new Error(
       'CRX3 kriptografik imza doğrulaması başarısız (yayıncı anahtarı doğrulanamadı).'
     )
@@ -232,6 +235,7 @@ export function verifyCrx3Buffer(
   return {
     extensionId,
     publicKeySha256Hex: publisherKeyHashHex,
+    publicKeyBase64: publisherPublicKeyBase64,
     verifiedProofCount,
     zipBytes
   }

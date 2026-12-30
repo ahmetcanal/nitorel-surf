@@ -8,12 +8,14 @@ import { fileURLToPath } from 'node:url'
 import { ZipWriter, Uint8ArrayWriter, TextReader } from '@zip.js/zip.js'
 
 import {
+  COMPAT_CHROME_PROD_VERSION,
   MAX_BROWSER_EXTENSIONS,
   NITOREL_PROTECTED_EXCLUDE_MATCHES,
   buildChromeWebStoreCrxUrl,
   createEmptyBrowserExtensionsRegistry,
   extractChromeWebStoreExtensionId,
   hardenExtensionManifestForSurf,
+  isMinimumChromeVersionExceeding,
   normalizeBrowserExtensionsRegistry,
   removeBrowserExtensionEntry,
   updateBrowserExtensionFlags,
@@ -150,6 +152,44 @@ test('hardenExtensionManifestForSurf blocks *.nitorel.com and *.nitorel.surf in 
   assert.deepEqual(hardened.permissions, ['storage'])
 })
 
+test('isMinimumChromeVersionExceeding and manifest compatibility hardening handle newer store manifests and CRX key preservation', () => {
+  assert.equal(isMinimumChromeVersionExceeding('156', '148.0.7778.280'), true)
+  assert.equal(isMinimumChromeVersionExceeding('148.0.7778.281', '148.0.7778.280'), true)
+  assert.equal(isMinimumChromeVersionExceeding('148', '148.0.7778.280'), false)
+  assert.equal(isMinimumChromeVersionExceeding('120.0', '148.0.7778.280'), false)
+  assert.equal(isMinimumChromeVersionExceeding(undefined, '148.0.7778.280'), false)
+  assert.equal(isMinimumChromeVersionExceeding('not-a-version', '148.0.7778.280'), false)
+
+  const newerManifest = {
+    manifest_version: 3,
+    name: 'Hover Zoom+',
+    version: '1.2.0',
+    minimum_chrome_version: '156'
+  }
+  const hardenedNewer = hardenExtensionManifestForSurf(newerManifest, {
+    currentChromeVersion: '148.0.7778.280',
+    crxPublicKeyBase64: 'MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8A'
+  })
+  assert.equal('minimum_chrome_version' in hardenedNewer, false)
+  assert.equal(hardenedNewer.key, 'MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8A')
+  assert.equal(newerManifest.minimum_chrome_version, '156', 'must not mutate source manifest')
+
+  const olderManifest = {
+    manifest_version: 3,
+    name: 'Older MinVer',
+    version: '1.0.0',
+    minimum_chrome_version: '120',
+    key: 'EXISTING_KEY'
+  }
+  const hardenedOlder = hardenExtensionManifestForSurf(olderManifest, {
+    currentChromeVersion: '148.0.7778.280',
+    crxPublicKeyBase64: 'SHOULD_NOT_OVERWRITE'
+  })
+  assert.equal(hardenedOlder.minimum_chrome_version, '120')
+  assert.equal(hardenedOlder.key, 'EXISTING_KEY')
+  assert.equal(COMPAT_CHROME_PROD_VERSION, '9999.0.9999.0')
+})
+
 test('verifyCrx3Buffer cryptographically verifies valid RSA-SHA256 CRX3 and rejects tampering or ID mismatch', async () => {
   const { crxBytes, extensionId } = await buildSignedCrx3({
     'manifest.json': JSON.stringify({
@@ -164,6 +204,11 @@ test('verifyCrx3Buffer cryptographically verifies valid RSA-SHA256 CRX3 and reje
   assert.equal(verified.extensionId, extensionId)
   assert.equal(verified.verifiedProofCount, 1)
   assert.equal(verified.publicKeySha256Hex.length, 64)
+  assert.ok(verified.publicKeyBase64.length > 100)
+  assert.equal(
+    createHash('sha256').update(Buffer.from(verified.publicKeyBase64, 'base64')).digest('hex'),
+    verified.publicKeySha256Hex
+  )
 
   // Tamper 1 byte near the end (inside ZIP payload) -> cryptographic verification MUST fail
   const tampered = Buffer.from(crxBytes)
@@ -248,6 +293,9 @@ test('security and wiring invariants across main, preload, renderer, and isolate
   assert.match(manager, /hardenExtensionManifestForSurf/)
   assert.match(manager, /inspectExtensionManifest/)
   assert.match(manager, /nitorel-cws-fetch/)
+  assert.match(manager, /COMPAT_CHROME_PROD_VERSION/)
+  assert.match(manager, /response\.status === 204/)
+  assert.match(manager, /crxPublicKeyBase64:\s*verified\.publicKeyBase64/)
   assert.match(manager, /setupBrowserExtensionPopupBridgeIpc/)
 
   const ipc = read('app/src/main/ipcHandlers.ts')
@@ -263,6 +311,7 @@ test('security and wiring invariants across main, preload, renderer, and isolate
   const toolbar = read('app/src/renderer/Core/components/NavigationBar/ExtensionsToolbar.svelte')
   assert.match(toolbar, /browserExtensionsInstallWebStore/)
   assert.match(toolbar, /Surf’e Ekle|Surf'e Ekle/)
+  assert.match(toolbar, /revealOnError:\s*true/)
 
   const settings = read('app/src/renderer/Settings/Settings.svelte')
   assert.match(settings, /ChromeExtensionsSettings/)

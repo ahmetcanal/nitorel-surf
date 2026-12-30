@@ -18,6 +18,7 @@ import { extractExtensionUiPaths } from './workspaceExtensionsPolicy'
 import {
   BROWSER_EXTENSIONS_DIR,
   BROWSER_EXTENSIONS_FILE,
+  COMPAT_CHROME_PROD_VERSION,
   EXTENSION_ID_RE,
   MAX_BROWSER_EXTENSIONS,
   MAX_CRX_DOWNLOAD_BYTES,
@@ -25,6 +26,7 @@ import {
   createEmptyBrowserExtensionsRegistry,
   extractChromeWebStoreExtensionId,
   hardenExtensionManifestForSurf,
+  isMinimumChromeVersionExceeding,
   normalizeBrowserExtensionsRegistry,
   removeBrowserExtensionEntry,
   updateBrowserExtensionFlags,
@@ -243,6 +245,7 @@ async function confirmExtensionInstallDialog(
     permissions: string[]
     sourceLabel: string
     verifiedCrypto: boolean
+    compatWarning?: string | null
   }
 ): Promise<boolean> {
   const permsText =
@@ -254,6 +257,7 @@ async function confirmExtensionInstallDialog(
       ? 'İmza: CRX3 kriptografik yayıncı imzası doğrulandı.'
       : 'İmza: Yerel açık klasör (paketlenmemiş).',
     `Bildirilen izinler: ${permsText}`,
+    ...(params.compatWarning ? ['', params.compatWarning] : []),
     '',
     'Koruma: *.nitorel.com ve *.nitorel.surf sayfaları bu eklentiden otomatik olarak hariç tutulur; dosya sistemi (file://) erişimi kapalıdır.'
   ]
@@ -270,12 +274,13 @@ async function confirmExtensionInstallDialog(
   return res.response === 1
 }
 
-async function downloadCrx3FromWebStore(extensionId: string): Promise<Buffer> {
-  const chromeVer = process.versions.chrome || '148.0.7778.280'
-  const crxUrl = buildChromeWebStoreCrxUrl(extensionId, chromeVer)
-  const fetchSession = session.fromPartition(CWS_FETCH_PARTITION, { cache: false })
-  const ua = normalizeElectronUserAgent(fetchSession.getUserAgent(), false)
-
+async function fetchCrx3Package(
+  fetchSession: Session,
+  ua: string,
+  extensionId: string,
+  prodVersion: string
+): Promise<{ status: number; buf: Buffer | null }> {
+  const crxUrl = buildChromeWebStoreCrxUrl(extensionId, prodVersion)
   const response = await fetchSession.fetch(crxUrl, {
     method: 'GET',
     redirect: 'follow',
@@ -285,6 +290,10 @@ async function downloadCrx3FromWebStore(extensionId: string): Promise<Buffer> {
       Accept: 'application/x-chrome-extension,application/octet-stream,*/*'
     }
   })
+
+  if (response.status === 204) {
+    return { status: 204, buf: null }
+  }
 
   if (!response.ok) {
     throw new Error(
@@ -299,10 +308,37 @@ async function downloadCrx3FromWebStore(extensionId: string): Promise<Buffer> {
 
   const arrayBuf = await response.arrayBuffer()
   const buf = Buffer.from(arrayBuf)
-  if (buf.length === 0 || buf.length > MAX_CRX_DOWNLOAD_BYTES) {
-    throw new Error('İndirilen CRX3 paketi geçersiz veya boyut sınırının üzerinde.')
+  if (buf.length > MAX_CRX_DOWNLOAD_BYTES) {
+    throw new Error('Eklenti paketi 50 MB boyut sınırını aşıyor.')
   }
-  return buf
+  return { status: response.status, buf: buf.length > 0 ? buf : null }
+}
+
+async function downloadCrx3FromWebStore(extensionId: string): Promise<Buffer> {
+  const chromeVer = process.versions.chrome || '148.0.7778.280'
+  const fetchSession = session.fromPartition(CWS_FETCH_PARTITION, { cache: false })
+  const ua = normalizeElectronUserAgent(fetchSession.getUserAgent(), false)
+
+  const primary = await fetchCrx3Package(fetchSession, ua, extensionId, chromeVer)
+  if (primary.buf) {
+    return primary.buf
+  }
+
+  // Google returns HTTP 204 No Content when an extension's `minimum_chrome_version`
+  // is newer than Electron's bundled Chromium. Retry once with a compatibility
+  // version so the signed CRX3 can still be verified and loaded in compat mode.
+  const fallback = await fetchCrx3Package(fetchSession, ua, extensionId, COMPAT_CHROME_PROD_VERSION)
+  if (fallback.buf) {
+    return fallback.buf
+  }
+
+  if (primary.status === 204 || fallback.status === 204) {
+    throw new Error(
+      'Chrome Web Mağazası bu eklenti için indirilebilir CRX3 paketi döndürmedi (HTTP 204). Eklenti Manifest v2 nedeniyle mağazadan kaldırılmış, ücretli veya bölge kısıtlı olabilir; istersen .crx veya klasör olarak kurabilirsin.'
+    )
+  }
+
+  throw new Error('İndirilen CRX3 paketi boş veya geçersiz.')
 }
 
 async function finalizeStagedExtensionInstall(params: {
@@ -313,6 +349,7 @@ async function finalizeStagedExtensionInstall(params: {
   sourceUrl?: string
   verifiedCrypto: boolean
   expectedId?: string
+  crxPublicKeyBase64?: string
 }): Promise<{
   ok: boolean
   cancelled?: boolean
@@ -329,21 +366,36 @@ async function finalizeStagedExtensionInstall(params: {
     }
   }
 
+  const currentChromeVer = process.versions.chrome || '148.0.7778.280'
   const { rawManifest, info, displayName } = await readManifestFromDir(params.stagedDir)
+  const rawMinChrome =
+    typeof rawManifest.minimum_chrome_version === 'string'
+      ? rawManifest.minimum_chrome_version.trim()
+      : ''
+  const compatWarning = isMinimumChromeVersionExceeding(rawMinChrome, currentChromeVer)
+    ? `Uyumluluk notu: Bu eklenti Chrome ${rawMinChrome}+ istiyor (Surf Chromium ${currentChromeVer.split('.')[0]}). Uyumluluk modunda kurulacak; çok yeni Chrome API’leri kısıtlı çalışabilir.`
+    : null
+
   const approved = await confirmExtensionInstallDialog(params.parent, {
     displayName,
     version: info.version,
     manifestVersion: info.manifestVersion,
     permissions: info.permissions,
     sourceLabel: params.sourceLabel,
-    verifiedCrypto: params.verifiedCrypto
+    verifiedCrypto: params.verifiedCrypto,
+    compatWarning
   })
   if (!approved) {
     return { ok: false, cancelled: true, extensions: await listBrowserExtensions() }
   }
 
-  // Harden manifest so third-party extensions cannot touch *.nitorel.com / *.nitorel.surf
-  const hardened = hardenExtensionManifestForSurf(rawManifest)
+  // Harden manifest so third-party extensions cannot touch *.nitorel.com / *.nitorel.surf,
+  // preserve canonical Chrome Web Store ID via verified CRX3 SPKI key, and relax newer
+  // minimum_chrome_version declarations when needed for Electron's Chromium runtime.
+  const hardened = hardenExtensionManifestForSurf(rawManifest, {
+    currentChromeVersion: currentChromeVer,
+    crxPublicKeyBase64: params.crxPublicKeyBase64
+  })
   await writeFile(
     join(params.stagedDir, 'manifest.json'),
     JSON.stringify(hardened, null, 2),
@@ -414,7 +466,9 @@ export async function hydrateBrowserExtensions(): Promise<BrowserExtensionSummar
     if (ses.extensions.getExtension(entry.id)) continue
     try {
       const { rawManifest } = await readManifestFromDir(entry.path)
-      const hardened = hardenExtensionManifestForSurf(rawManifest)
+      const hardened = hardenExtensionManifestForSurf(rawManifest, {
+        currentChromeVersion: process.versions.chrome || '148.0.7778.280'
+      })
       if (JSON.stringify(hardened) !== JSON.stringify(rawManifest)) {
         await writeFile(
           join(entry.path, 'manifest.json'),
@@ -501,7 +555,8 @@ export async function installExtensionFromChromeWebStore(
       sourceLabel: `Chrome Web Mağazası (${extensionId})`,
       sourceUrl: `https://chromewebstore.google.com/detail/${extensionId}`,
       verifiedCrypto: true,
-      expectedId: verified.extensionId
+      expectedId: verified.extensionId,
+      crxPublicKeyBase64: verified.publicKeyBase64
     })
   } catch (err) {
     return {
@@ -553,7 +608,8 @@ export async function installExtensionFromCrxFile(parent: BrowserWindow): Promis
       source: 'crx',
       sourceLabel: `Yerel CRX3 paketi (${verified.extensionId})`,
       verifiedCrypto: true,
-      expectedId: verified.extensionId
+      expectedId: verified.extensionId,
+      crxPublicKeyBase64: verified.publicKeyBase64
     })
   } catch (err) {
     return {
