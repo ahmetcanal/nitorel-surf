@@ -39,7 +39,37 @@ const MAIN_WORLD_SHIM = `(() => {
     };
   };
 
-  // 1) Patch chrome.tabs so active/currentWindow queries, create, and remove work on Nitorel Surf.
+  // 0) Map chrome.storage.sync -> chrome.storage.local (Electron does not implement sync storage).
+  if (c.storage && c.storage.local) {
+    const local = c.storage.local;
+    const syncProxy = {
+      QUOTA_BYTES: 102400,
+      QUOTA_BYTES_PER_ITEM: 8192,
+      MAX_ITEMS: 512,
+      MAX_WRITE_OPERATIONS_PER_HOUR: 1800,
+      MAX_WRITE_OPERATIONS_PER_MINUTE: 120,
+      get: (...args) => local.get(...args),
+      set: (...args) => local.set(...args),
+      remove: (...args) => local.remove(...args),
+      clear: (...args) => local.clear(...args),
+      getBytesInUse: (...args) =>
+        typeof local.getBytesInUse === 'function' ? local.getBytesInUse(...args) : Promise.resolve(0),
+      setAccessLevel: (...args) =>
+        typeof local.setAccessLevel === 'function' ? local.setAccessLevel(...args) : Promise.resolve(),
+      onChanged: local.onChanged || makeEvent()
+    };
+    try {
+      Object.defineProperty(c.storage, 'sync', {
+        value: syncProxy,
+        configurable: true,
+        enumerable: true
+      });
+    } catch {
+      try { c.storage.sync = syncProxy; } catch {}
+    }
+  }
+
+  // 1) Patch chrome.tabs so active/currentWindow queries, create, update, and remove work on Nitorel Surf.
   if (c.tabs) {
     const origQuery = typeof c.tabs.query === 'function' ? c.tabs.query.bind(c.tabs) : null;
     if (origQuery) {
@@ -113,6 +143,22 @@ const MAIN_WORLD_SHIM = `(() => {
         return promise;
       };
     }
+
+    if (typeof c.tabs.update !== 'function') {
+      c.tabs.update = function updateTab(tabIdOrProps, maybeProps, maybeCb) {
+        const props = typeof tabIdOrProps === 'object' ? tabIdOrProps : maybeProps;
+        const cb = typeof maybeProps === 'function' ? maybeProps : maybeCb;
+        const url = props && typeof props.url === 'string' ? props.url : '';
+        const promise = url
+          ? bridge.openTab(url, true).then((res) => res || { id: -1, url, active: true, windowId: 1 })
+          : Promise.resolve({ id: typeof tabIdOrProps === 'number' ? tabIdOrProps : -1, active: true, windowId: 1 });
+        if (typeof cb === 'function') {
+          promise.then((res) => cb(res), () => cb(undefined));
+          return;
+        }
+        return promise;
+      };
+    }
   }
 
   // 2) Provide chrome.windows so extensions referencing chrome.windows.* do not throw.
@@ -124,8 +170,8 @@ const MAIN_WORLD_SHIM = `(() => {
         return { id: 1, focused: true, top: 0, left: 0, width: 1280, height: 800, state: 'normal', type: 'normal' };
       }
     };
-    const wrap = (fn) => (arg1, arg2) => {
-      const cb = typeof arg1 === 'function' ? arg1 : typeof arg2 === 'function' ? arg2 : null;
+    const wrap = (fn) => (arg1, arg2, arg3) => {
+      const cb = [arg1, arg2, arg3].find((a) => typeof a === 'function') || null;
       const p = fn();
       if (cb) {
         p.then((res) => cb(res), () => cb(undefined));
@@ -140,6 +186,7 @@ const MAIN_WORLD_SHIM = `(() => {
       getLastFocused: wrap(getWin),
       get: wrap(getWin),
       getAll: wrap(async () => [await getWin()]),
+      update: wrap(getWin),
       onCreated: makeEvent(),
       onRemoved: makeEvent(),
       onFocusChanged: makeEvent(),
@@ -147,7 +194,21 @@ const MAIN_WORLD_SHIM = `(() => {
     };
   }
 
-  // 3) Safe no-op chrome.contextMenus shim when absent.
+  // 3) Safe no-op chrome.permissions / chrome.action / chrome.contextMenus shims when absent.
+  if (!c.permissions) {
+    c.permissions = {
+      contains: (_p, cb) => { if (typeof cb === 'function') { cb(false); return; } return Promise.resolve(false); },
+      request: (_p, cb) => { if (typeof cb === 'function') { cb(false); return; } return Promise.resolve(false); },
+      getAll: (cb) => { const v = { permissions: [], origins: [] }; if (typeof cb === 'function') { cb(v); return; } return Promise.resolve(v); },
+      remove: (_p, cb) => { if (typeof cb === 'function') { cb(true); return; } return Promise.resolve(true); },
+      onAdded: makeEvent(),
+      onRemoved: makeEvent()
+    };
+  }
+  if (!c.action) {
+    const noop = (...args) => { const cb = args.find((a) => typeof a === 'function'); if (cb) { cb(); return; } return Promise.resolve(); };
+    c.action = { setIcon: noop, setBadgeText: noop, setBadgeBackgroundColor: noop, setTitle: noop, enable: noop, disable: noop, onClicked: makeEvent() };
+  }
   if (!c.contextMenus) {
     c.contextMenus = {
       create: (_props, cb) => { if (typeof cb === 'function') cb(); return 'nitorel-ctx'; },
