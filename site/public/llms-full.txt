@@ -57,6 +57,13 @@ Nitorel Surf, sıradan tarayıcılardaki sekme yığını sorununu çözmek ve o
   2. Nitorel Marks gelen kutusu (yer imi + özet).
   3. Nitorel kasası (`Marks/<başlık>.md`, Nitorel girişiyle).
 
+### Google Chrome Web Mağazası eklentileri (`https://nitorel.surf/#eklentiler`)
+- **Kurulum adımları:**
+  1. Nitorel Surf içinde `chromewebstore.google.com` sayfasında istediğin eklentiyi aç; adres çubuğunun sağında otomatik olarak **+ Surf'e Ekle** düğmesi çıkar.
+  2. **+ Surf'e Ekle** düğmesine tıkla: paket çerezsiz yalıtılmış oturumla (`nitorel-cws-fetch`) indirilir, CRX3 RSA/ECDSA yayıncı imzası doğrulanır ve izin özeti onay penceresinde gösterilir. İstersen bulmaca menüsünden veya **Ayarlar → Eklentiler** sekmesinden mağaza URL'si / 32 karakterli kimlik yapıştırabilir, yerel `.crx` dosyası veya açık klasör (`Unpacked`) seçebilirsin.
+  3. Kurulan eklentiler gerçek mağaza kimliğiyle (`manifest.key`) kaydedilir, araç çubuğuna sabitlenebilir, açılır pencere (`popup`) ve ayarları açılabilir; **Ayarlar → Eklentiler** altından açılıp kapatılabilir veya kaldırılabilir.
+- **Güvenlik ve uyumluluk sınırları:** `*.nitorel.com` ve `*.nitorel.surf` sayfaları her eklentinin `content_scripts` ve izinlerinden otomatik çıkarılır; `file://` dosya erişimi kapalıdır; izole çalışma alanları (`persist:nitorel-workspace-*`) etkilenmez. Electron 42'nin Chromium sürümünden daha yeni `minimum_chrome_version` isteyen güncel eklentiler (ör. Hover Zoom+) uyumluluk yedeğiyle indirilir ve kurulum onayında açık uyumluluk notuyla bildirilir.
+
 ### Nitorel ekosistemi köprüsü ve yan panel
 - **Dump (`Ctrl+Shift+D`):** Seçili metni kaynak başlığı ve URL'siyle Nitorel Dump gelen kutusuna gönderir.
 - **Marks (`Ctrl+Shift+M`):** Sayfayı temiz Markdown'a çevirir, yerel/kasa/Marks hedeflerine kaydeder; sağ tıkla bağlantıyı doğrudan Marks'a ekler.
@@ -108,6 +115,9 @@ Evet. Yerel defterler, sekme koleksiyonları, sabit sekmeler, Araştırma Masas�
 
 **Hangi işletim sistemleri destekleniyor?**
 Arch Linux ve Omarchy (Wayland / Hyprland) için resmî GPG imzalı Pacman paketi ve Windows 10/11 x64 için GitHub Releases üzerinden `.exe` kurucusu sunuluyor. Windows kurucusunu SHA-256 ile doğrulayabilirsin. Android 10 ve üzeri için beta sürüm var. macOS ve iOS desteklenmiyor.
+
+**Google Chrome eklentileri kurulabiliyor mu? Nasıl kurulur?**
+Evet. Nitorel Surf içinde Chrome Web Mağazası'nda bir eklenti sayfasını açtığında adres çubuğunda + Surf'e Ekle düğmesi çıkar; tek tıkla CRX3 yayıncı imzası doğrulanarak kurulur. İstersen bulmaca menüsünden veya Ayarlar → Eklentiler sekmesinden mağaza bağlantısı ya da 32 karakterli kimlik yapıştırabilir, yerel .crx dosyası veya açık klasör (Unpacked) seçebilirsin. Tüm eklentilerde *.nitorel.com ve *.nitorel.surf sayfaları otomatik hariç tutulur; dosya sistemi (file://) erişimi ve izole çalışma alanları kapalıdır.
 
 **nitorel.surf takip çerezi kullanıyor mu?**
 Tanıtım sitesi reklam çerezi kullanmaz. Cloudflare Web Analytics çerezsiz çalışır. Google Analytics 4 yalnızca ana sayfada ve ziyaretçi açıkça izin verirse yüklenir; Surf asistanı (/sor) bu ölçüme dahil değildir.

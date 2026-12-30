@@ -125,7 +125,8 @@
         "Varsayılan kapalı çerezsiz canlı arama önerileri, engellenmiş arka plan Google sözlük istekleri, doğrudan siteden favicon ve HTTPS-önce gizlilik",
         "Tıklama ve kampanya izleme parametresi temizliği (utm_*, fbclid, gclid), önce HTTPS deneme (yüklenemezse tek seferlik HTTP yedeği)",
         "malware-filter listeleriyle yerel kimlik avı ve zararlı indirme uyarısı; EasyPrivacy ve çerez bildirimi engelleme (tam Ghostery liste seti)",
-        "404/410 sayfalarında Wayback Machine önerisi, Görünüm menüsünden yeni sekmede Sayfayı Çevir, masaüstü/uygulama kısayolu (.lnk/.desktop) ve geri alınabilir Temizle"
+        "404/410 sayfalarında Wayback Machine önerisi, Görünüm menüsünden yeni sekmede Sayfayı Çevir, masaüstü/uygulama kısayolu (.lnk/.desktop) ve geri alınabilir Temizle",
+        "Chrome Web Mağazası eklenti desteği (+ Surf'e Ekle tek tık kurulum, yerel .crx ve Unpacked klasör, kriptografik CRX3 yayıncı imza doğrulaması, *.nitorel.com/*.nitorel.surf koruması ve uyumluluk modu)"
       ]
     },
     {
@@ -178,6 +179,14 @@
           "acceptedAnswer": {
             "@type": "Answer",
             "text": "Arch Linux ve Omarchy (Wayland / Hyprland) için resmî GPG imzalı Pacman paketi ve Windows 10/11 x64 için GitHub Releases üzerinden .exe kurucusu sunuluyor. Windows kurucusunu SHA-256 ile doğrulayabilirsin. Android 10 ve üzeri için beta sürüm var. macOS ve iOS desteklenmiyor."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Google Chrome eklentileri kurulabiliyor mu? Nasıl kurulur?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Evet. Nitorel Surf içinde Chrome Web Mağazası'nda bir eklenti sayfasını açtığında adres çubuğunda + Surf'e Ekle düğmesi çıkar; tek tıkla CRX3 yayıncı imzası doğrulanarak kurulur. İstersen bulmaca menüsünden veya Ayarlar → Eklentiler sekmesinden mağaza bağlantısı ya da 32 karakterli kimlik yapıştırabilir, yerel .crx dosyası veya açık klasör (Unpacked) seçebilirsin. Tüm eklentilerde *.nitorel.com ve *.nitorel.surf sayfaları otomatik hariç tutulur; dosya sistemi (file://) erişimi ve izole çalışma alanları kapalıdır."
           }
         }
       ]
@@ -1706,6 +1715,124 @@ html[data-theme="dark"] .hero::before {
 
 /* Mini visual chips inside bento cards */
 .bv-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: center; }
+
+/* Chrome Extensions showcase & setup guide (#eklentiler) */
+.ext-sec { padding: 36px 0 72px; }
+.ext-shell-card {
+  border-radius: 26px;
+  border: 1.8px solid var(--line);
+  background: var(--card);
+  box-shadow: 0 6px 0 var(--shadow);
+  padding: 36px 32px 30px;
+}
+.ext-head-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ext-steps {
+  margin-top: 28px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.ext-step {
+  border-radius: 18px;
+  border: 1.5px solid var(--line);
+  background: var(--paper);
+  box-shadow: 0 4px 0 var(--shadow);
+  padding: 20px 18px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ext-step-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ext-num {
+  display: inline-grid;
+  place-items: center;
+  min-width: 30px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1.3px solid var(--line);
+  background: var(--peach-wash);
+  color: var(--peach-deep);
+  font: 700 0.72rem/1 var(--mono);
+}
+.ext-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1.3px solid var(--line);
+  background: var(--card);
+  font: 600 0.7rem/1 var(--mono);
+  color: var(--ink);
+  white-space: nowrap;
+}
+.ext-chip.cta { background: #e89b3c; color: #1b1712; }
+.ext-chip.ok { background: var(--sage-wash); color: var(--sage-deep); }
+.ext-chip.sky { background: var(--sky-wash); color: var(--sky-deep); }
+.ext-step h3 { font-size: 1.18rem; font-weight: 560; line-height: 1.2; }
+.ext-step p { font-size: 0.9rem; color: var(--ink-soft); line-height: 1.58; }
+.ext-step code {
+  font: 600 0.78rem/1.3 var(--mono);
+  padding: 2px 5px;
+  border-radius: 5px;
+  background: var(--paper-2);
+  border: 1px solid var(--line-soft);
+  color: var(--ink);
+}
+.ext-guard {
+  margin-top: 22px;
+  padding: 16px 18px;
+  border-radius: 16px;
+  border: 1.4px solid var(--line-mid);
+  background: var(--paper-2);
+  display: grid;
+  gap: 10px;
+}
+.ext-guard-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ext-guard-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1.2px solid var(--line-mid);
+  background: var(--card);
+  font: 500 0.76rem/1.2 var(--mono);
+  color: var(--ink);
+}
+.ext-guard-pill i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--sage);
+  border: 1px solid var(--line);
+  display: inline-block;
+}
+.ext-guard-note {
+  font-size: 0.86rem;
+  color: var(--ink-soft);
+  line-height: 1.55;
+}
+.ext-guard-note strong { color: var(--ink); }
+@media (max-width: 860px) {
+  .ext-steps { grid-template-columns: minmax(0, 1fr); }
+  .ext-shell-card { padding: 24px 18px 22px; }
+}
 .bv-pill {
   padding: 6px 10px; border-radius: 9px;
   border: 1.4px solid var(--line); background: var(--card);
@@ -2039,8 +2166,10 @@ html[data-theme="dark"] .hero::before {
             <span class="hd-label">Bağla</span>
             <div class="hd-grid">
               <a href="#araclar"><span>İnce işçilik</span><small>Split View, Glance, PDF</small></a>
+              <a href="#eklentiler"><span>Chrome eklentileri</span><small>+ Surf'e Ekle · kurulum rehberi</small></a>
               <a href="#nitorel"><span>Mektup</span><small>Neden Nitorel Surf?</small></a>
               <a href="/#kurulum"><span>Kurulum</span><small>Arch/Omarchy & Windows 10/11 x64</small></a>
+              <a href="/yenilikler"><span>Yenilikler</span><small>Sürüm notları ve güncellemeler</small></a>
               <a href="https://nitorel.com/profil" target="_blank" rel="noopener"><span>Profilim</span><small>nitorel.com/profil</small></a>
             </div>
           </div>
@@ -2971,6 +3100,81 @@ html[data-theme="dark"] .hero::before {
           <p>Kırpıcı kaydedilen vurgularını <code>## Vurgular</code> bloklarıyla ekler; <strong>Sayfayı Markdown Kopyala</strong> ve PDF'ten sayfa numaralı alıntı kopyalama sunar. <code>Ctrl+K</code> yerel çevrimdışı Okuma Listesi gövdesinde, Kalıcı Vurgularda ve <strong>telefondan gönderilen sekmelerde</strong> anlık arar.</p>
           <span class="bento-meta">Çevrimdışı gövde arama · Android sekme köprüsü</span>
         </article>
+
+        <article class="bento-card reveal" style="--d:1">
+          <div class="bento-vis" style="--b-bg:var(--peach-wash)">
+            <div class="bv-row">
+              <span class="bv-pill on">+ Surf'e Ekle</span>
+              <span class="bv-pill sage">CRX3 İmzalı</span>
+              <span class="bv-pill sky">.crx · Klasör</span>
+            </div>
+          </div>
+          <div class="card-head-row">
+            <h3>Google Chrome Web Mağazası Eklentileri</h3>
+            <span class="status-badge status-live">Canlı</span>
+          </div>
+          <p>Chrome Web Mağazası sayfalarında adres çubuğunda otomatik beliren <strong>+ Surf'e Ekle</strong> düğmesiyle tek tıkta kur; dilersen yerel <code>.crx</code> veya açık klasör (Unpacked) ekle. Her paket CRX3 kriptografik yayıncı imzasıyla doğrulanır. <a href="#eklentiler" style="text-decoration:underline;text-underline-offset:3px">Kurulum adımlarını gör →</a></p>
+          <span class="bento-meta">*.nitorel.com korumalı · Araç çubuğu sabitleme</span>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ====================================================================
+       6B. CHROME WEB STORE EXTENSIONS + SETUP GUIDE (#eklentiler)
+       ==================================================================== -->
+  <section class="ext-sec" id="eklentiler" aria-labelledby="eklentiler-title">
+    <div class="shell">
+      <div class="ext-shell-card reveal">
+        <div class="ext-head-top">
+          <span class="section-kicker" style="--k-tone:var(--peach)"><i></i>Chrome Eklentileri</span>
+          <span class="status-badge status-live">Canlı</span>
+        </div>
+        <h2 class="sec-title" id="eklentiler-title">Chrome Web Mağazası. <em style="--hl:var(--peach)">Tek tıkla, imzalı.</em></h2>
+        <p class="sec-sub">
+          Kullandığın Chrome eklentilerini bırakmak zorunda değilsin. Nitorel Surf içinde doğrudan Chrome Web Mağazası'ndan, yerel <code>.crx</code> paketinden veya açık klasörden kur; her kurulumda CRX3 yayıncı imzası doğrulanır ve Nitorel sayfaların otomatik korunur.
+        </p>
+
+        <div class="ext-steps">
+          <article class="ext-step">
+            <div class="ext-step-top">
+              <span class="ext-num">01</span>
+              <span class="ext-chip cta">+ Surf'e Ekle</span>
+            </div>
+            <h3>Mağazada eklentiyi aç</h3>
+            <p>Nitorel Surf içinde <code>chromewebstore.google.com</code> adresine gidip istediğin eklentiyi aç. Adres çubuğunun sağında otomatik olarak <strong>+ Surf'e Ekle</strong> düğmesi belirir.</p>
+          </article>
+
+          <article class="ext-step">
+            <div class="ext-step-top">
+              <span class="ext-num">02</span>
+              <span class="ext-chip ok">CRX3 Doğrulandı</span>
+            </div>
+            <h3>İmzayı onayla ve kur</h3>
+            <p><strong>+ Surf'e Ekle</strong>'ye bas: paket çerezsiz oturumla indirilir, kriptografik CRX3 yayıncı imzası doğrulanır ve izin özeti onay kutusunda gösterilir. İstersen bulmaca menüsünden URL/ID yapıştırabilir, <strong>.crx Kur</strong> veya <strong>Klasör Kur</strong> (Unpacked) kullanabilirsin.</p>
+          </article>
+
+          <article class="ext-step">
+            <div class="ext-step-top">
+              <span class="ext-num">03</span>
+              <span class="ext-chip sky">Ayarlar → Eklentiler</span>
+            </div>
+            <h3>Sabitle ve güvenle yönet</h3>
+            <p>Kurulan eklentiler gerçek mağaza kimliğiyle kaydedilir ve üst çubuğa sabitlenebilir; tek tıkla açılır pencereleri (<code>popup</code>) ve ayarları açılır. <strong>Ayarlar → Eklentiler</strong> veya bulmaca menüsünden dilediğin an kapatıp kaldırabilirsin.</p>
+          </article>
+        </div>
+
+        <div class="ext-guard">
+          <div class="ext-guard-pills">
+            <span class="ext-guard-pill"><i></i>CRX3 RSA/ECDSA yayıncı imza doğrulama</span>
+            <span class="ext-guard-pill"><i></i>*.nitorel.com &amp; *.nitorel.surf otomatik hariç</span>
+            <span class="ext-guard-pill"><i></i>file:// erişimi kapalı · İzole çalışma alanları ayrı</span>
+            <span class="ext-guard-pill"><i></i>Yeni Chrome sürümü uyumluluk modu</span>
+          </div>
+          <p class="ext-guard-note">
+            <strong>Şeffaf not:</strong> Daha yeni Chromium sürümü isteyen güncel mağaza eklentileri (ör. Hover Zoom+) uyumluluk yedeğiyle indirilir ve kurulum onayında açık uyumluluk notuyla bildirilir. Mağazadan kaldırılmış Manifest v2 eklentileri için yerel <code>.crx</code> veya <strong>Klasör Kur</strong> seçeneğini kullanabilirsin.
+          </p>
+        </div>
       </div>
     </div>
   </section>
@@ -3103,6 +3307,10 @@ html[data-theme="dark"] .hero::before {
         <details class="faq-item reveal">
           <summary>Hangi işletim sistemleri destekleniyor?</summary>
           <p>Arch Linux ve Omarchy (Wayland / Hyprland) için resmî GPG imzalı Pacman paketi ve Windows 10/11 x64 için GitHub Releases üzerinden <code>.exe</code> kurucusu sunuluyor. Windows kurucusunu SHA-256 ile doğrulayabilirsin. Android 10 ve üzeri için beta sürüm var. macOS ve iOS desteklenmiyor.</p>
+        </details>
+        <details class="faq-item reveal">
+          <summary>Google Chrome eklentileri kurulabiliyor mu? Nasıl kurulur?</summary>
+          <p>Evet. Nitorel Surf içinde Chrome Web Mağazası'nda bir eklenti sayfasını açtığında adres çubuğunda <strong>+ Surf'e Ekle</strong> düğmesi çıkar; tek tıkla CRX3 yayıncı imzası doğrulanarak kurulur. İstersen bulmaca menüsünden veya <strong>Ayarlar → Eklentiler</strong> sekmesinden mağaza bağlantısı ya da 32 karakterli kimlik yapıştırabilir, yerel <code>.crx</code> dosyası veya açık klasör (Unpacked) seçebilirsin. Tüm eklentilerde <code>*.nitorel.com</code> ve <code>*.nitorel.surf</code> sayfaları otomatik hariç tutulur; dosya sistemi (<code>file://</code>) erişimi ve izole çalışma alanları kapalıdır.</p>
         </details>
       </div>
     </div>
