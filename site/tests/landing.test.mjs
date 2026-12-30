@@ -452,3 +452,14 @@ test('mobile and desktop sync with E2EE and tab handoff is documented across lan
   }
   assert.equal(plainOut.replace(/\s+/g, ' ').trim(), syncFaq.acceptedAnswer.text)
 })
+
+test('global paper dot-grid background stays fixed behind scrolling content across site pages', () => {
+  for (const [name, content] of [
+    ['index.html', html],
+    ['android.html', read('android.html')],
+    ['destek.html', read('destek.html')],
+    ['subpage.css', read('subpage.css')]
+  ]) {
+    assert.match(content, /body::before\s*\{[\s\S]*?position:\s*fixed;[\s\S]*?z-index:\s*-1;/, name)
+  }
+})
