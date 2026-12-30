@@ -1,12 +1,12 @@
 {
-  "version": "0.2.0-66",
+  "version": "0.2.0-67",
   "url": "https://nitorel.surf/#kurulum",
-  "notes": "Bölünmüş sekmelerdeki odak/IPC fırtınası ve yüksek CPU kullanımı giderildi; Linux Wayland varsayılan başlatıcısına donanım video çözme (VA-API) eklendi.",
+  "notes": "Genel performans ve tepkisellik iyileştirildi: 541 KB'a ulaşan sekme geçmişi SQLite/IPC şişmesi giderildi, sekme geçişlerindeki çift yüzey yenilemesi ve 200 ms montaj gecikmesi kaldırıldı, HTTP istek/reklam engelleyici ve klavye/otomatik doldurma sıcak yolları hızlandırıldı.",
   "windows": {
-    "version": "0.2.0-66",
-    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-66",
-    "sha256": "522561ee9228eaf58ff020e5d9b52c7d05d0dd7ee6722d35ef9e2b27ec99aa6f",
-    "notes": "Bölünmüş sekmelerdeki odak/IPC döngüsü ve CPU/RAM artışı giderildi; Chrome Web Mağazası eklentileri ve Çalışma Masası kararlılığı iyileştirildi."
+    "version": "0.2.0-67",
+    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-67",
+    "sha256": "7e49820d9c7fe4cbe642c2afc8a0a93a6a3555ee638a9d080b63f3c52bc1c2b8",
+    "notes": "Genel performans ve tepkisellik iyileştirildi: sekme geçmişi SQLite/IPC şişmesi, 200 ms montaj gecikmesi, modal öncesi ekran görüntüsü bloklaması ve HTTP/klavye sıcak yol gecikmeleri giderildi."
   },
   "android": {
     "version": "0.1.19",
