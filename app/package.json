@@ -2,6 +2,8 @@
   "name": "desktop",
   "productName": "NitorelSurf",
   "version": "0.2.0",
+  "description": "Local-first open-source PKM browser with Defuddle Markdown clipper, notebooks, and built-in privacy tools.",
+  "homepage": "https://nitorel.surf",
   "main": "./out/main/index.js",
   "desktopName": "nitorel-surf.desktop",
   "author": "Nitorel",
