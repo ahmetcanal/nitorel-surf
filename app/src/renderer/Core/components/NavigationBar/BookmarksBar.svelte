@@ -136,8 +136,10 @@
     const links = collectSubtreeLinks(node)
     if (!links.length) return
     openFolderId = null
-    for (const item of links) {
-      void browser.navigateToUrl(item.url, { target: 'tab' })
+    const [first, ...rest] = links
+    void browser.navigateToUrl(first.url, { target: 'tab' })
+    for (const item of rest) {
+      void browser.navigateToUrl(item.url, { target: 'background_tab' })
     }
   }
 

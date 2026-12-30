@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { compactNavigationHistory } from '../../packages/services/src/lib/views/navigationRestore.ts'
+import { selectLruTabsToSleep } from '../../packages/services/src/lib/tabs/tabLifecycle.ts'
 import { runBeforeRequestPolicyFast, runBeforeRequestPolicy } from '../src/main/requestPolicy.ts'
 import { chromiumClientHintHeaders, sendsClientHints, withChromiumClientHints } from '../src/main/userAgent.ts'
 
@@ -120,4 +121,64 @@ test('runtime stutter regression invariants hold across renderer, preload, and m
 
   // Adblocker memoizes allowlist sanitization instead of re-sanitizing on every HTTP request
   assert.match(adblocker, /getCachedAllowlistHosts/)
+
+  // Preload stays lean (no @deta/utils/formatting unified/parse5 barrel) and esbuild minifies chunks
+  assert.doesNotMatch(webPreload, /from ['"]@deta\/utils\/formatting['"]/)
+  assert.match(read('../plugins/merge-chunks.ts'), /minify:\s*true/)
+
+  // Lazy background tabs + bookmark folder bulk open
+  const browserSvc = read('../../packages/services/src/lib/browser/browser.svelte.ts')
+  const bookmarksBar = read('../src/renderer/Core/components/NavigationBar/BookmarksBar.svelte')
+  assert.match(browserSvc, /shouldMountNewTab\(/)
+  assert.match(bookmarksBar, /target:\s*'background_tab'/)
+
+  // Legacy SQLite compaction + LRU live-tab budget
+  const tabsSvc = read('../../packages/services/src/lib/tabs/tabs.svelte.ts')
+  assert.match(tabsSvc, /scheduleLegacyTabCompaction/)
+  assert.match(tabsSvc, /selectLruTabsToSleep/)
+
+  // Core UI GPU layer hygiene, selection reflow avoidance, and hover IPC dedup
+  const coreSvelte = read('../src/renderer/Core/Core.svelte')
+  const selCap = read('../src/preload/helpers/selectionCapture.ts')
+  assert.match(coreSvelte, /contain:\s*layout paint style/)
+  assert.doesNotMatch(selCap, /document\.body\?\.innerText/)
+  assert.match(mainViewMgr, /lastTargetUrl/)
+  for (const rel of [
+    '../src/renderer/Core/components/Tabs/TabItem/BaseTabItem.svelte',
+    '../src/renderer/Core/components/Tabs/TabItem/TabItem.svelte',
+    '../src/renderer/Core/components/Tabs/VerticalTabItem.svelte',
+    '../src/renderer/Core/components/Tabs/TabItem.svelte',
+    '../src/renderer/Core/components/Tabs/VerticalBaseTabItem.svelte'
+  ]) {
+    assert.doesNotMatch(read(rel), /will-change:\s*(width|height)/)
+  }
+})
+
+test('selectLruTabsToSleep caps live unpinned tabs oldest-first while honoring protections', () => {
+  const baseProt = {
+    pinned: false,
+    mounted: true,
+    externalPage: true,
+    protectedView: false,
+    loading: false,
+    mediaReported: false,
+    formActivityObserved: false,
+    mediaActivityObserved: false,
+    pendingDownload: false,
+    pendingAIWork: false
+  }
+  const candidates = [
+    { id: 'active', activity: { state: 'selected', idleMs: 0 }, protection: { ...baseProt, protectedView: true } },
+    { id: 'pinned-1', activity: { state: 'background', idleMs: 900_000 }, protection: { ...baseProt, pinned: true } },
+    { id: 'recent', activity: { state: 'background', idleMs: 30_000 }, protection: baseProt },
+    { id: 'form', activity: { state: 'background', idleMs: 500_000 }, protection: { ...baseProt, formActivityObserved: true } },
+    { id: 'old-a', activity: { state: 'background', idleMs: 600_000 }, protection: baseProt },
+    { id: 'old-b', activity: { state: 'background', idleMs: 400_000 }, protection: baseProt },
+    { id: 'old-c', activity: { state: 'background', idleMs: 300_000 }, protection: baseProt },
+    { id: 'old-d', activity: { state: 'background', idleMs: 200_000 }, protection: baseProt }
+  ]
+
+  // 7 live unpinned tabs (active, recent, form, old-a..d) vs budget 5 -> sleep 2 oldest eligible
+  const toSleep = selectLruTabsToSleep(candidates, 5, 120_000)
+  assert.deepEqual(toSleep, ['old-a', 'old-b'])
 })

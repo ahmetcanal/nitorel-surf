@@ -207,7 +207,7 @@
       opacity 150ms ease-out;
     app-region: no-drag;
     box-sizing: border-box;
-    will-change: height;
+    contain: layout style;
 
     @starting-style {
       height: calc(var(--height, 40px) * 0.5);

@@ -378,7 +378,7 @@
       opacity 150ms ease-out;
     app-region: no-drag;
     box-sizing: border-box;
-    will-change: width;
+    contain: layout style;
 
     @starting-style {
       width: calc(var(--width, 0px) * 0.5);

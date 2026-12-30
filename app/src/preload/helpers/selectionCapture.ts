@@ -328,7 +328,8 @@ export function observeWebSelection(opts: {
       return
     }
 
-    const bodyText = document.body?.innerText ?? document.body?.textContent ?? ''
+    // Avoid document.body.innerText which forces a synchronous full-page layout reflow.
+    const bodyText = document.body?.textContent ?? ''
     const startHint = bodyText ? bodyText.indexOf(text) : undefined
     const location = computeWebTextLocation(bodyText, text, startHint)
 

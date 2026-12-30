@@ -45,6 +45,7 @@ export function esbuildConsolidatePreloads(outDir: string): Plugin {
           entryPoints: [preloadPath],
           outfile: tmpOut,
           bundle: true,
+          minify: true,
           format: 'cjs',
           platform: 'node',
           sourcemap: false,

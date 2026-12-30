@@ -3407,6 +3407,7 @@
     &.hidden-slot {
       visibility: hidden;
       pointer-events: none;
+      contain: layout paint style;
     }
 
     &.split-pane {
