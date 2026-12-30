@@ -40,7 +40,7 @@
       "name": "Yenilikler ve Sürüm Notları · Nitorel Surf",
       "description": "Nitorel Surf Linux, Windows ve Android beta sürümlerindeki yenilikler ve düzeltmeler.",
       "inLanguage": "tr-TR",
-      "dateModified": "2026-12-28",
+      "dateModified": "2026-12-30",
       "isPartOf": { "@id": "https://nitorel.surf/#website" }
     },
     {
@@ -78,6 +78,16 @@
   <p class="sp-lead">Linux (Arch/Omarchy), Windows 10/11 (x64) ve Android (Beta) sürümlerinde nelerin değiştiğini buradan takip edebilirsin. Tüm sürümlerin tam arşivi <a href="https://github.com/ahmetcanal/nitorel-surf/releases" target="_blank" rel="noopener">GitHub Releases</a> sayfasında.</p>
 
   <div class="sp-content">
+    <section class="sp-sec" id="v0-2-0-67">
+      <h2>0.2.0-67 · Linux & Windows · 30 Aralık 2026</h2>
+      <ul>
+        <li><strong>Sekme Geçmişi ve SQLite/IPC Şişmesi Giderildi:</strong> Chromium'un yüzlerce kilobayta ulaşan ikili <code>pageState</code> geçmiş verilerinin her başlık/URL değişiminde SQLite'a yazılması durduruldu; geçmiş son 50 kayıtla sınırlandı ve sekme kaydı tekrarları elendi.</li>
+        <li><strong>Anında Sekme Geçişi, Montaj ve Modal Açılışı:</strong> Tek-sekme geçişindeki çift <code>HIDE_ALL + ACTIVATE</code> döngüsü atomik tek geçişe indirildi, sekme montajındaki sabit 200 ms bekleme kaldırıldı ve <em>Bellek Tasarrufu</em> açıkken Ctrl+K/Glance/modal öncesi GPU ekran görüntüsü bloklaması atlandı.</li>
+        <li><strong>HTTP İstek, Klavye ve Otomatik Doldurma Hızlandırmaları:</strong> <code>webRequest</code> için senkron sıfır-Promise hızlı yol, önbellekli reklam engelleyici istisnaları / Client Hints, düz yazı yazarken gereksiz klavye IPC'lerinin durdurulması ve şifre alanı olmayan buton tıklamalarında DOM reflow önleme eklendi.</li>
+      </ul>
+      <p>Windows kurucusu: <a href="https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-67" target="_blank" rel="noopener">GitHub Releases 0.2.0-67</a> (<code>SHA256SUMS.txt</code> ile doğrulanır). Linux: <code>sudo pacman -Syu</code> (GPG imzalı).</p>
+    </section>
+
     <section class="sp-sec" id="v0-2-0-66">
       <h2>0.2.0-66 · Linux & Windows · 29 Aralık 2026</h2>
       <ul>
