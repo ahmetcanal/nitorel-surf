@@ -25,17 +25,27 @@
 }
 
 *{box-sizing:border-box;margin:0;padding:0}
-html{scroll-behavior:smooth;overflow-x:clip}
+html{scroll-behavior:smooth;overflow-x:clip;background:var(--bg)}
 body{
-  background:var(--bg);
-  background-image:radial-gradient(circle at 1.5px 1.5px,oklch(0.95 0.012 85 / 9%) 1.1px,transparent 1.6px);
-  background-size:24px 24px;
+  position:relative;
+  z-index:0;
+  background:transparent;
   color:var(--fg);
   font:400 1rem/1.7 var(--sans);
   min-height:100dvh;
   display:flex;
   flex-direction:column;
   -webkit-font-smoothing:antialiased;
+}
+body::before{
+  content:"";
+  position:fixed;
+  inset:0;
+  z-index:-1;
+  pointer-events:none;
+  background:var(--bg);
+  background-image:radial-gradient(circle at 1.5px 1.5px,oklch(0.95 0.012 85 / 9%) 1.1px,transparent 1.6px);
+  background-size:24px 24px;
 }
 a{color:inherit;text-decoration:none}
 
