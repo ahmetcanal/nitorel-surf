@@ -2,6 +2,7 @@
 // bundled into the Cloudflare Worker as modules (redirects legacy surf.nitorel.com -> nitorel.surf).
 // (Workers static assets need an upload JWT that our deploy proxy cannot pass.)
 import html from '../public/index.html'
+import enHtml from '../public/en.html'
 import assistantHtml from '../public/assistant.html'
 import assistantMascot from '../public/img/surf-chat-mascot.svg'
 import assistantCss from '../public/assistant.css'
@@ -53,6 +54,7 @@ const INDEXNOW_KEY = indexnowKeyTxt.trim()
 
 const files = {
   '/': [html, HTML_TYPE, PAGE],
+  '/en': [enHtml, HTML_TYPE, PAGE],
   '/sor': [
     assistantHtml.replace('<!-- surf-chat-mascot -->', assistantMascot),
     HTML_TYPE,
@@ -100,6 +102,7 @@ const files = {
 
 const redirects = {
   '/index.html': '/',
+  '/en.html': '/en',
   '/android.html': '/android',
   '/gizlilik.html': '/gizlilik',
   '/kullanim-sartlari.html': '/kullanim-sartlari',
@@ -250,14 +253,19 @@ export default {
 
     const [body, type, cache] = hit
     const headers = baseHeaders(url, type, cache)
-    if (pathname === '/') headers['content-security-policy'] = LANDING_CSP
+    if (pathname === '/' || pathname === '/en') headers['content-security-policy'] = LANDING_CSP
     if (pathname === '/destek') headers['content-security-policy'] = SUPPORT_CSP
     if (pathname === '/sor') {
       headers['x-robots-tag'] = 'noindex, nofollow'
       headers['content-security-policy'] = ASSISTANT_CSP
       headers['referrer-policy'] = 'no-referrer'
     }
-    if (pathname === '/' || pathname === '/llms.txt' || pathname === '/llms-full.txt') {
+    if (
+      pathname === '/' ||
+      pathname === '/en' ||
+      pathname === '/llms.txt' ||
+      pathname === '/llms-full.txt'
+    ) {
       headers['x-robots-tag'] = 'index, follow'
     }
     return new Response(request.method === 'HEAD' ? null : body, { headers })

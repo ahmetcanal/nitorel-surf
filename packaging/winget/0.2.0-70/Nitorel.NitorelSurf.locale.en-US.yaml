@@ -1,0 +1,22 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.6.0.schema.json
+PackageIdentifier: Nitorel.NitorelSurf
+PackageVersion: 0.2.0-70
+PackageLocale: en-US
+Publisher: Nitorel
+PublisherUrl: https://nitorel.surf
+PublisherSupportUrl: https://nitorel.surf/destek
+PackageName: Nitorel Surf
+PackageUrl: https://nitorel.surf
+License: Apache-2.0
+LicenseUrl: https://github.com/ahmetcanal/nitorel-surf/blob/main/LICENSE
+ShortDescription: Local-first open-source PKM browser with Defuddle Markdown clipper, notebooks, and built-in privacy tools.
+Tags:
+  - browser
+  - markdown
+  - obsidian
+  - open-source
+  - pkm
+  - privacy
+ReleaseNotesUrl: https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-70
+ManifestType: defaultLocale
+ManifestVersion: 1.6.0

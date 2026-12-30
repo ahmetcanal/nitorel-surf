@@ -1,6 +1,6 @@
 # Widevine DRM Readiness (castLabs Electron for Content Security)
 
-**Evaluation Date:** 2026-12-18  
+**Evaluation Date:** 2026-12-18 _(re-checked 2026-12-30: `castlabs/electron-releases` latest stable is still `v45.5.0+wvcus`, Electron 46 remains pre-release `v46.0.0-alpha.15+wvcus`, and no EVS signing secrets are configured in CI)_  
 **Runtime Playback Status:** **BLOCKED** (on both Arch/Omarchy and Windows x64)
 
 ---

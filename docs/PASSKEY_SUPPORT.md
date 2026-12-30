@@ -1,11 +1,11 @@
 # Nitorel Surf — Passkey / WebAuthn Destek Değerlendirmesi
 
-**Tarih:** 2026-12-18  
-**Kapsam:** Yalnız araştırma ve dokümantasyon (uygulama kodu değiştirilmedi).  
+**Tarih:** 2026-12-30 _(ilk değerlendirme: 2026-12-18)_  
+**Kapsam:** Donanım/platform değerlendirmesi ve `select-webauthn-account` çoklu hesap seçici desteği.  
 **Referans sürümler:**
 
 - **Mevcut `main` tabanı:** `Electron 42.11.16` / `Chromium 148.0.7778.280`
-- **Paket 3 yükseltme hedefi:** `Electron 46` (`46.0.0-beta.6` / `Chromium 160.0.8195.45`; kararlı GA henüz yayımlanmadı — bkz. [docs/CHROMIUM_STORE_EVALUATION.md](./CHROMIUM_STORE_EVALUATION.md))
+- **Paket 3 yükseltme hedefi:** `Electron 46` (2026-12-30 canlı kontrol: `46.0.0-beta.8` / `latest: 45.8.3`; kararlı GA hâlâ yayımlanmadı — bkz. [docs/CHROMIUM_STORE_EVALUATION.md](./CHROMIUM_STORE_EVALUATION.md))
 
 > **Doğrulama ilkesi:** Resmî belge incelemesi hiçbir zaman cihaz testi olarak sunulmamıştır. Fiziksel FIDO2 güvenlik anahtarı veya Windows Hello donanımı bulunmayan tüm testler açıkça **BLOCKED** olarak işaretlenmiştir.
 
@@ -13,12 +13,12 @@
 
 ## 1. Özet Durum Matrisi
 
-| Akış / Platform                                                                    | Electron 42 (`42.11.16` / Cr `148`)                                                                          | Electron 46 hedefi (`Cr 160`)                                                     | Durum                            | Kanıt Türü                                           |
-| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- | -------------------------------- | ---------------------------------------------------- |
-| Linux (Omarchy) — `window.PublicKeyCredential` API & `webauthn.io` çağrısı         | API var, `uvpaa: false`, kayıt çağrısı UI göstermeden beklemede kalıyor                                      | Kararlı GA bekleniyor; Electron Linux WebAuthn UI eksikliği mimari olarak sürüyor | **PARTIAL / FAIL (UI yok)**      | Canlı izole profil testi (E42) + resmî doküman (E46) |
-| Linux (Omarchy) — Fiziksel FIDO2 USB güvenlik anahtarı ile kayıt/giriş             | Test edilemedi (bağlı FIDO2 donanımı yok)                                                                    | Test edilemedi (kararlı GA ve FIDO2 donanımı yok)                                 | **BLOCKED**                      | Donanım envanteri (`/dev/hidraw*`)                   |
-| Windows 10/11 x64 — Windows Hello & FIDO2 (`webauthn.dll`)                         | Cihazda test edilemedi (Windows ortamı yok)                                                                  | Cihazda test edilemedi (Windows ortamı ve kararlı GA yok)                         | **BLOCKED**                      | Yalnız resmî belge incelemesi (cihaz testi değil)    |
-| Surf kod tabanında çoklu keşfedilebilir passkey seçimi (`select-webauthn-account`) | Dinleyici tanımlı değil (`app/src/` içinde yok); Electron varsayılan olarak `NotAllowedError` ile iptal eder | Aynı (`select-webauthn-account` dinleyicisi gerekir)                              | **Eksik (uygulama kapsam dışı)** | Kod incelemesi + `electron.d.ts`                     |
+| Akış / Platform                                                                    | Electron 42 (`42.11.16` / Cr `148`)                                                                                                       | Electron 46 hedefi (`Cr 160`)                                                     | Durum                                               | Kanıt Türü                                                        |
+| ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | --------------------------------------------------- | ----------------------------------------------------------------- |
+| Linux (Omarchy) — `window.PublicKeyCredential` API & `webauthn.io` çağrısı         | API var, `uvpaa: false`, kayıt çağrısı UI göstermeden beklemede kalıyor                                                                   | Kararlı GA bekleniyor; Electron Linux WebAuthn UI eksikliği mimari olarak sürüyor | **PARTIAL / FAIL (UI yok)**                         | Canlı izole profil testi (E42) + resmî doküman (E46)              |
+| Linux (Omarchy) — Fiziksel FIDO2 USB güvenlik anahtarı ile kayıt/giriş             | Test edilemedi (bağlı FIDO2 donanımı yok)                                                                                                 | Test edilemedi (kararlı GA ve FIDO2 donanımı yok)                                 | **BLOCKED**                                         | Donanım envanteri (`/dev/hidraw*`)                                |
+| Windows 10/11 x64 — Windows Hello & FIDO2 (`webauthn.dll`)                         | Cihazda test edilemedi (Windows ortamı yok)                                                                                               | Cihazda test edilemedi (Windows ortamı ve kararlı GA yok)                         | **BLOCKED**                                         | Yalnız resmî belge incelemesi (cihaz testi değil)                 |
+| Surf kod tabanında çoklu keşfedilebilir passkey seçimi (`select-webauthn-account`) | `webAuthnAccountSelector.ts` + `permissionHandler.ts` ile tüm normal, izole çalışma alanı ve gizli oturumlarda yerel seçici diyalog bağlı | Aynı (Electron 46 GA sonrası da korunur)                                          | **Uygulandı (birim testli; donanım testi BLOCKED)** | Kod incelemesi + `app/scripts/test-webauthn-account-selector.mjs` |
 
 ---
 
@@ -65,7 +65,7 @@
 - **Electron UI boşluğu (`electron/electron#24573`):** Google Chrome, Linux'ta kendi yerleşik modal WebAuthn arayüzünü (PIN girişi, birden çok hesap seçimi, hibrit/caBLE telefon QR eşleştirme) çizer. Electron bu Chrome UI katmanını içermez; dolayısıyla:
   - PIN gerektirmeyen basit bir U2F/FIDO2 dokunuşu dışında (ör. PIN sorma, telefonla QR eşleştirme, yerleşik platform passkey) kullanıcıya arayüz gösterilemez ve çağrı sessizce bekler.
   - Sandbox'lı paketlerde (Flatpak/Snap) ek olarak `hidraw` / `libfido2` erişimi de engellenebilir (Arch/Omarchy Pacman paketinde bu ek sandbox katmanı yoktur, ancak UI eksikliği aynıdır).
-- **Çoklu keşfedilebilir kimlik (discoverable credentials):** Electron'un resmî `electron.d.ts` tanımına göre `session.on('select-webauthn-account', ...)` olayı, bir dolaşımlı (roaming) FIDO2 anahtarı aynı site için birden fazla keşfedilebilir passkey döndürdüğünde tetiklenir. **Dinleyici kayıtlı değilse Electron isteği doğrudan `NotAllowedError` ile iptal eder.** Surf kod tabanında (`app/src/`) bu dinleyici şu anda tanımlı değildir.
+- **Çoklu keşfedilebilir kimlik (discoverable credentials):** Electron'un resmî `electron.d.ts` tanımına göre `session.on('select-webauthn-account', ...)` olayı, bir dolaşımlı (roaming) FIDO2 anahtarı aynı site için birden fazla keşfedilebilir passkey döndürdüğünde tetiklenir. Surf bu olayı `app/src/main/webAuthnAccountSelector.ts` (`attachWebAuthnAccountSelector`, `permissionHandler.ts` üzerinden) ile dinleyip yerel hesap seçici iletişim kutusu sunar; kullanıcı vazgeçerse `null` döndürerek temiz iptal eder. Fiziksel FIDO2 anahtarı veya Windows Hello cihaz testi donanım eksikliği nedeniyle hâlâ **BLOCKED** durumundadır.
 
 ---
 

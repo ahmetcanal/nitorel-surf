@@ -38,8 +38,11 @@ writeFileSync(
 PackageIdentifier: Nitorel.NitorelSurf
 PackageVersion: ${version}
 InstallerType: nullsoft
-Scope: user
+Scope: machine
 UpgradeBehavior: install
+InstallerSwitches:
+  Silent: /S
+  SilentWithProgress: /S
 Installers:
   - Architecture: x64
     InstallerUrl: ${installerUrl}
@@ -63,6 +66,13 @@ PackageUrl: https://nitorel.surf
 License: Apache-2.0
 LicenseUrl: https://github.com/ahmetcanal/nitorel-surf/blob/main/LICENSE
 ShortDescription: Local-first open-source PKM browser with Defuddle Markdown clipper, notebooks, and built-in privacy tools.
+Tags:
+  - browser
+  - markdown
+  - obsidian
+  - open-source
+  - pkm
+  - privacy
 ReleaseNotesUrl: ${releaseUrl}
 ManifestType: defaultLocale
 ManifestVersion: 1.6.0

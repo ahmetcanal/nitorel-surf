@@ -10,6 +10,7 @@ const WORKER_SRC = fs.readFileSync(path.join(ROOT, 'site/src/worker.js'), 'utf8'
 
 const HTML_PAGES = [
   { route: '/', file: 'index.html', canonical: 'https://nitorel.surf/' },
+  { route: '/en', file: 'en.html', canonical: 'https://nitorel.surf/en' },
   { route: '/gizlilik', file: 'gizlilik.html', canonical: 'https://nitorel.surf/gizlilik' },
   {
     route: '/kullanim-sartlari',

@@ -25,6 +25,7 @@ import {
   clearSessionPermissions,
   clearAllPermissions
 } from './config'
+import { attachWebAuthnAccountSelector } from './webAuthnAccountSelector'
 
 interface PermissionRequest {
   type: string
@@ -214,6 +215,9 @@ export async function openExternalProtocolWithConsent(
 
 export function setupPermissionHandlers(session: Electron.Session) {
   const sessionId = session.getStoragePath() || 'default'
+
+  // Register multi-account discoverable passkey chooser for roaming FIDO2 keys.
+  attachWebAuthnAccountSelector(session)
 
   // Do not grant device access without a dedicated device chooser and consent flow.
   session.setDevicePermissionHandler(() => false)

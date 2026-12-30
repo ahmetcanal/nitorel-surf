@@ -456,10 +456,45 @@ test('mobile and desktop sync with E2EE and tab handoff is documented across lan
 test('global paper dot-grid background stays fixed behind scrolling content across site pages', () => {
   for (const [name, content] of [
     ['index.html', html],
+    ['en.html', read('en.html')],
     ['android.html', read('android.html')],
     ['destek.html', read('destek.html')],
     ['subpage.css', read('subpage.css')]
   ]) {
     assert.match(content, /body::before\s*\{[\s\S]*?position:\s*fixed;[\s\S]*?z-index:\s*-1;/, name)
   }
+})
+
+test('English landing page (/en) stays synced with version.json, hreflang, FAQ JSON-LD, and worker routing', () => {
+  const enHtml = read('en.html')
+  const workerSrc = readRoot('site/src/worker.js')
+
+  assert.match(enHtml, /<html lang="en"/)
+  assert.ok(enHtml.includes('<link rel="canonical" href="https://nitorel.surf/en" />'))
+  assert.ok(enHtml.includes('<link rel="alternate" hreflang="tr" href="https://nitorel.surf/" />'))
+  assert.ok(enHtml.includes('<link rel="alternate" hreflang="en" href="https://nitorel.surf/en" />'))
+  assert.ok(html.includes('<link rel="alternate" hreflang="en" href="https://nitorel.surf/en" />'))
+  assert.ok(html.includes('href="/en"'))
+
+  assert.ok(enHtml.includes('Linux v' + versionJson.version))
+  assert.ok(enHtml.includes('Windows v' + versionJson.windows.version))
+  assert.ok(enHtml.includes(versionJson.windows.url))
+  assert.ok(enHtml.includes('v' + versionJson.android.version))
+  assert.doesNotMatch(enHtml, /Authenticode[- ]signed/i)
+  assert.match(enHtml, /How is Nitorel Surf different from Deta Surf\?/)
+
+  const enLdMatch = enHtml.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)
+  assert.ok(enLdMatch)
+  const enGraph = JSON.parse(enLdMatch[1])['@graph']
+  const enApp = enGraph.find((x) => x['@type'] === 'SoftwareApplication')
+  const enFaq = enGraph.find((x) => x['@type'] === 'FAQPage')
+  assert.equal(enApp.softwareVersion, versionJson.version)
+  assert.equal(enApp.inLanguage, 'en')
+  assert.ok(enFaq.mainEntity.length >= 5)
+  for (const q of enFaq.mainEntity) {
+    assert.ok(enHtml.includes(`<summary>${q.name}</summary>`), `en.html missing FAQ: ${q.name}`)
+  }
+
+  assert.match(workerSrc, /'\/en':\s*\[enHtml/)
+  assert.match(workerSrc, /'\/en\.html':\s*'\/en'/)
 })

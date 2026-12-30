@@ -11,6 +11,9 @@
 <meta name="apple-mobile-web-app-title" content="Nitorel Surf" />
 <meta name="theme-color" content="#fbf6ec" id="meta-theme-color" />
 <link rel="canonical" href="https://nitorel.surf/" />
+<link rel="alternate" hreflang="tr" href="https://nitorel.surf/" />
+<link rel="alternate" hreflang="en" href="https://nitorel.surf/en" />
+<link rel="alternate" hreflang="x-default" href="https://nitorel.surf/" />
 <link rel="icon" href="/favicon.ico" sizes="any" />
 <link rel="icon" href="/img/nitorel-surf.svg" type="image/svg+xml" sizes="any" />
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
@@ -552,6 +555,10 @@ h1, h2, h3 { font-family: var(--display); font-weight: 460; letter-spacing: -0.0
   border-color: var(--line-mid);
 }
 .hd-icon:active, .hd-burger:active { transform: scale(0.95); }
+.hd-lang {
+  font: 700 0.75rem/1 var(--mono);
+  letter-spacing: 0.06em;
+}
 .hd-donate:hover, .hd-donate[aria-current="page"] {
   color: #b84459;
   background: rgba(240, 169, 176, 0.24);
@@ -2150,6 +2157,7 @@ html[data-theme="dark"] .hero::before {
         <img src="img/nitorel-surf.svg" alt="" width="38" height="38" />
         <span class="wordmark"><span class="wordmark-long">Nitorel </span><b>Surf</b></span>
       </a>
+      <a class="hd-icon hd-lang" href="/en" hreflang="en" lang="en" aria-label="English page" title="English">EN</a>
       <button type="button" class="hd-icon theme-toggle" id="theme-toggle" aria-label="Kâğıt / Kömür temasını değiştir" title="Tema değiştir (Kâğıt ↔ Kömür)">
         <svg class="ic-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
         <svg class="ic-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>

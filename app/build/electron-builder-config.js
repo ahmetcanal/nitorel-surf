@@ -87,9 +87,13 @@ function electronBuilderConfig() {
       executableName: 'nitorel-surf',
       // LINUX_TARGETS=dir is what scripts/omarchy/install.sh uses (no FUSE needed)
       target: (process.env.LINUX_TARGETS || 'AppImage').split(',').map((t) => t.trim()),
-      maintainer: 'nitorel.com',
+      maintainer: 'Nitorel <hello@ahmetcanal.com>',
+      synopsis:
+        'Local-first open-source PKM browser with Defuddle Markdown clipper and privacy tools',
+      description:
+        'Nitorel Surf is a local-first, open-source (Apache-2.0) PKM desktop browser with Defuddle Markdown clipping, Research Desk, persistent split-tab groups, Glance previews, built-in encrypted password vault, and optional E2EE sync.',
       artifactName: `${params.buildName}-${params.appVersion}.\${arch}.\${ext}`,
-      category: 'WebBrowser'
+      category: 'Network;WebBrowser'
     },
     npmRebuild: false,
     fileAssociations: [

@@ -137,6 +137,7 @@ jobs:
           PRODUCT_NAME: ${{ inputs.product_name }}
           M_VITE_PRODUCT_NAME: 'Nitorel Surf'
           BUILD_RESOURCES_DIR: build/resources/prod
+          LINUX_TARGETS: AppImage,deb
 
           R_VITE_MAIN_ONBOARDING_VIDEO_URL: ${{ secrets.MAIN_ONBOARDING_VIDEO_URL }}/${{ inputs.app_version }}
 
@@ -147,6 +148,7 @@ jobs:
             app/dist/*.dmg
             app/dist/*.exe
             app/dist/*.AppImage
+            app/dist/*.deb
             app/dist/*.tar.gz
             app/dist/surf-*.yml
 
@@ -162,7 +164,7 @@ jobs:
       - name: Generate SHA256 checksums
         run: |
           cd build
-          find . -type f \( -name '*.exe' -o -name '*.dmg' -o -name '*.AppImage' -o -name '*.tar.gz' \) -print0 \
+          find . -type f \( -name '*.exe' -o -name '*.dmg' -o -name '*.AppImage' -o -name '*.deb' -o -name '*.tar.gz' \) -print0 \
             | sort -z \
             | xargs -0 -r sha256sum > SHA256SUMS.txt
           cat SHA256SUMS.txt || true
@@ -176,6 +178,7 @@ jobs:
             build/**/*.dmg
             build/**/*.exe
             build/**/*.AppImage
+            build/**/*.deb
             build/**/*.tar.gz
             build/**/surf-*.yml
             build/SHA256SUMS.txt

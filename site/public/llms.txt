@@ -7,6 +7,7 @@ Nitorel Surf, Arch Linux ve Omarchy (Wayland / Hyprland) için resmî GPG imzal�
 ## Ana sayfalar
 
 - [Nitorel Surf Ana Sayfa](https://nitorel.surf/): Ürün genel bakışı, etkileşimli karşılaştırma, özellikler, kurulum komutları ve sık sorulan sorular.
+- [Nitorel Surf English Page](https://nitorel.surf/en): English product overview, Deta Surf comparison, downloads, and FAQ.
 - [Surf asistanı](https://nitorel.surf/#surf-asistan): Açık sekme ve seçili metin bağlamını sağ panelde önizleme, örnek kullanım akışı.
 - [Nitorel Surf Android (Beta)](https://nitorel.surf/android): Android 10+ için beta APK (GitHub Releases, sabit imza anahtarı); yüzen dock, sitenin alt öğelerinden çekilen araç çubuğu, dock tuşu, Dump/Marks/Day'e kaydetme, okuma modu, Markdown kırpıcı, sayfa araçları (0.1.10: bul, çevir, masaüstü sitesi, metin boyutu, ana ekran, yazdır/PDF, indirilenler) ve gizlilik/çerez engelleme.
 - [Yenilikler ve Sürüm Notları](https://nitorel.surf/yenilikler): Linux, Windows ve Android beta sürümlerinin değişiklik günlüğü.
