@@ -58,7 +58,7 @@
     "expr-eval-fork": "^3.0.0",
     "cross-spawn": "^7.1.2",
     "shell-quote": "^1.8.4",
-    "tar": "^8.1.8",
+    "tar": "^8.2.3",
     "**/vitest/vite": "^7.3.7",
     "prosemirror-view": "^1.44.3",
     "undici": "^7.30.5",
