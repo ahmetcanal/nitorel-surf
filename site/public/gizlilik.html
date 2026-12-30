@@ -194,9 +194,9 @@
               <td><code>Ctrl+Shift+D</code>, <code>Ctrl+Shift+M</code> veya sağ tık ile seçtiğin alıntı/bağlantı/Markdown içeriği Nitorel hesabına gönderilir.</td>
             </tr>
             <tr>
-              <td><strong>Nitorel kasa senkronu</strong></td>
+              <td><strong>Nitorel kasa ve mobil/tarayıcı senkronu</strong></td>
               <td>Yalnızca giriş yapıp açtıysan</td>
-              <td>Markdown kasa eşitlemesi Surf ve Marks içeriklerini kapsar. Ayrı R2 tarayıcı düzeni özelliği açık ve sabit sekmeleri, çalışma alanlarını, grupları, arşivi, koleksiyonları ve seçili tercihleri kaydedebilir. Düzen kaydından URL sorguları, parçalar, kimlik bilgileri ve oturum sırları çıkarılır. Otomatik kayıt isteğe bağlıdır ve çakışmada duraklar.</td>
+              <td>Markdown kasa eşitlemesi Surf ve Marks içeriklerini masaüstü ile Android (Beta) arasında kapsar. Ayrı R2 tarayıcı düzeni (<code>sync.nitorel.com/api/sync/surf-state</code>) açık ve sabit sekmeleri, çalışma alanlarını, grupları, arşivi, yer imi klasörlerini, kenar çubuğu tercihlerini ve Android'den gönderilen sekmeleri (<code>mobileTabs</code>) taşıyabilir. İsteğe bağlı <strong>Senkron Şifrelemesi</strong> açıldığında kayıt cihazda <code>AES-256-GCM</code> (<code>PBKDF2-SHA256</code>, 600.000 tur) ile şifrelenir; parola sunucuya gitmez, türetilen anahtar yalnız masaüstünde <code>safeStorage</code> / Android'de Keystore içinde tutulur. URL sorguları (<code>?</code>), parçalar (<code>#</code>), parolalar, çerezler ve oturum sırları asla dahil edilmez. Otomatik kayıt isteğe bağlıdır ve ETag (<code>If-Match</code>) çakışmasında duraklar.</td>
             </tr>
             <tr>
               <td><strong>Ghostery reklam ve çerez filtre listeleri</strong></td>

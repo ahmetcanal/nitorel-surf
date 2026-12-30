@@ -104,7 +104,7 @@
         "Yerel sekme koleksiyonları, sekme klasörleri ve isteğe bağlı arşiv",
         "Kompakt kenar çubuğu, izole çalışma alanları ve sürükle-bırak destekli 4'lü Split View",
         "Yerel Defter, Profiller ve Arşiv için üç sütunlu açılır paneller",
-        "İsteğe bağlı R2 tarayıcı düzeni kaydı ve çakışma denetimli otomatik eşitleme (ücretsiz Nitorel hesabıyla)",
+        "İsteğe bağlı R2 tarayıcı düzeni kaydı, Linux/Windows/Android (Beta) arasında yer imi klasörleri, Surf/ Markdown defterleri, Bilgisayardaki sekmeler ve Bilgisayara gönder (Ctrl+K) eşitlemesi ile AES-256-GCM (PBKDF2-SHA256 600k) uçtan uca senkron şifrelemesi (ücretsiz Nitorel hesabıyla)",
         "GitHub ve Feedcrumb sağ panelleri, Glance önizleme ve bölgesel ekran görüntüsü",
         "Linux: Surf sağ panel asistanı, açık sekme veya seçili metin bağlamı, gönderim öncesi önizleme ve Markdown yanıtları",
         "Yeniden yüklemesiz canlı Zorla Koyu Mod, düzenlenebilir kısayollar ve izole Extension Lab",
@@ -187,6 +187,14 @@
           "acceptedAnswer": {
             "@type": "Answer",
             "text": "Evet. Nitorel Surf içinde Chrome Web Mağazası'nda bir eklenti sayfasını açtığında adres çubuğunda + Surf'e Ekle düğmesi çıkar; tek tıkla CRX3 yayıncı imzası doğrulanarak kurulur. İstersen bulmaca menüsünden veya Ayarlar → Eklentiler sekmesinden mağaza bağlantısı ya da 32 karakterli kimlik yapıştırabilir, yerel .crx dosyası veya açık klasör (Unpacked) seçebilirsin. Tüm eklentilerde *.nitorel.com ve *.nitorel.surf sayfaları otomatik hariç tutulur; dosya sistemi (file://) erişimi ve izole çalışma alanları kapalıdır."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Mobil (Android) ve masaüstü tarayıcılar arasında senkronizasyon var mı?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Evet, isteğe bağlı ve ücretsizdir. Ücretsiz bir Nitorel hesabıyla Linux ve Windows masaüstü arasında çalışma alanları, sabit/açık sekmeler, yer imi klasörleri ve sekme grupları; masaüstü ile Android (Beta) arasında ise yer imi klasörleri, Surf/ Markdown defterleri, Bilgisayardaki sekmeler listesi ve tek dokunuşla Bilgisayara gönder (masaüstünde Ctrl+K altında görünür) eşitlenir. İstersen Senkron Şifrelemesi ile AES-256-GCM (PBKDF2-SHA256, 600.000 tur) uçtan uca şifreleme açabilirsin. Parola, çerez, erişim belirteci ve URL sorgu/hash bilgileri asla eşitlenmez."
           }
         }
       ]
@@ -2159,7 +2167,7 @@ html[data-theme="dark"] .hero::before {
               <a href="#surf-asistan"><span>Surf asistanı</span><small>Okurken sor · sağ panel</small></a>
               <a href="/android"><span>Android (Beta)</span><small>Yüzen dock · cepte Surf</small></a>
               <a href="#kenar"><span>Kenar çubuğu</span><small>Defter · profiller · arşiv</small></a>
-              <a href="#bulut"><span>R2 düzen kaydı</span><small>İsteğe bağlı bulut eşitleme</small></a>
+              <a href="#bulut"><span>Mobil & tarayıcı senkronu</span><small>Linux · Win · Android · E2EE</small></a>
             </div>
           </div>
           <div class="hd-group" role="group" aria-label="Bağla" style="--i:2">
@@ -2641,26 +2649,30 @@ html[data-theme="dark"] .hero::before {
 
       <div class="duo-card reveal" id="bulut" aria-labelledby="bulut-title" style="--d:1">
         <div class="card-head-row">
-          <span class="section-kicker" style="--k-tone:var(--sage)"><i></i>Bulut düzeni</span>
+          <span class="section-kicker" style="--k-tone:var(--sage)"><i></i>Mobil & tarayıcı senkronu</span>
           <span class="status-badge status-live">Canlı</span>
         </div>
-        <h2 id="bulut-title">Düzenin.<br />Cihazların.</h2>
-        <p>İstersen ücretsiz Nitorel hesabınla R2'ye tarayıcı düzenini kaydet; başka cihazda koleksiyonlarını, sabit sekmelerini ve çalışma alanlarını geri yükle.</p>
+        <h2 id="bulut-title">Düzenin.<br />Tüm cihazlarında.</h2>
+        <p>İstersen ücretsiz Nitorel hesabınla Linux, Windows ve Android (Beta) arasında yer imi klasörlerini, defterlerini, sekmelerini ve tarayıcı düzenini isteğe bağlı uçtan uca şifrelemeyle eşitle.</p>
         <div class="cloud-steps">
           <div class="cloud-step">
-            <strong>Elle kaydet · JSON yedeği</strong>
-            <span>Komut paletinden tarayıcı düzenini R2'ye kaydet veya yerel JSON kopyasını indir.</span>
+            <strong>Masaüstü ↔ Masaüstü (Linux & Windows)</strong>
+            <span>Çalışma alanları, sabit ve açık sekmeler, yer imi klasörleri, gruplar, yönlendirme kuralları ve kenar çubuğu düzeni R2'ye kaydedilir veya yerel JSON yedeği olarak indirilir.</span>
           </div>
           <div class="cloud-step">
-            <strong>Güvenli geri yükleme</strong>
-            <span>Koleksiyonlar, sabit ve açık sekmeler, gruplar ve kenar çubuğu tercihleri mevcut verin korunarak gelir.</span>
+            <strong>Masaüstü ↔ Android (Mobil) köprüsü</strong>
+            <span>Yer imi klasörleri ve <code>Surf/</code> Markdown defterleri iki yönlü eşitlenir. Android'de <strong>Bilgisayardaki sekmeler</strong>i (50 sekmeye kadar) açabilir; telefondaki sayfayı <strong>Bilgisayara gönder</strong> ile tek dokunuşta masaüstü <code>Ctrl+K</code> listesine aktarabilirsin.</span>
           </div>
           <div class="cloud-step">
-            <strong>İsteğe bağlı otomatik kayıt</strong>
-            <span>ETag değişirse veya hesap doğrulanamazsa duraklar. Parola, çerez ve erişim belirteçleri asla dahil edilmez.</span>
+            <strong>Uçtan uca şifreleme (AES-256-GCM · E2EE)</strong>
+            <span>Komut paletinden <strong>Senkron Şifrelemesi</strong> ile en az 12 karakterli kendi parolanı belirle (<code>PBKDF2-SHA256</code>, 600.000 tur). Parola sunucuya gitmez; türetilen anahtar masaüstünde <code>safeStorage</code>, Android'de Keystore içinde saklanır.</span>
+          </div>
+          <div class="cloud-step">
+            <strong>ETag koruması & sıfır sır</strong>
+            <span>Varsayılan kapalıdır; ETag (<code>If-Match</code>) değişirse duraklar. Parola, çerez, erişim belirteci ve URL sorgu/hash (<code>?</code> / <code>#</code>) bilgileri asla eşitlenmez.</span>
           </div>
         </div>
-        <div class="cloud-note">Açık not: Tam otomatik çakışma birleştirme desteklenmez; çakışma anında önce bulut kopyasını inceleyebilirsin.</div>
+        <div class="cloud-note">Açık not: Tam otomatik çakışma birleştirme desteklenmez; çakışma anında önce bulut kopyasını inceleyebilirsin. <a href="/android#senkron" style="text-decoration:underline;text-underline-offset:3px">Android senkron akışını gör →</a></div>
       </div>
     </div>
   </section>
@@ -3311,6 +3323,10 @@ html[data-theme="dark"] .hero::before {
         <details class="faq-item reveal">
           <summary>Google Chrome eklentileri kurulabiliyor mu? Nasıl kurulur?</summary>
           <p>Evet. Nitorel Surf içinde Chrome Web Mağazası'nda bir eklenti sayfasını açtığında adres çubuğunda <strong>+ Surf'e Ekle</strong> düğmesi çıkar; tek tıkla CRX3 yayıncı imzası doğrulanarak kurulur. İstersen bulmaca menüsünden veya <strong>Ayarlar → Eklentiler</strong> sekmesinden mağaza bağlantısı ya da 32 karakterli kimlik yapıştırabilir, yerel <code>.crx</code> dosyası veya açık klasör (Unpacked) seçebilirsin. Tüm eklentilerde <code>*.nitorel.com</code> ve <code>*.nitorel.surf</code> sayfaları otomatik hariç tutulur; dosya sistemi (<code>file://</code>) erişimi ve izole çalışma alanları kapalıdır.</p>
+        </details>
+        <details class="faq-item reveal">
+          <summary>Mobil (Android) ve masaüstü tarayıcılar arasında senkronizasyon var mı?</summary>
+          <p>Evet, isteğe bağlı ve ücretsizdir. Ücretsiz bir Nitorel hesabıyla Linux ve Windows masaüstü arasında çalışma alanları, sabit/açık sekmeler, yer imi klasörleri ve sekme grupları; masaüstü ile Android (Beta) arasında ise yer imi klasörleri, <code>Surf/</code> Markdown defterleri, <strong>Bilgisayardaki sekmeler</strong> listesi ve tek dokunuşla <strong>Bilgisayara gönder</strong> (masaüstünde <code>Ctrl+K</code> altında görünür) eşitlenir. İstersen <strong>Senkron Şifrelemesi</strong> ile AES-256-GCM (PBKDF2-SHA256, 600.000 tur) uçtan uca şifreleme açabilirsin. Parola, çerez, erişim belirteci ve URL sorgu/hash bilgileri asla eşitlenmez.</p>
         </details>
       </div>
     </div>

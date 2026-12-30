@@ -728,7 +728,7 @@ code{font-family:var(--mono);font-size:.86em}
               <a href="/#surf-asistan"><span>Surf asistanı</span><small>Okurken sor · sağ panel</small></a>
               <a href="/android" aria-current="page"><span>Android (Beta)</span><small>Yüzen dock · cepte Surf</small></a>
               <a href="/#kenar"><span>Kenar çubuğu</span><small>Defter · profiller · arşiv</small></a>
-              <a href="/#bulut"><span>R2 düzen kaydı</span><small>İsteğe bağlı bulut eşitleme</small></a>
+              <a href="/#bulut"><span>Mobil & tarayıcı senkronu</span><small>Linux · Win · Android · E2EE</small></a>
             </div>
           </div>
           <div class="hd-group" role="group" aria-label="Bağla" style="--i:2">
@@ -908,11 +908,11 @@ code{font-family:var(--mono);font-size:.86em}
     </div>
     <div class="lanes">
       <div class="lane">
-        <div class="lane-h"><b style="background:#f4a6c0"><svg class="i"><use href="#i-folder"/></svg></b><strong>Koleksiyonlar</strong><em class="free">Ücretsiz</em></div>
+        <div class="lane-h"><b style="background:#f4a6c0"><svg class="i"><use href="#i-folder"/></svg></b><strong>Koleksiyonlar & Sekmeler</strong><em class="free">Ücretsiz</em></div>
         <ul>
-          <li>Telefonda eklediğin bağlantı masaüstünde de görünür.</li>
-          <li>Yalnızca koleksiyonlar eşitlenir; masaüstündeki sekmelerine ve çalışma alanlarına dokunulmaz.</li>
-          <li>Arada masaüstünde bir değişiklik olduysa üzerine yazılmaz, bir sonraki eşitlemede birleştirilir.</li>
+          <li>Yer imi klasörlerin masaüstü Surf ile <code>If-Match</code> korumalı olarak iki yönlü eşitlenir; masaüstü çalışma alanlarına dokunulmaz.</li>
+          <li><strong>Bilgisayardaki sekmeler</strong> (50 sekmeye kadar) salt-okunur görünür; tek dokunuşla <strong>Bilgisayara gönder</strong> ile masaüstü <code>Ctrl+K</code> listesine sekme aktarabilirsin.</li>
+          <li>Masaüstünde <em>Senkron Şifrelemesi</em> açıksa Android aynı parolayla <strong>AES-256-GCM</strong> (PBKDF2-SHA256, 600.000 tur) uçtan uca şifreli kayda katılır.</li>
         </ul>
       </div>
       <div class="lane">
@@ -934,7 +934,7 @@ code{font-family:var(--mono);font-size:.86em}
     </div>
     <div class="how">
       <span><svg class="i"><use href="#i-more_vert"/></svg>Menü → Nitorel hesabı ve senkron</span>
-      <span><svg class="i"><use href="#i-lock"/></svg>Anahtarlar Android Keystore'da şifreli</span>
+      <span><svg class="i"><use href="#i-lock"/></svg>AES-256-GCM E2EE · Android Keystore</span>
       <span><svg class="i"><use href="#i-check_circle"/></svg>İki senkron da ayrı ayrı açılıp kapatılır</span>
     </div>
   </section>
