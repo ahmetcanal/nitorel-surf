@@ -78,6 +78,16 @@
   <p class="sp-lead">Linux (Arch/Omarchy), Windows 10/11 (x64) ve Android (Beta) sürümlerinde nelerin değiştiğini buradan takip edebilirsin. Tüm sürümlerin tam arşivi <a href="https://github.com/ahmetcanal/nitorel-surf/releases" target="_blank" rel="noopener">GitHub Releases</a> sayfasında.</p>
 
   <div class="sp-content">
+    <section class="sp-sec" id="v0-2-0-69">
+      <h2>0.2.0-69 · Linux & Windows · 30 Aralık 2026</h2>
+      <ul>
+        <li><strong>Chrome Web Mağazası HTTP 204 ve Sürüm Uyumluluğu Düzeltmesi:</strong> Electron 42'nin Chromium sürümünden daha yeni <code>minimum_chrome_version</code> bildiren eklentilerde (ör. Hover Zoom+ v1.2.0) mağazanın boş <code>HTTP 204</code> yanıtı vermesi ve kurulumun başarısız olması giderildi; uyumluluk yedeğiyle CRX3 imzası doğrulanıp açık uyumluluk notuyla kurulabiliyor.</li>
+        <li><strong>Kanonik Eklenti Kimliği ve Hızlı Kurulum Hata Görünürlüğü:</strong> Doğrulanmış CRX3 yayıncı anahtarı <code>manifest.key</code> olarak gömülerek gerçek Chrome Web Mağazası kimliği korunuyor (<code>✓ Kurulu</code> algılaması ve güncelleme üzerine yazma düzeldi); <em>+ Surf’e Ekle</em> düğmesinde hata oluşursa eklenti penceresi otomatik açılıyor.</li>
+        <li><strong>Bağımlılık Güvenliği &amp; Site Güncellemesi:</strong> <code>tar</code> paketi <code>8.2.3</code> sürümüne yükseltildi; <code>nitorel.surf</code> üst çubuğuna destek kalp ikonu ve <code>/destek</code> sayfasına Kreosus entegrasyonu eklendi.</li>
+      </ul>
+      <p>Windows kurucusu: <a href="https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-69" target="_blank" rel="noopener">GitHub Releases 0.2.0-69</a> (<code>SHA256SUMS.txt</code> ile doğrulanır). Linux: <code>sudo pacman -Syu</code> (GPG imzalı).</p>
+    </section>
+
     <section class="sp-sec" id="v0-2-0-68">
       <h2>0.2.0-68 · Linux & Windows · 30 Aralık 2026</h2>
       <ul>

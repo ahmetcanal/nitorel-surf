@@ -1,12 +1,12 @@
 {
-  "version": "0.2.0-68",
+  "version": "0.2.0-69",
   "url": "https://nitorel.surf/#kurulum",
-  "notes": "PKM performans güncellemesi: arka plan ve klasör sekmelerinde tembel yükleme, akıllı LRU canlı sekme kotası (maks. 6), eski SQLite geçmişinin otomatik sıkıştırılması, %40 daha hafif web preload paketi, GPU katman/reflow temizliği ve donanım GPU rasterization.",
+  "notes": "Chrome Web Mağazası kurulum düzeltmesi: yeni minimum_chrome_version isteyen eklentilerde (ör. Hover Zoom+) HTTP 204 uyumluluk yedeklemesi, CRX3 yayıncı anahtarıyla gerçek mağaza kimliği koruması, + Surf'e Ekle hata görünürlüğü ve tar 8.2.3 güvenlik güncellemesi.",
   "windows": {
-    "version": "0.2.0-68",
-    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-68",
-    "sha256": "22d7fa1c370bcbfe502f2c6b63ea298d0e71e9add7a62c9e61c4f4e79efb1ab3",
-    "notes": "PKM performans güncellemesi: tembel arka plan sekmeleri, akıllı LRU canlı sekme kotası, %40 daha hafif web preload paketi, eski SQLite sıkıştırma ve donanım GPU rasterization."
+    "version": "0.2.0-69",
+    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-69",
+    "sha256": "86d308806c10dac573bfe95c415f062f900b9f4ca84014502096d4e8d8cb2afe",
+    "notes": "Chrome Web Mağazası kurulum düzeltmesi: HTTP 204 minimum sürüm yedeklemesi, CRX3 kanonik eklenti kimliği koruması, + Surf'e Ekle hata görünürlüğü ve tar 8.2.3 güvenlik güncellemesi."
   },
   "android": {
     "version": "0.1.19",
