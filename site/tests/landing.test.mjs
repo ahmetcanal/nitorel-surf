@@ -373,3 +373,43 @@ test('changelog page is routed, listed and privacy table matches 0.2.0-52 networ
     assert.ok(android.includes(term), term)
   }
 })
+
+test('Chrome Web Store extension support and setup steps are documented across landing, FAQ, privacy, and llms files', () => {
+  const gizlilik = read('gizlilik.html')
+  assert.equal((html.match(/id="eklentiler"/g) || []).length, 1)
+  assert.match(html, /href="#eklentiler"/)
+  assert.match(html, /\+ Surf'e Ekle/)
+  assert.match(html, /CRX3/)
+  assert.match(html, /\.crx Kur/)
+  assert.match(html, /Klasör Kur/)
+  assert.match(html, /Ayarlar → Eklentiler/)
+
+  const extFaq = faqPage.mainEntity.find(
+    (q) => q.name === 'Google Chrome eklentileri kurulabiliyor mu? Nasıl kurulur?'
+  )
+  assert.ok(extFaq, 'FAQPage JSON-LD missing Chrome extensions question')
+  const visibleExtFaq = html.match(
+    /<summary>Google Chrome eklentileri kurulabiliyor mu\? Nasıl kurulur\?<\/summary>\s*<p>([\s\S]*?)<\/p>/
+  )
+  assert.ok(visibleExtFaq, 'Visible FAQ missing Chrome extensions question')
+  let plainOut = ''
+  let inTag = false
+  for (let i = 0; i < visibleExtFaq[1].length; i += 1) {
+    const ch = visibleExtFaq[1][i]
+    if (ch === '<') {
+      inTag = true
+    } else if (ch === '>') {
+      inTag = false
+    } else if (!inTag) {
+      plainOut += ch
+    }
+  }
+  const plainVisible = plainOut.replace(/\s+/g, ' ').trim()
+  assert.equal(plainVisible, extFaq.acceptedAnswer.text)
+
+  assert.match(softwareApp.featureList.join('\n'), /Chrome Web Mağazası eklenti desteği/i)
+  assert.match(gizlilik, /clients2\.google\.com/)
+  assert.match(gizlilik, /nitorel-cws-fetch/)
+  assert.match(llms, /Google Chrome Web Mağazası Eklentileri/)
+  assert.match(llmsFull, /Google Chrome Web Mağazası eklentileri/)
+})
