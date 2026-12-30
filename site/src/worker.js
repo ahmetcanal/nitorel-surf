@@ -125,16 +125,18 @@ const redirects = {
 // Cloudflare Web Analytics (cookieless) beacon: script host and report endpoint.
 const ANALYTICS_SCRIPT = 'https://static.cloudflareinsights.com'
 const ANALYTICS_CONNECT = 'https://cloudflareinsights.com'
+const KREOSUS_ORIGIN = 'https://kreosus.com'
 
-function buildCsp({ inline, analytics, ga4 = false }) {
+function buildCsp({ inline, analytics, ga4 = false, kreosus = false }) {
   const unsafeInline = inline ? " 'unsafe-inline'" : ''
   return [
     "default-src 'self'",
-    `script-src 'self'${unsafeInline}${analytics ? ' ' + ANALYTICS_SCRIPT : ''}${ga4 ? ' https://www.googletagmanager.com' : ''}`,
-    `style-src 'self'${unsafeInline}`,
+    `script-src 'self'${unsafeInline}${analytics ? ' ' + ANALYTICS_SCRIPT : ''}${ga4 ? ' https://www.googletagmanager.com' : ''}${kreosus ? ' ' + KREOSUS_ORIGIN : ''}`,
+    `style-src 'self'${unsafeInline}${kreosus ? ' ' + KREOSUS_ORIGIN : ''}`,
     `img-src 'self' data:${ga4 ? ' https://www.google-analytics.com https://region1.google-analytics.com https://www.googletagmanager.com' : ''}`,
     "font-src 'self'",
     `connect-src 'self'${analytics ? ' ' + ANALYTICS_CONNECT : ''}${ga4 ? ' https://www.google-analytics.com https://region1.google-analytics.com https://analytics.google.com https://region1.analytics.google.com https://www.googletagmanager.com' : ''}`,
+    ...(kreosus ? [`frame-src 'self' ${KREOSUS_ORIGIN} https:`] : []),
     "base-uri 'self'",
     "form-action 'self'",
     "object-src 'none'",
@@ -145,6 +147,7 @@ function buildCsp({ inline, analytics, ga4 = false }) {
 
 const HTML_CSP = buildCsp({ inline: true, analytics: true })
 const LANDING_CSP = buildCsp({ inline: true, analytics: true, ga4: true })
+const SUPPORT_CSP = buildCsp({ inline: true, analytics: true, kreosus: true })
 // The /sor assistant page stays strict: no inline code and no analytics.
 const ASSISTANT_CSP = buildCsp({ inline: false, analytics: false })
 
@@ -248,6 +251,7 @@ export default {
     const [body, type, cache] = hit
     const headers = baseHeaders(url, type, cache)
     if (pathname === '/') headers['content-security-policy'] = LANDING_CSP
+    if (pathname === '/destek') headers['content-security-policy'] = SUPPORT_CSP
     if (pathname === '/sor') {
       headers['x-robots-tag'] = 'noindex, nofollow'
       headers['content-security-policy'] = ASSISTANT_CSP
