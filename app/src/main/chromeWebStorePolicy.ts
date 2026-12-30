@@ -5,8 +5,205 @@ export const MAX_CRX_DOWNLOAD_BYTES = 50 * 1024 * 1024
 export const MAX_CRX_UNPACKED_BYTES = 80 * 1024 * 1024
 export const MAX_CRX_FILES = 2500
 export const COMPAT_CHROME_PROD_VERSION = '9999.0.9999.0'
+export const EXTENSION_COMPAT_SHIM_FILE = 'nitorel-compat-shim.js'
+export const EXTENSION_SW_SHIM_BASENAME = 'nitorel-sw-shim.js'
 
 export const EXTENSION_ID_RE = /^[a-p]{32}$/
+
+/**
+ * Self-contained compatibility shim injected into third-party Chrome extensions loaded in
+ * Electron 42:
+ * - Maps `chrome.storage.sync` to `chrome.storage.local` because Electron throws
+ *   `"sync" is not available in this instance of Chrome` on sync storage calls, which
+ *   breaks settings initialization in popular extensions (Hover Zoom+, Dark Reader, etc.).
+ * - Provides safe fallbacks for `chrome.storage.session`, `chrome.action`, `chrome.permissions`,
+ *   `chrome.contextMenus`, and `chrome.notifications` only when absent in Electron.
+ */
+export const EXTENSION_COMPAT_SHIM_SOURCE = `(() => {
+  const g = typeof globalThis !== 'undefined' ? globalThis : self;
+  if (g.__nitorelExtCompatShimmed) return;
+  g.__nitorelExtCompatShimmed = true;
+  const c = g.chrome;
+  if (!c) return;
+
+  const makeEvent = () => {
+    const listeners = new Set();
+    return {
+      addListener: (fn) => { if (typeof fn === 'function') listeners.add(fn); },
+      removeListener: (fn) => { listeners.delete(fn); },
+      hasListener: (fn) => listeners.has(fn),
+      hasListeners: () => listeners.size > 0
+    };
+  };
+
+  if (c.storage && c.storage.local) {
+    const local = c.storage.local;
+    const syncProxy = {
+      QUOTA_BYTES: 102400,
+      QUOTA_BYTES_PER_ITEM: 8192,
+      MAX_ITEMS: 512,
+      MAX_WRITE_OPERATIONS_PER_HOUR: 1800,
+      MAX_WRITE_OPERATIONS_PER_MINUTE: 120,
+      get: (...args) => local.get(...args),
+      set: (...args) => local.set(...args),
+      remove: (...args) => local.remove(...args),
+      clear: (...args) => local.clear(...args),
+      getBytesInUse: (...args) =>
+        typeof local.getBytesInUse === 'function' ? local.getBytesInUse(...args) : Promise.resolve(0),
+      setAccessLevel: (...args) =>
+        typeof local.setAccessLevel === 'function' ? local.setAccessLevel(...args) : Promise.resolve(),
+      onChanged: local.onChanged || makeEvent()
+    };
+    try {
+      Object.defineProperty(c.storage, 'sync', {
+        value: syncProxy,
+        configurable: true,
+        enumerable: true
+      });
+    } catch {
+      try {
+        c.storage.sync = syncProxy;
+      } catch {}
+    }
+
+    if (!c.storage.session) {
+      const mem = new Map();
+      const memArea = {
+        get: (keys, cb) => {
+          const out = {};
+          if (keys == null) {
+            for (const [k, v] of mem.entries()) out[k] = v;
+          } else if (typeof keys === 'string') {
+            if (mem.has(keys)) out[keys] = mem.get(keys);
+          } else if (Array.isArray(keys)) {
+            for (const k of keys) if (mem.has(k)) out[k] = mem.get(k);
+          } else if (typeof keys === 'object') {
+            for (const [k, def] of Object.entries(keys)) out[k] = mem.has(k) ? mem.get(k) : def;
+          }
+          if (typeof cb === 'function') { cb(out); return; }
+          return Promise.resolve(out);
+        },
+        set: (items, cb) => {
+          if (items && typeof items === 'object') {
+            for (const [k, v] of Object.entries(items)) mem.set(k, v);
+          }
+          if (typeof cb === 'function') { cb(); return; }
+          return Promise.resolve();
+        },
+        remove: (keys, cb) => {
+          const arr = Array.isArray(keys) ? keys : [keys];
+          for (const k of arr) mem.delete(k);
+          if (typeof cb === 'function') { cb(); return; }
+          return Promise.resolve();
+        },
+        clear: (cb) => {
+          mem.clear();
+          if (typeof cb === 'function') { cb(); return; }
+          return Promise.resolve();
+        },
+        onChanged: makeEvent()
+      };
+      try {
+        Object.defineProperty(c.storage, 'session', {
+          value: memArea,
+          configurable: true,
+          enumerable: true
+        });
+      } catch {}
+    }
+  }
+
+  const noopAsync = (...args) => {
+    const cb = args.find((a) => typeof a === 'function');
+    if (cb) { cb(); return; }
+    return Promise.resolve();
+  };
+
+  if (!c.action) {
+    c.action = {
+      setIcon: noopAsync,
+      setBadgeText: noopAsync,
+      setBadgeBackgroundColor: noopAsync,
+      setBadgeTextColor: noopAsync,
+      setTitle: noopAsync,
+      setPopup: noopAsync,
+      enable: noopAsync,
+      disable: noopAsync,
+      onClicked: makeEvent()
+    };
+  }
+
+  if (!c.permissions) {
+    c.permissions = {
+      contains: (_p, cb) => {
+        if (typeof cb === 'function') { cb(false); return; }
+        return Promise.resolve(false);
+      },
+      request: (_p, cb) => {
+        if (typeof cb === 'function') { cb(false); return; }
+        return Promise.resolve(false);
+      },
+      getAll: (cb) => {
+        const res = { permissions: [], origins: [] };
+        if (typeof cb === 'function') { cb(res); return; }
+        return Promise.resolve(res);
+      },
+      remove: (_p, cb) => {
+        if (typeof cb === 'function') { cb(true); return; }
+        return Promise.resolve(true);
+      },
+      onAdded: makeEvent(),
+      onRemoved: makeEvent()
+    };
+  }
+
+  if (!c.contextMenus) {
+    c.contextMenus = {
+      create: (_props, cb) => { if (typeof cb === 'function') cb(); return 'nitorel-ctx'; },
+      update: noopAsync,
+      remove: noopAsync,
+      removeAll: noopAsync,
+      onClicked: makeEvent()
+    };
+  }
+
+  if (!c.notifications) {
+    c.notifications = {
+      create: (_id, _opts, cb) => {
+        const fn = typeof _opts === 'function' ? _opts : cb;
+        if (typeof fn === 'function') fn('nitorel-notif');
+        return Promise.resolve('nitorel-notif');
+      },
+      clear: noopAsync,
+      onClicked: makeEvent(),
+      onClosed: makeEvent()
+    };
+  }
+})();
+`
+
+/**
+ * Builds an MV3 service worker wrapper placed in the same directory as the original
+ * service worker so relative `importScripts(...)` calls keep resolving cleanly.
+ * Returns null if the path is invalid or already points to our wrapper.
+ */
+export function buildExtensionServiceWorkerShim(
+  originalSwRelPath: string,
+  isModule = false
+): { shimRelPath: string; content: string } | null {
+  const clean = originalSwRelPath.replace(/\\/g, '/').replace(/^\/+/, '').trim()
+  if (!clean || clean.includes('\0')) return null
+  const segments = clean.split('/').filter(Boolean)
+  if (segments.length === 0 || segments.some((s) => s === '.' || s === '..')) return null
+  const base = segments[segments.length - 1]
+  if (base === EXTENSION_SW_SHIM_BASENAME) return null
+  const dir = segments.slice(0, -1).join('/')
+  const shimRelPath = dir ? `${dir}/${EXTENSION_SW_SHIM_BASENAME}` : EXTENSION_SW_SHIM_BASENAME
+  const content = isModule
+    ? `import '/${EXTENSION_COMPAT_SHIM_FILE}';\nimport ${JSON.stringify('./' + base)};\n`
+    : `importScripts('/${EXTENSION_COMPAT_SHIM_FILE}');\nimportScripts(${JSON.stringify('./' + base)});\n`
+  return { shimRelPath, content }
+}
 
 /**
  * Third-party Chrome extensions loaded into normal browsing MUST NEVER inject into
@@ -117,6 +314,8 @@ export function isNitorelProtectedHostPattern(pattern: string): boolean {
 export interface HardenExtensionManifestOptions {
   currentChromeVersion?: string
   crxPublicKeyBase64?: string
+  injectCompatShim?: boolean
+  serviceWorkerShimPath?: string | null
 }
 
 function parseVersionTuple(raw: unknown): number[] | null {
@@ -171,8 +370,33 @@ export function hardenExtensionManifestForSurf<T extends Record<string, unknown>
         ? rec.exclude_matches.filter((m): m is string => typeof m === 'string')
         : []
       rec.exclude_matches = [...new Set([...existing, ...NITOREL_PROTECTED_EXCLUDE_MATCHES])]
+      if (
+        options?.injectCompatShim &&
+        rec.world !== 'MAIN' &&
+        Array.isArray(rec.js) &&
+        rec.js.length > 0
+      ) {
+        const jsList = rec.js.filter((s): s is string => typeof s === 'string')
+        if (!jsList.includes(EXTENSION_COMPAT_SHIM_FILE)) {
+          rec.js = [EXTENSION_COMPAT_SHIM_FILE, ...jsList]
+        }
+      }
       return rec
     })
+  }
+
+  if (clone.background && typeof clone.background === 'object' && !Array.isArray(clone.background)) {
+    const bg = { ...(clone.background as Record<string, unknown>) }
+    if (options?.serviceWorkerShimPath && typeof bg.service_worker === 'string') {
+      bg.service_worker = options.serviceWorkerShimPath
+    }
+    if (options?.injectCompatShim && Array.isArray(bg.scripts) && bg.scripts.length > 0) {
+      const scripts = bg.scripts.filter((s): s is string => typeof s === 'string')
+      if (!scripts.includes(EXTENSION_COMPAT_SHIM_FILE)) {
+        bg.scripts = [EXTENSION_COMPAT_SHIM_FILE, ...scripts]
+      }
+    }
+    clone.background = bg
   }
 
   if (Array.isArray(clone.host_permissions)) {

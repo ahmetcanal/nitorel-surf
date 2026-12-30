@@ -9,9 +9,13 @@ import { ZipWriter, Uint8ArrayWriter, TextReader } from '@zip.js/zip.js'
 
 import {
   COMPAT_CHROME_PROD_VERSION,
+  EXTENSION_COMPAT_SHIM_FILE,
+  EXTENSION_COMPAT_SHIM_SOURCE,
+  EXTENSION_SW_SHIM_BASENAME,
   MAX_BROWSER_EXTENSIONS,
   NITOREL_PROTECTED_EXCLUDE_MATCHES,
   buildChromeWebStoreCrxUrl,
+  buildExtensionServiceWorkerShim,
   createEmptyBrowserExtensionsRegistry,
   extractChromeWebStoreExtensionId,
   hardenExtensionManifestForSurf,
@@ -188,6 +192,51 @@ test('isMinimumChromeVersionExceeding and manifest compatibility hardening handl
   assert.equal(hardenedOlder.minimum_chrome_version, '120')
   assert.equal(hardenedOlder.key, 'EXISTING_KEY')
   assert.equal(COMPAT_CHROME_PROD_VERSION, '9999.0.9999.0')
+})
+
+test('extension compatibility shim wraps service workers in-directory, skips MAIN world scripts, and stays idempotent', () => {
+  const swClassic = buildExtensionServiceWorkerShim('js/background.js', false)
+  assert.deepEqual(swClassic, {
+    shimRelPath: `js/${EXTENSION_SW_SHIM_BASENAME}`,
+    content: `importScripts('/${EXTENSION_COMPAT_SHIM_FILE}');\nimportScripts("./background.js");\n`
+  })
+  const swModule = buildExtensionServiceWorkerShim('bg/index.mjs', true)
+  assert.deepEqual(swModule, {
+    shimRelPath: `bg/${EXTENSION_SW_SHIM_BASENAME}`,
+    content: `import '/${EXTENSION_COMPAT_SHIM_FILE}';\nimport "./index.mjs";\n`
+  })
+  assert.equal(buildExtensionServiceWorkerShim(`js/${EXTENSION_SW_SHIM_BASENAME}`, false), null)
+  assert.equal(buildExtensionServiceWorkerShim('../escape.js', false), null)
+  assert.match(EXTENSION_COMPAT_SHIM_SOURCE, /Object\.defineProperty\(c\.storage,\s*'sync'/)
+
+  const manifest = {
+    manifest_version: 3,
+    name: 'Hover Zoom+',
+    version: '1.2.0',
+    background: { service_worker: 'js/background.js' },
+    content_scripts: [
+      { matches: ['<all_urls>'], js: ['js/common.js', 'js/hoverzoom.js'] },
+      { matches: ['*://*.google.com/*'], js: ['js/pageHook.js'], world: 'MAIN' }
+    ]
+  }
+  const hardened = hardenExtensionManifestForSurf(manifest, {
+    injectCompatShim: true,
+    serviceWorkerShimPath: swClassic.shimRelPath
+  })
+  assert.equal(hardened.background.service_worker, `js/${EXTENSION_SW_SHIM_BASENAME}`)
+  assert.deepEqual(hardened.content_scripts[0].js, [
+    EXTENSION_COMPAT_SHIM_FILE,
+    'js/common.js',
+    'js/hoverzoom.js'
+  ])
+  assert.deepEqual(hardened.content_scripts[1].js, ['js/pageHook.js'])
+
+  // Idempotent on second pass
+  const hardenedAgain = hardenExtensionManifestForSurf(hardened, {
+    injectCompatShim: true,
+    serviceWorkerShimPath: null
+  })
+  assert.deepEqual(hardenedAgain.content_scripts[0].js, hardened.content_scripts[0].js)
 })
 
 test('verifyCrx3Buffer cryptographically verifies valid RSA-SHA256 CRX3 and rejects tampering or ID mismatch', async () => {

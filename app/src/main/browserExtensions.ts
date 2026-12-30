@@ -19,10 +19,13 @@ import {
   BROWSER_EXTENSIONS_DIR,
   BROWSER_EXTENSIONS_FILE,
   COMPAT_CHROME_PROD_VERSION,
+  EXTENSION_COMPAT_SHIM_FILE,
+  EXTENSION_COMPAT_SHIM_SOURCE,
   EXTENSION_ID_RE,
   MAX_BROWSER_EXTENSIONS,
   MAX_CRX_DOWNLOAD_BYTES,
   buildChromeWebStoreCrxUrl,
+  buildExtensionServiceWorkerShim,
   createEmptyBrowserExtensionsRegistry,
   extractChromeWebStoreExtensionId,
   hardenExtensionManifestForSurf,
@@ -341,6 +344,34 @@ async function downloadCrx3FromWebStore(extensionId: string): Promise<Buffer> {
   throw new Error('İndirilen CRX3 paketi boş veya geçersiz.')
 }
 
+async function installExtensionCompatShims(
+  extDir: string,
+  rawManifest: Record<string, unknown>
+): Promise<{ serviceWorkerShimPath: string | null }> {
+  const root = resolve(extDir)
+  const shimPath = resolve(root, EXTENSION_COMPAT_SHIM_FILE)
+  if (!shimPath.startsWith(root + sep)) {
+    throw new Error('Geçersiz eklenti uyumluluk yolu.')
+  }
+  await writeFile(shimPath, EXTENSION_COMPAT_SHIM_SOURCE, 'utf8')
+
+  let serviceWorkerShimPath: string | null = null
+  const bg = rawManifest.background as { service_worker?: unknown; type?: unknown } | undefined
+  if (bg && typeof bg.service_worker === 'string' && bg.service_worker.trim()) {
+    const built = buildExtensionServiceWorkerShim(bg.service_worker, bg.type === 'module')
+    if (built) {
+      const targetSwPath = resolve(root, built.shimRelPath)
+      if (targetSwPath.startsWith(root + sep)) {
+        await mkdir(dirname(targetSwPath), { recursive: true })
+        await writeFile(targetSwPath, built.content, 'utf8')
+        serviceWorkerShimPath = built.shimRelPath
+      }
+    }
+  }
+
+  return { serviceWorkerShimPath }
+}
+
 async function finalizeStagedExtensionInstall(params: {
   parent: BrowserWindow
   stagedDir: string
@@ -389,12 +420,16 @@ async function finalizeStagedExtensionInstall(params: {
     return { ok: false, cancelled: true, extensions: await listBrowserExtensions() }
   }
 
-  // Harden manifest so third-party extensions cannot touch *.nitorel.com / *.nitorel.surf,
+  // Install Electron Chrome API compatibility shims (chrome.storage.sync -> local, etc.),
+  // harden manifest so third-party extensions cannot touch *.nitorel.com / *.nitorel.surf,
   // preserve canonical Chrome Web Store ID via verified CRX3 SPKI key, and relax newer
   // minimum_chrome_version declarations when needed for Electron's Chromium runtime.
+  const { serviceWorkerShimPath } = await installExtensionCompatShims(params.stagedDir, rawManifest)
   const hardened = hardenExtensionManifestForSurf(rawManifest, {
     currentChromeVersion: currentChromeVer,
-    crxPublicKeyBase64: params.crxPublicKeyBase64
+    crxPublicKeyBase64: params.crxPublicKeyBase64,
+    injectCompatShim: true,
+    serviceWorkerShimPath
   })
   await writeFile(
     join(params.stagedDir, 'manifest.json'),
@@ -466,8 +501,11 @@ export async function hydrateBrowserExtensions(): Promise<BrowserExtensionSummar
     if (ses.extensions.getExtension(entry.id)) continue
     try {
       const { rawManifest } = await readManifestFromDir(entry.path)
+      const { serviceWorkerShimPath } = await installExtensionCompatShims(entry.path, rawManifest)
       const hardened = hardenExtensionManifestForSurf(rawManifest, {
-        currentChromeVersion: process.versions.chrome || '148.0.7778.280'
+        currentChromeVersion: process.versions.chrome || '148.0.7778.280',
+        injectCompatShim: true,
+        serviceWorkerShimPath
       })
       if (JSON.stringify(hardened) !== JSON.stringify(rawManifest)) {
         await writeFile(
