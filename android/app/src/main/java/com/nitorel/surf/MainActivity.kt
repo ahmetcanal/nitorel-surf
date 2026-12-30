@@ -13,7 +13,9 @@ import android.app.DownloadManager
 import android.app.PictureInPictureParams
 import android.app.SearchManager
 import android.app.role.RoleManager
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
 import android.graphics.drawable.Icon
@@ -157,6 +159,7 @@ class MainActivity : AppCompatActivity() {
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
     private var fullscreenView: View? = null
     private var fullscreenCallback: WebChromeClient.CustomViewCallback? = null
+    private var orientationBeforeFullscreen: Int? = null
     private var tabSheet: BottomSheetDialog? = null
 
     /** True while the bars are hidden for reading; scrolling up or a new page brings them back. */
@@ -290,6 +293,18 @@ class MainActivity : AppCompatActivity() {
         ) {
             runCatching { enterPictureInPictureMode(PictureInPictureParams.Builder().build()) }
         }
+    }
+
+    override fun onPictureInPictureModeChanged(
+        isInPictureInPictureMode: Boolean,
+        newConfig: Configuration,
+    ) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        FullscreenOrientationPolicy.onPictureInPictureChanged(
+            enteringPip = isInPictureInPictureMode,
+            hasFullscreenView = fullscreenView != null,
+            savedOrientation = orientationBeforeFullscreen,
+        )?.let { requestedOrientation = it }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -1230,6 +1245,10 @@ class MainActivity : AppCompatActivity() {
         fullscreenCallback?.onCustomViewHidden()
         fullscreenCallback = null
         WindowInsetsControllerCompat(window, binding.root).show(WindowInsetsCompat.Type.systemBars())
+        orientationBeforeFullscreen?.let { saved ->
+            requestedOrientation = FullscreenOrientationPolicy.exitOrientation(saved)
+        }
+        orientationBeforeFullscreen = null
         setChromeHidden(false, animate = false)
         updateNavigation()
         updateDockKey()
@@ -1788,6 +1807,10 @@ class MainActivity : AppCompatActivity() {
             fullscreenView = view
             updateDockKey()
             fullscreenCallback = callback
+            orientationBeforeFullscreen = requestedOrientation
+            FullscreenOrientationPolicy.enterOrientation(isInPictureInPictureMode)?.let {
+                requestedOrientation = it
+            }
             (window.decorView as ViewGroup).addView(
                 view,
                 FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),

@@ -1,0 +1,692 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Nitorel Surf · Local-first, open-source PKM browser</title>
+<meta name="description" content="Nitorel Surf is a local-first, open-source (Apache 2.0) PKM browser. Clip pages to Obsidian-compatible Markdown (.md) with Defuddle, install Chrome Web Store extensions, tile persistent split-tab groups, and sync optionally with AES-256-GCM E2EE." />
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+<meta name="author" content="Ahmet Canal · Nitorel" />
+<meta name="application-name" content="Nitorel Surf" />
+<meta name="theme-color" content="#fbf6ec" id="meta-theme-color" />
+<link rel="canonical" href="https://nitorel.surf/en" />
+<link rel="alternate" hreflang="tr" href="https://nitorel.surf/" />
+<link rel="alternate" hreflang="en" href="https://nitorel.surf/en" />
+<link rel="alternate" hreflang="x-default" href="https://nitorel.surf/" />
+<link rel="icon" href="/favicon.ico" sizes="any" />
+<link rel="icon" href="/img/nitorel-surf.svg" type="image/svg+xml" sizes="any" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+<link rel="manifest" href="/manifest.webmanifest" />
+<link rel="alternate" type="text/plain" title="LLMs.txt — AI summary" href="https://nitorel.surf/llms.txt" />
+<link rel="license" href="/lisans" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="Nitorel Surf" />
+<meta property="og:locale" content="en_US" />
+<meta property="og:locale:alternate" content="tr_TR" />
+<meta property="og:url" content="https://nitorel.surf/en" />
+<meta property="og:title" content="Nitorel Surf · Local-first, open-source PKM browser" />
+<meta property="og:description" content="No account required. Obsidian-compatible Defuddle Markdown clipper, Chrome Web Store extensions, persistent split-tab groups, built-in encrypted password vault, and optional E2EE sync." />
+<meta property="og:image" content="https://nitorel.surf/og-image.png" />
+<meta property="og:image:secure_url" content="https://nitorel.surf/og-image.png" />
+<meta property="og:image:type" content="image/png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content="Nitorel Surf — Open-source local-first PKM desktop browser" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:url" content="https://nitorel.surf/en" />
+<meta name="twitter:title" content="Nitorel Surf · Local-first, open-source PKM browser" />
+<meta name="twitter:description" content="Local-first PKM browser with Defuddle Markdown clipper, Chrome Web Store extensions, persistent split-tab groups, and optional E2EE sync." />
+<meta name="twitter:image" content="https://nitorel.surf/og-image.png" />
+<meta name="twitter:image:alt" content="Nitorel Surf — Open-source local-first PKM desktop browser" />
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "https://nitorel.surf/en#website",
+      "url": "https://nitorel.surf/en",
+      "name": "Nitorel Surf",
+      "description": "Local-first, open-source PKM desktop browser with Defuddle Markdown clipper, local notebooks, Chrome Web Store extensions, and optional E2EE sync.",
+      "inLanguage": "en",
+      "publisher": { "@id": "https://nitorel.com/#organization" }
+    },
+    {
+      "@type": "Organization",
+      "@id": "https://nitorel.com/#organization",
+      "name": "Nitorel",
+      "url": "https://nitorel.com/",
+      "logo": "https://nitorel.surf/img/nitorel-surf.svg",
+      "founder": { "@id": "https://ahmetcanal.com/#person" },
+      "sameAs": [
+        "https://github.com/ahmetcanal/nitorel-surf"
+      ]
+    },
+    {
+      "@type": "Person",
+      "@id": "https://ahmetcanal.com/#person",
+      "name": "Ahmet Canal",
+      "url": "https://ahmetcanal.com/"
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://nitorel.surf/en#software",
+      "name": "Nitorel Surf",
+      "url": "https://nitorel.surf/en",
+      "downloadUrl": "https://nitorel.surf/en#install",
+      "applicationCategory": "BrowserApplication",
+      "applicationSubCategory": "Personal Knowledge Management Browser",
+      "operatingSystem": "Arch Linux, Omarchy (Wayland/Hyprland), Windows 10/11 (x64)",
+      "softwareVersion": "0.2.0-70",
+      "inLanguage": "en",
+      "isAccessibleForFree": true,
+      "license": "https://www.apache.org/licenses/LICENSE-2.0",
+      "screenshot": "https://nitorel.surf/og-image.png",
+      "image": "https://nitorel.surf/og-image.png",
+      "codeRepository": "https://github.com/ahmetcanal/nitorel-surf",
+      "publisher": { "@id": "https://nitorel.com/#organization" },
+      "author": { "@id": "https://ahmetcanal.com/#person" },
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD"
+      },
+      "featureList": [
+        "Obsidian-compatible Defuddle Markdown (.md) web clipper running in an isolated world with YAML frontmatter and saved highlights",
+        "Chrome Web Store extension installation (+ Add to Surf) with CRX3 signature verification and Electron 42 compatibility shim",
+        "Built-in OS-encrypted password vault (libsecret / DPAPI), exact HTTPS origin autofill, CSV/HTML import, and read-only Bitwarden/1Password CLI bridges",
+        "Ghostery ad & tracker blocker with cookie-banner blocking and per-site allowlist",
+        "Persistent 4-pane Split View groups, Glance in-page link previews, live Floating Picture-in-Picture windows, and isolated per-workspace sessions",
+        "Optional end-to-end encrypted sync (AES-256-GCM, PBKDF2-SHA256 600,000 iterations) across Linux, Windows, and Android Beta"
+      ]
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "https://nitorel.surf/en#faq",
+      "inLanguage": "en",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Do I need a Nitorel account to use Nitorel Surf?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No. Nitorel Surf works completely offline and locally without an account: local notebooks, Defuddle Markdown clipping to disk, persistent split groups, Glance previews, Chrome Web Store extensions, encrypted password vault, and Ghostery adblocking all run without signing in. A free Nitorel account is strictly optional for cloud Markdown vault and encrypted browser sync."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "How is Nitorel Surf different from Deta Surf?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Nitorel Surf is an Apache 2.0 derivative built on Deta Surf's open-source foundation. On top of it, Nitorel Surf adds an isolated-world Defuddle Markdown clipper compatible with Obsidian, CRX3-verified Chrome Web Store extension support with an Electron 42 compatibility shim, a built-in encrypted password vault with Bitwarden and 1Password CLI bridges, Ghostery adblocking, persistent 4-pane split-tab groups, Glance link previews, live Floating PiP windows, hardened session isolation, Arch/Omarchy Wayland & Windows x64 packages, and an Android companion with optional AES-256-GCM E2EE sync."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Which operating systems are supported right now?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Official builds are published for Arch Linux and Omarchy (Wayland / Hyprland) via a GPG-signed Pacman repository and for Windows 10/11 (x64) via GitHub Releases (.exe verified with SHA-256). An Android 10+ beta APK is also available. General Linux AppImage/.deb and macOS build targets are configured in CI, while macOS and iOS are not yet officially supported."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Does Nitorel Surf collect telemetry or sync passwords to the cloud?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No. Official releases disable Sentry and ship with zero built-in product telemetry. Passwords stored in the local vault (OS libsecret / DPAPI), cookies, session tokens, and URL query/hash strings are never uploaded to cloud sync."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Can I install Chrome Web Store extensions?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. Visit any extension page on chromewebstore.google.com and click the + Add to Surf button in the address bar, or paste a store URL/ID in Settings → Extensions. Packages are CRX3 signature-verified, preserve their canonical store ID, and include a runtime compatibility shim for chrome.storage.sync and MV3 APIs while keeping Nitorel pages, file:// URLs, and isolated workspaces protected."
+          }
+        }
+      ]
+    }
+  ]
+}
+</script>
+<link rel="stylesheet" href="/nitorel-footer.css" />
+<style>
+@font-face{font-family:"Fraunces";src:url(/fonts/fraunces-latin-opsz-normal.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2122}
+@font-face{font-family:"Fraunces";src:url(/fonts/fraunces-latin-opsz-italic.woff2) format("woff2");font-style:italic;font-weight:100 900;font-display:swap;unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2122}
+@font-face{font-family:"Inter";src:url(/fonts/inter-latin-wght-normal.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2122}
+@font-face{font-family:"Outfit";src:url(/fonts/outfit-latin-wght-normal.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2122}
+@font-face{font-family:"JetBrains Mono";src:url(/fonts/jetbrains-mono-latin-wght-normal.woff2) format("woff2");font-weight:100 900;font-display:swap}
+
+:root {
+  --paper: #fbf6ec;
+  --paper-2: #f4ecdc;
+  --paper-3: #ece1cc;
+  --card: #fffdf7;
+  --ink: #1b1712;
+  --ink-soft: #4e463b;
+  --ink-mute: #6b6154;
+  --line: #1b1712;
+  --line-mid: rgba(27, 23, 18, 0.22);
+  --line-soft: rgba(27, 23, 18, 0.12);
+  --dot: rgba(27, 23, 18, 0.13);
+  --shadow: #1b1712;
+  --wave: #2b7bb0;
+  --wave-soft: #8fd0f2;
+  --wave-wash: #e5f3fb;
+  --peach: #f2c48d;
+  --peach-wash: #fcf1df;
+  --sage: #69a67d;
+  --sage-wash: #e7f4eb;
+  --display: "Fraunces", Georgia, serif;
+  --sans: "Inter", system-ui, -apple-system, sans-serif;
+  --brand: "Outfit", "Inter", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, monospace;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+html[data-theme="dark"] {
+  --paper: #161411;
+  --paper-2: #1f1c17;
+  --paper-3: #29251f;
+  --card: #211e19;
+  --ink: #f5efe3;
+  --ink-soft: #cbc2b3;
+  --ink-mute: #9c9282;
+  --line: #f5efe3;
+  --line-mid: rgba(245, 239, 227, 0.24);
+  --line-soft: rgba(245, 239, 227, 0.12);
+  --dot: rgba(245, 239, 227, 0.11);
+  --shadow: #090807;
+  --wave: #7ec7f0;
+  --wave-soft: #8fd0f2;
+  --wave-wash: rgba(143, 208, 242, 0.12);
+  --peach: #e8b87d;
+  --peach-wash: rgba(232, 184, 125, 0.12);
+  --sage: #86d19f;
+  --sage-wash: rgba(134, 209, 159, 0.12);
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; overflow-x: clip; background: var(--paper); }
+body {
+  position: relative;
+  z-index: 0;
+  min-height: 100dvh;
+  background: transparent;
+  color: var(--ink);
+  font: 400 1rem/1.68 var(--sans);
+  -webkit-font-smoothing: antialiased;
+}
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--paper);
+  background-image: radial-gradient(circle at 1.5px 1.5px, var(--dot) 1.15px, transparent 1.6px);
+  background-size: 24px 24px;
+}
+a { color: inherit; text-decoration: none; }
+code, pre { font-family: var(--mono); }
+
+.hd-wrap {
+  position: sticky; top: 14px; z-index: 60;
+  display: flex; justify-content: center;
+  padding: 14px 16px 0;
+  pointer-events: none;
+}
+.hd {
+  pointer-events: auto;
+  width: min(100%, 980px);
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 14px;
+  border-radius: 20px;
+  background: color-mix(in oklab, var(--card) 92%, transparent);
+  border: 1.5px solid var(--line);
+  box-shadow: 0 4px 0 var(--shadow);
+  backdrop-filter: blur(14px);
+}
+.hd-brand { display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; }
+.hd-brand img { width: 34px; height: 34px; display: block; }
+.wordmark { font: 600 1.24rem/1 var(--brand); letter-spacing: -0.03em; }
+.wordmark b { color: var(--wave); font-weight: 700; }
+.hd-links { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.hd-links a {
+  font-size: 0.88rem; font-weight: 500; color: var(--ink-soft);
+  padding: 7px 11px; border-radius: 10px; transition: background 0.16s, color 0.16s;
+}
+.hd-links a:hover { background: var(--paper-2); color: var(--ink); }
+.hd-actions { display: flex; align-items: center; gap: 6px; }
+.hd-icon {
+  display: inline-grid; place-items: center;
+  min-width: 38px; height: 38px; padding: 0 9px;
+  border-radius: 11px; border: 1.5px solid transparent;
+  background: none; color: var(--ink-soft); cursor: pointer;
+  font: 700 0.76rem/1 var(--mono); letter-spacing: 0.06em;
+  transition: background 0.16s, color 0.16s, border-color 0.16s;
+}
+.hd-icon:hover { background: var(--paper-2); color: var(--ink); border-color: var(--line-mid); }
+.theme-toggle .ic-sun { display: none; }
+html[data-theme="dark"] .theme-toggle .ic-moon { display: none; }
+html[data-theme="dark"] .theme-toggle .ic-sun { display: block; }
+
+main {
+  width: min(100% - 32px, 1040px);
+  margin: 0 auto;
+  padding: 46px 0 84px;
+  display: grid;
+  gap: 72px;
+}
+
+.pill {
+  display: inline-flex; align-items: center; gap: 8px;
+  font: 700 0.72rem/1 var(--mono); letter-spacing: 0.1em; text-transform: uppercase;
+  padding: 7px 12px; border-radius: 999px;
+  border: 1.5px solid var(--line); background: var(--wave-wash); color: var(--ink);
+  box-shadow: 0 2px 0 var(--shadow);
+}
+.pill i { width: 7px; height: 7px; border-radius: 50%; background: var(--wave); }
+
+.hero {
+  display: grid;
+  gap: 22px;
+  justify-items: start;
+  padding: 36px 34px;
+  border-radius: 28px;
+  background: var(--card);
+  border: 1.8px solid var(--line);
+  box-shadow: 0 7px 0 var(--shadow);
+}
+.hero h1 {
+  font: 600 clamp(2.1rem, 4.6vw, 3.6rem)/1.08 var(--display);
+  letter-spacing: -0.03em;
+  max-width: 18ch;
+}
+.hero h1 em {
+  font-style: italic;
+  color: var(--wave);
+}
+.hero-sub {
+  font-size: 1.08rem;
+  color: var(--ink-soft);
+  max-width: 62ch;
+}
+.cta-row { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 4px; }
+.btn {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 12px 18px; border-radius: 14px;
+  font: 600 0.94rem/1 var(--sans);
+  border: 1.6px solid var(--line);
+  box-shadow: 0 4px 0 var(--shadow);
+  transition: transform 0.15s var(--ease), box-shadow 0.15s var(--ease), background 0.15s;
+  cursor: pointer;
+}
+.btn:hover { transform: translateY(-2px); box-shadow: 0 6px 0 var(--shadow); }
+.btn:active { transform: translateY(2px); box-shadow: 0 2px 0 var(--shadow); }
+.btn-primary { background: var(--wave-soft); color: #1b1712; }
+.btn-paper { background: var(--paper-2); color: var(--ink); }
+.hero-meta {
+  display: flex; flex-wrap: wrap; gap: 16px;
+  font: 500 0.8rem/1.4 var(--mono); color: var(--ink-mute);
+}
+
+.sec-head { display: grid; gap: 10px; margin-bottom: 24px; }
+.sec-title {
+  font: 600 clamp(1.6rem, 3.1vw, 2.35rem)/1.14 var(--display);
+  letter-spacing: -0.025em;
+}
+.sec-sub { color: var(--ink-soft); max-width: 64ch; }
+
+.bento {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 18px;
+}
+.card {
+  display: grid; align-content: start; gap: 10px;
+  padding: 22px;
+  border-radius: 22px;
+  background: var(--card);
+  border: 1.6px solid var(--line);
+  box-shadow: 0 5px 0 var(--shadow);
+}
+.card .tag {
+  justify-self: start;
+  font: 700 0.68rem/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase;
+  padding: 4px 8px; border-radius: 7px;
+  background: var(--peach-wash); border: 1.2px solid var(--line-mid); color: var(--ink);
+}
+.card h3 { font: 600 1.15rem/1.28 var(--display); }
+.card p { font-size: 0.94rem; color: var(--ink-soft); }
+
+.compare-wrap {
+  overflow-x: auto;
+  border-radius: 22px;
+  border: 1.6px solid var(--line);
+  background: var(--card);
+  box-shadow: 0 5px 0 var(--shadow);
+}
+.compare {
+  width: 100%; border-collapse: collapse; font-size: 0.93rem;
+}
+.compare th, .compare td {
+  text-align: left; padding: 14px 16px; border-bottom: 1px solid var(--line-soft);
+  vertical-align: top;
+}
+.compare thead th {
+  background: var(--paper-2);
+  font: 700 0.78rem/1.3 var(--mono); letter-spacing: 0.06em; text-transform: uppercase;
+}
+.compare tbody tr:last-child td { border-bottom: none; }
+.compare td:first-child { font-weight: 600; width: 24%; }
+
+.install-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  gap: 18px;
+}
+.cmd-box {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 12px 14px; border-radius: 13px;
+  background: var(--paper-2); border: 1.3px solid var(--line-mid);
+  font: 500 0.8rem/1.5 var(--mono); overflow-x: auto;
+}
+.cmd-copy {
+  flex: none; padding: 6px 10px; border-radius: 9px;
+  border: 1.3px solid var(--line); background: var(--card); color: var(--ink);
+  font: 700 0.72rem/1 var(--mono); cursor: pointer;
+}
+.cmd-copy:hover { background: var(--wave-wash); }
+
+.faq-list { display: grid; gap: 12px; }
+.faq-list details {
+  padding: 16px 20px; border-radius: 18px;
+  background: var(--card); border: 1.5px solid var(--line);
+  box-shadow: 0 4px 0 var(--shadow);
+}
+.faq-list summary {
+  font: 600 1rem/1.4 var(--sans); cursor: pointer; list-style: none;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+.faq-list summary::after { content: "+"; font: 700 1.15rem/1 var(--mono); }
+.faq-list details[open] summary::after { content: "−"; }
+.faq-list details p { margin-top: 12px; color: var(--ink-soft); font-size: 0.95rem; }
+
+@media (max-width: 760px) {
+  .hd-links { display: none; }
+  .hero { padding: 24px 20px; }
+  .cmd-box { flex-direction: column; align-items: stretch; }
+}
+</style>
+</head>
+<body id="top">
+<div class="hd-wrap">
+  <header class="hd">
+    <a class="hd-brand" href="/en" aria-label="Nitorel Surf home">
+      <img src="/img/nitorel-surf.svg" alt="" width="34" height="34" />
+      <span class="wordmark">Nitorel <b>Surf</b></span>
+    </a>
+    <nav class="hd-links" aria-label="Primary navigation">
+      <a href="#features">Features</a>
+      <a href="#comparison">vs. Deta Surf</a>
+      <a href="#install">Install</a>
+      <a href="#faq">FAQ</a>
+      <a href="/android">Android (Beta)</a>
+    </nav>
+    <div class="hd-actions">
+      <a class="hd-icon" href="/" hreflang="tr" lang="tr" aria-label="Türkçe sürüm" title="Türkçe">TR</a>
+      <button type="button" class="hd-icon theme-toggle" id="theme-toggle" aria-label="Toggle Paper / Charcoal theme" title="Toggle theme">
+        <svg class="ic-moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        <svg class="ic-sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </button>
+      <a class="hd-icon" href="https://github.com/ahmetcanal/nitorel-surf" target="_blank" rel="noopener" aria-label="GitHub source code" title="GitHub">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></svg>
+      </a>
+    </div>
+  </header>
+</div>
+
+<main>
+  <section class="hero">
+    <span class="pill"><i></i>Apache 2.0 · Linux v0.2.0-70 · Windows v0.2.0-70 · Android Beta 0.1.19</span>
+    <h1>A local-first <em>PKM browser</em> built for reading, clipping, and thinking.</h1>
+    <p class="hero-sub">
+      Turn forty open tabs into clean, Obsidian-compatible Markdown notes. Nitorel Surf runs completely locally with zero required account — combining an isolated-world Defuddle Markdown clipper, Chrome Web Store extensions, persistent split-tab groups, Glance link previews, a built-in encrypted password vault, and optional AES-256-GCM E2EE sync.
+    </p>
+    <div class="cta-row">
+      <a class="btn btn-primary" href="#install">Install Nitorel Surf</a>
+      <a class="btn btn-paper" href="https://github.com/ahmetcanal/nitorel-surf" target="_blank" rel="noopener">View Source on GitHub</a>
+      <a class="btn btn-paper" href="/android">Android Companion (Beta)</a>
+    </div>
+    <div class="hero-meta">
+      <span>No account required</span>
+      <span>Zero product telemetry</span>
+      <span>Electron 42 · Chromium 148</span>
+      <span>Obsidian-compatible .md</span>
+    </div>
+  </section>
+
+  <section id="features">
+    <div class="sec-head">
+      <span class="pill"><i></i>Built for daily research</span>
+      <h2 class="sec-title">Everything you need for daily browsing — plus a PKM workbench.</h2>
+      <p class="sec-sub">Start locally without signing in. Connect a free Nitorel account only if you want encrypted sync across devices or Markdown vault backup.</p>
+    </div>
+    <div class="bento">
+      <article class="card">
+        <span class="tag">PKM · Offline</span>
+        <h3>Defuddle Markdown Clipper (.md)</h3>
+        <p>Extracts clean article prose in an isolated world with YAML frontmatter, saved page highlights (<code>## Highlights</code>), and optional reading stats. Saves straight to local <code>.md</code> files compatible with Obsidian.</p>
+      </article>
+      <article class="card">
+        <span class="tag">Extensions · CRX3</span>
+        <h3>Chrome Web Store Support</h3>
+        <p>One-click <strong>+ Add to Surf</strong> directly on Chrome Web Store pages. Every CRX3 package is signature-verified, preserves its canonical ID, and runs with an Electron 42 compatibility shim (<code>chrome.storage.sync</code>, MV3 service workers, popups) while keeping sensitive origins isolated.</p>
+      </article>
+      <article class="card">
+        <span class="tag">Workspace · Tiling</span>
+        <h3>Persistent Split Groups, Glance &amp; PiP</h3>
+        <p>Tile up to four panes with drag-and-drop split groups that survive tab switching. Open external links inside Glance popups, detach any live tab or video into a Floating PiP window, and keep logins separated per workspace (<code>persist:nitorel-workspace-*</code>).</p>
+      </article>
+      <article class="card">
+        <span class="tag">Security · Privacy</span>
+        <h3>Password Vault &amp; Ghostery Adblocker</h3>
+        <p>OS-encrypted local password vault (Linux <code>libsecret</code> / Windows DPAPI) with exact HTTPS-origin autofill, CSV/HTML browser import, and read-only Bitwarden (<code>bw</code>) / 1Password (<code>op</code>) CLI bridges. Ships with full Ghostery ad, tracker, and cookie-banner blocking plus HTTPS-Only mode.</p>
+      </article>
+      <article class="card">
+        <span class="tag">E2EE Sync · Optional</span>
+        <h3>Linux, Windows &amp; Android Companion</h3>
+        <p>Optionally sync workspaces, tabs, bookmark folders, <code>Surf/</code> Markdown notebooks, and Desktop↔Android tab handoff (<code>Ctrl+K</code>) with a free Nitorel account. Enable client-side <code>AES-256-GCM</code> (<code>PBKDF2-SHA256</code>, 600,000 rounds); passwords and cookies never leave your device.</p>
+      </article>
+      <article class="card">
+        <span class="tag">Reading · Tools</span>
+        <h3>Full-Text Offline Archive &amp; Daily Craft</h3>
+        <p>Search offline Reading List bodies and persistent web highlights directly from <code>Ctrl+K</code>, copy page-numbered Markdown citations from PDFs, toggle live Forced Dark Mode or per-site CSS without reloading, and sleep idle tabs safely with per-site never-sleep allowlists.</p>
+      </article>
+    </div>
+  </section>
+
+  <section id="comparison">
+    <div class="sec-head">
+      <span class="pill"><i></i>Upstream transparency</span>
+      <h2 class="sec-title">How is Nitorel Surf different from Deta Surf?</h2>
+      <p class="sec-sub">Nitorel Surf is proudly built on Deta Surf's Apache 2.0 open-source foundation and adds a hardened daily-driver &amp; PKM layer on top.</p>
+    </div>
+    <div class="compare-wrap">
+      <table class="compare">
+        <thead>
+          <tr>
+            <th>Capability</th>
+            <th>Deta Surf (Upstream)</th>
+            <th>Nitorel Surf</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Markdown Clipping</td>
+            <td>Internal notebook resource cards</td>
+            <td>Isolated-world Defuddle clipper exporting Obsidian-compatible <code>.md</code> with YAML frontmatter &amp; highlights</td>
+          </tr>
+          <tr>
+            <td>Chrome Extensions</td>
+            <td>Not supported in normal tabs</td>
+            <td>CRX3 signature-verified Chrome Web Store install + Electron 42 compatibility shim + protected origins</td>
+          </tr>
+          <tr>
+            <td>Passwords &amp; Privacy</td>
+            <td>No built-in vault or adblock center</td>
+            <td>OS-encrypted local vault, Bitwarden/1Password CLI bridges, Ghostery adblock + Privacy Center + HTTPS-Only + zero Sentry</td>
+          </tr>
+          <tr>
+            <td>Multitasking</td>
+            <td>Basic tabs &amp; notebooks</td>
+            <td>Persistent 4-pane Split Groups, Glance link previews, live Floating PiP windows, isolated workspace sessions &amp; domain routing</td>
+          </tr>
+          <tr>
+            <td>Platforms &amp; Sync</td>
+            <td>Local desktop</td>
+            <td>GPG-signed Arch/Omarchy Pacman repo, Windows 10/11 x64 installer, Android Beta companion &amp; optional AES-256-GCM E2EE sync</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="install">
+    <div class="sec-head">
+      <span class="pill"><i></i>Downloads · v0.2.0-70</span>
+      <h2 class="sec-title">Install Nitorel Surf</h2>
+      <p class="sec-sub">Official releases publish for Arch Linux / Omarchy, Windows 10/11 (x64), and Android (Beta). Every binary ships with verifiable checksums.</p>
+    </div>
+    <div class="install-grid">
+      <article class="card">
+        <span class="tag">Arch Linux · Omarchy</span>
+        <h3>GPG-Signed Pacman Repo (v0.2.0-70)</h3>
+        <p>Built natively for Wayland / Hyprland and Arch-based desktops with automatic updates via <code>sudo pacman -Syu</code>.</p>
+        <div class="cmd-box">
+          <code id="arch-cmd">curl -fsSL https://nitorel.com/linux/install.sh | sh -s nitorel-surf</code>
+          <button type="button" class="cmd-copy" id="copy-arch-cmd">Copy</button>
+        </div>
+      </article>
+      <article class="card">
+        <span class="tag">Windows 10 / 11 · x64</span>
+        <h3>GitHub Releases Installer (v0.2.0-70)</h3>
+        <p>Download <code>Nitorel.Surf-0.2.0-70-setup.exe</code> from GitHub Releases and verify integrity against <code>SHA256SUMS.txt</code>.</p>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-70" target="_blank" rel="noopener">Download .exe (GitHub)</a>
+        </div>
+      </article>
+      <article class="card">
+        <span class="tag">Android 10+ · Beta</span>
+        <h3>Nitorel Surf Android (v0.1.19)</h3>
+        <p>Floating dock, reader mode, Markdown clipper, E2EE tab handoff to desktop, and home screen widget. Distributed as a signed APK on GitHub Releases.</p>
+        <div class="cta-row">
+          <a class="btn btn-paper" href="https://github.com/ahmetcanal/nitorel-surf/releases/tag/android-0.1.19" target="_blank" rel="noopener">Download APK (Beta)</a>
+          <a class="btn btn-paper" href="/android">Details</a>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <section id="faq">
+    <div class="sec-head">
+      <span class="pill"><i></i>Questions</span>
+      <h2 class="sec-title">Frequently asked questions</h2>
+    </div>
+    <div class="faq-list">
+      <details>
+        <summary>Do I need a Nitorel account to use Nitorel Surf?</summary>
+        <p>No. Nitorel Surf works completely offline and locally without an account: local notebooks, Defuddle Markdown clipping to disk, persistent split groups, Glance previews, Chrome Web Store extensions, encrypted password vault, and Ghostery adblocking all run without signing in. A free Nitorel account is strictly optional for cloud Markdown vault and encrypted browser sync.</p>
+      </details>
+      <details>
+        <summary>How is Nitorel Surf different from Deta Surf?</summary>
+        <p>Nitorel Surf is an Apache 2.0 derivative built on Deta Surf's open-source foundation. On top of it, Nitorel Surf adds an isolated-world Defuddle Markdown clipper compatible with Obsidian, CRX3-verified Chrome Web Store extension support with an Electron 42 compatibility shim, a built-in encrypted password vault with Bitwarden and 1Password CLI bridges, Ghostery adblocking, persistent 4-pane split-tab groups, Glance link previews, live Floating PiP windows, hardened session isolation, Arch/Omarchy Wayland &amp; Windows x64 packages, and an Android companion with optional AES-256-GCM E2EE sync.</p>
+      </details>
+      <details>
+        <summary>Which operating systems are supported right now?</summary>
+        <p>Official builds are published for Arch Linux and Omarchy (Wayland / Hyprland) via a GPG-signed Pacman repository and for Windows 10/11 (x64) via GitHub Releases (.exe verified with SHA-256). An Android 10+ beta APK is also available. General Linux AppImage/.deb and macOS build targets are configured in CI, while macOS and iOS are not yet officially supported.</p>
+      </details>
+      <details>
+        <summary>Does Nitorel Surf collect telemetry or sync passwords to the cloud?</summary>
+        <p>No. Official releases disable Sentry and ship with zero built-in product telemetry. Passwords stored in the local vault (OS libsecret / DPAPI), cookies, session tokens, and URL query/hash strings are never uploaded to cloud sync.</p>
+      </details>
+      <details>
+        <summary>Can I install Chrome Web Store extensions?</summary>
+        <p>Yes. Visit any extension page on chromewebstore.google.com and click the + Add to Surf button in the address bar, or paste a store URL/ID in Settings → Extensions. Packages are CRX3 signature-verified, preserve their canonical store ID, and include a runtime compatibility shim for chrome.storage.sync and MV3 APIs while keeping Nitorel pages, file:// URLs, and isolated workspaces protected.</p>
+      </details>
+    </div>
+  </section>
+</main>
+
+<footer class="nf" id="nf" data-seen="true" style="--nf-brand:#8fd0f2;--nf-chars:11">
+  <div class="nf-shell">
+    <div class="nf-panel">
+      <div class="nf-intro">
+        <a href="/en" class="nf-brand" aria-label="Nitorel Surf home">
+          <span class="nf-brand-mascot"><img src="/img/nitorel-surf.svg" alt="" width="42" height="42" /></span>
+          <span class="nf-wordmark">nitorel<b>surf</b></span>
+        </a>
+        <p>Local-first, open-source PKM browser. Read web pages, PDFs, and videos alongside clean Markdown notes.</p>
+        <a href="#install" class="nf-cta">Install Surf</a>
+      </div>
+      <nav class="nf-col" aria-label="Product">
+        <span class="nf-index">Product</span>
+        <a href="#features"><span>Features</span></a>
+        <a href="#comparison"><span>vs. Deta Surf</span></a>
+        <a href="#install"><span>Install</span></a>
+        <a href="/android"><span>Android (Beta)</span></a>
+        <a href="/yenilikler"><span>Changelog (TR)</span></a>
+        <a href="/"><span>Türkçe</span></a>
+      </nav>
+      <nav class="nf-col" aria-label="Open Source">
+        <span class="nf-index">Open Source</span>
+        <a href="https://github.com/ahmetcanal/nitorel-surf" target="_blank" rel="noopener"><span>GitHub Repository</span></a>
+        <a href="/destek"><span>Support the Project</span></a>
+        <a href="/guvenlik"><span>Security Policy</span></a>
+        <a href="/gizlilik"><span>Privacy Policy</span></a>
+        <a href="/lisans"><span>Apache 2.0 License</span></a>
+      </nav>
+    </div>
+    <div class="nf-bottom">
+      <small>© 2026 Nitorel · Designed and built by <a href="https://ahmetcanal.com" target="_blank" rel="noopener">Ahmet Canal</a>.</small>
+      <a href="#top" class="nf-totop">Back to top</a>
+    </div>
+  </div>
+</footer>
+
+<script>
+(() => {
+  const root = document.documentElement;
+  const metaTheme = document.getElementById('meta-theme-color');
+  const applyTheme = (theme) => {
+    root.setAttribute('data-theme', theme);
+    if (metaTheme) metaTheme.setAttribute('content', theme === 'dark' ? '#161411' : '#fbf6ec');
+  };
+  try {
+    const saved = localStorage.getItem('nitorel-surf-theme');
+    if (saved === 'dark' || saved === 'light') applyTheme(saved);
+  } catch {}
+  const btn = document.getElementById('theme-toggle');
+  if (btn) {
+    btn.addEventListener('click', () => {
+      const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      applyTheme(next);
+      try { localStorage.setItem('nitorel-surf-theme', next); } catch {}
+    });
+  }
+  const copyBtn = document.getElementById('copy-arch-cmd');
+  const cmdEl = document.getElementById('arch-cmd');
+  if (copyBtn && cmdEl) {
+    copyBtn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(cmdEl.textContent || '');
+        copyBtn.textContent = 'Copied';
+        setTimeout(() => { copyBtn.textContent = 'Copy'; }, 1800);
+      } catch {}
+    });
+  }
+})();
+</script>
+</body>
+</html>

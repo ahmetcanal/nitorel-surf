@@ -1,8 +1,8 @@
 # Chromium / Electron Microsoft Store Readiness & Isolated Electron 46 Experiment
 
-**Evaluation Date:** 2026-12-18  
-**Branch Base Commit:** `82b9229694749f5844b25e2ea1bc72b5993c48df` (`main`, `0.2.0-39`)  
-**Stable Upgrade Status:** **BLOCKED** (no stable Electron release meets Microsoft Store Policies §10.2.1 as of 2026-12-18; Electron 46 is still in beta).
+**Evaluation Date:** 2026-12-18 _(re-checked 2026-12-30)_  
+**Branch Base Commit:** `82b9229694749f5844b25e2ea1bc72b5993c48df` (`main`, `0.2.0-39`; current `main` is `0.2.0-70`)  
+**Stable Upgrade Status:** **BLOCKED** (re-verified on 2026-12-30 via `npm view electron dist-tags`: `latest` is `45.8.3`, `beta` is `46.0.0-beta.8`; Electron 46 stable GA has still not shipped).
 
 ---
 
