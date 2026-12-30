@@ -338,6 +338,14 @@ test('support page is routed, listed and wired to FUNDING.yml and README', () =>
   assert.match(readRoot('.github/FUNDING.yml'), /https:\/\/nitorel\.surf\/destek/)
   assert.match(readRoot('.github/FUNDING.yml'), /^github: ahmetcanal$/m)
   assert.match(destek, /href="https:\/\/github\.com\/sponsors\/ahmetcanal"/)
+  assert.match(destek, /id="kreosus"[^>]*data-id="6557"[^>]*data-bg-color="fffdf7"/)
+  assert.match(destek, /https:\/\/kreosus\.com\/public\/kreosus\/iframe\/js\/iframe-api\.js/)
+  assert.match(worker, /if \(pathname === '\/destek'\) headers\['content-security-policy'\] = SUPPORT_CSP/)
+  assert.match(worker, /const KREOSUS_ORIGIN = 'https:\/\/kreosus\.com'/)
+  // Shared header exposes the heart donation icon across main capsule pages
+  for (const page of [html, read('android.html'), destek]) {
+    assert.match(page, /class="hd-icon hd-donate" href="\/destek"/)
+  }
   assert.match(readme, /\]\(https:\/\/nitorel\.surf\/destek\)/)
 })
 
