@@ -1,12 +1,12 @@
 {
-  "version": "0.2.0-69",
+  "version": "0.2.0-70",
   "url": "https://nitorel.surf/#kurulum",
-  "notes": "Chrome Web Mağazası kurulum düzeltmesi: yeni minimum_chrome_version isteyen eklentilerde (ör. Hover Zoom+) HTTP 204 uyumluluk yedeklemesi, CRX3 yayıncı anahtarıyla gerçek mağaza kimliği koruması, + Surf'e Ekle hata görünürlüğü ve tar 8.2.3 güvenlik güncellemesi.",
+  "notes": "Chrome eklentileri çalışma zamanı uyumluluğu: Electron 42'de chrome.storage.sync çağrıları yerel depolamaya yönlendirildi ve eksik Chrome API'leri (action, permissions, contextMenus, notifications) içerik betikleri, MV3 servis işçileri ve popup/ayar sayfalarında desteklendi (Hover Zoom+ vb. eklentiler artık sorunsuz çalışır).",
   "windows": {
-    "version": "0.2.0-69",
-    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-69",
-    "sha256": "86d308806c10dac573bfe95c415f062f900b9f4ca84014502096d4e8d8cb2afe",
-    "notes": "Chrome Web Mağazası kurulum düzeltmesi: HTTP 204 minimum sürüm yedeklemesi, CRX3 kanonik eklenti kimliği koruması, + Surf'e Ekle hata görünürlüğü ve tar 8.2.3 güvenlik güncellemesi."
+    "version": "0.2.0-70",
+    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-70",
+    "sha256": "f69d98a8207f3f31e559f07d71b7ab6b1fadeb9ee435628330676233c7578d1d",
+    "notes": "Chrome eklentileri çalışma zamanı uyumluluğu: chrome.storage.sync yerel köprüsü ve MV3 servis işçisi / içerik betiği / popup API uyumluluğu eklendi (Hover Zoom+ ve benzeri eklentiler artık doğrudan çalışır)."
   },
   "android": {
     "version": "0.1.19",
