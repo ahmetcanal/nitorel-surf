@@ -413,3 +413,42 @@ test('Chrome Web Store extension support and setup steps are documented across l
   assert.match(llms, /Google Chrome Web Mağazası Eklentileri/)
   assert.match(llmsFull, /Google Chrome Web Mağazası eklentileri/)
 })
+
+test('mobile and desktop sync with E2EE and tab handoff is documented across landing, android, FAQ, privacy, and llms files', () => {
+  const android = read('android.html')
+  const gizlilik = read('gizlilik.html')
+
+  for (const term of ['AES-256-GCM', 'PBKDF2-SHA256', 'Bilgisayardaki sekmeler', 'Bilgisayara gönder', 'Senkron Şifrelemesi']) {
+    assert.ok(html.includes(term), `index.html missing ${term}`)
+    assert.ok(llms.includes(term), `llms.txt missing ${term}`)
+    assert.ok(llmsFull.includes(term), `llms-full.txt missing ${term}`)
+  }
+  assert.match(android, /AES-256-GCM/)
+  assert.match(android, /Bilgisayardaki sekmeler/)
+  assert.match(android, /Bilgisayara gönder/)
+  assert.match(gizlilik, /sync\.nitorel\.com\/api\/sync\/surf-state/)
+  assert.match(gizlilik, /AES-256-GCM/)
+  assert.match(gizlilik, /mobileTabs/)
+
+  const syncFaq = faqPage.mainEntity.find(
+    (q) => q.name === 'Mobil (Android) ve masaüstü tarayıcılar arasında senkronizasyon var mı?'
+  )
+  assert.ok(syncFaq, 'FAQPage JSON-LD missing mobile/desktop sync question')
+  const visibleSyncFaq = html.match(
+    /<summary>Mobil \(Android\) ve masaüstü tarayıcılar arasında senkronizasyon var mı\?<\/summary>\s*<p>([\s\S]*?)<\/p>/
+  )
+  assert.ok(visibleSyncFaq, 'Visible FAQ missing mobile/desktop sync question')
+  let plainOut = ''
+  let inTag = false
+  for (let i = 0; i < visibleSyncFaq[1].length; i += 1) {
+    const ch = visibleSyncFaq[1][i]
+    if (ch === '<') {
+      inTag = true
+    } else if (ch === '>') {
+      inTag = false
+    } else if (!inTag) {
+      plainOut += ch
+    }
+  }
+  assert.equal(plainOut.replace(/\s+/g, ' ').trim(), syncFaq.acceptedAnswer.text)
+})
