@@ -78,6 +78,16 @@
   <p class="sp-lead">Linux (Arch/Omarchy), Windows 10/11 (x64) ve Android (Beta) sürümlerinde nelerin değiştiğini buradan takip edebilirsin. Tüm sürümlerin tam arşivi <a href="https://github.com/ahmetcanal/nitorel-surf/releases" target="_blank" rel="noopener">GitHub Releases</a> sayfasında.</p>
 
   <div class="sp-content">
+    <section class="sp-sec" id="v0-2-0-68">
+      <h2>0.2.0-68 · Linux & Windows · 30 Aralık 2026</h2>
+      <ul>
+        <li><strong>Arka Plan Sekmelerinde Tembel Yükleme (Lazy-Load):</strong> Yer imi klasörlerinden toplu açılan veya arka planda açılan sekmeler artık tıklanana kadar Chromium süreci başlatmaz; ani CPU zıplaması ve RAM şişmesi önlendi.</li>
+        <li><strong>Akıllı LRU Canlı Sekme Kotası ve Eski SQLite Sıkıştırma:</strong> <em>Bellek Tasarrufu</em> açıkken canlı sabitlenmemiş sekmeler en fazla 6 ile sınırlandırılır (sabit, bölünmüş, sesli, form girilmiş ve izinli siteler korunur) ve eski şişkin sekme geçmişleri açılışta arka planda sessizce sıkıştırılır.</li>
+        <li><strong>%40 Daha Hafif Web Preload ve Donanım GPU Rasterization:</strong> Her web sekmesi ve <code>iframe</code> içinde çalışan <code>webcontents.js</code> 1.55 MB'tan 928 KB'a indirildi; kenar çubuğundaki 40+ kalıcı <code>will-change</code> GPU katmanı ve metin seçimindeki <code>innerText</code> reflow'u kaldırıldı; GPU rasterization ve zero-copy varsayılan olarak etkinleştirildi.</li>
+      </ul>
+      <p>Windows kurucusu: <a href="https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-68" target="_blank" rel="noopener">GitHub Releases 0.2.0-68</a> (<code>SHA256SUMS.txt</code> ile doğrulanır). Linux: <code>sudo pacman -Syu</code> (GPG imzalı).</p>
+    </section>
+
     <section class="sp-sec" id="v0-2-0-67">
       <h2>0.2.0-67 · Linux & Windows · 30 Aralık 2026</h2>
       <ul>
