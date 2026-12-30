@@ -78,6 +78,15 @@
   <p class="sp-lead">Linux (Arch/Omarchy), Windows 10/11 (x64) ve Android (Beta) sürümlerinde nelerin değiştiğini buradan takip edebilirsin. Tüm sürümlerin tam arşivi <a href="https://github.com/ahmetcanal/nitorel-surf/releases" target="_blank" rel="noopener">GitHub Releases</a> sayfasında.</p>
 
   <div class="sp-content">
+    <section class="sp-sec" id="v0-2-0-70">
+      <h2>0.2.0-70 · Linux & Windows · 30 Aralık 2026</h2>
+      <ul>
+        <li><strong>Chrome Eklentileri Çalışma Zamanı Uyumluluğu (<code>chrome.storage.sync</code>):</strong> Electron 42'nin desteklemediği <code>chrome.storage.sync</code> çağrıları şeffaf biçimde <code>chrome.storage.local</code> üzerine yönlendirildi; Hover Zoom+ ve ayarlarını senkron depolamadan okuyan diğer popüler Chrome Web Mağazası eklentileri artık çökmeden çalışıyor.</li>
+        <li><strong>MV3 Servis İşçisi, İçerik Betiği &amp; Popup API Desteği:</strong> İçerik betiklerine, MV3 servis işçilerine (göreli <code>importScripts</code> yolları korunarak) ve popup/ayar sayfalarına eksik Chrome API'leri (<code>action</code>, <code>permissions</code>, <code>contextMenus</code>, <code>notifications</code>, <code>tabs.update</code>, <code>windows.update</code>) için güvenli uyumluluk katmanı eklendi; önceden kurulu eklentiler açılışta otomatik güncellenir.</li>
+      </ul>
+      <p>Windows kurucusu: <a href="https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-70" target="_blank" rel="noopener">GitHub Releases 0.2.0-70</a> (<code>SHA256SUMS.txt</code> ile doğrulanır). Linux: <code>sudo pacman -Syu</code> (GPG imzalı).</p>
+    </section>
+
     <section class="sp-sec" id="v0-2-0-69">
       <h2>0.2.0-69 · Linux & Windows · 30 Aralık 2026</h2>
       <ul>
