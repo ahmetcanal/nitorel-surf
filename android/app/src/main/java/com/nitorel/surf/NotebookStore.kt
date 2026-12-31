@@ -26,7 +26,7 @@ data class NotebookEntry(
  * Notebooks on the phone, like Surf desktop's: notes and saved pages. Notes outside a notebook are
  * drafts ("Taslaklar"). Bodies are Markdown files next to the index, so a big page never slows the list.
  */
-class NotebookStore(context: Context) {
+class NotebookStore(private val context: Context) {
     private val dir = File(context.filesDir, "notebooks").apply { mkdirs() }
     private val index = AtomicFile(File(dir, "index.json"))
     private val notebooks = mutableListOf<Notebook>()
@@ -55,7 +55,11 @@ class NotebookStore(context: Context) {
     fun createNotebook(name: String): Notebook {
         val existing = notebooks.firstOrNull { it.name.equals(name.trim(), ignoreCase = true) }
         if (existing != null) return existing
-        val nb = Notebook(UUID.randomUUID().toString(), name.trim().take(NAME_MAX).ifEmpty { "Defter" }, System.currentTimeMillis())
+        val nb = Notebook(
+            UUID.randomUUID().toString(),
+            name.trim().take(NAME_MAX).ifEmpty { context.getString(R.string.default_notebook_name) },
+            System.currentTimeMillis(),
+        )
         notebooks += nb
         save()
         return nb
@@ -124,7 +128,7 @@ class NotebookStore(context: Context) {
     private fun cleanTitle(title: String, text: String): String =
         title.trim().ifEmpty { text.lineSequence().map { it.trim().trimStart('#').trim() }.firstOrNull { it.isNotEmpty() }.orEmpty() }
             .take(TITLE_MAX)
-            .ifEmpty { "Adsız not" }
+            .ifEmpty { context.getString(R.string.untitled_note) }
 
     private fun load() {
         val json = runCatching { JSONObject(String(index.readFully(), Charsets.UTF_8)) }.getOrNull() ?: return

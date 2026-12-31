@@ -38,8 +38,14 @@ object AddressInput {
     fun isUsingCustomEngine(): Boolean =
         !customEngineTemplate.isNullOrBlank() && isValidCustomTemplate(customEngineTemplate!!)
 
-    fun activeEngineLabel(): String =
-        if (isUsingCustomEngine()) customEngineName?.takeIf { it.isNotBlank() } ?: "Özel" else activeEngine.label
+    fun activeEngineLabel(context: Context? = null): String =
+        if (isUsingCustomEngine()) {
+            customEngineName?.takeIf { it.isNotBlank() }
+                ?: context?.getString(R.string.custom_search_engine_fallback)
+                ?: "Custom"
+        } else {
+            activeEngine.label
+        }
 
     fun isValidCustomTemplate(template: String): Boolean {
         val t = template.trim()
@@ -69,12 +75,12 @@ object AddressInput {
     fun setCustomSearchEngine(context: Context, name: String, template: String): Boolean {
         val cleanTemplate = template.trim()
         if (!isValidCustomTemplate(cleanTemplate)) return false
-        val cleanName = name.trim().take(32).ifEmpty { "Özel" }
+        val cleanName = name.trim().take(32)
         customEngineTemplate = cleanTemplate
-        customEngineName = cleanName
+        customEngineName = cleanName.ifEmpty { null }
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit {
             putString(KEY_CUSTOM_TEMPLATE, cleanTemplate)
-            putString(KEY_CUSTOM_NAME, cleanName)
+            if (cleanName.isNotEmpty()) putString(KEY_CUSTOM_NAME, cleanName) else remove(KEY_CUSTOM_NAME)
         }
         return true
     }

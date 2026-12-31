@@ -75,7 +75,7 @@ class NotebooksController(
         }
         val list = store.entries(notebookId)
         if (list.isEmpty()) s.message(activity.getString(R.string.notebook_empty))
-        val fmt = DateFormat.getDateInstance(DateFormat.MEDIUM)
+        val fmt = DateFormat.getDateInstance(DateFormat.MEDIUM, AppLanguage.activeLocale())
         list.forEach { e ->
             val sub = if (e.kind == NotebookEntry.Kind.PAGE) {
                 activity.getString(R.string.saved_page_line, e.url)

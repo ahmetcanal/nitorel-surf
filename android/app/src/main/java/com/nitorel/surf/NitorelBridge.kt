@@ -427,6 +427,7 @@ class NitorelBridge(context: Context) {
 
         val view = WebView(appContext)
         Appearance.restore(appContext)
+        AppLanguage.restore(appContext)
         view.settings.apply {
             javaScriptEnabled = true
             allowFileAccess = false

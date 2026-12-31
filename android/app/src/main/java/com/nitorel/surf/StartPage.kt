@@ -61,7 +61,7 @@ class StartPage(
         // Date as a small peach tag, then the serif title: desktop Surf's library header.
         column.addView(
             TextView(context).apply {
-                text = DateFormat.getDateInstance(DateFormat.FULL).format(Date())
+                text = DateFormat.getDateInstance(DateFormat.FULL, AppLanguage.activeLocale()).format(Date())
                 textSize = 12f
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 setTextColor(onPeach)
@@ -202,7 +202,7 @@ class StartPage(
     private fun section(label: Int) {
         column.addView(
             TextView(context).apply {
-                text = context.getString(label).uppercase()
+                text = context.getString(label).uppercase(AppLanguage.activeLocale())
                 textSize = 11.5f
                 letterSpacing = 0.12f
                 typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)

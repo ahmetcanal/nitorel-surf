@@ -7,7 +7,6 @@ import android.util.LruCache
 import org.json.JSONArray
 import java.net.HttpURLConnection
 import java.net.URL
-import java.util.Locale
 import java.util.concurrent.Executors
 
 /**
@@ -27,13 +26,15 @@ class SearchSuggest {
         val query = text.trim()
         val gen = ++generation
         if (!worthAsking(query)) return
-        cache.get(query.lowercase())?.let { return done(it) }
+        val language = AppLanguage.activeLanguageCode()
+        val cacheKey = "$language:${query.lowercase()}"
+        cache.get(cacheKey)?.let { return done(it) }
         main.postDelayed({
             if (gen != generation) return@postDelayed
             io.execute {
-                val found = runCatching { load(query) }.getOrDefault(emptyList())
+                val found = runCatching { load(query, language) }.getOrDefault(emptyList())
                 main.post {
-                    cache.put(query.lowercase(), found)
+                    cache.put(cacheKey, found)
                     if (gen == generation) done(found)
                 }
             }
@@ -47,8 +48,7 @@ class SearchSuggest {
     private fun worthAsking(query: String) =
         query.isNotEmpty() && query.length <= MAX_QUERY && "://" !in query && !query.startsWith("about:")
 
-    private fun load(query: String): List<String> {
-        val language = Locale.getDefault().language.ifEmpty { "en" }
+    private fun load(query: String, language: String = AppLanguage.activeLanguageCode()): List<String> {
         val url = "$ENDPOINT?client=firefox&ie=utf-8&oe=utf-8&hl=${Uri.encode(language)}&q=${Uri.encode(query)}"
         val connection = URL(url).openConnection() as HttpURLConnection
         try {
