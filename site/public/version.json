@@ -1,7 +1,7 @@
 {
-  "version": "0.2.0-72",
+  "version": "0.2.0-73",
   "url": "https://nitorel.surf/#kurulum",
-  "notes": "Seçili metinle Marks'ta akademik kaynak arama: sağ tık menüsünden Keşfet formunu seçimle doldurulmuş açar.",
+  "notes": "Ayarlar > Genel içindeki açık kaynak lisansları artık Rust kütüphanelerini de tam metinleriyle gösterir.",
   "windows": {
     "version": "0.2.0-71",
     "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-71",
