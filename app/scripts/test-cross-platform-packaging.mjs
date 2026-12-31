@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
+import { createRequire } from 'node:module'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
@@ -37,6 +38,31 @@ test('release workflow builds Linux AppImage + deb and hashes all release artifa
   assert.match(workflow, /app\/dist\/\*\.exe/)
   assert.match(workflow, /-name '\*\.deb'/)
   assert.match(workflow, /build\/\*\*\/\*\.deb/)
+})
+
+test('packages ship the release backend and never the surf-backend-dev debug binary', () => {
+  const require = createRequire(import.meta.url)
+  const config = require('../build/electron-builder-config.js')()
+  // Match with the minimatch that electron-builder itself uses.
+  const builderRequire = createRequire(require.resolve('app-builder-lib/package.json'))
+  const minimatchModule = builderRequire('minimatch')
+  const minimatch = minimatchModule.minimatch ?? minimatchModule
+  // The list must stay exclusions only: electron-builder then starts from every file, and no
+  // later pattern can bring an excluded one back.
+  assert.ok(config.files.every((pattern) => pattern.startsWith('!')))
+  const excluded = (file) =>
+    config.files.some((pattern) => minimatch(file, pattern.slice(1), { dot: true }))
+
+  for (const ext of ['', '.exe']) {
+    assert.equal(excluded(`resources/bin/surf-backend-dev${ext}`), true, `surf-backend-dev${ext}`)
+    assert.equal(excluded(`resources/bin/surf-backend${ext}`), false, `surf-backend${ext}`)
+  }
+
+  // Leaving it out is safe only while the -dev name is limited to development builds.
+  const main = fs.readFileSync(path.join(ROOT, 'app/src/main/index.ts'), 'utf8')
+  assert.ok(main.includes("`surf-backend${isDev ? '-dev' : ''}${isWindows() ? '.exe' : ''}`"))
+  const system = fs.readFileSync(path.join(ROOT, 'packages/utils/src/system/system.ts'), 'utf8')
+  assert.match(system, /export const isDev = import\.meta\.env\.DEV\b/)
 })
 
 test('generate-winget-manifests emits valid machine-scope WinGet 1.6.0 manifests synced with version.json', () => {
