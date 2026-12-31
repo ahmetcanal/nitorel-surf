@@ -11,8 +11,7 @@
   import NitorelSettings from './components/NitorelSettings.svelte'
   import PasswordsAndMigrationSettings from './components/PasswordsAndMigrationSettings.svelte'
   import ChromeExtensionsSettings from './components/ChromeExtensionsSettings.svelte'
-
-  type License = { name: string; version: string; license: string; text: string }
+  import { parseLicenses, type License } from './licenses'
 
   const REPO_URL = 'https://github.com/ahmetcanal/nitorel-surf'
   const SITE_URL = 'https://nitorel.surf'
@@ -469,30 +468,6 @@
     if (!settings) return
     settings.search_engine = key
     save()
-  }
-
-  /*
-   * The bundled list is ~3 MB with ~1400 entries, repeated per bundle (main, preload,
-   * renderer). Rendering it as one <pre> froze the window; parse it once, drop duplicates
-   * and show only the names until a single entry is opened.
-   */
-  const parseLicenses = (raw: string): License[] => {
-    const seen = new Map<string, License>()
-    for (const block of raw.split(/\n-{3,}\n/)) {
-      const name = block.match(/^Name:\s*(.+)$/m)?.[1]?.trim()
-      if (!name) continue
-      const version = block.match(/^Version:\s*(.+)$/m)?.[1]?.trim() ?? ''
-      const key = `${name}@${version}`
-      if (seen.has(key)) continue
-      const license = block.match(/^License:\s*(.+)$/m)?.[1]?.trim() ?? ''
-      const text = block
-        .split(/\n={3,}\n/)
-        .slice(1)
-        .join('\n')
-        .trim()
-      seen.set(key, { name, version, license, text })
-    }
-    return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name))
   }
 
   const loadLicenses = async () => {

@@ -1,7 +1,10 @@
 import { spawnSync } from 'child_process'
-import { join } from 'path'
-import { readFileSync, writeFileSync, existsSync, readdirSync } from 'fs'
+import { join, dirname } from 'path'
+import { readFileSync, writeFileSync, existsSync, readdirSync, mkdirSync, rmSync } from 'fs'
 import type { Plugin } from 'vite'
+
+// Same rule as parseLicenses in src/renderer/Settings/licenses.ts, which reads the bundled list.
+const LICENSE_ENTRY_SEPARATOR = /\n-{3,}\n+(?=Name: )/
 
 const NOTICE_FILE_VARIATIONS = [
   'NOTICE',
@@ -51,6 +54,31 @@ const findNoticeInCargoRegistry = (packageName: string, version: string): string
   return null
 }
 
+/**
+ * Appends the NOTICE file of every Apache licensed crate to its entry. The template can be checked
+ * out with CRLF on Windows, so line endings are made equal first.
+ */
+export const addNotices = (
+  raw: string,
+  findNotice: (name: string, version: string) => string | null
+): string => {
+  const content = raw.replace(/\r\n/g, '\n')
+  if (!/^Name: /m.test(content)) throw new Error('cargo-about listed no crates')
+  return content
+    .split(LICENSE_ENTRY_SEPARATOR)
+    .map((entry) => {
+      const [, name, version, license] =
+        entry.match(/^Name: (.+)\nVersion: (.+)\nLicense: (.+)$/m) ?? []
+      const notice = name && isApacheLicense(license) ? findNotice(name, version) : null
+      if (!notice) return entry
+      // The last entry still carries its own separator.
+      const body = entry.replace(/\n-{3,}\s*$/, '').trimEnd()
+      return `${body}\n\nNotice:\n===\n\n${notice.replace(/\r\n/g, '\n').trim()}\n`
+    })
+    .join('\n---\n\n')
+    .replace(/(\n-{3,})?\s*$/, '\n\n---\n')
+}
+
 const generateCargoLicenseFile = (cargoTomlPath: string, outputPath: string) => {
   const absoluteCargoPath = join(process.cwd(), '..', cargoTomlPath)
   console.log(
@@ -70,6 +98,10 @@ const generateCargoLicenseFile = (cargoTomlPath: string, outputPath: string) => 
       `Config file not found at ${configPath}. Please create an about.toml file in your Cargo project root.`
     )
   }
+
+  // A list left by an earlier build must never stand in for this one.
+  mkdirSync(dirname(outputPath), { recursive: true })
+  rmSync(outputPath, { force: true })
 
   const result = spawnSync(
     'cargo',
@@ -109,30 +141,7 @@ const generateCargoLicenseFile = (cargoTomlPath: string, outputPath: string) => 
     throw new Error(`cargo-about did not create output file at ${outputPath}`)
   }
 
-  let content = readFileSync(outputPath, 'utf8')
-
-  const packageRegex = /Name: (.+?)\nVersion: (.+?)\nLicense: (.+?)\n/g
-  const insertions: { index: number; content: string }[] = []
-
-  let match: RegExpExecArray | null
-  while ((match = packageRegex.exec(content)) !== null) {
-    const [fullMatch, name, version, license] = match
-
-    if (isApacheLicense(license)) {
-      const noticeContent = findNoticeInCargoRegistry(name, version)
-      const insertIndex = match.index + fullMatch.length
-
-      if (noticeContent) {
-        const noticeBlock = `\nNOTICE:\n\`\`\`\n${noticeContent}\n\`\`\`\n`
-        insertions.push({ index: insertIndex, content: noticeBlock })
-      }
-    }
-  }
-
-  insertions.reverse()
-  for (const { index, content: insertContent } of insertions) {
-    content = content.slice(0, index) + insertContent + content.slice(index)
-  }
+  const content = addNotices(readFileSync(outputPath, 'utf8'), findNoticeInCargoRegistry)
 
   writeFileSync(outputPath, content)
   console.log(`License file written to ${outputPath}`)
@@ -149,8 +158,12 @@ export const createRustLicensePlugin = (cargoTomlPath: string, outputName: strin
         this.info(`Generating Rust license info for ${cargoTomlPath}...`)
         generateCargoLicenseFile(cargoTomlPath, outputPath)
       } catch (error) {
+        // Release builds must ship the list (packaging/arch/PKGBUILD, release.yml); a development
+        // build may go without it.
+        if (process.env.REQUIRE_RUST_LICENSES === '1') {
+          this.error(`Rust license list is required for a release: ${error}`)
+        }
         this.warn(`Failed to generate Rust license info: ${error}`)
-        console.error(error)
       }
     }
   } as Plugin

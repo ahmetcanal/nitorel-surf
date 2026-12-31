@@ -126,6 +126,7 @@ jobs:
       - name: build for ${{ matrix.os }}-${{ matrix.architecture }}
         run: ${{ matrix.build_command }}
         env:
+          REQUIRE_RUST_LICENSES: '1'
           APP_VERSION: ${{ inputs.app_version }}
           M_VITE_APP_VERSION: ${{ inputs.app_version }}
           P_VITE_APP_VERSION: ${{ inputs.app_version }}

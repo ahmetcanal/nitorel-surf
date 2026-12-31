@@ -16,7 +16,9 @@ Nitorel Release `EE580BE2D108B1D70D12A7C57F626B84181AA3E1`.
 ## Yeni sürüm
 
 1. `PKGBUILD` içinde `pkgver` artır (aynı sürümü yeniden yayınlıyorsan `pkgrel`), commit et.
-2. Omarchy makinesinde, Release anahtarı GPG'de ve `wrangler login` yapılmışken:
+2. Omarchy makinesinde, Release anahtarı GPG'de ve `wrangler login` yapılmışken
+   (`cargo-about` kurulu olmalı: `sudo pacman -S cargo-about`; Rust kütüphanelerinin lisans listesini
+   üretir, liste üretilemezse derleme durur):
 
 ```bash
 packaging/arch/publish --dry-run

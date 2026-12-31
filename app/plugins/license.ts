@@ -78,7 +78,8 @@ export const createConcatLicensesPlugin = () => {
           createLicenseOutputPath('backend'),
           createLicenseOutputPath('backend-server')
         ],
-        outputFile: join('assets', 'dependencies.txt')
+        outputFile: join('assets', 'dependencies.txt'),
+        separator: '\n---\n\n'
       }
     ]
   }) as Plugin
