@@ -3,10 +3,10 @@
   "url": "https://nitorel.surf/#kurulum",
   "notes": "Ayarlar > Genel içindeki açık kaynak lisansları artık Rust kütüphanelerini de tam metinleriyle gösterir.",
   "windows": {
-    "version": "0.2.0-71",
-    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-71",
-    "sha256": "b933f7e4676926c6d0b7873f272bd681917510384bd0e968a02a4c469ef10839",
-    "notes": "Passkey/WebAuthn çoklu hesap seçici (select-webauthn-account), WinGet machine-scope manifest güncellemesi ve nitorel.surf/en İngilizce açılış sayfası."
+    "version": "0.2.0-73",
+    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-73",
+    "sha256": "a4ebee8ea39b877d08e8f99a025f449991dc903f7ef9e4cce3d32dca0a93b877",
+    "notes": "Seçili metinle Marks'ta akademik kaynak arama (sağ tık menüsü) ve Ayarlar > Genel içinde tam metinli açık kaynak lisansları."
   },
   "android": {
     "version": "0.1.20",
