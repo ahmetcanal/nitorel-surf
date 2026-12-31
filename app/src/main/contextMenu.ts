@@ -19,7 +19,8 @@ import {
   buildIsolatedPageMenu,
   buildLocalDocumentMenu,
   buildPageMenu,
-  isWebUrl
+  isWebUrl,
+  marksResearchUrl
 } from './pageMenuPolicy'
 import { showPageMenu } from './pageMenu'
 import { useLogScope } from '@deta/utils'
@@ -125,6 +126,9 @@ async function runAction(
       return
     case 'search-perplexity':
       ipcSenders.openURL(`https://www.perplexity.ai/?q=${encodeURIComponent(selection)}`, true)
+      return
+    case 'selection-to-research':
+      ipcSenders.openURL(marksResearchUrl(selection), true)
       return
     case 'look-up':
       return contents.showDefinitionForSelection()

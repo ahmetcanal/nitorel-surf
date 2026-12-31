@@ -32,6 +32,20 @@ const item = (
 
 export const isWebUrl = (url: string): boolean => /^https?:\/\//i.test(url)
 
+const RESEARCH_QUESTION_MAX = 300
+
+/**
+ * Marks' paper search with the selection written into its form. The text goes after `#`, which a browser
+ * never sends to a server; the search itself starts when the user presses the button in Marks.
+ */
+export function marksResearchUrl(selection: string): string {
+  const question = [...selection.replace(/\s+/g, ' ').trim()]
+    .slice(0, RESEARCH_QUESTION_MAX)
+    .join('')
+  const form = new URLSearchParams({ soru: question })
+  return `https://marks.nitorel.com/app?view=research&bolum=kesfet#${form}`
+}
+
 export function shortenSelection(text: string, max = SELECTION_LABEL_MAX): string {
   const chars = [...text.replace(/\s+/g, ' ').trim()]
   return chars.length <= max ? chars.join('') : `${chars.slice(0, max - 1).join('')}…`
@@ -108,7 +122,8 @@ export function buildPageMenu(ctx: PageMenuContext): PageMenuEntry[] {
     const short = shortenSelection(selection)
     entries.push(
       item('search-google', `Google’da ara: “${short}”`, 'search'),
-      item('search-perplexity', `Perplexity’de ara: “${short}”`, 'search')
+      item('search-perplexity', `Perplexity’de ara: “${short}”`, 'search'),
+      item('selection-to-research', `Akademik kaynak ara (Marks): “${short}”`, 'search')
     )
     if (ctx.canLookUp && !hasLink) entries.push(item('look-up', `Sözlükte bul: “${short}”`, 'book'))
     entries.push(separator)

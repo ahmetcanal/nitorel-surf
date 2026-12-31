@@ -4,6 +4,7 @@ import { test } from 'node:test'
 import {
   buildPageMenu,
   isSelectablePageMenuId,
+  marksResearchUrl,
   shortenSelection,
   tidySeparators
 } from '../src/main/pageMenuPolicy.ts'
@@ -76,6 +77,7 @@ test('a selection puts copy first and folds the page actions away', () => {
     'translate',
     'search-google',
     'search-perplexity',
+    'selection-to-research',
     '-',
     '>Sayfa',
     '-',
@@ -84,6 +86,18 @@ test('a selection puts copy first and folds the page actions away', () => {
   assert.ok(
     ids(buildPageMenu(context({ selection: 'a'.repeat(60) }))).includes('summarize-selection')
   )
+})
+
+test('the paper search carries the selection after the hash, out of every server log', () => {
+  const url = new URL(marksResearchUrl('  Uyku\n ve bellek & #1 '))
+  assert.equal(
+    url.origin + url.pathname + url.search,
+    'https://marks.nitorel.com/app?view=research&bolum=kesfet'
+  )
+  assert.equal(new URLSearchParams(url.hash.slice(1)).get('soru'), 'Uyku ve bellek & #1')
+  const long = new URL(marksResearchUrl('😀'.repeat(400)))
+  assert.equal(new URLSearchParams(long.hash.slice(1)).get('soru'), '😀'.repeat(300))
+  assert.doesNotThrow(() => marksResearchUrl('a\ud83d'))
 })
 
 test('links, media and text fields each get their own actions', () => {
