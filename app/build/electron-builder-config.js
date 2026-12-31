@@ -36,7 +36,10 @@ function electronBuilderConfig() {
       '!**/*.js.map',
       // Electron's Linux builds are glibc-only; the musl build of @napi-rs/canvas (~32 MB,
       // pulled in next to the gnu one as an optional dependency) can never load.
-      '!**/node_modules/@napi-rs/canvas-linux-*-musl/**'
+      '!**/node_modules/@napi-rs/canvas-linux-*-musl/**',
+      // `yarn dev` leaves its debug backend (~141 MB) next to the release one. A packaged app
+      // only starts surf-backend(.exe), see setupBackendServer in src/main/index.ts.
+      '!resources/bin/surf-backend-dev{,.exe}'
     ],
     asar: true,
     asarUnpack: [
