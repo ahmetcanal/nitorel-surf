@@ -92,6 +92,7 @@
         "priceCurrency": "USD"
       },
       "featureList": [
+        "Academic source search from selected text: the right-click menu opens Nitorel Marks with the selection filled in (free Nitorel account)",
         "Obsidian-compatible Defuddle Markdown (.md) web clipper running in an isolated world with YAML frontmatter and saved highlights",
         "Chrome Web Store extension installation (+ Add to Surf) with CRX3 signature verification and Electron 42 compatibility shim",
         "Built-in OS-encrypted password vault (libsecret / DPAPI), exact HTTPS origin autofill, CSV/HTML import, and read-only Bitwarden/1Password CLI bridges",
@@ -271,6 +272,7 @@ code, pre { font-family: var(--mono); }
 html[data-theme="dark"] .theme-toggle .ic-moon { display: none; }
 html[data-theme="dark"] .theme-toggle .ic-sun { display: block; }
 
+main > * { min-width: 0; }
 main {
   width: min(100% - 32px, 1040px);
   margin: 0 auto;
@@ -478,6 +480,11 @@ main {
         <span class="tag">PKM · Offline</span>
         <h3>Defuddle Markdown Clipper (.md)</h3>
         <p>Extracts clean article prose in an isolated world with YAML frontmatter, saved page highlights (<code>## Highlights</code>), and optional reading stats. Saves straight to local <code>.md</code> files compatible with Obsidian.</p>
+      </article>
+      <article class="card">
+        <span class="tag">Research · Marks</span>
+        <h3>Find Papers from a Sentence</h3>
+        <p>Select a sentence, right-click, and choose <strong>Akademik kaynak ara (Marks)</strong>, “search academic sources”. <a href="https://marks.nitorel.com/#makale" target="_blank" rel="noopener" style="text-decoration:underline;text-underline-offset:3px">Nitorel Marks</a> opens with your text filled in and searches only when you press the button. Save a paper, ask questions about its PDF, and cite it in your own writing. Needs a free Nitorel account; Surf and Marks menus are in Turkish.</p>
       </article>
       <article class="card">
         <span class="tag">Extensions · CRX3</span>

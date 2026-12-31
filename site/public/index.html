@@ -117,6 +117,7 @@
         "Kalıcı web vurguları, çevrimdışı okuma listesi, sağ tık Türkçe çeviri ve @gh/@yt/@mdn arama kısayolları",
         "İndirme yöneticisi (Ctrl+J), hızlı sekme/koleksiyon arama (Ctrl+K)",
         "Araştırma Masası ve yerel defterler",
+        "Seçili metinden akademik kaynak arama: sağ tık menüsü Nitorel Marks'ın Keşfet formunu seçimle doldurulmuş açar (ücretsiz Nitorel hesabıyla)",
         "Tıklanan yere göre değişen sağ tık menüsü ve seçim çubuğunda tek tıkla kopyalama",
         "Yer imi klasörleri için ad, renk, desen ve simge seçimi",
         "Yeni sekmeye sabitlenebilen Dump listesi (ücretsiz Nitorel hesabıyla)",
@@ -158,6 +159,14 @@
           "acceptedAnswer": {
             "@type": "Answer",
             "text": "Nitorel hesabınla giriş yaptığında Ctrl+Shift+D seçili alıntıyı kaynağıyla Dump'a gönderir, Ctrl+Shift+M sayfayı Markdown olarak kaydeder ve Ctrl+Shift+A Nitorel yan panelini açar. Ağ kesintisinde gönderimler yerel çevrimdışı kuyruğa alınır ve bağlantı gelince otomatik iletilir. Ücretsiz hesapla Surf notları, sayfalar, videolar ve belge kayıtları Markdown olarak kasaya eşitlenir."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Okurken gördüğüm bir cümle için akademik kaynak bulabilir miyim?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Evet. Cümleyi seç, sağ tıkla ve “Akademik kaynak ara (Marks)” seçeneğine tıkla. Yeni sekmede Nitorel Marks'ın Keşfet formu, seçtiğin metinle dolu açılır; aramayı sen başlatırsın. Bulduğun makaleyi Marks'a kaydedebilir, PDF'ini ekleyip ona soru sorabilir ve yazında kaynak gösterebilirsin. Bunun için ücretsiz Nitorel hesabı gerekir. Linux ve Windows sürümlerinde var."
           }
         },
         {
@@ -2747,6 +2756,22 @@ html[data-theme="dark"] .hero::before {
 
       <div class="bento-grid">
         <article class="bento-card reveal">
+          <div class="bento-vis" style="--b-bg:var(--blush-wash)">
+            <div class="bv-row">
+              <span class="bv-pill on">Seçili cümle</span>
+              <span class="bv-pill sky">Makaleyi bul</span>
+              <span class="bv-pill sage">Kaynağına sor</span>
+            </div>
+          </div>
+          <div class="card-head-row">
+            <h3>Akademik Kaynak Ara</h3>
+            <span class="status-badge status-live">Canlı</span>
+          </div>
+          <p>Bir cümleyi seç, sağ tıkla, <strong>Akademik kaynak ara (Marks)</strong> de. Cümle <a href="https://marks.nitorel.com/#makale" target="_blank" rel="noopener" style="text-decoration:underline;text-underline-offset:3px">Nitorel Marks</a>'ta aramaya hazır açılır. Makaleyi kaydet, PDF'ine soru sor, yazında kaynak göster.</p>
+          <span class="bento-meta">Linux ve Windows · Ücretsiz Nitorel hesabıyla</span>
+        </article>
+
+        <article class="bento-card reveal">
           <div class="bento-vis" style="--b-bg:var(--sky-wash)">
             <div class="bv-row">
               <span class="bv-pill on">Kopyala</span>
@@ -3326,6 +3351,10 @@ html[data-theme="dark"] .hero::before {
         <details class="faq-item reveal">
           <summary>Nitorel Dump, Marks, Day ve kasa senkronu nasıl çalışır?</summary>
           <p>Nitorel hesabınla giriş yaptığında <code>Ctrl+Shift+D</code> seçili alıntıyı kaynağıyla Dump'a gönderir, <code>Ctrl+Shift+M</code> sayfayı Markdown olarak kaydeder ve <code>Ctrl+Shift+A</code> Nitorel yan panelini açar. Ağ kesintisinde gönderimler yerel çevrimdışı kuyruğa alınır ve bağlantı gelince otomatik iletilir. Ücretsiz hesapla Surf notları, sayfalar, videolar ve belge kayıtları Markdown olarak kasaya eşitlenir.</p>
+        </details>
+        <details class="faq-item reveal">
+          <summary>Okurken gördüğüm bir cümle için akademik kaynak bulabilir miyim?</summary>
+          <p>Evet. Cümleyi seç, sağ tıkla ve “Akademik kaynak ara (Marks)” seçeneğine tıkla. Yeni sekmede <a href="https://marks.nitorel.com/#makale" target="_blank" rel="noopener" style="text-decoration:underline;text-underline-offset:3px">Nitorel Marks</a>'ın Keşfet formu, seçtiğin metinle dolu açılır; aramayı sen başlatırsın. Bulduğun makaleyi Marks'a kaydedebilir, PDF'ini ekleyip ona soru sorabilir ve yazında kaynak gösterebilirsin. Bunun için ücretsiz Nitorel hesabı gerekir. Linux ve Windows sürümlerinde var.</p>
         </details>
         <details class="faq-item reveal">
           <summary>Verilerim nerede tutulur?</summary>
