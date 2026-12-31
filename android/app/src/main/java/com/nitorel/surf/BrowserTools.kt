@@ -34,7 +34,6 @@ import androidx.core.content.edit
 import androidx.core.net.toUri
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
-import java.util.Locale
 
 /**
  * Find in page: a bar over the top of the page with the match count, previous, next and close.
@@ -203,7 +202,7 @@ object BrowserTools {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt(KEY_TEXT_ZOOM, zoom) }
 
     /** Google Translate's page proxy: the whole page translated, its links still working. */
-    fun translatedUrl(url: String, language: String = Locale.getDefault().language.ifBlank { "tr" }): String =
+    fun translatedUrl(url: String, language: String = AppLanguage.activeLanguageCode()): String =
         Uri.Builder().scheme("https").authority("translate.google.com").path("translate")
             .appendQueryParameter("sl", "auto")
             .appendQueryParameter("tl", language)

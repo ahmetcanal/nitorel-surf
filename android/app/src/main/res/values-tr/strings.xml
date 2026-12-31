@@ -315,4 +315,21 @@
     <string name="widget_label">Nitorel Surf Arama</string>
     <string name="widget_description">Hızlı arama, QR tarama ve Dump\'a not ekleme çubuğu</string>
     <string name="widget_search_hint">Nitorel Surf\'te ara…</string>
+    <string name="language">Dil</string>
+    <string name="language_system">Sistem dili</string>
+    <string name="language_system_body">Telefonun dilini kullanır</string>
+    <string name="language_turkish">Türkçe</string>
+    <string name="language_english">English</string>
+    <string name="language_setup_title">Dilini seç · Choose your language</string>
+    <string name="language_setup_body">Nitorel Surf\'ün dilini seç. İstediğin zaman Diğer → Dil menüsünden değiştirebilirsin.\n\nChoose how Nitorel Surf appears. You can change this anytime in More → Language.</string>
+    <string name="language_setup_turkish_subtitle">Varsayılan Türkçe arayüz</string>
+    <string name="language_setup_english_subtitle">İngilizce</string>
+    <string name="language_setup_system">Sistem dili · System default</string>
+    <string name="language_setup_system_body">Telefonun dilini kullan · Follow your phone\'s language</string>
+    <string name="custom_search_engine_fallback">Özel</string>
+    <string name="untitled_note">Adsız not</string>
+    <string name="default_notebook_name">Defter</string>
+    <string name="default_clip_filename">Web kırpıntısı</string>
+    <string name="sync_saved_page_notice">Surf\'teki “%1$s” defterinden sayfa. Surf bu dosyayı tek yönlü yazar: burada yaptığın değişiklikler Surf\'e dönmez.</string>
+    <string name="sync_conflict_suffix">çakışma Surf %1$s</string>
 </resources>

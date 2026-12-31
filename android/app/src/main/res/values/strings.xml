@@ -316,4 +316,21 @@
     <string name="widget_label">Nitorel Surf Search</string>
     <string name="widget_description">Quick search, QR scanner and Dump capture bar</string>
     <string name="widget_search_hint">Search with Nitorel Surf…</string>
+    <string name="language">Language</string>
+    <string name="language_system">System default</string>
+    <string name="language_system_body">Follows your phone\'s language</string>
+    <string name="language_turkish">Türkçe</string>
+    <string name="language_english">English</string>
+    <string name="language_setup_title">Choose your language · Dilini seç</string>
+    <string name="language_setup_body">Choose how Nitorel Surf appears. You can change this anytime in More → Language.\n\nNitorel Surf\'ün dilini seç. İstediğin zaman Diğer → Dil menüsünden değiştirebilirsin.</string>
+    <string name="language_setup_turkish_subtitle">Turkish</string>
+    <string name="language_setup_english_subtitle">Default English interface</string>
+    <string name="language_setup_system">System default · Sistem dili</string>
+    <string name="language_setup_system_body">Follow your phone\'s language · Telefonun dilini kullan</string>
+    <string name="custom_search_engine_fallback">Custom</string>
+    <string name="untitled_note">Untitled note</string>
+    <string name="default_notebook_name">Notebook</string>
+    <string name="default_clip_filename">Web clip</string>
+    <string name="sync_saved_page_notice">Saved page from the “%1$s” notebook in Surf. Surf writes this file one-way: edits made here will not sync back to Surf.</string>
+    <string name="sync_conflict_suffix">conflict Surf %1$s</string>
 </resources>

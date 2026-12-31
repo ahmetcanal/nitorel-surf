@@ -115,7 +115,7 @@ object PageTools {
     }
 
     /** A file name that works on every OS and in the vault (same rules as desktop). */
-    fun fileName(title: String, fallback: String = "Web kırpıntısı"): String {
+    fun fileName(title: String, fallback: String = "Web clip"): String {
         val clean = title.map { if (it.code < 32 || it.code == 127) '-' else it }.joinToString("")
             .replace(Regex("[\\\\/:*?\"<>|#^\\[\\]]"), "-")
             .replace(Regex("\\s+"), " ")

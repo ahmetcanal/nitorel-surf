@@ -32,7 +32,7 @@ import java.util.concurrent.atomic.AtomicReference
  * become notes, and saved pages go one way as `surf: sayfa` files.
  */
 class SyncEngine(
-    context: Context,
+    private val context: Context,
     private val account: NitorelAccount,
     private val collections: CollectionStore,
     private val notebooks: NotebookStore,
@@ -466,8 +466,8 @@ class SyncEngine(
         }
 
     private fun pathFor(notebookId: String?, title: String): String {
-        val folder = notebooks.notebook(notebookId)?.name?.let { safeName(it, "Defter") } ?: DRAFTS
-        return "Surf/$folder/${safeName(title, "Adsız not")}.md"
+        val folder = notebooks.notebook(notebookId)?.name?.let { safeName(it, context.getString(R.string.default_notebook_name)) } ?: DRAFTS
+        return "Surf/$folder/${safeName(title, context.getString(R.string.untitled_note))}.md"
     }
 
     /** Desktop's source file: `surf: sayfa` frontmatter, a one-way notice, the link, then the text. */
@@ -481,7 +481,7 @@ class SyncEngine(
         return listOf(
             head.joinToString("\n"),
             "# $title\n",
-            "> Surf'teki \"$notebook\" defterinden sayfa. Surf bu dosyayı tek yönlü yazar: burada yaptığın değişiklikler Surf'e dönmez.\n",
+            "> ${context.getString(R.string.sync_saved_page_notice, notebook)}\n",
             "[${e.url}](${e.url})\n",
             if (body.isNotEmpty()) "$body\n" else "",
         ).filter { it.isNotEmpty() }.joinToString("\n")
@@ -495,7 +495,7 @@ class SyncEngine(
     private fun conflictPath(path: String): String {
         val now = LocalDateTime.now()
         val stamp = "%04d-%02d-%02d %02d-%02d".format(now.year, now.monthValue, now.dayOfMonth, now.hour, now.minute)
-        return path.replace(Regex("\\.md$"), " (çakışma Surf $stamp).md")
+        return path.replace(Regex("\\.md$"), " (${context.getString(R.string.sync_conflict_suffix, stamp)}).md")
     }
 
     private fun isSurfPath(p: String) = p.startsWith("Surf/") && p.endsWith(".md") && p.length <= 512 &&

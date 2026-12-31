@@ -161,6 +161,7 @@ class MainActivity : AppCompatActivity() {
     private var fullscreenCallback: WebChromeClient.CustomViewCallback? = null
     private var orientationBeforeFullscreen: Int? = null
     private var tabSheet: BottomSheetDialog? = null
+    private var languageSheet: BottomSheetDialog? = null
 
     /** True while the bars are hidden for reading; scrolling up or a new page brings them back. */
     private var chromeHidden = false
@@ -237,6 +238,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        AppLanguage.apply(this)
         Appearance.apply(this)
         super.onCreate(savedInstanceState)
         shownNight = resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK
@@ -244,6 +246,7 @@ class MainActivity : AppCompatActivity() {
         // Debug builds can be inspected from chrome://inspect; release builds cannot.
         if (BuildConfig.DEBUG) WebView.setWebContentsDebuggingEnabled(true)
         Appearance.restore(this)
+        AppLanguage.restore(this)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
         applyInsets()
@@ -283,7 +286,13 @@ class MainActivity : AppCompatActivity() {
         queue.start()
         updateChecker.check()
         publishShortcuts()
-        if (savedInstanceState == null) binding.root.postDelayed({ maybeAskDefault() }, 1_500)
+        if (savedInstanceState == null) {
+            if (!AppLanguage.hasBeenSelected(this)) {
+                binding.root.post { showFirstRunLanguagePrompt() }
+            } else {
+                binding.root.postDelayed({ maybeAskDefault() }, 1_500)
+            }
+        }
     }
 
     override fun onUserLeaveHint() {
@@ -372,6 +381,7 @@ class MainActivity : AppCompatActivity() {
     private fun restyle() {
         exitFullscreen()
         tabSheet?.dismiss()
+        languageSheet?.dismiss()
         suggestions?.dismiss()
         collections.dismiss()
         notebooks.dismiss()
@@ -401,6 +411,7 @@ class MainActivity : AppCompatActivity() {
         sitePermissions.destroy()
         fileChooserCallback?.onReceiveValue(null)
         tabSheet?.dismiss()
+        languageSheet?.dismiss()
         collections.dismiss()
         notebooks.dismiss()
         marks.dismiss()
@@ -939,6 +950,7 @@ class MainActivity : AppCompatActivity() {
         val web = WebView(this)
         web.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_YES
         Appearance.restore(this)
+        AppLanguage.restore(this)
         // A private tab gets its own cookie and storage profile, deleted when the last one closes.
         if (isPrivate && privateProfileSupported()) {
             ProfileStore.getInstance().getOrCreateProfile(PRIVATE_PROFILE)
@@ -1936,8 +1948,9 @@ class MainActivity : AppCompatActivity() {
             tab?.webView?.reload()
         }
         sheet.action(R.drawable.ic_shield, getString(R.string.privacy_security)) { showPrivacy() }
-        sheet.action(R.drawable.ic_search, getString(R.string.search_engine), AddressInput.activeEngineLabel()) { showSearchEnginePicker() }
+        sheet.action(R.drawable.ic_search, getString(R.string.search_engine), AddressInput.activeEngineLabel(this)) { showSearchEnginePicker() }
         sheet.action(R.drawable.ic_contrast, getString(R.string.appearance), getString(Appearance.current(this).label)) { showAppearance() }
+        sheet.action(R.drawable.ic_translate, getString(R.string.language), getString(AppLanguage.current(this).label)) { showLanguagePicker() }
         sheet.action(R.drawable.ic_account, getString(R.string.nitorel_account), account.email) { showAccount() }
         if (!isDefaultBrowser()) sheet.action(R.drawable.ic_check_circle, getString(R.string.make_default)) { askDefault() }
         sheet.show()
@@ -1958,7 +1971,7 @@ class MainActivity : AppCompatActivity() {
         sheet.action(
             R.drawable.ic_globe,
             getString(R.string.custom_search_engine),
-            if (usingCustom) "✓ ${AddressInput.activeEngineLabel()}" else null,
+            if (usingCustom) "✓ ${AddressInput.activeEngineLabel(this)}" else null,
         ) {
             askCustomSearchEngine()
         }
@@ -1990,7 +2003,7 @@ class MainActivity : AppCompatActivity() {
                 val name = nameInput.text?.toString().orEmpty()
                 val tpl = urlInput.text?.toString().orEmpty()
                 if (AddressInput.setCustomSearchEngine(this, name, tpl)) {
-                    notify(getString(R.string.search_engine_changed, AddressInput.activeEngineLabel()))
+                    notify(getString(R.string.search_engine_changed, AddressInput.activeEngineLabel(this)))
                 } else {
                     notify(getString(R.string.custom_search_invalid))
                 }
@@ -2265,7 +2278,7 @@ class MainActivity : AppCompatActivity() {
                 .setItems(options.map(::getString).toTypedArray()) { _, which ->
                     when (options[which]) {
                         R.string.clip_to_phone -> {
-                            val name = PageTools.fileName(clip.title) + ".md"
+                            val name = PageTools.fileName(clip.title, getString(R.string.default_clip_filename)) + ".md"
                             pendingMarkdown = name to PageTools.clipMarkdown(clip)
                             saveMarkdown.launch(name)
                         }
@@ -2290,7 +2303,7 @@ class MainActivity : AppCompatActivity() {
     /** Writes the clip into the vault's `Marks/` folder (free with an account), never over an existing file. */
     private fun saveClipToVault(clip: Clip) {
         notify(getString(R.string.saving))
-        val base = PageTools.fileName(clip.title)
+        val base = PageTools.fileName(clip.title, getString(R.string.default_clip_filename))
         val text = PageTools.clipMarkdown(clip)
         account.io.execute {
             var status = 0
@@ -2533,6 +2546,68 @@ class MainActivity : AppCompatActivity() {
         sheet.show()
     }
 
+    private fun showLanguagePicker() {
+        languageSheet?.dismiss()
+        val sheet = Sheet(this)
+        sheet.title(getString(R.string.language))
+        val chosen = AppLanguage.current(this)
+        AppLanguage.Mode.entries.forEach { mode ->
+            sheet.action(
+                if (mode == chosen) R.drawable.ic_check_circle else R.drawable.ic_translate,
+                getString(mode.label),
+                if (mode == AppLanguage.Mode.SYSTEM) getString(R.string.language_system_body) else null,
+            ) {
+                if (mode != chosen || !AppLanguage.hasBeenSelected(this)) {
+                    AppLanguage.set(this, mode)
+                }
+            }
+        }
+        sheet.dialog.setOnDismissListener { if (languageSheet === sheet.dialog) languageSheet = null }
+        languageSheet = sheet.dialog
+        sheet.show()
+    }
+
+    /** First-run bilingual language prompt shown once on fresh install. */
+    private fun showFirstRunLanguagePrompt() {
+        if (isFinishing || isDestroyed || AppLanguage.hasBeenSelected(this)) return
+        languageSheet?.dismiss()
+        val sheet = Sheet(this)
+        sheet.title(getString(R.string.language_setup_title))
+        sheet.message(getString(R.string.language_setup_body))
+        val highlight = AppLanguage.defaultHighlightFor()
+        val order = if (highlight == AppLanguage.Mode.TR) {
+            listOf(AppLanguage.Mode.TR, AppLanguage.Mode.EN)
+        } else {
+            listOf(AppLanguage.Mode.EN, AppLanguage.Mode.TR)
+        }
+        order.forEach { mode ->
+            val subtitle = when (mode) {
+                AppLanguage.Mode.TR -> getString(R.string.language_setup_turkish_subtitle)
+                AppLanguage.Mode.EN -> getString(R.string.language_setup_english_subtitle)
+                AppLanguage.Mode.SYSTEM -> getString(R.string.language_setup_system_body)
+            }
+            sheet.action(
+                if (mode == highlight) R.drawable.ic_check_circle else R.drawable.ic_translate,
+                getString(mode.label),
+                subtitle,
+            ) {
+                AppLanguage.set(this, mode)
+            }
+        }
+        sheet.divider()
+        sheet.action(
+            R.drawable.ic_globe,
+            getString(R.string.language_setup_system),
+            getString(R.string.language_setup_system_body),
+        ) {
+            AppLanguage.set(this, AppLanguage.Mode.SYSTEM)
+        }
+        sheet.dialog.setOnCancelListener { AppLanguage.markPrompted(this) }
+        sheet.dialog.setOnDismissListener { if (languageSheet === sheet.dialog) languageSheet = null }
+        languageSheet = sheet.dialog
+        sheet.show()
+    }
+
     private fun onSignedIn(error: String?) {
         if (error == null) {
             notify(getString(R.string.connected_as, account.email.orEmpty()))
@@ -2560,7 +2635,11 @@ class MainActivity : AppCompatActivity() {
         head.accountAvatar.text = email.take(1).uppercase()
         head.accountEmail.text = email
         head.accountLastSync.text = if (sync.lastRun > 0) {
-            val format = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
+            val format = java.text.DateFormat.getDateTimeInstance(
+                java.text.DateFormat.MEDIUM,
+                java.text.DateFormat.SHORT,
+                AppLanguage.activeLocale(),
+            )
             getString(R.string.last_sync, format.format(java.util.Date(sync.lastRun)))
         } else {
             getString(R.string.never_synced)
