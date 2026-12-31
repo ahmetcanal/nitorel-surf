@@ -3,10 +3,10 @@
   "url": "https://nitorel.surf/#kurulum",
   "notes": "Yeni kurulumda ilk açılış düzeldi: kayıtlı kaynaklar artık ilk oturumda da açılıyor. Paketten gereksiz bir geliştirme dosyası çıkarıldı.",
   "windows": {
-    "version": "0.2.0-73",
-    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-73",
-    "sha256": "a4ebee8ea39b877d08e8f99a025f449991dc903f7ef9e4cce3d32dca0a93b877",
-    "notes": "Seçili metinle Marks'ta akademik kaynak arama (sağ tık menüsü) ve Ayarlar > Genel içinde tam metinli açık kaynak lisansları."
+    "version": "0.2.0-74",
+    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-74",
+    "sha256": "739a69e3383e7da28f2aa07c6c3e914e641f2387a8ef12b3ad13fd43ae6d509b",
+    "notes": "Yeni kurulumda ilk açılış düzeldi: kayıtlı kaynaklar artık ilk oturumda da açılıyor."
   },
   "android": {
     "version": "0.1.20",

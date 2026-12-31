@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.6.0.schema.json
 PackageIdentifier: Nitorel.NitorelSurf
-PackageVersion: 0.2.0-73
+PackageVersion: 0.2.0-74
 PackageLocale: en-US
 Publisher: Nitorel
 PublisherUrl: https://nitorel.surf
@@ -17,6 +17,6 @@ Tags:
   - open-source
   - pkm
   - privacy
-ReleaseNotesUrl: https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-73
+ReleaseNotesUrl: https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-74
 ManifestType: defaultLocale
 ManifestVersion: 1.6.0
