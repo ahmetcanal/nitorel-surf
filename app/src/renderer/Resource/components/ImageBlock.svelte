@@ -1,8 +1,13 @@
 <script lang="ts">
+  import { fromStore } from 'svelte/store'
   import { useDebounce, useLogScope } from '@deta/utils'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import { useResourceManager } from '@deta/services/resources'
   import { ResourceTagsBuiltInKeys } from '@deta/types'
   import type { Resource } from '@deta/services/resources'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   export let resource: Resource
   export let isEditable: boolean = true
@@ -187,7 +192,7 @@
           on:blur={handleCaptionBlur}
           on:keydown={handleCaptionKeydown}
           on:paste={handleCaptionPaste}
-          placeholder="Açıklama ekle..."
+          placeholder={L('Açıklama ekle...', 'Add caption...')}
           class="caption-input"
           rows="1"
         />
@@ -195,7 +200,7 @@
         <!-- svelte-ignore a11y-click-events-have-key-events -->
         <!-- svelte-ignore a11y-no-static-element-interactions -->
         <div class="caption-text" on:click={handleCaptionClick}>
-          {caption || 'Açıklama ekle...'}
+          {caption || L('Açıklama ekle...', 'Add caption...')}
         </div>
       {/if}
     </div>

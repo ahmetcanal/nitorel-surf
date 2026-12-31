@@ -173,12 +173,25 @@ By making a contribution to this project, I certify that:
 
 ---
 
+## 🌐 Mandatory Bilingual Rule (Turkish + English)
+
+Every user-facing change to Nitorel Surf — desktop app (`app/`, `packages/`), Android app (`android/`), and website (`site/`) — **must** be added in **both Turkish (`tr`) and English (`en`)** in the same pull request:
+
+- **Desktop:** Use `@deta/utils/i18n` (`pickLang(tr, en)` / `t(key)` in TypeScript, `fromStore(appLanguage)` + `pickLang` in Svelte) and keep `I18N_TR` / `I18N_EN` keys in sync.
+- **Android:** Add every string to both `android/app/src/main/res/values/strings.xml` (English) and `android/app/src/main/res/values-tr/strings.xml` (Turkish).
+- **Website (`nitorel.surf`):** Keep `site/public/index.html` (`/`) and `site/public/en.html` (`/en`) in 1:1 visual, structural, and content parity.
+
+See [AGENTS.md](./AGENTS.md) for full details. Automated parity tests (`app/scripts/test-i18n-parity.mjs` and `site/tests/landing.test.mjs`) enforce this rule.
+
+---
+
 ## 📥 Pull Requests
 
 Before submitting a pull request:
 
 - Make sure your code builds without errors (`yarn build:frontend`)
-- Run the security and regression test suite (`node --test app/scripts/test-*.mjs`)
+- Run the security, i18n parity, and regression test suite (`node --test app/scripts/test-*.mjs && node --test site/tests/*.test.mjs`)
+- Include both Turkish (`tr`) and English (`en`) copy for any user-facing app or website change
 - Follow existing code style
 - Add tests for new behavior or bug fixes
 - Ensure every commit is cryptographically signed (`-S`) and DCO signed off (`-s`)

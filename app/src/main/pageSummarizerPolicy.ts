@@ -1,3 +1,5 @@
+import { pickLang } from '@deta/utils/i18n'
+
 /**
  * Pure policy, request builder, parser, and offline extractive fallback for
  * right-click page & selection summarization (no Electron imports).
@@ -38,19 +40,32 @@ export function buildGeminiSummarizeRequest(
   const cleanContent = input.content.trim().slice(0, MAX_SUMMARY_INPUT_CHARS)
   const cleanTitle = (input.title || '').trim().slice(0, 240)
   const cleanUrl = (input.url || '').trim().slice(0, 400)
-  const kindLabel = input.isSelection ? 'Seçili metni' : 'Web sayfasını'
+  const kindLabelTr = input.isSelection ? 'Seçili metni' : 'Web sayfasını'
+  const kindLabelEn = input.isSelection ? 'the selected text' : 'the web page'
 
   const prompt = [
-    `${kindLabel} Türkçe olarak net, akıcı ve yüksek bilgi yoğunluklu şekilde özetle.`,
-    'Kurallar:',
-    '- Önce 1-2 cümlelik "Ana Fikir" yaz.',
-    '- Ardından 4-6 kısa ve somut madde halinde "Önemli Noktalar" çıkar.',
-    '- Sayfa bir ürün/landing sayfasıysa ne sunduğunu, kime hitap ettiğini ve öne çıkan farklarını belirt; makale/dokümansa temel argümanları ve sonuçları özetle.',
-    '- Gereksiz giriş cümleleri ("Bu sayfa şunu anlatmaktadır...") kullanma; düz metin ve madde işaretleri (•) kullan.',
+    pickLang(
+      `${kindLabelTr} Türkçe olarak net, akıcı ve yüksek bilgi yoğunluklu şekilde özetle.`,
+      `Summarize ${kindLabelEn} clearly, concisely, and with high information density in English.`
+    ),
+    pickLang('Kurallar:', 'Rules:'),
+    pickLang('- Önce 1-2 cümlelik "Ana Fikir" yaz.', '- Start with a 1-2 sentence "Main Idea".'),
+    pickLang(
+      '- Ardından 4-6 kısa ve somut madde halinde "Önemli Noktalar" çıkar.',
+      '- Then list 4-6 short, concrete bullet points under "Key Takeaways".'
+    ),
+    pickLang(
+      '- Sayfa bir ürün/landing sayfasıysa ne sunduğunu, kime hitap ettiğini ve öne çıkan farklarını belirt; makale/dokümansa temel argümanları ve sonuçları özetle.',
+      '- If it is a product or landing page, state what it offers, who it is for, and its standout differences; if it is an article or documentation, summarize the main arguments and conclusions.'
+    ),
+    pickLang(
+      '- Gereksiz giriş cümleleri ("Bu sayfa şunu anlatmaktadır...") kullanma; düz metin ve madde işaretleri (•) kullan.',
+      '- Avoid filler introductions ("This page explains..."); use plain text and bullet points (•).'
+    ),
     '',
-    cleanTitle ? `Başlık: ${cleanTitle}` : '',
-    cleanUrl ? `Adres: ${cleanUrl}` : '',
-    'İçerik:',
+    cleanTitle ? pickLang(`Başlık: ${cleanTitle}`, `Title: ${cleanTitle}`) : '',
+    cleanUrl ? pickLang(`Adres: ${cleanUrl}`, `URL: ${cleanUrl}`) : '',
+    pickLang('İçerik:', 'Content:'),
     cleanContent
   ]
     .filter(Boolean)
@@ -89,15 +104,24 @@ export function parseGeminiResponse(json: unknown): string | null {
 
 export function formatGeminiHttpError(status: number): string {
   if (status === 400 || status === 401 || status === 403) {
-    return 'Gemini API anahtarı geçersiz veya yetkisiz. Ayarlar → Genel bölümünden kontrol edin.'
+    return pickLang(
+      'Gemini API anahtarı geçersiz veya yetkisiz. Ayarlar → Genel bölümünden kontrol edin.',
+      'Gemini API key is invalid or unauthorized. Check it in Settings → General.'
+    )
   }
   if (status === 429) {
-    return 'Ücretsiz Gemini istek sınırına ulaşıldı. Biraz sonra tekrar deneyin.'
+    return pickLang(
+      'Ücretsiz Gemini istek sınırına ulaşıldı. Biraz sonra tekrar deneyin.',
+      'Free Gemini rate limit reached. Try again in a moment.'
+    )
   }
   if (status >= 500) {
-    return `Gemini sunucusu geçici olarak yanıt vermiyor (HTTP ${status}).`
+    return pickLang(
+      `Gemini sunucusu geçici olarak yanıt vermiyor (HTTP ${status}).`,
+      `Gemini server is temporarily unavailable (HTTP ${status}).`
+    )
   }
-  return `Özet alınamadı (HTTP ${status}).`
+  return pickLang(`Özet alınamadı (HTTP ${status}).`, `Could not get summary (HTTP ${status}).`)
 }
 
 export function buildLocalExtractiveSummary(input: {
@@ -106,7 +130,12 @@ export function buildLocalExtractiveSummary(input: {
   headings?: string[]
 }): string {
   const clean = input.content.replace(/\s+/g, ' ').trim()
-  if (!clean) return 'Bu sayfadan özetlenecek yeterli metin çıkarılamadı.'
+  if (!clean) {
+    return pickLang(
+      'Bu sayfadan özetlenecek yeterli metin çıkarılamadı.',
+      'Could not extract enough text from this page to summarize.'
+    )
+  }
 
   const words = clean.split(/\s+/).length
   const readMin = Math.max(1, Math.round(words / 200))
@@ -128,9 +157,16 @@ export function buildLocalExtractiveSummary(input: {
 
   const lines: string[] = []
   if (input.title.trim()) {
-    lines.push(`${input.title.trim()} · ~${readMin} dk okuma`)
+    lines.push(
+      pickLang(
+        `${input.title.trim()} · ~${readMin} dk okuma`,
+        `${input.title.trim()} · ~${readMin} min read`
+      )
+    )
   } else {
-    lines.push(`Tahmini okuma süresi: ~${readMin} dk`)
+    lines.push(
+      pickLang(`Tahmini okuma süresi: ~${readMin} dk`, `Estimated reading time: ~${readMin} min`)
+    )
   }
 
   const headings = (input.headings ?? [])
@@ -138,12 +174,12 @@ export function buildLocalExtractiveSummary(input: {
     .filter((h) => h.length >= 3 && h.length <= 90)
     .slice(0, 4)
   if (headings.length > 0) {
-    lines.push('', 'Öne Çıkan Başlıklar:')
+    lines.push('', pickLang('Öne Çıkan Başlıklar:', 'Key Headings:'))
     for (const h of headings) lines.push(`• ${h}`)
   }
 
   if (picked.length > 0) {
-    lines.push('', 'Hızlı Özet:')
+    lines.push('', pickLang('Hızlı Özet:', 'Quick Summary:'))
     for (const s of picked) lines.push(`• ${s}`)
   } else {
     lines.push('', clean.slice(0, 480) + (clean.length > 480 ? '…' : ''))

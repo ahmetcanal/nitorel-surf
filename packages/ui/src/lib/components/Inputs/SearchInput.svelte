@@ -1,10 +1,12 @@
 <script lang="ts">
   import { Icon } from '@deta/icons'
   import { clickOutside } from '@deta/utils'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import { onMount, tick } from 'svelte'
+  import { fromStore } from 'svelte/store'
 
   let {
-    placeholder = 'Ara',
+    placeholder,
     value = $bindable(''),
     collapsed = false,
     onsearchinput,
@@ -22,6 +24,8 @@
   } = $props()
 
   let inputEl: HTMLInputElement
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   export const focus = () => {
     inputEl?.focus()
@@ -45,7 +49,7 @@
       bind:this={inputEl}
       type="text"
       bind:value={value}
-      {placeholder}
+      placeholder={placeholder ?? L('Ara', 'Search')}
       oninput={(e) => onsearchinput?.(e.target.value)}
       {autofocus}
     />

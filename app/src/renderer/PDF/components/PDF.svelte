@@ -1,11 +1,16 @@
 <script lang="ts">
   import type { PDFSlickState, PDFSlick } from '@pdfslick/core'
   import { onMount, onDestroy } from 'svelte'
+  import { fromStore } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import Thumbsbar from './Thumbsbar/Thumbsbar.svelte'
   import Toolbar from './Toolbar/Toolbar.svelte'
   import { pdfSlickStore, isThumbsbarOpen } from '../store'
   import { WebViewEventReceiveNames, type WebViewReceiveEvents } from '@deta/types'
   import { isDev, parsePDFViewerParams } from '@deta/utils'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   let debugInfo = {
     anchorWord: '',
@@ -148,7 +153,7 @@
       metadata?.info?.['Title'] ||
       metadata?.metadata?.get('dc:title') ||
       pdfSlick.filename ||
-      'Nitorel Surf PDF Görüntüleyici'
+      L('Nitorel Surf PDF Görüntüleyici', 'Nitorel Surf PDF Viewer')
     )
   }
 
@@ -372,7 +377,9 @@
     class="fixed top-4 right-4 bg-black/80 text-white p-4 rounded-lg shadow-lg text-sm font-mono z-50 max-w-md"
     style="background: black; color: white; font-family: monospace;"
   >
-    <h3 class="text-xs uppercase tracking-wider mb-2">Hata Ayıklama Bilgisi</h3>
+    <h3 class="text-xs uppercase tracking-wider mb-2">
+      {L('Hata Ayıklama Bilgisi', 'Debug Info')}
+    </h3>
     <div class="space-y-1">
       <div>anchor 0: <span class="text-yellow-400">{debugInfo.anchorWord}</span></div>
       <div>Target 0: <span class="text-blue-400">{debugInfo.targetText.slice(0, 40)}</span></div>
@@ -397,7 +404,9 @@
   style="background: light-dark(#ffffff, #1d1914); color: light-dark(rgba(27, 23, 18, 0.9), rgba(255, 255, 255, 0.9));"
 >
   <div class="row">
-    <span data-l10n-id="print_progress_message">Belge yazdırmaya hazırlanıyor…</span>
+    <span data-l10n-id="print_progress_message">
+      {L('Belge yazdırmaya hazırlanıyor…', 'Preparing document for printing…')}
+    </span>
   </div>
   <div class="row">
     <progress value="0" max="100" />
@@ -412,7 +421,7 @@
       id="printCancel"
       class="dialogButton"
       style="background: light-dark(rgba(27, 23, 18, 0.05), rgba(255, 255, 255, 0.1)); color: light-dark(rgba(27, 23, 18, 0.85), rgba(255, 255, 255, 0.9));"
-      ><span data-l10n-id="print_progress_close">İptal</span></button
+      ><span data-l10n-id="print_progress_close">{L('İptal', 'Cancel')}</span></button
     >
   </div>
 </dialog>

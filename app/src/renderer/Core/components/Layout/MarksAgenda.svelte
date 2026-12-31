@@ -1,8 +1,14 @@
 <script lang="ts">
   import { onMount } from 'svelte'
+  import { fromStore } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import { Icon } from '@deta/icons'
   import { addDays, format, isSameDay, startOfWeek } from 'date-fns'
-  import { tr } from 'date-fns/locale'
+  import { enUS, tr } from 'date-fns/locale'
+
+  const langState = fromStore(appLanguage)
+  const L = (trText: string, enText: string) => pickLang(trText, enText, langState.current)
+  const dateLocale = $derived(langState.current === 'en' ? enUS : tr)
 
   type Task = {
     id: string
@@ -91,7 +97,7 @@
   const weekStart = $derived(addDays(startOfWeek(now, { weekStartsOn: 1 }), weekOffset * 7))
   const days = $derived(Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)))
   const weekLabel = $derived(
-    `${format(days[0], 'd MMM', { locale: tr })} - ${format(days[6], 'd MMM', { locale: tr })}`
+    `${format(days[0], 'd MMM', { locale: dateLocale })} - ${format(days[6], 'd MMM', { locale: dateLocale })}`
   )
 
   const byDay = $derived.by(() => {
@@ -169,7 +175,7 @@
       ? ''
       : isSameDay(new Date(offlineSince), now)
         ? format(new Date(offlineSince), 'HH:mm')
-        : format(new Date(offlineSince), 'd MMM HH:mm', { locale: tr })
+        : format(new Date(offlineSince), 'd MMM HH:mm', { locale: dateLocale })
   )
 
   async function toggle(task: Task) {
@@ -253,12 +259,15 @@
       const created = projects.find((p) => !prevIds.has(p.id))
       if (created) localStorage.setItem(LAST_PROJECT_KEY, created.id)
     } else if (result === 'plan-limit') {
-      composeError = 'Ücretsiz plandaki aktif proje sınırına ulaşıldı.'
+      composeError = L(
+        'Ücretsiz plandaki aktif proje sınırına ulaşıldı.',
+        'Active project limit for the free plan has been reached.'
+      )
     } else if (result === 'signed-out') {
       composeMode = 'none'
       state = 'signed-out'
     } else {
-      composeError = 'Proje oluşturulamadı. Tekrar dene.'
+      composeError = L('Proje oluşturulamadı. Tekrar dene.', 'Could not create project. Try again.')
     }
   }
 
@@ -285,7 +294,7 @@
       composeMode = 'none'
       state = 'signed-out'
     } else {
-      composeError = 'Görev eklenemedi. Tekrar dene.'
+      composeError = L('Görev eklenemedi. Tekrar dene.', 'Could not add task. Try again.')
     }
   }
 
@@ -327,7 +336,7 @@
       addingDay = null
       state = 'signed-out'
     } else {
-      addError = 'Görev eklenemedi. Tekrar dene.'
+      addError = L('Görev eklenemedi. Tekrar dene.', 'Could not add task. Try again.')
     }
   }
 
@@ -363,10 +372,17 @@
   <li class="task" class:done={task.done}>
     <button
       class="check"
-      aria-label={task.done ? 'Yapılmadı olarak işaretle' : 'Yapıldı olarak işaretle'}
+      aria-label={task.done
+        ? L('Yapılmadı olarak işaretle', 'Mark as incomplete')
+        : L('Yapıldı olarak işaretle', 'Mark as complete')}
       aria-pressed={task.done}
       disabled={busy[task.id] || offline}
-      title={offline ? 'Çevrimdışı: bağlantı gelince işaretleyebilirsin' : undefined}
+      title={offline
+        ? L(
+            'Çevrimdışı: bağlantı gelince işaretleyebilirsin',
+            'Offline: you can check this off when back online'
+          )
+        : undefined}
       onclick={() => toggle(task)}
     >
       {#if task.done}<Icon name="check" size="0.8rem" />{/if}
@@ -375,7 +391,7 @@
       <span class="title">{task.title}</span>
       <span class="meta">
         {task.project}{#if showDate && task.due_date}
-          · {format(new Date(task.due_date + 'T00:00'), 'd MMM', { locale: tr })}{/if}
+          · {format(new Date(task.due_date + 'T00:00'), 'd MMM', { locale: dateLocale })}{/if}
       </span>
     </div>
   </li>
@@ -384,26 +400,40 @@
 <section class="agenda">
   <header>
     <div class="heading">
-      <h2>Haftalık ajanda</h2>
-      <span class="sub">Marks görevleri</span>
+      <h2>{L('Haftalık ajanda', 'Weekly agenda')}</h2>
+      <span class="sub">{L('Marks görevleri', 'Marks tasks')}</span>
     </div>
     <div class="actions">
-      <button class="icon" aria-label="Yenile" onclick={() => load()}>
+      <button class="icon" aria-label={L('Yenile', 'Refresh')} onclick={() => load()}>
         <Icon name="reload" size="0.95rem" />
       </button>
-      <button class="link" onclick={openMarks}>Marks'ı aç</button>
+      <button class="link" onclick={openMarks}>{L("Marks'ı aç", 'Open Marks')}</button>
     </div>
   </header>
 
   <nav class="week">
-    <button class="icon" aria-label="Önceki hafta" onclick={() => (weekOffset -= 1)}>
+    <button
+      class="icon"
+      aria-label={L('Önceki hafta', 'Previous week')}
+      onclick={() => (weekOffset -= 1)}
+    >
       <Icon name="chevron.left" size="1rem" />
     </button>
-    <button class="week-label" onclick={() => (weekOffset = 0)} title="Bu haftaya dön">
-      {weekOffset === 0 ? 'Bu hafta' : weekLabel}
-      {#if state === 'ready'}<span class="count">{openThisWeek} açık</span>{/if}
+    <button
+      class="week-label"
+      onclick={() => (weekOffset = 0)}
+      title={L('Bu haftaya dön', 'Return to this week')}
+    >
+      {weekOffset === 0 ? L('Bu hafta', 'This week') : weekLabel}
+      {#if state === 'ready'}<span class="count"
+          >{L(`${openThisWeek} açık`, `${openThisWeek} open`)}</span
+        >{/if}
     </button>
-    <button class="icon" aria-label="Sonraki hafta" onclick={() => (weekOffset += 1)}>
+    <button
+      class="icon"
+      aria-label={L('Sonraki hafta', 'Next week')}
+      onclick={() => (weekOffset += 1)}
+    >
       <Icon name="chevron.right" size="1rem" />
     </button>
   </nav>
@@ -418,7 +448,7 @@
         onclick={() => (composeMode === 'project' ? cancelCompose() : startComposeProject())}
       >
         <Icon name="add" size="0.8rem" />
-        <span>Yeni proje</span>
+        <span>{L('Yeni proje', 'New project')}</span>
       </button>
       <button
         type="button"
@@ -428,7 +458,7 @@
         onclick={() => (composeMode === 'task' ? cancelCompose() : startComposeTask())}
       >
         <Icon name="add" size="0.8rem" />
-        <span>Yeni görev</span>
+        <span>{L('Yeni görev', 'New task')}</span>
       </button>
     </div>
   {/if}
@@ -436,10 +466,10 @@
   <div class="body">
     {#if state === 'ready' && composeMode === 'project'}
       <div class="compose-card" data-agenda-project-form>
-        <span class="compose-label">Yeni proje</span>
+        <span class="compose-label">{L('Yeni proje', 'New project')}</span>
         <input
           type="text"
-          placeholder="Proje adı"
+          placeholder={L('Proje adı', 'Project name')}
           maxlength={TITLE_MAX}
           bind:value={projectTitle}
           onkeydown={(e) => onComposeKey(e, () => void submitComposeProject())}
@@ -449,7 +479,7 @@
         <div class="quick-add-row">
           <input
             type="date"
-            aria-label="Proje bitiş tarihi"
+            aria-label={L('Proje bitiş tarihi', 'Project due date')}
             bind:value={projectDue}
             disabled={composeBusy}
           />
@@ -459,20 +489,20 @@
             onclick={submitComposeProject}
             disabled={composeBusy || !projectTitle.trim()}
           >
-            {composeBusy ? 'Oluşturuluyor…' : 'Oluştur'}
+            {composeBusy ? L('Oluşturuluyor…', 'Creating…') : L('Oluştur', 'Create')}
           </button>
           <button type="button" class="link" onclick={cancelCompose} disabled={composeBusy}>
-            Vazgeç
+            {L('Vazgeç', 'Cancel')}
           </button>
         </div>
         {#if composeError}<p class="add-error">{composeError}</p>{/if}
       </div>
     {:else if state === 'ready' && composeMode === 'task'}
       <div class="compose-card" data-agenda-task-form>
-        <span class="compose-label">Projeye görev ekle</span>
+        <span class="compose-label">{L('Projeye görev ekle', 'Add task to project')}</span>
         <input
           type="text"
-          placeholder="Görev adı"
+          placeholder={L('Görev adı', 'Task name')}
           maxlength={TITLE_MAX}
           bind:value={taskTitle}
           onkeydown={(e) => onComposeKey(e, () => void submitComposeTask())}
@@ -480,14 +510,18 @@
           use:focusOnMount
         />
         <div class="quick-add-row">
-          <select bind:value={taskProject} disabled={composeBusy} aria-label="Proje">
+          <select
+            bind:value={taskProject}
+            disabled={composeBusy}
+            aria-label={L('Proje', 'Project')}
+          >
             {#each projects as p (p.id)}
               <option value={p.id}>{p.title}</option>
             {/each}
           </select>
           <input
             type="date"
-            aria-label="Görev tarihi"
+            aria-label={L('Görev tarihi', 'Task date')}
             bind:value={taskDue}
             disabled={composeBusy}
           />
@@ -500,7 +534,7 @@
               onclick={() => (taskDue = '')}
               disabled={composeBusy}
             >
-              Tarihsiz
+              {L('Tarihsiz', 'No date')}
             </button>
           {/if}
           <button
@@ -509,10 +543,10 @@
             onclick={submitComposeTask}
             disabled={composeBusy || !taskTitle.trim() || !taskProject}
           >
-            {composeBusy ? 'Ekleniyor…' : 'Ekle'}
+            {composeBusy ? L('Ekleniyor…', 'Adding…') : L('Ekle', 'Add')}
           </button>
           <button type="button" class="link" onclick={cancelCompose} disabled={composeBusy}>
-            Vazgeç
+            {L('Vazgeç', 'Cancel')}
           </button>
         </div>
         {#if composeError}<p class="add-error">{composeError}</p>{/if}
@@ -520,40 +554,60 @@
     {/if}
 
     {#if state === 'loading'}
-      <p class="empty">Görevler yükleniyor…</p>
+      <p class="empty">{L('Görevler yükleniyor…', 'Loading tasks…')}</p>
     {:else if state === 'signed-out'}
       <div class="notice">
-        <p>Görevlerini görmek için Nitorel hesabına giriş yap.</p>
-        <button class="primary" onclick={openMarks}>Giriş yap</button>
+        <p>
+          {L(
+            'Görevlerini görmek için Nitorel hesabına giriş yap.',
+            'Sign in to your Nitorel account to view your tasks.'
+          )}
+        </p>
+        <button class="primary" onclick={openMarks}>{L('Giriş yap', 'Sign in')}</button>
       </div>
     {:else if state === 'disabled'}
       <div class="notice">
-        <p>Marks projeleri hesabında açık değil.</p>
-        <button class="primary" onclick={openMarks}>Marks'ı aç</button>
+        <p>
+          {L(
+            'Marks projeleri hesabında açık değil.',
+            'Marks projects are not enabled on your account.'
+          )}
+        </p>
+        <button class="primary" onclick={openMarks}>{L("Marks'ı aç", 'Open Marks')}</button>
       </div>
     {:else if state === 'failed'}
       <div class="notice">
-        <p>Görevler alınamadı.</p>
-        <button class="primary" onclick={() => load()}>Tekrar dene</button>
+        <p>{L('Görevler alınamadı.', 'Could not load tasks.')}</p>
+        <button class="primary" onclick={() => load()}>{L('Tekrar dene', 'Try again')}</button>
       </div>
     {:else}
       {#if offline}
         <div class="offline">
-          <span>Çevrimdışı · son güncelleme {offlineLabel}</span>
-          <button class="link" onclick={() => load(true)}>Tekrar dene</button>
+          <span>
+            {L(
+              `Çevrimdışı · son güncelleme ${offlineLabel}`,
+              `Offline · last updated ${offlineLabel}`
+            )}
+          </span>
+          <button class="link" onclick={() => load(true)}>{L('Tekrar dene', 'Try again')}</button>
         </div>
       {/if}
       {#if !projects.length && composeMode === 'none' && !offline}
         <div class="no-projects">
-          <span>Henüz açık proje yok. Görev eklemek için önce bir proje oluştur.</span>
+          <span>
+            {L(
+              'Henüz açık proje yok. Görev eklemek için önce bir proje oluştur.',
+              'No open projects yet. Create a project first to add tasks.'
+            )}
+          </span>
           <button type="button" class="primary" onclick={startComposeProject}>
-            Yeni proje oluştur
+            {L('Yeni proje oluştur', 'Create new project')}
           </button>
         </div>
       {/if}
       {#if overdue.length}
         <div class="day overdue">
-          <h3>Gecikmiş <span>{overdue.length}</span></h3>
+          <h3>{L('Gecikmiş', 'Overdue')} <span>{overdue.length}</span></h3>
           <ul>
             {#each overdue as task (task.id)}{@render taskRow(task, true)}{/each}
           </ul>
@@ -565,13 +619,16 @@
         {@const list = byDay.get(key) ?? []}
         <div class="day" class:today={isSameDay(day, today)}>
           <h3>
-            {format(day, 'EEEE', { locale: tr })}
-            <span>{format(day, 'd MMMM', { locale: tr })}</span>
+            {format(day, 'EEEE', { locale: dateLocale })}
+            <span>{format(day, 'd MMMM', { locale: dateLocale })}</span>
             {#if projects.length && addingDay !== key && !offline}
               <button
                 class="add"
-                aria-label={`${format(day, 'd MMMM', { locale: tr })} için görev ekle`}
-                title="Görev ekle"
+                aria-label={L(
+                  `${format(day, 'd MMMM', { locale: dateLocale })} için görev ekle`,
+                  `Add task for ${format(day, 'd MMMM', { locale: dateLocale })}`
+                )}
+                title={L('Görev ekle', 'Add task')}
                 onclick={() => startAdd(key)}
               >
                 <Icon name="add" size="0.85rem" />
@@ -582,7 +639,7 @@
             <div class="quick-add">
               <input
                 type="text"
-                placeholder="Yeni görev"
+                placeholder={L('Yeni görev', 'New task')}
                 maxlength={TITLE_MAX}
                 bind:value={draftTitle}
                 onkeydown={onAddKey}
@@ -590,15 +647,21 @@
                 use:focusOnMount
               />
               <div class="quick-add-row">
-                <select bind:value={draftProject} disabled={adding} aria-label="Proje">
+                <select
+                  bind:value={draftProject}
+                  disabled={adding}
+                  aria-label={L('Proje', 'Project')}
+                >
                   {#each projects as p (p.id)}
                     <option value={p.id}>{p.title}</option>
                   {/each}
                 </select>
                 <button class="primary" onclick={submitAdd} disabled={adding || !draftTitle.trim()}>
-                  {adding ? 'Ekleniyor…' : 'Ekle'}
+                  {adding ? L('Ekleniyor…', 'Adding…') : L('Ekle', 'Add')}
                 </button>
-                <button class="link" onclick={cancelAdd} disabled={adding}>Vazgeç</button>
+                <button class="link" onclick={cancelAdd} disabled={adding}
+                  >{L('Vazgeç', 'Cancel')}</button
+                >
               </div>
               {#if addError}<p class="add-error">{addError}</p>{/if}
             </div>
@@ -608,7 +671,7 @@
               {#each list as task (task.id)}{@render taskRow(task)}{/each}
             </ul>
           {:else if addingDay !== key}
-            <p class="none">Görev yok</p>
+            <p class="none">{L('Görev yok', 'No tasks')}</p>
           {/if}
         </div>
       {/each}
@@ -617,7 +680,7 @@
         <div class="day undated">
           <button class="toggle" onclick={() => (showUndated = !showUndated)}>
             <Icon name={showUndated ? 'chevron.down' : 'chevron.right'} size="0.9rem" />
-            Tarihsiz <span>{undated.length}</span>
+            {L('Tarihsiz', 'Undated')} <span>{undated.length}</span>
           </button>
           {#if showUndated}
             <ul>

@@ -1,5 +1,7 @@
 <script lang="ts">
+  import { fromStore } from 'svelte/store'
   import { Icon, type Icons } from '@deta/icons'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import type { ImportStatus } from './ImporterV2.svelte'
 
   export let label: string
@@ -8,6 +10,9 @@
   export let count: number = 0
   export let checked: boolean = false
   export let disabled: boolean = false
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 </script>
 
 <!-- svelte-ignore a11y-label-has-associated-control -->
@@ -20,9 +25,9 @@
   {#if disabled}
     <div>
       {#if status === 'idle'}
-        Henüz desteklenmiyor
+        {L('Henüz desteklenmiyor', 'Not supported yet')}
       {:else}
-        Atlandı
+        {L('Atlandı', 'Skipped')}
       {/if}
     </div>
   {:else if status === 'idle'}
@@ -32,7 +37,7 @@
   {:else if status === 'done'}
     <div class="data-label">
       <div class="data-count">
-        {count} imported
+        {L(`${count} içe aktarıldı`, `${count} imported`)}
       </div>
       <Icon name="check" size="20px" />
     </div>

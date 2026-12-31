@@ -1,7 +1,12 @@
 <script lang="ts">
   import type { Rectangle } from 'electron'
   import { getAllContexts, mount, onMount, unmount } from 'svelte'
+  import { fromStore } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import { useOverlayManager, type Overlay } from '@deta/services/views'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
   import { copyStyles } from '@deta/utils/src/dom/copy-styles.svelte'
   import OverlayConsumer from '../Overlays/OverlayConsumer.svelte'
   import VerticalTabsList from './VerticalTabsList.svelte'
@@ -111,8 +116,8 @@
 {#snippet panel()}
   <div class="floating-sidebar">
     <header class="floating-header">
-      <span>Sekmeler</span>
-      <button type="button" onclick={onpin}>Sabitle</button>
+      <span>{L('Sekmeler', 'Tabs')}</span>
+      <button type="button" onclick={onpin}>{L('Sabitle', 'Pin')}</button>
     </header>
 
     <div class="floating-content">

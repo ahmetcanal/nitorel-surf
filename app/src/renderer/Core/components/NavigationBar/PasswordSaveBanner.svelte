@@ -1,7 +1,12 @@
 <svelte:options runes={true} />
 
 <script lang="ts">
+  import { fromStore } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import Overlay from '../Overlays/Overlay.svelte'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   export type PasswordSavePrompt = {
     promptId: string
@@ -45,14 +50,20 @@
       if (res.ok) {
         onDone(
           prompt.isUpdate
-            ? `${prompt.hostname} şifresi güncellendi.`
-            : `${prompt.hostname} şifresi kasaya kaydedildi.`
+            ? L(
+                `${prompt.hostname} şifresi güncellendi.`,
+                `Password for ${prompt.hostname} updated.`
+              )
+            : L(
+                `${prompt.hostname} şifresi kasaya kaydedildi.`,
+                `Password for ${prompt.hostname} saved to vault.`
+              )
         )
       } else {
-        error = res.error ?? 'Şifre kaydedilemedi.'
+        error = res.error ?? L('Şifre kaydedilemedi.', 'Failed to save password.')
       }
     } catch {
-      error = 'Şifre kaydedilemedi.'
+      error = L('Şifre kaydedilemedi.', 'Failed to save password.')
     } finally {
       busy = false
     }
@@ -66,15 +77,28 @@
 </script>
 
 <Overlay {bounds} autofocus={false}>
-  <div class="save-card" role="dialog" aria-label="Şifre kaydetme önerisi">
+  <div
+    class="save-card"
+    role="dialog"
+    aria-label={L('Şifre kaydetme önerisi', 'Save password prompt')}
+  >
     <header class="save-head">
-      <strong>{prompt.isUpdate ? 'Şifreyi güncelle?' : 'Şifreyi kasaya kaydet?'}</strong>
+      <strong>
+        {prompt.isUpdate
+          ? L('Şifreyi güncelle?', 'Update password?')
+          : L('Şifreyi kasaya kaydet?', 'Save password to vault?')}
+      </strong>
       <span class="origin">{prompt.hostname}</span>
     </header>
 
     <label class="field">
-      <span>Kullanıcı adı / E-posta</span>
-      <input type="text" bind:value={username} placeholder="kullanici@ornek.com" disabled={busy} />
+      <span>{L('Kullanıcı adı / E-posta', 'Username / Email')}</span>
+      <input
+        type="text"
+        bind:value={username}
+        placeholder={L('kullanici@ornek.com', 'user@example.com')}
+        disabled={busy}
+      />
     </label>
 
     {#if error}
@@ -83,10 +107,14 @@
 
     <footer class="actions">
       <button type="button" class="btn" disabled={busy} onclick={() => void dismiss()}>
-        Şimdi değil
+        {L('Şimdi değil', 'Not now')}
       </button>
       <button type="button" class="btn primary" disabled={busy} onclick={() => void save()}>
-        {busy ? 'Kaydediliyor…' : prompt.isUpdate ? 'Güncelle' : 'Kaydet'}
+        {busy
+          ? L('Kaydediliyor…', 'Saving…')
+          : prompt.isUpdate
+            ? L('Güncelle', 'Update')
+            : L('Kaydet', 'Save')}
       </button>
     </footer>
   </div>

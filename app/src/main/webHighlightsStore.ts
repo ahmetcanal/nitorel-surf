@@ -1,4 +1,5 @@
 import { app, Notification, type WebContents } from 'electron'
+import { pickLang } from '@deta/utils/i18n'
 import { randomUUID } from 'node:crypto'
 import fs from 'node:fs/promises'
 import path from 'node:path'
@@ -156,7 +157,9 @@ async function applyHighlightsInPage(
       range.setEnd(chosen, start + needle.length);
       const mark = document.createElement('mark');
       mark.setAttribute('data-nitorel-hl', item.id);
-      mark.title = 'Nitorel Surf kalıcı vurgusu';
+      mark.title = ${JSON.stringify(
+        pickLang('Nitorel Surf kalıcı vurgusu', 'Nitorel Surf persistent highlight')
+      )};
       try {
         range.surroundContents(mark);
         alreadyApplied.add(item.id);
@@ -251,7 +254,7 @@ export async function captureAndSaveSelectionHighlight(
   if (!saved) return null
   await applyHighlightsInPage(contents, [saved])
   new Notification({
-    title: 'Kalıcı Vurgu Kaydedildi',
+    title: pickLang('Kalıcı Vurgu Kaydedildi', 'Persistent Highlight Saved'),
     body: text.length > 90 ? `${text.slice(0, 87)}…` : text,
     silent: true
   }).show()

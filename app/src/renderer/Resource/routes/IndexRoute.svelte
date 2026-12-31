@@ -3,6 +3,8 @@
   import { useNotebookManager, type Notebook } from '@deta/services/notebooks'
   import { Button } from '@deta/ui'
   import { onMount } from 'svelte'
+  import { fromStore } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import { MaskedScroll, openDialog, contextMenu, NotebookCover } from '@deta/ui'
   import { conditionalArrayItem, truncate, useDebounce, useLogScope } from '@deta/utils'
   import { openNotebook, openResource } from '../handlers/notebookOpenHandlers'
@@ -39,6 +41,9 @@
   let captureBox: NitorelCapture | undefined = $state()
   let deskLibrary: ResearchDeskLibrary | undefined = $state()
 
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
+
   const log = useLogScope('IndexRoute')
   const resourceManager = useResourceManager()
   const notebookManager = useNotebookManager()
@@ -47,7 +52,9 @@
     normalizeDeskCustomization(config.settingsValue?.desk_customization)
   )
   const handleUpdateDeskCustomization = (next: NormalizedDeskCustomization) => {
-    const plain = JSON.parse(JSON.stringify(normalizeDeskCustomization(next))) as NormalizedDeskCustomization
+    const plain = JSON.parse(
+      JSON.stringify(normalizeDeskCustomization(next))
+    ) as NormalizedDeskCustomization
     deskConfig = plain
     void config.updateSettings({ desk_customization: plain })
   }
@@ -71,10 +78,10 @@
       return [
         {
           label: hasActiveTabMention
-            ? 'Sayfa analiz ediliyor...'
+            ? L('Sayfa analiz ediliyor...', 'Analyzing page...')
             : hasMentions
-              ? 'Bahsedilenler analiz ediliyor...'
-              : 'İstemler oluşturuluyor...',
+              ? L('Bahsedilenler analiz ediliyor...', 'Analyzing mentions...')
+              : L('İstemler oluşturuluyor...', 'Generating prompts...'),
           prompt: '',
           loading: true
         }
@@ -107,7 +114,7 @@
 
     const nb = await notebookManager.createNotebook(
       {
-        name: 'Adsız Defter',
+        name: L('Adsız Defter', 'Untitled Notebook'),
         pinned: true
       },
       true
@@ -122,11 +129,17 @@
 
   const handleDeleteNotebook = async (notebook: Notebook) => {
     const { closeType: confirmed } = await openDialog({
-      title: `Sil: <i>${truncate(notebook.nameValue, 26)}</i>`,
-      message: `Bu işlem geri alınamaz. <br>Kaynakların silinmeyecek.`,
+      title: L(
+        `Sil: <i>${truncate(notebook.nameValue, 26)}</i>`,
+        `Delete: <i>${truncate(notebook.nameValue, 26)}</i>`
+      ),
+      message: L(
+        'Bu işlem geri alınamaz. <br>Kaynakların silinmeyecek.',
+        'This action cannot be undone. <br>Your resources will not be deleted.'
+      ),
       actions: [
-        { title: 'İptal', type: 'reset' },
-        { title: 'Sil', type: 'submit', kind: 'danger' }
+        { title: L('İptal', 'Cancel'), type: 'reset' },
+        { title: L('Sil', 'Delete'), type: 'submit', kind: 'danger' }
       ]
     })
     if (!confirmed) return
@@ -145,7 +158,7 @@
     const note = await resourceManager.createResourceNote(
       '',
       {
-        name: 'Adsız Not'
+        name: L('Adsız Not', 'Untitled Note')
       },
       undefined,
       true
@@ -201,7 +214,7 @@
       setTimeout(() => {
         teletype.insertMention({
           id: 'active_tab',
-          label: 'Etkin Sekme',
+          label: L('Etkin Sekme', 'Active Tab'),
           type: MentionItemType.ACTIVE_TAB,
           icon: 'sparkles'
         })

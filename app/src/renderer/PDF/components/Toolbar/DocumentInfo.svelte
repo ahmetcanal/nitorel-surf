@@ -1,9 +1,14 @@
 <script lang="ts">
+  import { fromStore } from 'svelte/store'
   import { Button } from '@deta/ui'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import Portal from 'svelte-portal'
   import { clsx } from 'clsx'
   import Tooltip from '../../Tooltip.svelte'
   import { pdfSlickStore } from '../../store'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   export let isOpen = false
 
@@ -20,7 +25,7 @@
 <Button size="md" square onclick={() => (isOpen = true)}>
   <iconify-icon height="1em" icon="codicon:info" />
   <Tooltip position="bottom" alignX="right">
-    <p class="whitespace-nowrap">Belge Özellikleri</p>
+    <p class="whitespace-nowrap">{L('Belge Özellikleri', 'Document Properties')}</p>
   </Tooltip>
 </Button>
 
@@ -53,53 +58,55 @@
             }
           )}
         >
-          <h3 class="text-lg font-medium leading-6 text-gray-900 px-6 pb-4">Belge Özellikleri</h3>
+          <h3 class="text-lg font-medium leading-6 text-gray-900 px-6 pb-4">
+            {L('Belge Özellikleri', 'Document Properties')}
+          </h3>
           <dl class="">
             <div class="grid grid-cols-3 gap-4 px-6 py-1 my-0.5 hover:bg-slate-50">
-              <dt class="text-sm font-medium text-gray-500">Dosya adı</dt>
+              <dt class="text-sm font-medium text-gray-500">{L('Dosya adı', 'File name')}</dt>
               <dd class="text-sm text-gray-900 col-span-2">
                 {#if !$pdfSlickStore?.filename}
-                  <span class="text-xs text-gray-500">Yok</span>
+                  <span class="text-xs text-gray-500">{L('Yok', 'N/A')}</span>
                 {:else}
                   {$pdfSlickStore?.filename}
                 {/if}
               </dd>
             </div>
             <div class="grid grid-cols-3 gap-4 px-6 py-1 my-0.5 hover:bg-slate-50">
-              <dt class="text-sm font-medium text-gray-500">Dosya boyutu</dt>
+              <dt class="text-sm font-medium text-gray-500">{L('Dosya boyutu', 'File size')}</dt>
               <dd class="text-sm text-gray-900 col-span-2">
                 {#if !$pdfSlickStore?.filesize}
-                  <span class="text-xs text-gray-500">Yok</span>
+                  <span class="text-xs text-gray-500">{L('Yok', 'N/A')}</span>
                 {:else}
                   {formatBytes($pdfSlickStore?.filesize, 2)}
                 {/if}
               </dd>
             </div>
             <div class="grid grid-cols-3 gap-4 px-6 py-1 my-0.5 hover:bg-slate-50">
-              <dt class="text-sm font-medium text-gray-500">Başlık</dt>
+              <dt class="text-sm font-medium text-gray-500">{L('Başlık', 'Title')}</dt>
               <dd class="text-sm text-gray-900 col-span-2">
                 {#if !$pdfSlickStore?.title}
-                  <span class="text-xs text-gray-500">Yok</span>
+                  <span class="text-xs text-gray-500">{L('Yok', 'N/A')}</span>
                 {:else}
                   {$pdfSlickStore?.title}
                 {/if}
               </dd>
             </div>
             <div class="grid grid-cols-3 gap-4 px-6 py-1 my-0.5 hover:bg-slate-50">
-              <dt class="text-sm font-medium text-gray-500">Yazar</dt>
+              <dt class="text-sm font-medium text-gray-500">{L('Yazar', 'Author')}</dt>
               <dd class="text-sm text-gray-900 col-span-2">
                 {#if !$pdfSlickStore?.author}
-                  <span class="text-xs text-gray-500">Yok</span>
+                  <span class="text-xs text-gray-500">{L('Yok', 'N/A')}</span>
                 {:else}
                   {$pdfSlickStore?.author}
                 {/if}
               </dd>
             </div>
             <div class="grid grid-cols-3 gap-4 px-6 py-1 my-0.5 hover:bg-slate-50">
-              <dt class="text-sm font-medium text-gray-500">Konu</dt>
+              <dt class="text-sm font-medium text-gray-500">{L('Konu', 'Subject')}</dt>
               <dd class="text-sm text-gray-900 col-span-2">
                 {#if !$pdfSlickStore?.subject}
-                  <span class="text-xs text-gray-500">Yok</span>
+                  <span class="text-xs text-gray-500">{L('Yok', 'N/A')}</span>
                 {:else}
                   {$pdfSlickStore?.subject}
                 {/if}
@@ -107,10 +114,12 @@
             </div>
 
             <div class="grid grid-cols-3 gap-4 px-6 py-1 my-0.5 hover:bg-slate-50">
-              <dt class="text-sm font-medium text-gray-500">Anahtar kelimeler</dt>
+              <dt class="text-sm font-medium text-gray-500">
+                {L('Anahtar kelimeler', 'Keywords')}
+              </dt>
               <dd class="text-sm text-gray-900 col-span-2">
                 {#if !$pdfSlickStore?.keywords}
-                  <span class="text-xs text-gray-500">Yok</span>
+                  <span class="text-xs text-gray-500">{L('Yok', 'N/A')}</span>
                 {:else}
                   {$pdfSlickStore?.keywords}
                 {/if}
@@ -118,12 +127,14 @@
             </div>
 
             <div class="grid grid-cols-3 gap-4 px-6 py-1 my-0.5 hover:bg-slate-50">
-              <dt class="text-sm font-medium text-gray-500">Oluşturulma Tarihi</dt>
+              <dt class="text-sm font-medium text-gray-500">
+                {L('Oluşturulma Tarihi', 'Creation Date')}
+              </dt>
               <dd class="text-sm text-gray-900 col-span-2">
                 {#if !$pdfSlickStore?.creationDate}
-                  <span class="text-xs text-gray-500">Yok</span>
+                  <span class="text-xs text-gray-500">{L('Yok', 'N/A')}</span>
                 {:else}
-                  {new Intl.DateTimeFormat('tr-TR', {
+                  {new Intl.DateTimeFormat(langState.current === 'en' ? 'en-US' : 'tr-TR', {
                     dateStyle: 'long',
                     timeStyle: 'medium'
                   }).format($pdfSlickStore?.creationDate ?? new Date())}
@@ -132,12 +143,14 @@
             </div>
 
             <div class="grid grid-cols-3 gap-4 px-6 py-1 my-0.5 hover:bg-slate-50">
-              <dt class="text-sm font-medium text-gray-500">Değiştirilme Tarihi</dt>
+              <dt class="text-sm font-medium text-gray-500">
+                {L('Değiştirilme Tarihi', 'Modification Date')}
+              </dt>
               <dd class="text-sm text-gray-900 col-span-2">
                 {#if !$pdfSlickStore?.modificationDate}
-                  <span class="text-xs text-gray-500">Yok</span>
+                  <span class="text-xs text-gray-500">{L('Yok', 'N/A')}</span>
                 {:else}
-                  {new Intl.DateTimeFormat('tr-TR', {
+                  {new Intl.DateTimeFormat(langState.current === 'en' ? 'en-US' : 'tr-TR', {
                     dateStyle: 'long',
                     timeStyle: 'medium'
                   }).format($pdfSlickStore?.modificationDate ?? new Date())}
@@ -146,10 +159,10 @@
             </div>
 
             <div class="grid grid-cols-3 gap-4 px-6 py-1 my-0.5 hover:bg-slate-50">
-              <dt class="text-sm font-medium text-gray-500">Oluşturan</dt>
+              <dt class="text-sm font-medium text-gray-500">{L('Oluşturan', 'Creator')}</dt>
               <dd class="text-sm text-gray-900 col-span-2">
                 {#if !$pdfSlickStore?.creator}
-                  <span class="text-xs text-gray-500">Yok</span>
+                  <span class="text-xs text-gray-500">{L('Yok', 'N/A')}</span>
                 {:else}
                   {$pdfSlickStore?.creator}
                 {/if}
@@ -157,10 +170,12 @@
             </div>
 
             <div class="grid grid-cols-3 gap-4 px-6 py-1 my-0.5 hover:bg-slate-50">
-              <dt class="text-sm font-medium text-gray-500">PDF Üreticisi</dt>
+              <dt class="text-sm font-medium text-gray-500">
+                {L('PDF Üreticisi', 'PDF Producer')}
+              </dt>
               <dd class="text-sm text-gray-900 col-span-2">
                 {#if !$pdfSlickStore?.producer}
-                  <span class="text-xs text-gray-500">Yok</span>
+                  <span class="text-xs text-gray-500">{L('Yok', 'N/A')}</span>
                 {:else}
                   {$pdfSlickStore?.producer}
                 {/if}
@@ -168,10 +183,10 @@
             </div>
 
             <div class="grid grid-cols-3 gap-4 px-6 py-1 my-0.5 hover:bg-slate-50">
-              <dt class="text-sm font-medium text-gray-500">PDF Sürümü</dt>
+              <dt class="text-sm font-medium text-gray-500">{L('PDF Sürümü', 'PDF Version')}</dt>
               <dd class="text-sm text-gray-900 col-span-2">
                 {#if !$pdfSlickStore?.version}
-                  <span class="text-xs text-gray-500">Yok</span>
+                  <span class="text-xs text-gray-500">{L('Yok', 'N/A')}</span>
                 {:else}
                   {$pdfSlickStore?.version}
                 {/if}
@@ -179,10 +194,10 @@
             </div>
 
             <div class="grid grid-cols-3 gap-4 px-6 py-1 my-0.5 hover:bg-slate-50">
-              <dt class="text-sm font-medium text-gray-500">Sayfa Sayısı</dt>
+              <dt class="text-sm font-medium text-gray-500">{L('Sayfa Sayısı', 'Page Count')}</dt>
               <dd class="text-sm text-gray-900 col-span-2">
                 {#if !$pdfSlickStore?.numPages}
-                  <span class="text-xs text-gray-500">Yok</span>
+                  <span class="text-xs text-gray-500">{L('Yok', 'N/A')}</span>
                 {:else}
                   {$pdfSlickStore?.numPages}
                 {/if}
@@ -190,10 +205,10 @@
             </div>
 
             <div class="grid grid-cols-3 gap-4 px-6 py-1 my-0.5 hover:bg-slate-50">
-              <dt class="text-sm font-medium text-gray-500">Sayfa Boyutu</dt>
+              <dt class="text-sm font-medium text-gray-500">{L('Sayfa Boyutu', 'Page Size')}</dt>
               <dd class="text-sm text-gray-900 col-span-2">
                 {#if !$pdfSlickStore?.pageSize}
-                  <span class="text-xs text-gray-500">Yok</span>
+                  <span class="text-xs text-gray-500">{L('Yok', 'N/A')}</span>
                 {:else}
                   {$pdfSlickStore?.pageSize?.width} x{' '}
                   {$pdfSlickStore?.pageSize?.height}{' '}
@@ -205,9 +220,11 @@
             </div>
 
             <div class="grid grid-cols-3 gap-4 px-6 py-1 my-0.5 hover:bg-slate-50">
-              <dt class="text-sm font-medium text-gray-500">Hızlı Web Görünümü</dt>
+              <dt class="text-sm font-medium text-gray-500">
+                {L('Hızlı Web Görünümü', 'Fast Web View')}
+              </dt>
               <dd class="text-sm text-gray-900 col-span-2">
-                {$pdfSlickStore?.isLinearized ? 'Yes' : 'No'}
+                {$pdfSlickStore?.isLinearized ? L('Evet', 'Yes') : L('Hayır', 'No')}
               </dd>
             </div>
           </dl>
@@ -220,7 +237,7 @@
                 isOpen = false
               }}
             >
-              Kapat
+              {L('Kapat', 'Close')}
             </button>
           </div>
         </div>

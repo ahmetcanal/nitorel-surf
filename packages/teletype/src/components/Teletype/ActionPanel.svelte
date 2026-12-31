@@ -1,7 +1,12 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte'
+  import { fromStore } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import ActionList from './ActionList.svelte'
   import type { Action, ActionPanelOption } from './types'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   let {
     action,
@@ -50,7 +55,7 @@
 </script>
 
 <div class="action-panel">
-  <div class="title">{action.name} için eylemler</div>
+  <div class="title">{L(`${action.name} için eylemler`, `Actions for ${action.name}`)}</div>
   <ActionList actions={parsedOptions} on:execute={handleOptionClick} isOption />
 </div>
 

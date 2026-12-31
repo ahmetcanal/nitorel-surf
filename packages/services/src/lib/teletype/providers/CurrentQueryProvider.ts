@@ -1,6 +1,7 @@
 import { type MentionItem } from '@deta/editor'
 import type { ActionProvider, TeletypeAction } from '../types'
 import { generateUUID, useLogScope, parseStringIntoBrowserLocation } from '@deta/utils'
+import { pickLang } from '@deta/utils/i18n'
 import { type TeletypeService } from '../teletypeService'
 
 export class CurrentQueryProvider implements ActionProvider {
@@ -33,11 +34,11 @@ export class CurrentQueryProvider implements ActionProvider {
       id: `search-${generateUUID()}`,
       name: query,
       icon: 'search',
-      section: 'Arama Önerileri',
+      section: pickLang('Arama Önerileri', 'Search Suggestions'),
       priority: 90, // Highest priority to appear at top
       keywords: ['search', 'current', 'query'],
       description: ``,
-      buttonText: 'Web’de Ara',
+      buttonText: pickLang('Web’de Ara', 'Search the Web'),
       handler: async () => {
         await this.service.navigateToUrlOrSearch(query)
       }

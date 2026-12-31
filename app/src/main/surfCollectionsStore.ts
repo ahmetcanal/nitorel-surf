@@ -5,6 +5,7 @@ import { mergeCloudCollections } from './surfCloudRestorePolicy'
 import { normalizeSurfState } from './surfStatePolicy'
 import path from 'node:path'
 import { app } from 'electron'
+import { pickLang } from '@deta/utils/i18n'
 import {
   applySurfCollectionsMutation,
   defaultSurfCollectionsSnapshot,
@@ -124,7 +125,13 @@ export function saveTabsToNewCollection(
       return { folderId: null, linksAdded: 0, snapshot: current }
     }
 
-    const name = folderName.trim() || `Açık Sekmeler (${new Date().toLocaleDateString('tr-TR')})`
+    const dateLocale = pickLang('tr-TR', 'en-US')
+    const name =
+      folderName.trim() ||
+      pickLang(
+        `Açık Sekmeler (${new Date().toLocaleDateString(dateLocale)})`,
+        `Open Tabs (${new Date().toLocaleDateString(dateLocale)})`
+      )
     const created = applySurfCollectionsMutation(current, {
       type: 'create-collection',
       name
@@ -203,7 +210,11 @@ export function restoreCloudCollections(
   const task = writeQueue.then(async () => {
     const local = await readSnapshotFromDisk()
     const result = mergeCloudCollections(local, remote.collections)
-    if (!(await authorized())) throw Error('Hesap veya geri yükleme işlemi değişti.')
+    if (!(await authorized())) {
+      throw Error(
+        pickLang('Hesap veya geri yükleme işlemi değişti.', 'Account or restore operation changed.')
+      )
+    }
     if (
       result.folderCount ||
       result.linkCount ||

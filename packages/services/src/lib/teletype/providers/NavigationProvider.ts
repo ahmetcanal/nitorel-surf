@@ -6,6 +6,7 @@ import {
   useLogScope,
   parseStringIntoBrowserLocation
 } from '@deta/utils'
+import { pickLang } from '@deta/utils/i18n'
 import { type TeletypeService } from '../teletypeService'
 
 export class NavigationProvider implements ActionProvider {
@@ -38,12 +39,12 @@ export class NavigationProvider implements ActionProvider {
 
       actions.push({
         id: `navigation-${generateUUID()}`,
-        name: `${normalizedUrl} adresine git`,
+        name: pickLang(`${normalizedUrl} adresine git`, `Go to ${normalizedUrl}`),
         icon: `favicon;;${url}`,
-        section: 'Gezinti',
+        section: pickLang('Gezinti', 'Navigation'),
         priority: 100,
         keywords: ['navigate', 'go', 'visit', 'url', 'website'],
-        buttonText: 'Git',
+        buttonText: pickLang('Git', 'Go'),
         // description: `Navigate to ${normalizedUrl}`,
         handler: async () => {
           await this.service.navigateToUrlOrSearch(url)

@@ -2,9 +2,11 @@
 
 <script lang="ts">
   import { onMount } from 'svelte'
+  import { fromStore } from 'svelte/store'
   import { ResourceLoader, SourceCard, SurfLoader } from '@deta/ui'
   import { ResourceTypes } from '@deta/types'
   import { SearchResourceTags } from '@deta/utils'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import { useResourceManager, type Resource } from '@deta/services/resources'
   import { useMessagePortClient } from '@deta/services/messagePort'
   import { promptForFilesAndTurnIntoResources } from '@deta/services'
@@ -50,13 +52,16 @@
   } = $props()
   void _onFocusCapture
 
-  const COLORS: { id: SurfCollectionColor; hex: string; label: string }[] = [
-    { id: 'amber', hex: '#c68a3f', label: 'Kehribar' },
-    { id: 'teal', hex: '#4b8fa6', label: 'Turkuaz' },
-    { id: 'violet', hex: '#846cb4', label: 'Mor' },
-    { id: 'rose', hex: '#d07d88', label: 'Gül' },
-    { id: 'ink', hex: '#4c463e', label: 'Mürekkep' }
-  ]
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
+
+  const COLORS = $derived<{ id: SurfCollectionColor; hex: string; label: string }[]>([
+    { id: 'amber', hex: '#c68a3f', label: L('Kehribar', 'Amber') },
+    { id: 'teal', hex: '#4b8fa6', label: L('Turkuaz', 'Teal') },
+    { id: 'violet', hex: '#846cb4', label: L('Mor', 'Violet') },
+    { id: 'rose', hex: '#d07d88', label: L('Gül', 'Rose') },
+    { id: 'ink', hex: '#4c463e', label: L('Mürekkep', 'Ink') }
+  ])
 
   const resourceManager = useResourceManager()
   const messagePort = useMessagePortClient()
@@ -151,7 +156,8 @@
     payload: SurfCollectionsMutation
   ): Promise<SurfCollectionsMutationResult> => {
     const fn = api().surfCollectionsMutate
-    if (!fn) return { ok: false, error: 'Yer imi deposu hazır değil.' }
+    if (!fn)
+      return { ok: false, error: L('Yer imi deposu hazır değil.', 'Bookmark store is not ready.') }
     const res = await fn(payload)
     if (res.ok) {
       applySnapshot(res.snapshot)
@@ -408,7 +414,7 @@
       const res = await mutate({ type: 'edit-collection', id, ...change })
       return res.ok ? null : res.error
     } catch {
-      return 'Klasör güncellenemedi.'
+      return L('Klasör güncellenemedi.', 'Could not update folder.')
     }
   }
 
@@ -442,7 +448,7 @@
         createError = res.error
       }
     } catch {
-      createError = 'Yer imi klasörü oluşturulamadı.'
+      createError = L('Yer imi klasörü oluşturulamadı.', 'Could not create bookmark folder.')
     } finally {
       createBusy = false
     }
@@ -469,7 +475,7 @@
         rootLinkError = res.error
       }
     } catch {
-      rootLinkError = 'Bağlantı eklenemedi.'
+      rootLinkError = L('Bağlantı eklenemedi.', 'Could not add link.')
     } finally {
       rootLinkBusy = false
     }
@@ -502,13 +508,16 @@
         addingLink = false
         linkFeedback =
           (res.addedCount ?? 0) > 0
-            ? `${selectedCollection.name} klasörüne eklendi.`
-            : 'Bu yer imi klasörde zaten var.'
+            ? L(
+                `${selectedCollection.name} klasörüne eklendi.`,
+                `Added to ${selectedCollection.name}.`
+              )
+            : L('Bu yer imi klasörde zaten var.', 'This bookmark is already in the folder.')
       } else {
         linkError = res.error
       }
     } catch {
-      linkError = 'Yer imi eklenemedi.'
+      linkError = L('Yer imi eklenemedi.', 'Could not add bookmark.')
     } finally {
       linkBusy = false
     }
@@ -528,23 +537,26 @@
   }
 </script>
 
-<section class="desk-workspace" aria-label="Yer İmlerin ve yer imi klasörleri">
+<section
+  class="desk-workspace"
+  aria-label={L('Yer İmlerin ve yer imi klasörleri', 'Your Bookmarks and bookmark folders')}
+>
   <div class="desk-left">
     <div class="library-top">
-      <h2 class="library-heading">Yer İmlerin</h2>
+      <h2 class="library-heading">{L('Yer İmlerin', 'Your Bookmarks')}</h2>
       <div class="library-search">
         <input
           type="search"
           bind:value={searchQuery}
-          placeholder="Yer imlerinde ara…"
-          aria-label="Yer imlerinde ara"
+          placeholder={L('Yer imlerinde ara…', 'Search bookmarks…')}
+          aria-label={L('Yer imlerinde ara', 'Search bookmarks')}
           spellcheck="false"
         />
         {#if searchQuery}
           <button
             type="button"
             class="clear-search"
-            aria-label="Aramayı temizle"
+            aria-label={L('Aramayı temizle', 'Clear search')}
             onclick={() => (searchQuery = '')}
           >
             ×
@@ -554,13 +566,13 @@
     </div>
 
     <div class="section-row">
-      <span class="section-label">SABİT BAĞLANTILAR</span>
+      <span class="section-label">{L('SABİT BAĞLANTILAR', 'PINNED LINKS')}</span>
       <button
         type="button"
         class="icon-action"
         data-desk-new-root-link
-        title="Klasörsüz bağlantı ekle"
-        aria-label="Klasörsüz bağlantı ekle"
+        title={L('Klasörsüz bağlantı ekle', 'Add unfiled link')}
+        aria-label={L('Klasörsüz bağlantı ekle', 'Add unfiled link')}
         onclick={() => {
           addingRootLink = !addingRootLink
           rootLinkError = ''
@@ -575,8 +587,8 @@
         <input
           type="text"
           bind:value={rootLinkUrl}
-          placeholder="x.com veya https://…"
-          aria-label="Bağlantı adresi"
+          placeholder={L('x.com veya https://…', 'x.com or https://…')}
+          aria-label={L('Bağlantı adresi', 'Link URL')}
           onkeydown={(e) => {
             if (e.key === 'Escape') {
               addingRootLink = false
@@ -587,12 +599,12 @@
         <input
           type="text"
           bind:value={rootLinkTitle}
-          placeholder="Başlık (isteğe bağlı)"
+          placeholder={L('Başlık (isteğe bağlı)', 'Title (optional)')}
           maxlength="200"
-          aria-label="Bağlantı başlığı"
+          aria-label={L('Bağlantı başlığı', 'Link title')}
         />
         <button type="submit" class="primary-sm" disabled={rootLinkBusy || !rootLinkUrl.trim()}>
-          {rootLinkBusy ? '…' : 'Ekle'}
+          {rootLinkBusy ? '…' : L('Ekle', 'Add')}
         </button>
         <button
           type="button"
@@ -602,7 +614,7 @@
             rootLinkError = ''
           }}
         >
-          Vazgeç
+          {L('Vazgeç', 'Cancel')}
         </button>
         {#if rootLinkError}
           <p class="form-error" role="alert">{rootLinkError}</p>
@@ -611,7 +623,7 @@
     {/if}
 
     {#if rootLinks.length > 0}
-      <div class="root-chips" role="list" aria-label="Sabit bağlantılar">
+      <div class="root-chips" role="list" aria-label={L('Sabit bağlantılar', 'Pinned links')}>
         {#each rootLinks as item (item.id)}
           <div class="root-chip" role="listitem">
             <button
@@ -630,8 +642,8 @@
             <button
               type="button"
               class="root-chip-del"
-              title="Bağlantıyı kaldır"
-              aria-label={`${item.title} bağlantısını kaldır`}
+              title={L('Bağlantıyı kaldır', 'Remove link')}
+              aria-label={L(`${item.title} bağlantısını kaldır`, `Remove ${item.title} link`)}
               onclick={() => void handleRemoveLink(item.id)}
             >
               ×
@@ -642,13 +654,13 @@
     {/if}
 
     <div class="section-row">
-      <span class="section-label">YER İMİ KLASÖRLERİ</span>
+      <span class="section-label">{L('YER İMİ KLASÖRLERİ', 'BOOKMARK FOLDERS')}</span>
       <button
         type="button"
         class="icon-action"
         data-desk-new-collection
-        title="Yeni yer imi klasörü oluştur"
-        aria-label="Yeni yer imi klasörü oluştur"
+        title={L('Yeni yer imi klasörü oluştur', 'Create new bookmark folder')}
+        aria-label={L('Yeni yer imi klasörü oluştur', 'Create new bookmark folder')}
         onclick={startCreateCollection}
       >
         +
@@ -661,9 +673,9 @@
           bind:this={createInputEl}
           type="text"
           bind:value={newCollectionName}
-          placeholder="Yeni klasör adı…"
+          placeholder={L('Yeni klasör adı…', 'New folder name…')}
           maxlength="80"
-          aria-label="Yeni yer imi klasörü adı"
+          aria-label={L('Yeni yer imi klasörü adı', 'New bookmark folder name')}
           onkeydown={(e) => {
             if (e.key === 'Escape') {
               creatingCollection = false
@@ -672,7 +684,7 @@
           }}
         />
         <button type="submit" class="primary-sm" disabled={createBusy || !newCollectionName.trim()}>
-          {createBusy ? '…' : 'Ekle'}
+          {createBusy ? '…' : L('Ekle', 'Add')}
         </button>
         <button
           type="button"
@@ -682,9 +694,9 @@
             createError = ''
           }}
         >
-          Vazgeç
+          {L('Vazgeç', 'Cancel')}
         </button>
-        <div class="swatch-row" role="radiogroup" aria-label="Kapak rengi">
+        <div class="swatch-row" role="radiogroup" aria-label={L('Kapak rengi', 'Cover color')}>
           {#each COLORS as c (c.id)}
             <button
               type="button"
@@ -705,21 +717,35 @@
 
     {#if !loaded}
       <div class="shelf-state" role="status">
-        <p>Yer imleri hazırlanıyor…</p>
+        <p>{L('Yer imleri hazırlanıyor…', 'Loading bookmarks…')}</p>
       </div>
     {:else if collections.length === 0}
       <div class="shelf-state">
-        <p>Sık kullandığın siteleri ve yer imlerini klasörlerde topla.</p>
+        <p>
+          {L(
+            'Sık kullandığın siteleri ve yer imlerini klasörlerde topla.',
+            'Organize your favorite sites and bookmarks in folders.'
+          )}
+        </p>
         <button type="button" class="state-btn" onclick={startCreateCollection}>
-          + İlk klasörü oluştur
+          {L('+ İlk klasörü oluştur', '+ Create first folder')}
         </button>
       </div>
     {:else if filteredCollections.length === 0}
       <div class="shelf-state">
-        <p>“{searchQuery}” için yer imi klasörü bulunamadı.</p>
+        <p>
+          {L(
+            `“${searchQuery}” için yer imi klasörü bulunamadı.`,
+            `No bookmark folders found for “${searchQuery}”.`
+          )}
+        </p>
       </div>
     {:else}
-      <div class="notebook-shelf" role="list" aria-label="Yerel yer imi klasörleri">
+      <div
+        class="notebook-shelf"
+        role="list"
+        aria-label={L('Yerel yer imi klasörleri', 'Local bookmark folders')}
+      >
         {#each filteredCollections as collection, idx (collection.id)}
           {@const isSelected = workspace.selectedCollectionId === collection.id}
           {@const palette = resolveCoverPalette(collection.color, idx)}
@@ -743,7 +769,11 @@
               <span class="book-spine" aria-hidden="true"></span>
               <span class="book-title">{collection.name}</span>
               {#if cover.icon}<span class="book-icon" aria-hidden="true">{cover.icon}</span>{/if}
-              <span class="book-meta">{count > 0 ? `${count} yer imi` : 'Boş'}</span>
+              <span class="book-meta">
+                {count > 0
+                  ? L(`${count} yer imi`, `${count} ${count === 1 ? 'bookmark' : 'bookmarks'}`)
+                  : L('Boş', 'Empty')}
+              </span>
             </button>
 
             {#if isSelected || lastLink}
@@ -753,11 +783,17 @@
                 class:visible={isSelected}
                 style:--ribbon-color={palette.ribbon}
                 title={lastLink
-                  ? `Son yer imini aç: ${lastLink.title}`
-                  : `${collection.name} klasörünü seç`}
+                  ? L(
+                      `Son yer imini aç: ${lastLink.title}`,
+                      `Open last bookmark: ${lastLink.title}`
+                    )
+                  : L(`${collection.name} klasörünü seç`, `Select ${collection.name} folder`)}
                 aria-label={lastLink
-                  ? `${collection.name}, son yer imini aç: ${lastLink.title}`
-                  : `${collection.name} klasörünü seç`}
+                  ? L(
+                      `${collection.name}, son yer imini aç: ${lastLink.title}`,
+                      `${collection.name}, open last bookmark: ${lastLink.title}`
+                    )
+                  : L(`${collection.name} klasörünü seç`, `Select ${collection.name} folder`)}
                 onclick={(e) => openBookmarkRibbon(collection, e)}
               >
                 <svg viewBox="0 0 16 24" aria-hidden="true">
@@ -779,7 +815,7 @@
             aria-expanded={mediaExpanded || searchQuery.length > 0}
             onclick={() => (mediaExpanded = !mediaExpanded)}
           >
-            <span class="section-label">KAYITLI DOSYALAR</span>
+            <span class="section-label">{L('KAYITLI DOSYALAR', 'SAVED FILES')}</span>
             <span class="media-chevron" aria-hidden="true">
               {mediaExpanded || searchQuery.length > 0 ? '▾' : '▸'}
             </span>
@@ -787,14 +823,16 @@
           <button
             type="button"
             class="icon-action"
-            title="Yerel dosya içe aktar"
-            aria-label="Yerel dosya içe aktar"
+            title={L('Yerel dosya içe aktar', 'Import local file')}
+            aria-label={L('Yerel dosya içe aktar', 'Import local file')}
             onclick={handleUploadFiles}
           >
             +
           </button>
         </div>
-        <p class="media-sub">Kaydedilen yerel dosyalar ve belgeler</p>
+        <p class="media-sub">
+          {L('Kaydedilen yerel dosyalar ve belgeler', 'Saved local files and documents')}
+        </p>
 
         {#if mediaExpanded || searchQuery.length > 0}
           <div class="media-list">
@@ -812,8 +850,11 @@
                 {#if list.length === 0}
                   <p class="media-empty">
                     {searchQuery
-                      ? `“${searchQuery}” için medya bulunamadı.`
-                      : 'Henüz kaydedilen dosya yok.'}
+                      ? L(
+                          `“${searchQuery}” için medya bulunamadı.`,
+                          `No media found for “${searchQuery}”.`
+                        )
+                      : L('Henüz kaydedilen dosya yok.', 'No saved files yet.')}
                   </p>
                 {:else}
                   <div class="media-grid">
@@ -837,7 +878,7 @@
                 {/if}
               {/snippet}
               {#snippet loading()}
-                <p class="media-empty">Yükleniyor…</p>
+                <p class="media-empty">{L('Yükleniyor…', 'Loading…')}</p>
               {/snippet}
             </SurfLoader>
           </div>
@@ -849,20 +890,26 @@
   <aside
     class="desk-right"
     class:has-pins={pins.length > 0}
-    aria-label="Dump listeleri ve açık klasör"
+    aria-label={L('Dump listeleri ve açık klasör', 'Dump lists and open folder')}
   >
     <div class="tabs">
-      <div class="tab-list" role="tablist" aria-label="Panel sekmeleri" bind:this={tabsEl}>
+      <div
+        class="tab-list"
+        role="tablist"
+        aria-label={L('Panel sekmeleri', 'Panel tabs')}
+        bind:this={tabsEl}
+      >
         {#each pins as pin, i (pinnedDumpKey(pin))}
           {@const key = pinnedDumpKey(pin)}
           {@const selected = !picking && activeTab === key}
+          {@const pinTitle = pinnedDumpTitle(pin, langState.current)}
           <button
             type="button"
             role="tab"
             class="tab"
             aria-selected={selected}
             tabindex={activeTab === key ? 0 : -1}
-            title={pinnedDumpTitle(pin)}
+            title={pinTitle}
             data-desk-tab={key}
             onclick={() => openTab(key)}
             onkeydown={(e) => onTabKeydown(e, i)}
@@ -870,9 +917,12 @@
             {#if selected || pins.length === 1}
               <span class="tab-icon" aria-hidden="true">📌</span>
             {/if}
-            <span class="tab-label">{pinnedDumpTitle(pin)}</span>
+            <span class="tab-label">{pinTitle}</span>
             {#if openCounts[key]}
-              <span class="tab-count" aria-label={`${openCounts[key]} açık`}>{openCounts[key]}</span
+              <span
+                class="tab-count"
+                aria-label={L(`${openCounts[key]} açık`, `${openCounts[key]} open`)}
+                >{openCounts[key]}</span
               >
             {/if}
           </button>
@@ -893,7 +943,10 @@
             </span>
           {/if}
           <span class="tab-label">
-            {selectedCollection?.name ?? (workspace.lastGlobalSource ? 'Kaldığın yer' : 'Klasör')}
+            {selectedCollection?.name ??
+              (workspace.lastGlobalSource
+                ? L('Kaldığın yer', 'Where you left off')
+                : L('Klasör', 'Folder'))}
           </span>
         </button>
       </div>
@@ -901,12 +954,15 @@
         type="button"
         class="tab tab-add"
         aria-expanded={picking}
-        title={`Dump listesi sabitle (${pins.length}/${MAX_PINNED_DUMPS})`}
-        aria-label="Dump listesi sabitle"
+        title={L(
+          `Dump listesi sabitle (${pins.length}/${MAX_PINNED_DUMPS})`,
+          `Pin Dump list (${pins.length}/${MAX_PINNED_DUMPS})`
+        )}
+        aria-label={L('Dump listesi sabitle', 'Pin Dump list')}
         data-pin-dump-list
         onclick={() => (picking = !picking)}
       >
-        {pins.length === 0 ? '+ Dump listesi' : '+'}
+        {pins.length === 0 ? L('+ Dump listesi', '+ Dump list') : '+'}
       </button>
     </div>
 
@@ -948,7 +1004,7 @@
               </button>
               /
             {/if}
-            AÇIK KLASÖR
+            {L('AÇIK KLASÖR', 'OPEN FOLDER')}
           </span>
           <div class="card-top-actions">
             {#if selectedAllItems.length > 0}
@@ -958,11 +1014,14 @@
                 data-desk-open-all
                 onclick={() => openAllLinksInCollection(selectedAllItems)}
               >
-                Tümünü aç ({selectedAllItems.length}) ↗
+                {L(
+                  `Tümünü aç (${selectedAllItems.length}) ↗`,
+                  `Open all (${selectedAllItems.length}) ↗`
+                )}
               </button>
             {/if}
             <button type="button" class="subtle-link" data-desk-add-link onclick={startAddLink}>
-              + Yer imi ekle
+              {L('+ Yer imi ekle', '+ Add bookmark')}
             </button>
             <button
               type="button"
@@ -971,7 +1030,7 @@
               aria-expanded={customizing}
               onclick={() => (customizing = !customizing)}
             >
-              Özelleştir
+              {L('Özelleştir', 'Customize')}
             </button>
             <button
               type="button"
@@ -979,13 +1038,13 @@
               data-desk-delete-collection
               onclick={handleDeleteOpenCollection}
             >
-              Sil
+              {L('Sil', 'Delete')}
             </button>
             <button
               type="button"
               class="close-btn"
-              title="Seçimi kaldır"
-              aria-label="Seçimi kaldır"
+              title={L('Seçimi kaldır', 'Clear selection')}
+              aria-label={L('Seçimi kaldır', 'Clear selection')}
               onclick={clearSelection}
             >
               ×
@@ -1012,7 +1071,7 @@
         {/if}
 
         {#if selectedSubfolders.length > 0}
-          <div class="subfolder-chips" aria-label="Alt klasörler">
+          <div class="subfolder-chips" aria-label={L('Alt klasörler', 'Subfolders')}>
             {#each selectedSubfolders as sub (sub.id)}
               <button type="button" class="sub-chip" onclick={() => showFolder(sub.id)}>
                 <span>{sub.name}</span>
@@ -1028,8 +1087,8 @@
               bind:this={linkUrlInputEl}
               type="text"
               bind:value={linkUrl}
-              placeholder="x.com veya https://…"
-              aria-label="Eklenecek web adresi"
+              placeholder={L('x.com veya https://…', 'x.com or https://…')}
+              aria-label={L('Eklenecek web adresi', 'Web address to add')}
               onkeydown={(e) => {
                 if (e.key === 'Escape') {
                   addingLink = false
@@ -1041,12 +1100,12 @@
               <input
                 type="text"
                 bind:value={linkTitle}
-                placeholder="Başlık (isteğe bağlı)"
+                placeholder={L('Başlık (isteğe bağlı)', 'Title (optional)')}
                 maxlength="200"
-                aria-label="Bağlantı başlığı"
+                aria-label={L('Bağlantı başlığı', 'Link title')}
               />
               <button type="submit" class="primary-sm" disabled={linkBusy || !linkUrl.trim()}>
-                {linkBusy ? '…' : 'Ekle'}
+                {linkBusy ? '…' : L('Ekle', 'Add')}
               </button>
               <button
                 type="button"
@@ -1056,7 +1115,7 @@
                   linkError = ''
                 }}
               >
-                Vazgeç
+                {L('Vazgeç', 'Cancel')}
               </button>
             </div>
             {#if linkError}
@@ -1070,12 +1129,17 @@
         <hr class="card-divider" />
 
         <div class="card-section">
-          <span class="card-kicker">KALDIĞIN YER</span>
+          <span class="card-kicker">{L('KALDIĞIN YER', 'WHERE YOU LEFT OFF')}</span>
           {#if lastLink}
             <div class="resume-row">
               <div class="resume-copy">
                 <p class="resume-title">{lastLink.title}</p>
-                <p class="resume-meta">{formatSourceHost(lastLink.url)} · Son açılan yer imi</p>
+                <p class="resume-meta">
+                  {formatSourceHost(lastLink.url)} · {L(
+                    'Son açılan yer imi',
+                    'Last opened bookmark'
+                  )}
+                </p>
               </div>
               <button
                 type="button"
@@ -1091,16 +1155,19 @@
                     e
                   )}
               >
-                Yer imini aç ↗
+                {L('Yer imini aç ↗', 'Open bookmark ↗')}
               </button>
             </div>
           {:else}
             <div class="empty-block">
               <p class="empty-title">
-                Henüz yer imi yok. Sol kenar çubuğundan sürükleyip bırak veya yer imi ekle.
+                {L(
+                  'Henüz yer imi yok. Sol kenar çubuğundan sürükleyip bırak veya yer imi ekle.',
+                  'No bookmarks yet. Drag and drop from the left sidebar or add a bookmark.'
+                )}
               </p>
               <button type="button" class="open-source-btn" onclick={startAddLink}>
-                + Yer imi ekle
+                {L('+ Yer imi ekle', '+ Add bookmark')}
               </button>
             </div>
           {/if}
@@ -1109,7 +1176,12 @@
         {#if selectedDirectItems.length > 0}
           <hr class="card-divider" />
           <div class="card-section">
-            <span class="card-kicker">YER İMLERİ ({selectedDirectItems.length})</span>
+            <span class="card-kicker">
+              {L(
+                `YER İMLERİ (${selectedDirectItems.length})`,
+                `BOOKMARKS (${selectedDirectItems.length})`
+              )}
+            </span>
             <ul class="links-list">
               {#each selectedDirectItems as item (item.id)}
                 <li class="source-row-item">
@@ -1133,8 +1205,8 @@
                   <button
                     type="button"
                     class="source-row-remove"
-                    title="Klasörden çıkar"
-                    aria-label={`${item.title} yer imini çıkar`}
+                    title={L('Klasörden çıkar', 'Remove from folder')}
+                    aria-label={L(`${item.title} yer imini çıkar`, `Remove ${item.title} bookmark`)}
                     onclick={() => handleRemoveLink(item.id)}
                   >
                     ×
@@ -1146,14 +1218,17 @@
         {/if}
       {:else if workspace.lastGlobalSource}
         <div class="card-top">
-          <span class="card-kicker">KALDIĞIN YER</span>
+          <span class="card-kicker">{L('KALDIĞIN YER', 'WHERE YOU LEFT OFF')}</span>
         </div>
 
         <div class="resume-row resume-hero">
           <div class="resume-copy">
             <h3 class="open-title open-title--sm">{workspace.lastGlobalSource.title}</h3>
             <p class="resume-meta">
-              {formatSourceHost(workspace.lastGlobalSource.url)} · Son açılan yer imi
+              {formatSourceHost(workspace.lastGlobalSource.url)} · {L(
+                'Son açılan yer imi',
+                'Last opened bookmark'
+              )}
             </p>
           </div>
           <button
@@ -1170,22 +1245,26 @@
                 e
               )}
           >
-            Yer imini aç ↗
+            {L('Yer imini aç ↗', 'Open bookmark ↗')}
           </button>
         </div>
       {:else}
         <div class="card-top">
-          <span class="card-kicker">YER İMLERİ</span>
+          <span class="card-kicker">{L('YER İMLERİ', 'BOOKMARKS')}</span>
         </div>
-        <h3 class="open-title open-title--sm">Yer imi klasörlerin burada</h3>
+        <h3 class="open-title open-title--sm">
+          {L('Yer imi klasörlerin burada', 'Your bookmark folders live here')}
+        </h3>
         <p class="first-use-copy">
-          Sık kullandığın siteleri projelere veya konulara göre klasörle. Sol kenar çubuğundan açık
-          sekmeleri doğrudan bir klasörün üzerine sürükleyip bırakabilirsin.
+          {L(
+            'Sık kullandığın siteleri projelere veya konulara göre klasörle. Sol kenar çubuğundan açık sekmeleri doğrudan bir klasörün üzerine sürükleyip bırakabilirsin.',
+            'Organize your favorite sites into folders by project or topic. You can also drag and drop open tabs from the left sidebar straight onto any folder.'
+          )}
         </p>
         <div class="first-use-actions">
           {#if collections.length === 0}
             <button type="button" class="open-source-btn" onclick={startCreateCollection}>
-              + İlk klasörü oluştur
+              {L('+ İlk klasörü oluştur', '+ Create first folder')}
             </button>
           {:else}
             <button
@@ -1193,7 +1272,7 @@
               class="open-source-btn"
               onclick={() => showFolder(collections[0].id)}
             >
-              {collections[0].name} klasörünü aç
+              {L(`${collections[0].name} klasörünü aç`, `Open ${collections[0].name} folder`)}
             </button>
           {/if}
         </div>

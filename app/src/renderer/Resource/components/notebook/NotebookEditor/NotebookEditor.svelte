@@ -1,8 +1,13 @@
 <script lang="ts">
+  import { fromStore } from 'svelte/store'
   import { Icon } from '@deta/icons'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import { Button, NotebookCover, NITOREL_COVER_LIST, toNitorelCover } from '@deta/ui'
   import ColorPicker from './ColorPicker.svelte'
   import { Notebook, type NotebookCoverColor } from '@deta/services/notebooks'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   let {
     notebook = $bindable(),
@@ -53,8 +58,8 @@
         <Icon name="close" size="1.085rem" />
       </Button>
     {:else if mode === 'create'}
-      <Button onclick={handleClose}>İptal</Button>
-      <Button onclick={handleCreate} class="create-button">Oluştur</Button>
+      <Button onclick={handleClose}>{L('İptal', 'Cancel')}</Button>
+      <Button onclick={handleCreate} class="create-button">{L('Oluştur', 'Create')}</Button>
     {/if}
   </header>
 
@@ -75,7 +80,7 @@
 
   <div class="body">
     <section>
-      <header><span class="typo-title-sm">Renk</span></header>
+      <header><span class="typo-title-sm">{L('Renk', 'Color')}</span></header>
       <ColorPicker
         colors={colors.map((e) => [e[0][0], e[0][1]])}
         selected={toNitorelCover(notebook.colorValue)[0][0]}
@@ -91,8 +96,15 @@
       />
     </section>
     <section>
-      <header><span class="typo-title-sm">Karalamalar <!--and Stickers--></span></header>
-      <p>Bu defteri kendine ait kılmak için kapağa karalamalar ekleyebilirsin.</p>
+      <header>
+        <span class="typo-title-sm">{L('Karalamalar', 'Scribbles')} <!--and Stickers--></span>
+      </header>
+      <p>
+        {L(
+          'Bu defteri kendine ait kılmak için kapağa karalamalar ekleyebilirsin.',
+          'You can add scribbles to the cover to make this notebook your own.'
+        )}
+      </p>
       {#if notebook?.data?.customization?.coverScribble && notebook?.data?.customization?.coverScribble.length > 0}
         <div class="ctrls">
           <button
@@ -103,7 +115,7 @@
                   coverScribble: []
                 }
               })
-            }}>Karalamaları Temizle</button
+            }}>{L('Karalamaları Temizle', 'Clear Scribbles')}</button
           >
           <!--<button>Clear Stickers</button>-->
         </div>

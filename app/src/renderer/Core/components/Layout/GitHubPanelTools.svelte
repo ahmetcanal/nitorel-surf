@@ -1,16 +1,22 @@
 <script lang="ts">
+  import { fromStore } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import { useBrowser } from '@deta/services/browser'
   import { useTabs } from '@deta/services/tabs'
   import { useViewManager } from '@deta/services/views'
   import {
     GITHUB_VIEWS,
     GITHUB_REPOS_KEY,
+    getGitHubViewLabel,
     isGitHubUrl,
     normalizeGitHubRepo,
     normalizeGitHubRepos,
     loadGitHubRepos,
     repoPullsUrl
   } from '../../stores/githubPanel'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   import { SURF_PREFS_RESTORED } from '../../stores/cloudPreferencesRestore'
   let { url }: { url: string } = $props()
@@ -39,7 +45,7 @@
     try {
       await browser.navigateToUrl(target, { target: 'sidebar' })
     } catch {
-      error = 'GitHub açılamadı. Tekrar deneyin.'
+      error = L('GitHub açılamadı. Tekrar deneyin.', 'Could not open GitHub. Please try again.')
     } finally {
       busy = false
     }
@@ -51,7 +57,7 @@
       repos = next
       return true
     } catch {
-      error = 'Depo listesi kaydedilemedi.'
+      error = L('Depo listesi kaydedilemedi.', 'Could not save repository list.')
       return false
     }
   }
@@ -61,12 +67,15 @@
     error = ''
     const repo = normalizeGitHubRepo(input)
     if (!repo) {
-      error = 'owner/repo veya GitHub depo adresi girin.'
+      error = L(
+        'owner/repo veya GitHub depo adresi girin.',
+        'Enter owner/repo or a GitHub repository URL.'
+      )
       return
     }
     const existing = repos.find((r) => r.toLowerCase() === repo.toLowerCase())
     if (!existing && repos.length >= 20) {
-      error = 'En fazla 20 depo eklenebilir.'
+      error = L('En fazla 20 depo eklenebilir.', 'At most 20 repositories can be added.')
       return
     }
     if (!existing && !persist(normalizeGitHubRepos([...repos, repo]))) return
@@ -96,45 +105,45 @@
     try {
       await tabs.openOrCreate(url, { active: true, activate: true }, true)
     } catch {
-      error = 'GitHub sekmede açılamadı.'
+      error = L('GitHub sekmede açılamadı.', 'Could not open GitHub in a tab.')
     } finally {
       busy = false
     }
   }
 </script>
 
-<section class="github-tools" aria-label="GitHub hızlı görünümleri">
+<section class="github-tools" aria-label={L('GitHub hızlı görünümleri', 'GitHub quick views')}>
   <div class="actions">
     {#each GITHUB_VIEWS as view (view.id)}
       <button
         type="button"
         disabled={busy}
         aria-pressed={url === view.url}
-        onclick={() => void open(view.url)}>{view.label}</button
+        onclick={() => void open(view.url)}>{getGitHubViewLabel(view.id, langState.current)}</button
       >
     {/each}
     <button
       type="button"
-      title="GitHub sayfasını yenile"
-      aria-label="GitHub sayfasını yenile"
+      title={L('GitHub sayfasını yenile', 'Reload GitHub page')}
+      aria-label={L('GitHub sayfasını yenile', 'Reload GitHub page')}
       onclick={() => viewManager.activeSidebarView?.webContents?.reload()}>↻</button
     >
     <button
       type="button"
       disabled={busy}
-      title="Bu GitHub sayfasını sekmede aç"
-      aria-label="Bu GitHub sayfasını sekmede aç"
+      title={L('Bu GitHub sayfasını sekmede aç', 'Open this GitHub page in a tab')}
+      aria-label={L('Bu GitHub sayfasını sekmede aç', 'Open this GitHub page in a tab')}
       onclick={() => void openTab()}>↗</button
     >
   </div>
   <div class="repos">
     <select
-      aria-label="Kayıtlı GitHub depoları"
+      aria-label={L('Kayıtlı GitHub depoları', 'Saved GitHub repositories')}
       value={selected}
       onchange={(e) => chooseRepo(e.currentTarget.value)}
       disabled={busy}
     >
-      <option value="">Depo PR klasörleri</option>
+      <option value="">{L('Depo PR klasörleri', 'Repo PR lists')}</option>
       {#each repos as repo (repo)}<option value={repo}>{repo}</option>{/each}
     </select>
     <button
@@ -143,12 +152,12 @@
       onclick={() => {
         adding = !adding
         error = ''
-      }}>+ Depo</button
+      }}>{L('+ Depo', '+ Repo')}</button
     >
     {#if selected}<button
         type="button"
-        title="Depoyu kısayollardan kaldır"
-        aria-label="Depoyu kısayollardan kaldır"
+        title={L('Depoyu kısayollardan kaldır', 'Remove repository from shortcuts')}
+        aria-label={L('Depoyu kısayollardan kaldır', 'Remove repository from shortcuts')}
         onclick={removeRepo}>×</button
       >{/if}
   </div>
@@ -159,15 +168,15 @@
         maxlength="300"
         required
         placeholder="owner/repo"
-        aria-label="GitHub depo adresi"
+        aria-label={L('GitHub depo adresi', 'GitHub repository URL')}
       />
-      <button type="submit" disabled={busy}>Kaydet</button>
+      <button type="submit" disabled={busy}>{L('Kaydet', 'Save')}</button>
       <button
         type="button"
         onclick={() => {
           adding = false
           error = ''
-        }}>İptal</button
+        }}>{L('İptal', 'Cancel')}</button
       >
     </form>
   {/if}

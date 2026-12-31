@@ -1,6 +1,7 @@
 import { format, formatDistanceToNow, isToday } from 'date-fns'
-import { tr } from 'date-fns/locale'
+import { enUS, tr } from 'date-fns/locale'
 import { writable } from 'svelte/store'
+import { isEnglish, pickLang } from '@deta/utils/i18n'
 
 export const diffToNow = (timestamp: number | string) => {
   const ms = typeof timestamp === 'string' ? new Date(timestamp).getTime() : timestamp
@@ -8,7 +9,7 @@ export const diffToNow = (timestamp: number | string) => {
   return ms - Date.now()
 }
 
-const formatDistanceLocale = {
+const formatDistanceLocaleTr = {
   lessThanXSeconds: 'az önce',
   xSeconds: 'az önce',
   halfAMinute: 'az önce',
@@ -27,8 +28,27 @@ const formatDistanceLocale = {
   almostXYears: '{{count}} yıl'
 }
 
+const formatDistanceLocaleEn: Record<keyof typeof formatDistanceLocaleTr, string> = {
+  lessThanXSeconds: 'just now',
+  xSeconds: 'just now',
+  halfAMinute: 'just now',
+  lessThanXMinutes: '{{count}}m',
+  xMinutes: '{{count}}m',
+  aboutXHours: '{{count}}h',
+  xHours: '{{count}}h',
+  xDays: '{{count}}d',
+  aboutXWeeks: '{{count}}w',
+  xWeeks: '{{count}}w',
+  aboutXMonths: '{{count}}mo',
+  xMonths: '{{count}}mo',
+  aboutXYears: '{{count}}y',
+  xYears: '{{count}}y',
+  overXYears: '{{count}}y',
+  almostXYears: '{{count}}y'
+}
+
 const formatDistance = (
-  token: keyof typeof formatDistanceLocale,
+  token: keyof typeof formatDistanceLocaleTr,
   count: number,
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   options: any
@@ -36,17 +56,19 @@ const formatDistance = (
   // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
   options = options || {}
 
-  const result = formatDistanceLocale[token].replace('{{count}}', count + '')
+  const en = isEnglish()
+  const localeMap = en ? formatDistanceLocaleEn : formatDistanceLocaleTr
+  const result = localeMap[token].replace('{{count}}', count + '')
 
   // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
   if (options.addSuffix) {
     // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
     if (options.comparison > 0) {
-      return result + ' sonra'
-    } else if (result === 'az önce') {
+      return en ? 'in ' + result : result + ' sonra'
+    } else if (result === 'az önce' || result === 'just now') {
       return result
     } else {
-      return result + ' önce'
+      return en ? result + ' ago' : result + ' önce'
     }
   }
 
@@ -57,7 +79,7 @@ export const getHumanDistanceToNow = (timestamp: number | string) => {
   const ms = typeof timestamp === 'string' ? new Date(timestamp).getTime() : timestamp
 
   if (timestamp === '0001-01-01T00:00:00Z') {
-    return 'uzun zaman önce'
+    return pickLang('uzun zaman önce', 'a long time ago')
   }
 
   return formatDistanceToNow(ms, {
@@ -78,7 +100,7 @@ export const getFormattedTime = (timestamp: number | string, exact = true) => {
 export const getFormattedDate = (timestamp: number | string) => {
   const ms = typeof timestamp === 'string' ? new Date(timestamp).getTime() : timestamp
 
-  return format(ms, 'dd MMMM yyyy', { locale: tr })
+  return format(ms, 'dd MMMM yyyy', { locale: isEnglish() ? enUS : tr })
 }
 
 export const isDateToday = (timestamp: number | string) => {

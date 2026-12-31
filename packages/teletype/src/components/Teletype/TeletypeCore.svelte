@@ -1,7 +1,8 @@
 <script lang="ts">
   import { fade, slide } from 'svelte/transition'
-  import { writable, derived } from 'svelte/store'
+  import { writable, derived, fromStore } from 'svelte/store'
   import { focus } from 'focus-svelte'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
 
   import type { Action, ActionPanelOption } from './types'
   import { useTeletype } from './index'
@@ -40,6 +41,8 @@
   } = $props()
 
   const teletype = useTeletype(key)
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   const open = teletype.isOpen
   const loading = teletype.isLoading
@@ -116,7 +119,12 @@
   })
 
   const placeholder = $derived(
-    hideNavigation ? 'Bir soru sor...' : 'Web’de ara, adres gir ya da bir soru sor...'
+    hideNavigation
+      ? L('Bir soru sor...', 'Ask a question...')
+      : L(
+          'Web’de ara, adres gir ya da bir soru sor...',
+          'Search the web, enter a URL, or ask a question...'
+        )
     // $currentAction && $currentAction.placeholder ? $currentAction.placeholder : $placeholderText
   )
 
@@ -545,7 +553,7 @@
             }}
             onkeydown={handleInputKey}
           >
-            Kapat
+            {L('Kapat', 'Close')}
           </div>
         {:else}
           {#if $currentAction?.footerText}
@@ -625,13 +633,13 @@
               disabled={$inputValueWithoutMentions.length === 0}
             >
               {#if ttyActions.secondary === 'ask'}
-                Nitorel Surf’e Sor
+                {L('Nitorel Surf’e Sor', 'Ask Nitorel Surf')}
               {:else if ttyActions.secondary === 'create-note'}
-                Not Oluştur
+                {L('Not Oluştur', 'Create Note')}
               {:else if ttyActions.secondary === 'search-web'}
-                Web’de Ara
+                {L('Web’de Ara', 'Search the Web')}
               {:else if ttyActions.secondary === 'selected'}
-                {$selectedAction?.buttonText || 'Çalıştır'}
+                {$selectedAction?.buttonText || L('Çalıştır', 'Run')}
               {/if}
 
               <ShortcutVisualizer
@@ -649,15 +657,15 @@
             disabled={$inputValueWithoutMentions.length === 0}
           >
             {#if ttyActions.primary === 'ask'}
-              Nitorel Surf’e Sor
+              {L('Nitorel Surf’e Sor', 'Ask Nitorel Surf')}
             {:else if ttyActions.primary === 'create-note'}
-              Not Oluştur
+              {L('Not Oluştur', 'Create Note')}
             {:else if ttyActions.primary === 'search-web'}
-              Web’de Ara
+              {L('Web’de Ara', 'Search the Web')}
             {:else if ttyActions.primary === 'navigate'}
-              Git
+              {L('Git', 'Go')}
             {:else if ttyActions.primary === 'selected'}
-              {$selectedAction?.buttonText || 'Ara'}
+              {$selectedAction?.buttonText || L('Ara', 'Search')}
             {/if}
 
             <ShortcutVisualizer shortcut={['return']} size="tiny" color="#75b6df" />
@@ -700,13 +708,16 @@
             <div transition:slide class="loading-text">
               {$currentAction?.loadingPlaceholder ||
                 fallbackAction?.loadingPlaceholder ||
-                'Eylemler yükleniyor...'}
+                L('Eylemler yükleniyor...', 'Loading actions...')}
             </div>
           {:else if !$currentAction?.requireInput && $inputValue && $inputValue.length > 0 && $currentAction !== null}
             <div transition:slide class="empty">
               {fallbackAction?.placeholder
                 ? fallbackAction.placeholder
-                : 'Hiçbir şey bulunamadı, başka bir arama dene'}
+                : L(
+                    'Hiçbir şey bulunamadı, başka bir arama dene',
+                    'Nothing found, try another search'
+                  )}
             </div>
           {/if}
         {/if}

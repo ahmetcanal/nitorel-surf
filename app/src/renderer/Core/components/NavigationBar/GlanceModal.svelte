@@ -2,11 +2,16 @@
 
 <script lang="ts">
   import { onDestroy, untrack } from 'svelte'
+  import { fromStore } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import { Icon } from '@deta/icons'
   import { useViewManager, type WebContentsView as ViewModel } from '@deta/services/views'
   import { ViewLocation } from '@deta/types'
   import { getCleanHostname, copyToClipboard } from '@deta/utils'
   import WebContentsView from '../WebContentsView.svelte'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   let {
     url = null,
@@ -189,7 +194,7 @@
     class="glance-backdrop"
     role="dialog"
     aria-modal="true"
-    aria-label="Glance Bağlantı Önizleme"
+    aria-label={L('Glance Bağlantı Önizleme', 'Glance Link Preview')}
     tabindex="-1"
     onclick={(e) => {
       if (e.target === e.currentTarget) onClose()
@@ -202,8 +207,8 @@
           <button
             type="button"
             class="icon-btn"
-            title="Geri"
-            aria-label="Geri"
+            title={L('Geri', 'Back')}
+            aria-label={L('Geri', 'Back')}
             onclick={() => glanceView?.webContents?.goBack()}
           >
             <Icon name="arrow.left" size="15" />
@@ -211,8 +216,8 @@
           <button
             type="button"
             class="icon-btn"
-            title="İleri"
-            aria-label="İleri"
+            title={L('İleri', 'Forward')}
+            aria-label={L('İleri', 'Forward')}
             onclick={() => glanceView?.webContents?.goForward()}
           >
             <Icon name="arrow.right" size="15" />
@@ -220,8 +225,8 @@
           <button
             type="button"
             class="icon-btn"
-            title="Yenile"
-            aria-label="Yenile"
+            title={L('Yenile', 'Reload')}
+            aria-label={L('Yenile', 'Reload')}
             onclick={() => glanceView?.webContents?.reload()}
           >
             <Icon name="reload" size="14" />
@@ -229,7 +234,7 @@
         </div>
 
         <div class="glance-url" title={effectiveUrl}>
-          <span class="glance-pill">Açılır Pencere</span>
+          <span class="glance-pill">{L('Açılır Pencere', 'Peek')}</span>
           <span class="glance-title">{currentTitle || hostname}</span>
           <span class="glance-host">{hostname}</span>
         </div>
@@ -238,8 +243,10 @@
           <button
             type="button"
             class="icon-btn"
-            title={copiedUrl ? 'Adres kopyalandı' : 'Adresi kopyala'}
-            aria-label="Adresi kopyala"
+            title={copiedUrl
+              ? L('Adres kopyalandı', 'URL copied')
+              : L('Adresi kopyala', 'Copy URL')}
+            aria-label={L('Adresi kopyala', 'Copy URL')}
             onclick={handleCopyUrl}
           >
             <Icon name={copiedUrl ? 'check' : 'copy'} size="14" />
@@ -247,7 +254,7 @@
           <button
             type="button"
             class="action-btn"
-            title="Nitorel Marks'a kaydet"
+            title={L("Nitorel Marks'a kaydet", 'Save to Nitorel Marks')}
             onclick={handleSaveMarks}
           >
             {savedToMarks ? 'Marks ✓' : 'Marks'}
@@ -255,24 +262,24 @@
           <button
             type="button"
             class="action-btn"
-            title="Yan yana bölünmüş görünümde aç"
+            title={L('Yan yana bölünmüş görünümde aç', 'Open in side-by-side split view')}
             onclick={handleSplit}
           >
-            Yan Yana Böl
+            {L('Yan Yana Böl', 'Split View')}
           </button>
           <button
             type="button"
             class="action-btn primary"
-            title="Bu sayfayı yeni sekmeye taşı"
+            title={L('Bu sayfayı yeni sekmeye taşı', 'Move this page to a new tab')}
             onclick={handlePromote}
           >
-            Yeni Sekmeye Taşı
+            {L('Yeni Sekmeye Taşı', 'Open in New Tab')}
           </button>
           <button
             type="button"
             class="icon-btn"
-            title="Kapat (Esc)"
-            aria-label="Kapat"
+            title={L('Kapat (Esc)', 'Close (Esc)')}
+            aria-label={L('Kapat', 'Close')}
             onclick={onClose}
           >
             <Icon name="close" size="16" />

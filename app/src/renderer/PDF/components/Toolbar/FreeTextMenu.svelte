@@ -1,11 +1,16 @@
 <script lang="ts">
   import { clsx } from 'clsx'
+  import { fromStore } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import { scale } from 'svelte/transition'
   import { quintOut, quintIn } from 'svelte/easing'
   import { Menu, MenuButton, MenuItems } from '@rgossiaux/svelte-headlessui'
   import { pdfSlickStore } from '../../store'
   import { default as colors, colorStrengths, colorNames } from '../../colors'
   import { AnnotationEditorType, AnnotationEditorParamsType } from 'pdfjs-dist'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   let isFreetextMode = false
   let fontSize = 12
@@ -67,7 +72,7 @@
           tabindex={-1}
         >
           <div class="flex flex-col space-y-1 p-2">
-            <div class="text-sm font-medium text-gray-900 py-1">Renk</div>
+            <div class="text-sm font-medium text-gray-900 py-1">{L('Renk', 'Color')}</div>
             {#each colorStrengths as s}
               <div class="flex space-x-1">
                 {#each colorNames as name}
@@ -97,7 +102,7 @@
           <div class="p-2 flex flex-col">
             <div class="py-1 flex space-x-2 items-center">
               <label for="fontSize" class="text-sm w-20 font-medium text-gray-900">
-                Yazı Boyutu
+                {L('Yazı Boyutu', 'Font Size')}
               </label>
               <div class="w-full flex flex-1 items-center">
                 <input

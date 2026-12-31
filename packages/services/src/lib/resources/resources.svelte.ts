@@ -18,6 +18,7 @@ import {
   htmlToMarkdown,
   optimisticParseJSON
 } from '@deta/utils'
+import { pickLang } from '@deta/utils/i18n'
 import {
   generateMarkdownWithFrontmatter,
   parseMarkdownWithFrontmatter
@@ -127,7 +128,7 @@ export const getResourceCtxItems = ({
   return [
     ...conditionalArrayItem<CtxItem>(!!onPin, {
       type: 'action',
-      text: 'Sabitle',
+      text: pickLang('Sabitle', 'Pin'),
       icon: 'pin',
       action: () => {}
     }),
@@ -136,14 +137,14 @@ export const getResourceCtxItems = ({
       {
         type: 'action',
         icon: 'eye',
-        text: 'Sekmede Aç',
+        text: pickLang('Sekmede Aç', 'Open in Tab'),
         tagIcon: 'cursor-arrow-rays',
         action: () => onOpen?.('active_tab')
       },
       {
         type: 'action',
         icon: 'arrow.up.right',
-        text: 'Arka Planda Aç',
+        text: pickLang('Arka Planda Aç', 'Open in Background'),
         tagIcon: 'cursor-arrow-rays',
         tagText: isMac() ? '⌘ + ' : 'Ctrl + ',
         action: () => onOpen?.('background_tab')
@@ -151,7 +152,7 @@ export const getResourceCtxItems = ({
       {
         type: 'action',
         icon: 'sidebar.right',
-        text: 'Kenar Çubuğunda Aç',
+        text: pickLang('Kenar Çubuğunda Aç', 'Open in Sidebar'),
         tagIcon: 'cursor-arrow-rays',
         tagText: 'shift + ',
         action: () => onOpen?.('sidebar')
@@ -162,7 +163,7 @@ export const getResourceCtxItems = ({
     {
       type: 'sub-menu',
       icon: 'add',
-      text: 'Deftere Ekle',
+      text: pickLang('Deftere Ekle', 'Add to Notebook'),
       search: true,
       items: sortedNotebooks
         .filter((e) => e.data?.name?.toLowerCase() !== '.tempspace')
@@ -178,14 +179,14 @@ export const getResourceCtxItems = ({
     ...conditionalArrayItem<CtxItem>(!!resource.url, {
       type: 'action',
       icon: 'copy',
-      text: 'Adresi Kopyala',
+      text: pickLang('Adresi Kopyala', 'Copy URL'),
       action: () => copyToClipboard(resource.url)
     }),
 
     ...conditionalArrayItem<CtxItem>(isDev || (window as any).LOG_LEVEL === 'debug', {
       type: 'action',
       icon: 'code',
-      text: 'Kaynak Kimliğini Kopyala',
+      text: pickLang('Kaynak Kimliğini Kopyala', 'Copy Resource ID'),
       action: () => copyToClipboard(resource.id)
     }),
 
@@ -194,7 +195,7 @@ export const getResourceCtxItems = ({
     ...conditionalArrayItem<CtxItem>(onOpenOffline !== undefined, [
       {
         type: 'action',
-        text: 'Çevrimdışı Sürümü Görüntüle',
+        text: pickLang('Çevrimdışı Sürümü Görüntüle', 'View Offline Version'),
         icon: 'save',
         action: () => onOpenOffline(resource.id)
       }
@@ -202,7 +203,9 @@ export const getResourceCtxItems = ({
 
     ...conditionalArrayItem<CtxItem>(onOpenAsFile !== undefined, {
       type: 'action',
-      text: isMac() ? 'Finder’da Göster' : 'Dosya Yöneticisinde Göster',
+      text: isMac()
+        ? pickLang('Finder’da Göster', 'Show in Finder')
+        : pickLang('Dosya Yöneticisinde Göster', 'Show in File Manager'),
       icon: 'folder.open',
       action: () => onOpenAsFile?.(resource.id)
     }),
@@ -211,7 +214,7 @@ export const getResourceCtxItems = ({
       onExport !== undefined && resource.type === ResourceTypes.DOCUMENT_SPACE_NOTE,
       {
         type: 'action',
-        text: 'Markdown Olarak Dışa Aktar',
+        text: pickLang('Markdown Olarak Dışa Aktar', 'Export as Markdown'),
         icon: 'save',
         action: () => onExport?.(resource.id)
       }
@@ -221,7 +224,10 @@ export const getResourceCtxItems = ({
       type: 'action',
       disabled: resource.stateValue === 'extracting',
       icon: 'reload',
-      text: resource.canBeRefreshed.type === 'refresh' ? 'İçeriği Yenile' : 'İçeriği Yeniden İşle',
+      text:
+        resource.canBeRefreshed.type === 'refresh'
+          ? pickLang('İçeriği Yenile', 'Refresh Content')
+          : pickLang('İçeriği Yeniden İşle', 'Reprocess Content'),
       action: () => {
         resource.refreshExtractedData()
       }
@@ -234,20 +240,20 @@ export const getResourceCtxItems = ({
           {
             type: 'sub-menu',
             icon: 'trash',
-            text: 'Kaldır',
+            text: pickLang('Kaldır', 'Remove'),
             kind: 'danger',
             items: [
               {
                 type: 'action',
                 icon: 'close',
-                text: 'Defterden Kaldır',
+                text: pickLang('Defterden Kaldır', 'Remove from Notebook'),
                 kind: 'danger',
                 action: () => onRemove(resource.id)
               },
               {
                 type: 'action',
                 icon: 'trash',
-                text: 'Nitorel Surf’ten Sil',
+                text: pickLang('Nitorel Surf’ten Sil', 'Delete from Nitorel Surf'),
                 kind: 'danger',
                 action: () => onDeleteResource(resource.id)
               }
@@ -258,7 +264,7 @@ export const getResourceCtxItems = ({
           {
             type: 'action',
             kind: 'danger',
-            text: 'Sil',
+            text: pickLang('Sil', 'Delete'),
             icon: 'trash',
             action: () => onDeleteResource(resource.id)
           }
@@ -1481,7 +1487,7 @@ export class ResourceManager extends EventEmitterBase<ResourceManagerEventHandle
     //eventContext?: EventContext,
   ) {
     const defaultMetadata = {
-      name: `Not - ${getFormattedDate(Date.now())}`
+      name: `${pickLang('Not', 'Note')} - ${getFormattedDate(Date.now())}`
     }
 
     const fullMetadata = Object.assign(defaultMetadata, metadata)

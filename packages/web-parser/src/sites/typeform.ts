@@ -1,4 +1,5 @@
 import { ResourceTypes, type ResourceDataTable, type ResourceDataTableColumn } from '@deta/types'
+import { pickLang } from '@deta/utils'
 import type { DetectedWebApp, WebService, WebServiceActionInputs } from '../types'
 import { WebAppExtractorActions } from '../extractors'
 import { SERVICES } from '../services'
@@ -138,7 +139,7 @@ export class TypeformParser extends WebAppExtractorActions {
       const formNameInput = document.querySelector('[data-qa="editable-form-title"]') as
         | HTMLInputElement
         | undefined
-      const formName = formNameInput?.value ?? 'Adsız Form'
+      const formName = formNameInput?.value ?? pickLang('Adsız Form', 'Untitled Form')
 
       return {
         table_id: sanitizeHTML(formId),

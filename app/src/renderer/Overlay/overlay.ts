@@ -7,6 +7,12 @@ import '@deta/ui/src/app.css'
 import '@deta/ui/src/lib/components/ContextMenu/style.scss'
 import Overlay from './Overlay.svelte'
 import { mount } from 'svelte'
+import { initRendererAppLanguage, pickLang, subscribeAppLanguage } from '@deta/utils/i18n'
+
+initRendererAppLanguage()
+subscribeAppLanguage((lang) => {
+  document.title = pickLang('Nitorel Surf Katmanı', 'Nitorel Surf Overlay', lang)
+})
 
 /*
 import * as Sentry from '@sentry/electron/renderer'

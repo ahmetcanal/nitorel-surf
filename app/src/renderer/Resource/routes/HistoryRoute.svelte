@@ -3,6 +3,11 @@
   import { useNotebookManager } from '@deta/services/notebooks'
   import { Button, PageMention } from '@deta/ui'
   import { onMount } from 'svelte'
+  import { fromStore } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   let editorEl = $state() as HTMLElement
 
@@ -14,11 +19,11 @@
 </script>
 
 <svelte:head>
-  <title>Geçmiş</title>
+  <title>{L('Geçmiş', 'History')}</title>
 </svelte:head>
 
 <div class="content">
-  <h1>Geçmiş</h1>
+  <h1>{L('Geçmiş', 'History')}</h1>
 
   <div class="container-list">
     <!--<span class="label">Notes</span>-->

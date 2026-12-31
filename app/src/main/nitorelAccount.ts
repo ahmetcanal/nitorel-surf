@@ -4,6 +4,7 @@ import { promises as fs } from 'fs'
 import http from 'http'
 import path from 'path'
 import { useLogScope } from '@deta/utils'
+import { pickLang } from '@deta/utils/i18n'
 import { isMarksVaultPath, isSurfVaultPath } from './nitorelVaultPath'
 import { isDefaultBrowser } from './utils'
 import { attachChromeContextMenu } from './contextMenu'
@@ -217,7 +218,9 @@ async function tokenCall(
     client_registry: 'oauth2',
     ...(resource ? { resource } : {})
   }
-  if (!creds.user_id) throw new Error('Hesap kimliği alınamadı')
+  if (!creds.user_id) {
+    throw new Error(pickLang('Hesap kimliği alınamadı', 'Could not retrieve account ID'))
+  }
   return creds
 }
 
@@ -353,7 +356,7 @@ async function authorizeInWindow(
     width: 520,
     height: 760,
     parent,
-    title: 'Nitorel ile giriş',
+    title: pickLang('Nitorel ile giriş', 'Sign in with Nitorel'),
     autoHideMenuBar: true,
     backgroundColor: '#fbf6ec',
     webPreferences: {

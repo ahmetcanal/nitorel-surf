@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { fromStore } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import type { BrowserTypeItem } from '@deta/types'
   import type { ImportStatus } from './ImporterV2.svelte'
 
@@ -6,37 +8,72 @@
   export let selectedBrowser: BrowserTypeItem | null = null
   export let importStatus: ImportStatus
   export let initialImport: boolean = false
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 </script>
 
 {#if currentStepIdx === 0}
   <p>
-    Nitorel Surf, kaldığın yerden devam edebilmen için eski tarayıcındaki geçmişi ve yer imlerini
-    içe aktarabilir.
+    {L(
+      'Nitorel Surf, kaldığın yerden devam edebilmen için eski tarayıcındaki geçmişi ve yer imlerini içe aktarabilir.',
+      'Nitorel Surf can import history and bookmarks from your previous browser so you can pick up right where you left off.'
+    )}
   </p>
   {#if initialImport}
-    <p>Nitorel Surf’ten önce hangi tarayıcıyı kullanıyordun?</p>
+    <p>
+      {L(
+        'Nitorel Surf’ten önce hangi tarayıcıyı kullanıyordun?',
+        'Which browser were you using before Nitorel Surf?'
+      )}
+    </p>
   {/if}
 {:else if currentStepIdx === 1}
-  <p>{selectedBrowser?.name} tarayıcısından Nitorel Surf’e hangi verileri aktarmak istediğini seç.</p>
+  <p>
+    {L(
+      `${selectedBrowser?.name} tarayıcısından Nitorel Surf’e hangi verileri aktarmak istediğini seç.`,
+      `Choose which data to import from ${selectedBrowser?.name} into Nitorel Surf.`
+    )}
+  </p>
 {:else if currentStepIdx === 2 && (importStatus === 'idle' || importStatus === 'importing')}
   <p>
-    Verilerin {selectedBrowser?.name} tarayıcısından Nitorel Surf’e aktarılıyor. Bu birkaç saniye sürebilir.
+    {L(
+      `Verilerin ${selectedBrowser?.name} tarayıcısından Nitorel Surf’e aktarılıyor. Bu birkaç saniye sürebilir.`,
+      `Importing your data from ${selectedBrowser?.name} into Nitorel Surf. This may take a few seconds.`
+    )}
   </p>
 {:else if currentStepIdx === 2 && importStatus === 'done'}
-  <p>{selectedBrowser?.name} verilerin Nitorel Surf’e başarıyla aktarıldı!</p>
+  <p>
+    {L(
+      `${selectedBrowser?.name} verilerin Nitorel Surf’e başarıyla aktarıldı!`,
+      `Your ${selectedBrowser?.name} data has been imported into Nitorel Surf!`
+    )}
+  </p>
 {:else if currentStepIdx === 2 && importStatus === 'error'}
   <p>
-    {selectedBrowser?.name} tarayıcısından içe aktarılamadı. Kurulu ve kapalı olduğundan emin olup
-    tekrar dene.
+    {L(
+      `${selectedBrowser?.name} tarayıcısından içe aktarılamadı. Kurulu ve kapalı olduğundan emin olup tekrar dene.`,
+      `Could not import from ${selectedBrowser?.name}. Make sure it is installed and closed, then try again.`
+    )}
   </p>
-  <p>Sorun devam ederse bir kayıt aç: <a href="https://github.com/ahmetcanal/nitorel-surf/issues">GitHub</a></p>
+  <p>
+    {L('Sorun devam ederse bir kayıt aç:', 'If the problem persists, open an issue on:')}
+    <a href="https://github.com/ahmetcanal/nitorel-surf/issues">GitHub</a>
+  </p>
 {:else if currentStepIdx === 3}
   <p>
-    İçe aktarılan verilerin artık Nitorel Surf’ün web’den kaydettiğin her şeyin merkezi olan Kitaplık’ta
-    kayıtlı.
+    {L(
+      'İçe aktarılan verilerin artık Nitorel Surf’ün web’den kaydettiğin her şeyin merkezi olan Kitaplık’ta kayıtlı.',
+      'Your imported data is now saved in Library, the home for everything you save from the web in Nitorel Surf.'
+    )}
   </p>
 
-  <p>İçe aktarılan verileri keşfetmek için Kitaplık’ı aç ya da kısayollardan birini kullan:</p>
+  <p>
+    {L(
+      'İçe aktarılan verileri keşfetmek için Kitaplık’ı aç ya da kısayollardan birini kullan:',
+      'Open Library or use one of these shortcuts to explore your imported data:'
+    )}
+  </p>
 {/if}
 
 <style lang="scss">

@@ -1,12 +1,16 @@
 <script lang="ts">
   import { onMount, tick, setContext } from 'svelte'
-  import { writable, type Writable } from 'svelte/store'
+  import { fromStore, writable, type Writable } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import { useLogScope } from '@deta/utils/io'
   import { getHostname } from '@deta/utils'
   import { DuckDuckGoAPI } from '@deta/web-parser'
   import HeadlessCitationItem from './HeadlessCitationItem.svelte'
   import { Icon } from '@deta/icons'
   import type { LinkClickHandler } from '@deta/editor/src/lib/extensions/Link/helpers/clickHandler'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   // NOTE: created by tiptap but not needed
   export const node: any = undefined
@@ -19,7 +23,7 @@
     query: string
   ) => void
   export let onLinkClick: LinkClickHandler
-  export let name: string = 'Web Araması'
+  export let name: string = L('Web Araması', 'Web Search')
   export let query: string = ''
   export let results: Array<{ title: string; url: string }> = []
   export let done: string = 'false'
@@ -64,19 +68,36 @@
   const getUserFriendlyErrorMessage = (type: ErrorType): string => {
     switch (type) {
       case 'search_error':
-        return 'Arama şu anda yapılamıyor. Lütfen birazdan tekrar dene.'
+        return L(
+          'Arama şu anda yapılamıyor. Lütfen birazdan tekrar dene.',
+          'Search is currently unavailable. Please try again in a moment.'
+        )
       case 'initialization':
-        return 'Kurulum sırasında bir sorun oluştu. Lütfen yenileyip tekrar dene.'
+        return L(
+          'Kurulum sırasında bir sorun oluştu. Lütfen yenileyip tekrar dene.',
+          'Something went wrong during setup. Please reload and try again.'
+        )
       case 'network':
-        return 'Bağlantı sorunu algılandı. İnternet bağlantını kontrol edip tekrar dene.'
+        return L(
+          'Bağlantı sorunu algılandı. İnternet bağlantını kontrol edip tekrar dene.',
+          'Connection issue detected. Please check your internet connection and try again.'
+        )
       default:
-        return 'Beklenmedik bir şey oldu. Lütfen tekrar dene.'
+        return L(
+          'Beklenmedik bir şey oldu. Lütfen tekrar dene.',
+          'Something unexpected happened. Please try again.'
+        )
     }
   }
 
   const performSearch = async (searchQuery: string = query) => {
     if (!searchQuery?.trim()) {
-      setError('search_error', 'Boş arama sorgusu', 'Lütfen bir arama sorgusu gir.', false)
+      setError(
+        'search_error',
+        L('Boş arama sorgusu', 'Empty search query'),
+        L('Lütfen bir arama sorgusu gir.', 'Please enter a search query.'),
+        false
+      )
       return
     }
 
@@ -88,7 +109,12 @@
       const results = await searchAPI.search(searchQuery, limit)
       log.debug('Search results:', results)
       if (!results || results.length === 0) {
-        setError('search_error', 'Sonuç bulunamadı', 'Arama sorgun için sonuç bulunamadı.', true)
+        setError(
+          'search_error',
+          L('Sonuç bulunamadı', 'No results found'),
+          L('Arama sorgun için sonuç bulunamadı.', 'No results found for your search query.'),
+          true
+        )
         return
       }
 
@@ -117,7 +143,7 @@
         }
       }
     } catch (error: any) {
-      const errorMessage = error?.message || 'Arama başarısız oldu'
+      const errorMessage = error?.message || L('Arama başarısız oldu', 'Search failed')
       setError('search_error', errorMessage, getUserFriendlyErrorMessage('search_error'), true)
     } finally {
       isSearching.set(false)
@@ -146,17 +172,17 @@
   }
 
   $: statusText = (() => {
-    if ($isSearching) return 'Web’de aranıyor...'
-    if ($error) return 'Error'
+    if ($isSearching) return L('Web’de aranıyor...', 'Searching the web...')
+    if ($error) return L('Hata', 'Error')
     if ($doneSearching && $searchResults.length > 0) {
       const hostnames = $searchResults.map((result) => {
         const hostname = getHostname(result.url)
         return hostname ? hostname.replace('www.', '') : result.url
       })
-      return `Read though ${hostnames.join(', ')}`
+      return L(`Okunan kaynaklar: ${hostnames.join(', ')}`, `Read through ${hostnames.join(', ')}`)
     }
-    if ($doneSearching && $searchResults.length === 0) return 'Sonuç yok'
-    return 'Web araması'
+    if ($doneSearching && $searchResults.length === 0) return L('Sonuç yok', 'No results')
+    return L('Web araması', 'Web search')
   })()
 
   onMount(async () => {
@@ -178,7 +204,7 @@
         await performSearch(query)
       }
     } catch (error: any) {
-      const errorMessage = error?.message || 'Başlatma başarısız oldu'
+      const errorMessage = error?.message || L('Başlatma başarısız oldu', 'Initialization failed')
       setError('initialization', errorMessage, getUserFriendlyErrorMessage('initialization'), true)
     }
   })
@@ -201,7 +227,7 @@
           <line x1="12" y1="16" x2="12.01" y2="16" />
         </svg>
       </div>
-      <h3 class="websearch-error-title">Arama Hatası</h3>
+      <h3 class="websearch-error-title">{L('Arama Hatası', 'Search Error')}</h3>
       <p class="websearch-error-message">{$error.userMessage}</p>
       {#if $error.canRetry}
         <button class="websearch-retry-button" on:click={retryOperation}>
@@ -218,7 +244,7 @@
             <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
             <path d="M3 21v-5h5" />
           </svg>
-          Tekrar Dene
+          {L('Tekrar Dene', 'Try Again')}
         </button>
       {/if}
     </div>
@@ -267,7 +293,13 @@
               <path d="m21 21-4.35-4.35" />
             </svg>
           </div>
-          <p><strong>"{query}"</strong> için sonuç bulunamadı</p>
+          <p>
+            {#if langState.current === 'en'}
+              No results found for <strong>"{query}"</strong>
+            {:else}
+              <strong>"{query}"</strong> için sonuç bulunamadı
+            {/if}
+          </p>
           <button class="websearch-retry-button" on:click={() => performSearch()}>
             <svg
               width="16"
@@ -282,7 +314,7 @@
               <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
               <path d="M3 21v-5h5" />
             </svg>
-            Tekrar Dene
+            {L('Tekrar Dene', 'Try Again')}
           </button>
         </div>
       {/if}

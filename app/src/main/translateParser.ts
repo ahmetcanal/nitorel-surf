@@ -1,3 +1,5 @@
+import { pickLang } from '@deta/utils/i18n'
+
 /**
  * Pure parsers and request/error helpers for Nitorel Surf selection translation.
  * Pure module (no Electron imports) so it can be unit-tested with Node.
@@ -88,7 +90,13 @@ export function buildTranslateRequests(
 
 export function formatTranslationHttpError(status: number): string {
   if (status === 429) {
-    return 'Çeviri servisi geçici olarak hız sınırına ulaştı. Kısa süre sonra tekrar deneyin.'
+    return pickLang(
+      'Çeviri servisi geçici olarak hız sınırına ulaştı. Kısa süre sonra tekrar deneyin.',
+      'Translation service is temporarily rate-limited. Try again shortly.'
+    )
   }
-  return 'Çeviri servisine şu an ulaşılamadı.'
+  return pickLang(
+    'Çeviri servisine şu an ulaşılamadı.',
+    'Translation service is currently unreachable.'
+  )
 }

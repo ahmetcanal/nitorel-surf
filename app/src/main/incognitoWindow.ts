@@ -3,6 +3,7 @@ import { attachChromeContextMenu, attachIsolatedContextMenu } from './contextMen
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { is } from '@electron-toolkit/utils'
+import { getAppLanguage, pickLang } from '@deta/utils/i18n'
 import { appIcon } from './appIcon'
 import { clearSessionPermissions, getUserConfig } from './config'
 import { detachAdblockerFromPartition, setAdblockerState } from './adblocker'
@@ -71,7 +72,10 @@ export async function resetWorkspaceSession(
   if (findWorkspaceWindow(workspace.id)) {
     await dialog.showMessageBox({
       type: 'info',
-      message: 'Önce izole oturum penceresini kapatın.',
+      message: pickLang(
+        'Önce izole oturum penceresini kapatın.',
+        'Close the isolated session window first.'
+      ),
       detail: workspace.name
     })
     return false
@@ -80,13 +84,18 @@ export async function resetWorkspaceSession(
   try {
     const answer = await dialog.showMessageBox({
       type: 'warning',
-      buttons: ['Vazgeç', 'Bu oturumu temizle'],
+      buttons: [pickLang('Vazgeç', 'Cancel'), pickLang('Bu oturumu temizle', 'Clear this session')],
       defaultId: 0,
       cancelId: 0,
-      title: 'İzole oturumu temizle',
-      message: `${workspace.name} izole oturumu temizlensin mi?`,
-      detail:
-        'Bu oturumun çerezleri, site depolaması, önbelleği ve kayıtlı site izinleri temizlenir. Yeniden giriş yapmanız gerekir. Ana tarayıcı, diğer çalışma alanları, koleksiyonlar ve indirilen dosyalar etkilenmez.'
+      title: pickLang('İzole oturumu temizle', 'Clear isolated session'),
+      message: pickLang(
+        `${workspace.name} izole oturumu temizlensin mi?`,
+        `Clear the isolated session for ${workspace.name}?`
+      ),
+      detail: pickLang(
+        'Bu oturumun çerezleri, site depolaması, önbelleği ve kayıtlı site izinleri temizlenir. Yeniden giriş yapmanız gerekir. Ana tarayıcı, diğer çalışma alanları, koleksiyonlar ve indirilen dosyalar etkilenmez.',
+        'Cookies, site storage, cache, and saved site permissions for this session will be cleared. You will need to sign in again. The main browser, other workspaces, collections, and downloaded files will not be affected.'
+      )
     })
     if (answer.response !== 1 || findWorkspaceWindow(workspace.id)) return false
     const target = session.fromPartition(workspaceSessionPartition(workspace.id))
@@ -104,15 +113,21 @@ export async function resetWorkspaceSession(
     await target.cookies.flushStore()
     await dialog.showMessageBox({
       type: 'info',
-      message: 'İzole oturum temizlendi.',
+      message: pickLang('İzole oturum temizlendi.', 'Isolated session cleared.'),
       detail: workspace.name
     })
     return true
   } catch {
     await dialog.showMessageBox({
       type: 'error',
-      message: 'Oturum temizliği tamamlanamadı.',
-      detail: 'Bazı veriler temizlenmiş olabilir. Ana tarayıcıya veya diğer profillere dokunulmadı.'
+      message: pickLang(
+        'Oturum temizliği tamamlanamadı.',
+        'Could not finish clearing the session.'
+      ),
+      detail: pickLang(
+        'Bazı veriler temizlenmiş olabilir. Ana tarayıcıya veya diğer profillere dokunulmadı.',
+        'Some data may have been cleared. The main browser and other profiles were not touched.'
+      )
     })
     return false
   } finally {
@@ -297,9 +312,12 @@ function pushState(inst: IncognitoInstance) {
   if (inst.win.isDestroyed() || inst.view.webContents.isDestroyed()) return
   const url = inst.viewAttached ? inst.view.webContents.getURL() : ''
   const title = inst.viewAttached ? inst.view.webContents.getTitle() : ''
-  const label = inst.workspace ? `${inst.workspace.name} · İzole Oturum` : 'Gizli Pencere'
+  const label = inst.workspace
+    ? pickLang(`${inst.workspace.name} · İzole Oturum`, `${inst.workspace.name} · Isolated Session`)
+    : pickLang('Gizli Pencere', 'Private Window')
   inst.win.setTitle(title ? `${title} — ${label}` : `${label} — Nitorel Surf`)
   inst.win.webContents.send('incognito:state', {
+    appLanguage: getAppLanguage(),
     url,
     title,
     workspaceName: inst.workspace?.name ?? null,
@@ -309,8 +327,8 @@ function pushState(inst: IncognitoInstance) {
           id,
           title:
             tab.webContents.isDestroyed() || !inst.startedTabs?.has(id)
-              ? 'Yeni sekme'
-              : tab.webContents.getTitle() || 'Yükleniyor…'
+              ? pickLang('Yeni sekme', 'New tab')
+              : tab.webContents.getTitle() || pickLang('Yükleniyor…', 'Loading…')
         }))
       : undefined,
     workspaceTabLimit: MAX_WORKSPACE_TABS,
@@ -443,23 +461,26 @@ function refreshWorkspaceExtensionsMenu(inst: IncognitoInstance): void {
       win.setMenu(
         Menu.buildFromTemplate([
           {
-            label: 'Düzen',
+            label: pickLang('Düzen', 'Edit'),
             submenu: [
-              { label: 'Geri Al', role: 'undo' },
-              { label: 'Yinele', role: 'redo' },
+              { label: pickLang('Geri Al', 'Undo'), role: 'undo' },
+              { label: pickLang('Yinele', 'Redo'), role: 'redo' },
               { type: 'separator' },
-              { label: 'Kes', role: 'cut' },
-              { label: 'Kopyala', role: 'copy' },
-              { label: 'Yapıştır', role: 'paste' },
-              { label: 'Sil', role: 'delete' },
-              { label: 'Tümünü Seç', role: 'selectAll' }
+              { label: pickLang('Kes', 'Cut'), role: 'cut' },
+              { label: pickLang('Kopyala', 'Copy'), role: 'copy' },
+              { label: pickLang('Yapıştır', 'Paste'), role: 'paste' },
+              { label: pickLang('Sil', 'Delete'), role: 'delete' },
+              { label: pickLang('Tümünü Seç', 'Select All'), role: 'selectAll' }
             ]
           },
           {
-            label: 'Eklentiler',
+            label: pickLang('Eklentiler', 'Extensions'),
             submenu: [
               {
-                label: 'Klasörden eklenti yükle (unpacked)…',
+                label: pickLang(
+                  'Klasörden eklenti yükle (unpacked)…',
+                  'Load unpacked extension from folder…'
+                ),
                 click: () => {
                   void installWorkspaceExtension(win, workspace).then((res) => {
                     refreshWorkspaceExtensionsMenu(inst)
@@ -468,7 +489,7 @@ function refreshWorkspaceExtensionsMenu(inst: IncognitoInstance): void {
                     } else if (res.error && !win.isDestroyed()) {
                       void dialog.showMessageBox(win, {
                         type: 'warning',
-                        title: 'Eklenti yüklenemedi',
+                        title: pickLang('Eklenti yüklenemedi', 'Could not load extension'),
                         message: res.error
                       })
                     }
@@ -481,32 +502,35 @@ function refreshWorkspaceExtensionsMenu(inst: IncognitoInstance): void {
                     label: `${ext.name} (${ext.version})`,
                     submenu: [
                       {
-                        label: 'İzinleri görüntüle…',
+                        label: pickLang('İzinleri görüntüle…', 'View permissions…'),
                         click: () => {
                           if (win.isDestroyed()) return
                           void dialog.showMessageBox(win, {
                             type: 'info',
-                            title: `${ext.name} · İzinler`,
+                            title: pickLang(`${ext.name} · İzinler`, `${ext.name} · Permissions`),
                             message: `${ext.name} ${ext.version} (MV${ext.manifestVersion})`,
-                            detail: `Çalışma alanı: ${workspace.name}\n\nBildirilen izinler:\n${ext.permissions.join('\n') || 'Yok'}`
+                            detail: pickLang(
+                              `Çalışma alanı: ${workspace.name}\n\nBildirilen izinler:\n${ext.permissions.join('\n') || 'Yok'}`,
+                              `Workspace: ${workspace.name}\n\nDeclared permissions:\n${ext.permissions.join('\n') || 'None'}`
+                            )
                           })
                         }
                       },
                       {
-                        label: 'Eklenti sayfası',
+                        label: pickLang('Eklenti sayfası', 'Extension page'),
                         enabled: Boolean(ext.popupPath && ext.loaded),
                         click: () =>
                           openWorkspaceExtensionPage(win, workspace.id, ext.id, ext.popupPath)
                       },
                       {
-                        label: 'Ayarlar',
+                        label: pickLang('Ayarlar', 'Settings'),
                         enabled: Boolean(ext.optionsPath && ext.loaded),
                         click: () =>
                           openWorkspaceExtensionPage(win, workspace.id, ext.id, ext.optionsPath)
                       },
                       { type: 'separator' as const },
                       {
-                        label: 'Kaldır',
+                        label: pickLang('Kaldır', 'Remove'),
                         click: () => {
                           void removeWorkspaceExtension(workspace.id, ext.id).then(() => {
                             refreshWorkspaceExtensionsMenu(inst)
@@ -516,7 +540,15 @@ function refreshWorkspaceExtensionsMenu(inst: IncognitoInstance): void {
                       }
                     ]
                   }))
-                : [{ label: 'Bu çalışma alanında eklenti yok', enabled: false }])
+                : [
+                    {
+                      label: pickLang(
+                        'Bu çalışma alanında eklenti yok',
+                        'No extensions in this workspace'
+                      ),
+                      enabled: false
+                    }
+                  ])
             ]
           }
         ])
@@ -606,8 +638,11 @@ export function createIncognitoWindow(
     minHeight: 400,
     backgroundColor: '#171513',
     title: workspace
-      ? `${workspace.name} · İzole Oturum — Nitorel Surf`
-      : 'Gizli Pencere — Nitorel Surf',
+      ? pickLang(
+          `${workspace.name} · İzole Oturum — Nitorel Surf`,
+          `${workspace.name} · Isolated Session — Nitorel Surf`
+        )
+      : pickLang('Gizli Pencere — Nitorel Surf', 'Private Window — Nitorel Surf'),
     autoHideMenuBar: !workspace,
     ...(process.platform === 'linux' ? { icon: appIcon } : {}),
     webPreferences: {

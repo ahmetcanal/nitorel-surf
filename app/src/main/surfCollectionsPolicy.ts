@@ -1,4 +1,5 @@
 import crypto from 'node:crypto'
+import { pickLang } from '@deta/utils/i18n'
 
 export type SurfCollectionColor = 'amber' | 'teal' | 'violet' | 'rose' | 'ink'
 
@@ -308,7 +309,12 @@ export function applySurfCollectionsMutation(
 
   if (mutation.type === 'create-collection') {
     const name = typeof mutation.name === 'string' ? mutation.name.trim().slice(0, 80) : ''
-    if (!name) return { ok: false, error: 'Koleksiyon adı boş olamaz.' }
+    if (!name) {
+      return {
+        ok: false,
+        error: pickLang('Koleksiyon adı boş olamaz.', 'Collection name cannot be empty.')
+      }
+    }
     const parentId =
       mutation.parentId && base.collections.some((c) => c.id === mutation.parentId)
         ? mutation.parentId
@@ -332,9 +338,15 @@ export function applySurfCollectionsMutation(
 
   if (mutation.type === 'edit-collection') {
     const target = base.collections.find((c) => c.id === mutation.id)
-    if (!target) return { ok: false, error: 'Koleksiyon bulunamadı.' }
+    if (!target)
+      return { ok: false, error: pickLang('Koleksiyon bulunamadı.', 'Collection not found.') }
     const nextName = mutation.name !== undefined ? mutation.name.trim().slice(0, 80) : target.name
-    if (!nextName) return { ok: false, error: 'Koleksiyon adı boş olamaz.' }
+    if (!nextName) {
+      return {
+        ok: false,
+        error: pickLang('Koleksiyon adı boş olamaz.', 'Collection name cannot be empty.')
+      }
+    }
 
     let nextParentId = target.parentId
     if (mutation.parentId !== undefined) {
@@ -346,7 +358,7 @@ export function applySurfCollectionsMutation(
       ) {
         nextParentId = mutation.parentId
       } else {
-        return { ok: false, error: 'Geçersiz üst klasör.' }
+        return { ok: false, error: pickLang('Geçersiz üst klasör.', 'Invalid parent folder.') }
       }
     }
 
@@ -363,7 +375,8 @@ export function applySurfCollectionsMutation(
 
   if (mutation.type === 'delete-collection') {
     const target = base.collections.find((c) => c.id === mutation.id)
-    if (!target) return { ok: false, error: 'Koleksiyon bulunamadı.' }
+    if (!target)
+      return { ok: false, error: pickLang('Koleksiyon bulunamadı.', 'Collection not found.') }
     const nextCollections = base.collections
       .filter((c) => c.id !== target.id)
       .map((c) => (c.parentId === target.id ? { ...c, parentId: target.parentId } : c))
@@ -391,17 +404,22 @@ export function applySurfCollectionsMutation(
           ? mutation.collectionId.trim() || null
           : ''
     if (targetCollectionId === '') {
-      return { ok: false, error: 'Hedef klasör bulunamadı.' }
+      return { ok: false, error: pickLang('Hedef klasör bulunamadı.', 'Target folder not found.') }
     }
     const target =
       targetCollectionId === null
         ? null
         : (base.collections.find((c) => c.id === targetCollectionId) ?? null)
     if (targetCollectionId !== null && !target) {
-      return { ok: false, error: 'Hedef klasör bulunamadı.' }
+      return { ok: false, error: pickLang('Hedef klasör bulunamadı.', 'Target folder not found.') }
     }
     const rawLinks = Array.isArray(mutation.links) ? mutation.links : []
-    if (rawLinks.length === 0) return { ok: false, error: 'Eklenecek geçerli bağlantı yok.' }
+    if (rawLinks.length === 0) {
+      return {
+        ok: false,
+        error: pickLang('Eklenecek geçerli bağlantı yok.', 'No valid links to add.')
+      }
+    }
 
     const existingKeys = new Set(
       base.items
@@ -435,7 +453,13 @@ export function applySurfCollectionsMutation(
     }
 
     if (added.length === 0 && duplicateCount === 0) {
-      return { ok: false, error: 'Geçerli bir web adresi girin (ör. x.com).' }
+      return {
+        ok: false,
+        error: pickLang(
+          'Geçerli bir web adresi girin (ör. x.com).',
+          'Enter a valid web address (e.g. x.com).'
+        )
+      }
     }
 
     return {
@@ -453,16 +477,28 @@ export function applySurfCollectionsMutation(
 
   if (mutation.type === 'edit-link') {
     const target = base.items.find((item) => item.id === mutation.itemId)
-    if (!target) return { ok: false, error: 'Bağlantı bulunamadı.' }
+    if (!target) return { ok: false, error: pickLang('Bağlantı bulunamadı.', 'Link not found.') }
 
     const nextTitle =
       mutation.title !== undefined ? mutation.title.trim().slice(0, 200) : target.title
-    if (!nextTitle) return { ok: false, error: 'Bağlantı adı boş olamaz.' }
+    if (!nextTitle)
+      return {
+        ok: false,
+        error: pickLang('Bağlantı adı boş olamaz.', 'Link title cannot be empty.')
+      }
 
     let nextUrl = target.url
     if (mutation.url !== undefined) {
       const normalized = normalizeCollectionUrl(mutation.url)
-      if (!normalized) return { ok: false, error: 'Geçerli bir web adresi girin (ör. x.com).' }
+      if (!normalized) {
+        return {
+          ok: false,
+          error: pickLang(
+            'Geçerli bir web adresi girin (ör. x.com).',
+            'Enter a valid web address (e.g. x.com).'
+          )
+        }
+      }
       nextUrl = normalized
     }
 
@@ -471,7 +507,10 @@ export function applySurfCollectionsMutation(
       if (mutation.collectionId === null) {
         nextCollectionId = null
       } else if (!base.collections.some((c) => c.id === mutation.collectionId)) {
-        return { ok: false, error: 'Hedef klasör bulunamadı.' }
+        return {
+          ok: false,
+          error: pickLang('Hedef klasör bulunamadı.', 'Target folder not found.')
+        }
       } else {
         nextCollectionId = mutation.collectionId
       }
@@ -489,8 +528,14 @@ export function applySurfCollectionsMutation(
         ok: false,
         error:
           nextCollectionId === null
-            ? 'Bu bağlantı kök yer imlerinde zaten var.'
-            : 'Bu bağlantı hedef klasörde zaten var.'
+            ? pickLang(
+                'Bu bağlantı kök yer imlerinde zaten var.',
+                'This link already exists in root bookmarks.'
+              )
+            : pickLang(
+                'Bu bağlantı hedef klasörde zaten var.',
+                'This link already exists in the target folder.'
+              )
       }
     }
 
@@ -510,7 +555,7 @@ export function applySurfCollectionsMutation(
 
   if (mutation.type === 'remove-link') {
     const exists = base.items.some((item) => item.id === mutation.itemId)
-    if (!exists) return { ok: false, error: 'Bağlantı bulunamadı.' }
+    if (!exists) return { ok: false, error: pickLang('Bağlantı bulunamadı.', 'Link not found.') }
     return {
       ok: true,
       snapshot: {
@@ -535,5 +580,5 @@ export function applySurfCollectionsMutation(
     }
   }
 
-  return { ok: false, error: 'Bilinmeyen işlem.' }
+  return { ok: false, error: pickLang('Bilinmeyen işlem.', 'Unknown operation.') }
 }

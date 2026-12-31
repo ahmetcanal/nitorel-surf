@@ -1,7 +1,12 @@
 <script lang="ts">
   import { clsx } from 'clsx'
+  import { fromStore } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import { pdfSlickStore, tab, isThumbsbarOpen } from '../../store'
   import Tooltip from '../../Tooltip.svelte'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 </script>
 
 <div
@@ -25,7 +30,7 @@
     )}
   >
     <Tooltip>
-      <p class="whitespace-nowrap">Sayfa Küçük Resimleri</p>
+      <p class="whitespace-nowrap">{L('Sayfa Küçük Resimleri', 'Page Thumbnails')}</p>
     </Tooltip>
     <iconify-icon height={16} icon="codicon:versions" />
   </button>
@@ -40,7 +45,7 @@
     on:click={() => tab.set('outline')}
   >
     <Tooltip>
-      <p class="whitespace-nowrap">Belge Ana Hattı</p>
+      <p class="whitespace-nowrap">{L('Belge Ana Hattı', 'Document Outline')}</p>
     </Tooltip>
     <iconify-icon height={16} icon="codicon:list-tree" />
   </button>
@@ -55,7 +60,7 @@
     on:click={() => tab.set('attachments')}
   >
     <Tooltip>
-      <p class="whitespace-nowrap">Ekler</p>
+      <p class="whitespace-nowrap">{L('Ekler', 'Attachments')}</p>
     </Tooltip>
     <iconify-icon height={16} icon="codicon:save-all" />
   </button>

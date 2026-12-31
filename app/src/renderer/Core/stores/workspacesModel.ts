@@ -1,13 +1,55 @@
+import { pickLang, type AppLanguage } from '@deta/utils/i18n'
+
 export const WORKSPACES_STORAGE_KEY = 'nitorel-workspaces-v1'
 
 export type WorkspaceColor = 'amber' | 'ocean' | 'sage' | 'rose' | 'plum'
 
 export const WORKSPACE_COLORS: Record<WorkspaceColor, { hex: string; label: string }> = {
-  amber: { hex: '#c9853e', label: 'Kehribar' },
-  ocean: { hex: '#4982a5', label: 'Okyanus' },
-  sage: { hex: '#4f8a6e', label: 'Adaçayı' },
-  rose: { hex: '#b85c6b', label: 'Gül' },
-  plum: { hex: '#7c629c', label: 'Erik' }
+  amber: {
+    hex: '#c9853e',
+    get label(): string {
+      return pickLang('Kehribar', 'Amber')
+    }
+  },
+  ocean: {
+    hex: '#4982a5',
+    get label(): string {
+      return pickLang('Okyanus', 'Ocean')
+    }
+  },
+  sage: {
+    hex: '#4f8a6e',
+    get label(): string {
+      return pickLang('Adaçayı', 'Sage')
+    }
+  },
+  rose: {
+    hex: '#b85c6b',
+    get label(): string {
+      return pickLang('Gül', 'Rose')
+    }
+  },
+  plum: {
+    hex: '#7c629c',
+    get label(): string {
+      return pickLang('Erik', 'Plum')
+    }
+  }
+}
+
+export function getWorkspaceColorLabel(color: WorkspaceColor, lang?: AppLanguage): string {
+  switch (color) {
+    case 'amber':
+      return pickLang('Kehribar', 'Amber', lang)
+    case 'ocean':
+      return pickLang('Okyanus', 'Ocean', lang)
+    case 'sage':
+      return pickLang('Adaçayı', 'Sage', lang)
+    case 'rose':
+      return pickLang('Gül', 'Rose', lang)
+    case 'plum':
+      return pickLang('Erik', 'Plum', lang)
+  }
 }
 
 export type WorkspaceItem = {
@@ -24,9 +66,27 @@ export type WorkspacesState = {
 }
 
 export const DEFAULT_WORKSPACES: WorkspaceItem[] = [
-  { id: 'ws-general', name: 'Genel', color: 'amber' },
-  { id: 'ws-research', name: 'Araştırma', color: 'ocean' },
-  { id: 'ws-work', name: 'İş', color: 'sage' }
+  {
+    id: 'ws-general',
+    get name(): string {
+      return pickLang('Genel', 'General')
+    },
+    color: 'amber'
+  },
+  {
+    id: 'ws-research',
+    get name(): string {
+      return pickLang('Araştırma', 'Research')
+    },
+    color: 'ocean'
+  },
+  {
+    id: 'ws-work',
+    get name(): string {
+      return pickLang('İş', 'Work')
+    },
+    color: 'sage'
+  }
 ]
 
 export function createDefaultWorkspacesState(): WorkspacesState {
@@ -56,7 +116,10 @@ export function loadWorkspacesState(storage?: Pick<Storage, 'getItem'> | null): 
           .filter((w): w is WorkspaceItem => Boolean(w && typeof w.id === 'string' && w.id.trim()))
           .map((w) => ({
             id: w.id.trim(),
-            name: typeof w.name === 'string' && w.name.trim() ? w.name.trim().slice(0, 32) : 'Alan',
+            name:
+              typeof w.name === 'string' && w.name.trim()
+                ? w.name.trim().slice(0, 32)
+                : pickLang('Alan', 'Space'),
             color: normalizeColor(w.color)
           }))
       : []

@@ -1,6 +1,8 @@
+import { pickLang } from '@deta/utils/i18n'
+
 /**
  * Pure helpers for the one-way Surf -> vault export of notebook sources (saved pages, videos and documents).
- * No imports; tested by scripts/test-nitorel-sync.mjs.
+ * Tested by scripts/test-nitorel-sync.mjs.
  *
  * A source file carries `surf: sayfa`, `surf: video` or `surf: belge` in its frontmatter. The notes sync
  * uses that marker to tell source files apart from notes, so they are never imported back into Surf as notes.
@@ -42,7 +44,8 @@ export function dayOf(value: string | null | undefined): string {
 }
 
 export function buildSourceMarkdown(doc: SourceDoc): string {
-  const title = doc.title.replace(/\s+/g, ' ').trim() || doc.url || 'Adsız kaynak'
+  const title =
+    doc.title.replace(/\s+/g, ' ').trim() || doc.url || pickLang('Adsız kaynak', 'Untitled source')
   const lines = ['---', 'type: kaynak', `surf: ${doc.kind}`, `title: ${yaml(title)}`]
   if (doc.url) lines.push(`source: ${yaml(doc.url)}`)
   if (doc.author.trim()) lines.push(`author: ${yaml(doc.author.trim())}`)
@@ -57,11 +60,16 @@ export function buildSourceMarkdown(doc: SourceDoc): string {
   lines.push('tags:', `  - ${yaml('surf/' + doc.kind)}`, '---', '')
 
   const what = doc.kind === 'video' ? 'video' : doc.kind === 'belge' ? 'belge' : 'sayfa'
+  const whatEn = doc.kind === 'video' ? 'Video' : doc.kind === 'belge' ? 'Document' : 'Page'
   const parts = [
     lines.join('\n'),
     `# ${title}\n`,
-    `> Surf'teki "${doc.notebook}" defterinden ${what}. Surf bu dosyayı tek yönlü yazar: ` +
-      `burada yaptığın değişiklikler Surf'e dönmez.\n`
+    pickLang(
+      `> Surf'teki "${doc.notebook}" defterinden ${what}. Surf bu dosyayı tek yönlü yazar: ` +
+        `burada yaptığın değişiklikler Surf'e dönmez.\n`,
+      `> ${whatEn} from the "${doc.notebook}" notebook in Surf. Surf writes this file one-way: ` +
+        `changes you make here do not sync back to Surf.\n`
+    )
   ]
   if (doc.url) parts.push(`[${doc.url}](${doc.url})\n`)
   const body = doc.body.trim()
@@ -134,5 +142,7 @@ export function transcriptMarkdown(url: string, pieces: TranscriptPiece[], every
     text.push(piece.text)
   }
   flush()
-  return paragraphs.length ? `## Transkript\n\n${paragraphs.join('\n\n')}` : ''
+  return paragraphs.length
+    ? `${pickLang('## Transkript', '## Transcript')}\n\n${paragraphs.join('\n\n')}`
+    : ''
 }

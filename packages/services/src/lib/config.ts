@@ -2,6 +2,7 @@ import { getContext, setContext } from 'svelte'
 import { get, writable, type Writable } from 'svelte/store'
 
 import { useLogScope } from '@deta/utils/io'
+import { setAppLanguage } from '@deta/utils/i18n'
 import type { UserConfig, UserSettings } from '@deta/types'
 
 export class ConfigService {
@@ -22,10 +23,16 @@ export class ConfigService {
     }
     this.config = writable<UserConfig>(userConfig)
     this.settings = writable<UserSettings>(userConfig.settings)
+    if (userConfig?.settings?.app_language) {
+      setAppLanguage(userConfig.settings.app_language)
+    }
 
     // @ts-ignore
     window.api.onUserConfigSettingsChange((settings) => {
       this.log.debug('user config settings change', settings)
+      if (settings?.app_language) {
+        setAppLanguage(settings.app_language)
+      }
       this.settings.set(settings)
     })
   }

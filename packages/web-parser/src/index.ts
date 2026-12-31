@@ -9,6 +9,7 @@ import {
   type ResourceDataTableColumn,
   ResourceTypes
 } from '@deta/types'
+import { pickLang } from '@deta/utils'
 export { SERVICES } from './services'
 
 const escapeHtml = (value: string) =>
@@ -352,13 +353,13 @@ export class WebParser {
       }
     } else if (resource.type === 'text/plain') {
       return {
-        title: 'Metin',
+        title: pickLang('Metin', 'Text'),
         type: 'text/plain',
         url: null
       }
     } else {
       return {
-        title: 'Bilinmeyen',
+        title: pickLang('Bilinmeyen', 'Unknown'),
         type: 'unknown',
         url: null
       }

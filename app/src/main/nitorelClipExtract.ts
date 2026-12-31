@@ -10,6 +10,7 @@
  */
 
 import type { ClipData } from './nitorelClipFormat'
+import { pickLang } from '@deta/utils/i18n'
 
 export type IsolatedWorldScript = { code: string }
 /** The shape of `WebContents.executeJavaScriptInIsolatedWorld`. */
@@ -76,3 +77,10 @@ export async function runClipExtraction(
 
 /** Shown when the page could not be read and only the title and link were saved. */
 export const CLIP_CONTENT_MISSING_TEXT = 'Sayfa içeriği okunamadı, yalnız başlık ve link kaydedildi'
+
+export function getClipContentMissingText(): string {
+  return pickLang(
+    CLIP_CONTENT_MISSING_TEXT,
+    'Could not read page content; saved only the title and link'
+  )
+}

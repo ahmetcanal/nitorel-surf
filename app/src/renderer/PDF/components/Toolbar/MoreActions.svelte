@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { fromStore } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import { scale } from 'svelte/transition'
   import { quintOut, quintIn } from 'svelte/easing'
   import { Menu, MenuButton, MenuItems, MenuItem } from '@rgossiaux/svelte-headlessui'
@@ -6,6 +8,9 @@
   import { onMount } from 'svelte'
   import type { ScrollMode as TScrollMode, SpreadMode as TSpreadMode } from '@pdfslick/core'
   import clsx from 'clsx'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   let ScrollMode: typeof TScrollMode
   let SpreadMode: typeof TSpreadMode
@@ -47,7 +52,7 @@
       e.stopPropagation()
     }}
   >
-    <span class="sr-only">Diğer eylemler menüsünü aç</span>
+    <span class="sr-only">{L('Diğer eylemler menüsünü aç', 'Open more actions menu')}</span>
     <iconify-icon height={16} icon="codicon:kebab-vertical" />
   </MenuButton>
 
@@ -79,7 +84,7 @@
                 )}
             >
               <iconify-icon height={16} icon="codicon:play" />
-              <span>Sunum Modu</span>
+              <span>{L('Sunum Modu', 'Presentation Mode')}</span>
             </MenuItem>
           </div>
 
@@ -159,7 +164,7 @@
                   )}
               >
                 <iconify-icon height={16} icon="codicon:export" class="-rotate-90" />
-                <span>İlk Sayfaya Git</span>
+                <span>{L('İlk Sayfaya Git', 'Go to First Page')}</span>
               </MenuItem>
               <MenuItem
                 disabled={$pdfSlickStore?.pageNumber === $pdfSlickStore?.numPages}
@@ -177,7 +182,7 @@
                   )}
               >
                 <iconify-icon height={16} icon="codicon:export" class="rotate-90" />
-                <span>Son Sayfaya Git</span>
+                <span>{L('Son Sayfaya Git', 'Go to Last Page')}</span>
               </MenuItem>
             </div>
 
@@ -197,7 +202,7 @@
                   )}
               >
                 <iconify-icon height={16} icon="codicon:refresh" />
-                <span>Saat Yönünde Döndür</span>
+                <span>{L('Saat Yönünde Döndür', 'Rotate Clockwise')}</span>
               </MenuItem>
               <MenuItem
                 on:click={() => {
@@ -214,7 +219,7 @@
                   )}
               >
                 <iconify-icon height={16} icon="codicon:refresh" class="-scale-x-100 scale-y-100" />
-                <span>Saat Yönünün Tersine Döndür</span>
+                <span>{L('Saat Yönünün Tersine Döndür', 'Rotate Counterclockwise')}</span>
               </MenuItem>
             </div>
 
@@ -234,7 +239,7 @@
                   )}
               >
                 <iconify-icon height={16} icon="codicon:file-pdf" />
-                <span class="flex-1">Sayfa Kaydırma</span>
+                <span class="flex-1">{L('Sayfa Kaydırma', 'Page Scrolling')}</span>
                 {#if $pdfSlickStore.scrollMode === ScrollMode.PAGE}
                   <iconify-icon height={12} icon="codicon:check" />
                 {/if}
@@ -254,7 +259,7 @@
                   )}
               >
                 <iconify-icon height={16} icon="codicon:arrow-both" class="rotate-90" />
-                <span class="flex-1">Dikey Kaydırma</span>
+                <span class="flex-1">{L('Dikey Kaydırma', 'Vertical Scrolling')}</span>
                 {#if $pdfSlickStore.scrollMode === ScrollMode.VERTICAL}
                   <iconify-icon height={12} icon="codicon:check" />
                 {/if}
@@ -274,7 +279,7 @@
                   )}
               >
                 <iconify-icon height={16} icon="codicon:arrow-both" />
-                <span class="flex-1">Yatay Kaydırma</span>
+                <span class="flex-1">{L('Yatay Kaydırma', 'Horizontal Scrolling')}</span>
                 {#if $pdfSlickStore.scrollMode === ScrollMode.HORIZONTAL}
                   <iconify-icon height={12} icon="codicon:check" />
                 {/if}
@@ -294,7 +299,7 @@
                   )}
               >
                 <iconify-icon height={16} icon="codicon:extensions" />
-                <span class="flex-1">Sarmalı Kaydırma</span>
+                <span class="flex-1">{L('Sarmalı Kaydırma', 'Wrapped Scrolling')}</span>
                 {#if $pdfSlickStore.scrollMode === ScrollMode.WRAPPED}
                   <iconify-icon height={12} icon="codicon:check" />
                 {/if}
@@ -317,7 +322,7 @@
                   )}
               >
                 <iconify-icon height={16} icon="codicon:file" />
-                <span class="flex-1">Tek Sayfa</span>
+                <span class="flex-1">{L('Tek Sayfa', 'No Spreads')}</span>
                 {#if $pdfSlickStore.spreadMode === SpreadMode.NONE}
                   <iconify-icon height={12} icon="codicon:check" />
                 {/if}
@@ -337,7 +342,7 @@
                   )}
               >
                 <iconify-icon height={16} icon="codicon:files" />
-                <span class="flex-1">Tek Sayılı Yayılım</span>
+                <span class="flex-1">{L('Tek Sayılı Yayılım', 'Odd Spreads')}</span>
                 {#if $pdfSlickStore.spreadMode === SpreadMode.ODD}
                   <iconify-icon height={12} icon="codicon:check" />
                 {/if}
@@ -357,7 +362,7 @@
                   )}
               >
                 <iconify-icon height={16} icon="codicon:copy" />
-                <span class="flex-1">Çift Sayılı Yayılım</span>
+                <span class="flex-1">{L('Çift Sayılı Yayılım', 'Even Spreads')}</span>
                 {#if $pdfSlickStore.spreadMode === SpreadMode.EVEN}
                   <iconify-icon height={12} icon="codicon:check" />
                 {/if}
@@ -378,7 +383,7 @@
                   )}
               >
                 <iconify-icon height={16} icon="tabler:download" />
-                <span>Sisteme İndir</span>
+                <span>{L('Sisteme İndir', 'Download to System')}</span>
               </MenuItem>
             </div>
           </div>

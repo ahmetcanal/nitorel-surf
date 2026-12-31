@@ -25,6 +25,7 @@ import { createSettingsWindow } from './settingsWindow'
 import { getUserConfig } from './config'
 import { importFiles } from './importer'
 import { useLogScope } from '@deta/utils'
+import { pickLang } from '@deta/utils/i18n'
 import { getActiveViewWebContents, getMainWindow } from './mainWindow'
 import {
   NITOREL_PROFILE,
@@ -60,9 +61,12 @@ function bookmarkMessage(win: BrowserWindow | undefined, options: MessageBoxOpti
 async function importBookmarksHtmlDialog() {
   const win = getMainWindow()
   const picked = await openBookmarkDialog(win, {
-    title: 'Yer İmlerini İçe Aktar (Chrome / Brave / Firefox HTML)',
+    title: pickLang(
+      'Yer İmlerini İçe Aktar (Chrome / Brave / Firefox HTML)',
+      'Import Bookmarks (Chrome / Brave / Firefox HTML)'
+    ),
     properties: ['openFile'],
-    filters: [{ name: 'HTML Yer İmleri', extensions: ['html', 'htm'] }]
+    filters: [{ name: pickLang('HTML Yer İmleri', 'HTML Bookmarks'), extensions: ['html', 'htm'] }]
   })
   if (picked.canceled || !picked.filePaths[0]) return
 
@@ -72,8 +76,11 @@ async function importBookmarksHtmlDialog() {
     if (stat.size > MAX_BOOKMARKS_FILE_BYTES) {
       await bookmarkMessage(win, {
         type: 'warning',
-        title: 'Yer İmleri İçe Aktarılamadı',
-        message: 'Seçilen dosya 10 MB sınırını aşıyor.'
+        title: pickLang('Yer İmleri İçe Aktarılamadı', 'Could Not Import Bookmarks'),
+        message: pickLang(
+          'Seçilen dosya 10 MB sınırını aşıyor.',
+          'The selected file exceeds the 10 MB limit.'
+        )
       })
       return
     }
@@ -83,19 +90,28 @@ async function importBookmarksHtmlDialog() {
     })
     await bookmarkMessage(win, {
       type: 'info',
-      title: 'Yer İmleri İçe Aktarıldı',
-      message: `${summary.foldersCreated} klasör ve ${summary.linksAdded} yer imi koleksiyonlara aktarıldı.`,
+      title: pickLang('Yer İmleri İçe Aktarıldı', 'Bookmarks Imported'),
+      message: pickLang(
+        `${summary.foldersCreated} klasör ve ${summary.linksAdded} yer imi koleksiyonlara aktarıldı.`,
+        `Imported ${summary.foldersCreated} folders and ${summary.linksAdded} bookmarks into collections.`
+      ),
       detail:
         summary.duplicatesSkipped > 0
-          ? `${summary.duplicatesSkipped} mevcut bağlantı tekrar eklenmedi.`
+          ? pickLang(
+              `${summary.duplicatesSkipped} mevcut bağlantı tekrar eklenmedi.`,
+              `${summary.duplicatesSkipped} existing links were skipped.`
+            )
           : undefined
     })
   } catch (error) {
     log.error('Failed to import bookmarks HTML:', error)
     await bookmarkMessage(win, {
       type: 'error',
-      title: 'Yer İmleri İçe Aktarılamadı',
-      message: 'HTML yer imi dosyası okunurken bir hata oluştu.'
+      title: pickLang('Yer İmleri İçe Aktarılamadı', 'Could Not Import Bookmarks'),
+      message: pickLang(
+        'HTML yer imi dosyası okunurken bir hata oluştu.',
+        'An error occurred while reading the HTML bookmarks file.'
+      )
     })
   }
 }
@@ -105,23 +121,29 @@ async function exportBookmarksHtmlDialog() {
   try {
     const { html, folderCount, linkCount } = await exportBookmarksHtmlFromStore()
     const picked = await saveBookmarkDialog(win, {
-      title: 'Yer İmlerini Dışa Aktar (HTML)',
+      title: pickLang('Yer İmlerini Dışa Aktar (HTML)', 'Export Bookmarks (HTML)'),
       defaultPath: 'nitorel-surf-yer-imleri.html',
-      filters: [{ name: 'HTML Yer İmleri', extensions: ['html'] }]
+      filters: [{ name: pickLang('HTML Yer İmleri', 'HTML Bookmarks'), extensions: ['html'] }]
     })
     if (picked.canceled || !picked.filePath) return
     await fs.writeFile(picked.filePath, html, 'utf-8')
     await bookmarkMessage(win, {
       type: 'info',
-      title: 'Yer İmleri Dışa Aktarıldı',
-      message: `${folderCount} klasör ve ${linkCount} yer imi HTML olarak kaydedildi.`
+      title: pickLang('Yer İmleri Dışa Aktarıldı', 'Bookmarks Exported'),
+      message: pickLang(
+        `${folderCount} klasör ve ${linkCount} yer imi HTML olarak kaydedildi.`,
+        `Saved ${folderCount} folders and ${linkCount} bookmarks as HTML.`
+      )
     })
   } catch (error) {
     log.error('Failed to export bookmarks HTML:', error)
     await bookmarkMessage(win, {
       type: 'error',
-      title: 'Yer İmleri Dışa Aktarılamadı',
-      message: 'HTML yer imi dosyası kaydedilirken bir hata oluştu.'
+      title: pickLang('Yer İmleri Dışa Aktarılamadı', 'Could Not Export Bookmarks'),
+      message: pickLang(
+        'HTML yer imi dosyası kaydedilirken bir hata oluştu.',
+        'An error occurred while saving the HTML bookmarks file.'
+      )
     })
   }
 }
@@ -163,6 +185,11 @@ class AppMenu {
   }
 
   public buildMenu(): void {
+    this.initializeTemplate()
+    this.renderMenu()
+  }
+
+  private renderMenu(): void {
     // Set initial checkbox states based on user config
     this.updateCheckboxStates()
     const overrides = getUserConfig().settings.shortcut_overrides
@@ -204,24 +231,11 @@ class AppMenu {
         }
       }
     }
-    this.buildMenu()
+    this.renderMenu()
   }
 
   public updateTabOrientationMenuItem(): void {
-    const userConfig = getUserConfig()
-    const isVertical = userConfig.settings.tabs_orientation === 'vertical'
-
-    // Update the checkbox state for "Show Tabs in Sidebar"
-    for (const menuItem of this.template) {
-      if (menuItem.submenu) {
-        const tabsMenuItem = menuItem.submenu.find((item) => item.id === 'showTabsInSidebar')
-        if (tabsMenuItem) {
-          tabsMenuItem.checked = isVertical
-          break
-        }
-      }
-    }
-    this.buildMenu()
+    this.renderMenu()
   }
 
   public getMenu(): Electron.Menu | null {
@@ -232,8 +246,11 @@ class AppMenu {
     const userDataPath = app.getPath('userData')
     const surfDataPath = join(userDataPath, 'sffs_backend')
     const label = isMac()
-      ? 'Nitorel Surf Verilerini Finder’da Göster'
-      : 'Nitorel Surf Verilerini Dosya Yöneticisinde Göster'
+      ? pickLang('Nitorel Surf Verilerini Finder’da Göster', 'Show Nitorel Surf Data in Finder')
+      : pickLang(
+          'Nitorel Surf Verilerini Dosya Yöneticisinde Göster',
+          'Show Nitorel Surf Data in File Manager'
+        )
 
     return {
       label,
@@ -245,12 +262,12 @@ class AppMenu {
     const surfItems = [
       ...(isMacApp
         ? ([
-            { label: 'Nitorel Surf Hakkında', role: 'about' },
+            { label: pickLang('Nitorel Surf Hakkında', 'About Nitorel Surf'), role: 'about' },
             { type: 'separator' }
           ] as MenuConfig[])
         : []),
       {
-        label: 'Ayarlar',
+        label: pickLang('Ayarlar', 'Settings'),
         accelerator: 'CmdOrCtrl+,',
         click: () => createSettingsWindow()
       },
@@ -263,23 +280,23 @@ class AppMenu {
       ...(isMacApp
         ? [
             { type: 'separator' },
-            { role: 'services', label: 'Servisler' },
+            { role: 'services', label: pickLang('Servisler', 'Services') },
             { type: 'separator' },
             {
-              label: 'Nitorel Surf’ü Gizle',
+              label: pickLang('Nitorel Surf’ü Gizle', 'Hide Nitorel Surf'),
               accelerator: 'CmdOrCtrl+H',
               role: 'hide'
             },
             {
-              label: 'Diğerlerini Gizle',
+              label: pickLang('Diğerlerini Gizle', 'Hide Others'),
               accelerator: 'CmdOrCtrl+Shift+H',
               role: 'hideOthers'
             },
-            { label: 'Tümünü Göster', role: 'unhide' }
+            { label: pickLang('Tümünü Göster', 'Show All'), role: 'unhide' }
           ]
         : []),
       { type: 'separator' },
-      { label: 'Nitorel Surf’ten Çık', role: 'quit' }
+      { label: pickLang('Nitorel Surf’ten Çık', 'Quit Nitorel Surf'), role: 'quit' }
     ]
 
     return {
@@ -290,42 +307,46 @@ class AppMenu {
 
   private getFileMenu(): MenuConfig {
     return {
-      label: 'Dosya',
+      label: pickLang('Dosya', 'File'),
       submenu: [
         ...(isMac()
           ? ([
-              { label: 'Pencereyi Kapat', role: 'close', accelerator: 'CmdOrCtrl+Shift+W' }
+              {
+                label: pickLang('Pencereyi Kapat', 'Close Window'),
+                role: 'close',
+                accelerator: 'CmdOrCtrl+Shift+W'
+              }
             ] as MenuConfig[])
           : []),
         {
-          label: 'Yeni Sekme',
+          label: pickLang('Yeni Sekme', 'New Tab'),
           accelerator: 'CmdOrCtrl+T',
           click: () => ipcSenders.createNewTab()
         },
         {
-          label: 'Yeni Pencere',
+          label: pickLang('Yeni Pencere', 'New Window'),
           accelerator: 'CmdOrCtrl+N',
           click: () => createNormalBrowserWindow()
         },
         {
-          label: 'Yeni Gizli Pencere',
+          label: pickLang('Yeni Gizli Pencere', 'New Private Window'),
           accelerator: 'CmdOrCtrl+Shift+P',
           click: () => createIncognitoWindow()
         },
         {
-          label: 'Sekmeyi Kapat',
+          label: pickLang('Sekmeyi Kapat', 'Close Tab'),
           accelerator: 'CmdOrCtrl+W',
           click: () => ipcSenders.closeActiveTab()
         },
         { type: 'separator' },
         {
-          label: 'Ekran Görüntüsü Al…',
+          label: pickLang('Ekran Görüntüsü Al…', 'Take Screenshot…'),
           accelerator: 'CmdOrCtrl+Shift+1',
           click: () => ipcSenders.startScreenshotPicker()
         },
         {
           id: 'openLocalDocument',
-          label: 'Yerel Belge Aç…',
+          label: pickLang('Yerel Belge Aç…', 'Open Local Document…'),
           accelerator: 'CmdOrCtrl+O',
           click: async () => {
             const window = getMainWindow()
@@ -354,22 +375,25 @@ class AppMenu {
         },
         {
           id: 'importFiles',
-          label: 'Dosya İçe Aktar',
+          label: pickLang('Dosya İçe Aktar', 'Import Files'),
           click: () => importFiles()
         },
         {
           id: 'importBookmarksHtml',
-          label: 'Yer İmlerini İçe Aktar (HTML)…',
+          label: pickLang('Yer İmlerini İçe Aktar (HTML)…', 'Import Bookmarks (HTML)…'),
           click: () => void importBookmarksHtmlDialog()
         },
         {
           id: 'openBrowserMigration',
-          label: 'Başka Tarayıcıdan Aktar ve Şifre Kasası…',
+          label: pickLang(
+            'Başka Tarayıcıdan Aktar ve Şifre Kasası…',
+            'Import from Another Browser & Password Vault…'
+          ),
           click: () => createSettingsWindow('passwords')
         },
         {
           id: 'exportBookmarksHtml',
-          label: 'Yer İmlerini Dışa Aktar (HTML)…',
+          label: pickLang('Yer İmlerini Dışa Aktar (HTML)…', 'Export Bookmarks (HTML)…'),
           click: () => void exportBookmarksHtmlDialog()
         },
         { type: 'separator' },
@@ -380,47 +404,52 @@ class AppMenu {
                 id: 'createPageShortcut',
                 label:
                   process.platform === 'win32'
-                    ? 'Sayfaya Masaüstü Kısayolu Oluştur'
-                    : 'Sayfaya Uygulama Kısayolu Oluştur',
+                    ? pickLang(
+                        'Sayfaya Masaüstü Kısayolu Oluştur',
+                        'Create Desktop Shortcut for Page'
+                      )
+                    : pickLang('Sayfaya Uygulama Kısayolu Oluştur', 'Create App Shortcut for Page'),
                 click: () => void createShortcutForActivePage()
               }
             ] as MenuConfig[])),
         {
           id: 'printPage',
-          label: 'Yazdır / PDF Kaydet…',
+          label: pickLang('Yazdır / PDF Kaydet…', 'Print / Save as PDF…'),
           accelerator: 'CmdOrCtrl+P',
           click: () => ipcSenders.printActivePage()
         },
-        ...(isMac() ? [] : [{ type: 'separator' }, { label: 'Çıkış', role: 'quit' }])
+        ...(isMac()
+          ? []
+          : [{ type: 'separator' }, { label: pickLang('Çıkış', 'Exit'), role: 'quit' }])
       ] as MenuConfig[]
     }
   }
 
   private getEditMenu(): MenuConfig {
     return {
-      label: 'Düzen',
+      label: pickLang('Düzen', 'Edit'),
       submenu: [
-        { label: 'Geri Al', role: 'undo' },
-        { label: 'Yinele', role: 'redo' },
+        { label: pickLang('Geri Al', 'Undo'), role: 'undo' },
+        { label: pickLang('Yinele', 'Redo'), role: 'redo' },
         { type: 'separator' },
-        { label: 'Kes', role: 'cut' },
-        { label: 'Kopyala', role: 'copy' },
-        { label: 'Yapıştır', role: 'paste' },
-        { label: 'Sil', role: 'delete' },
-        { label: 'Tümünü Seç', role: 'selectAll' },
+        { label: pickLang('Kes', 'Cut'), role: 'cut' },
+        { label: pickLang('Kopyala', 'Copy'), role: 'copy' },
+        { label: pickLang('Yapıştır', 'Paste'), role: 'paste' },
+        { label: pickLang('Sil', 'Delete'), role: 'delete' },
+        { label: pickLang('Tümünü Seç', 'Select All'), role: 'selectAll' },
         { type: 'separator' },
         {
-          label: 'Sayfada Bul',
+          label: pickLang('Sayfada Bul', 'Find in Page'),
           accelerator: 'CmdOrCtrl+F',
           click: () => ipcSenders.findInPage()
         },
         {
-          label: 'Adresi Kopyala',
+          label: pickLang('Adresi Kopyala', 'Copy URL'),
           accelerator: 'CmdOrCtrl+Shift+C',
           click: () => ipcSenders.copyActiveTabURL()
         },
         {
-          label: 'Haftalık Ajanda',
+          label: pickLang('Haftalık Ajanda', 'Weekly Agenda'),
           accelerator: 'CmdOrCtrl+Shift+A',
           click: () => ipcSenders.openAgenda()
         }
@@ -430,27 +459,27 @@ class AppMenu {
 
   private getViewMenu(): MenuConfig {
     return {
-      label: 'Görünüm',
+      label: pickLang('Görünüm', 'View'),
       submenu: [
         {
           id: 'showTabsInSidebar',
-          label: 'Sekmeleri Kenar Çubuğunda Göster',
+          label: pickLang('Sekmeleri Kenar Çubuğunda Göster', 'Show Tabs in Sidebar'),
           type: 'checkbox',
           accelerator: 'CmdOrCtrl+Shift+O',
           click: () => ipcSenders.toggleTabsPosition()
         },
         {
-          label: 'Kompakt / Odak Modu',
+          label: pickLang('Kompakt / Odak Modu', 'Compact / Focus Mode'),
           accelerator: 'CmdOrCtrl+Alt+C',
           click: () => ipcSenders.toggleCompactMode()
         },
         {
-          label: 'Yan Yana Böl (Split View)',
+          label: pickLang('Yan Yana Böl (Split View)', 'Split View'),
           accelerator: 'CmdOrCtrl+Alt+V',
           click: () => ipcSenders.toggleSplitView()
         },
         {
-          label: 'Okuyucu Modu',
+          label: pickLang('Okuyucu Modu', 'Reader Mode'),
           accelerator: 'Alt+R',
           click: () => {
             const active = getActiveViewWebContents()
@@ -459,25 +488,25 @@ class AppMenu {
         },
         {
           id: 'translatePage',
-          label: 'Sayfayı Çevir',
+          label: pickLang('Sayfayı Çevir', 'Translate Page'),
           click: () => translateActivePage()
         },
         {
-          label: 'Klavye Kısayolları',
+          label: pickLang('Klavye Kısayolları', 'Keyboard Shortcuts'),
           accelerator: 'F1',
           click: () => ipcSenders.openCheatSheet()
         },
         { type: 'separator' },
         {
-          label: 'Zen Modu (F8)',
+          label: pickLang('Zen Modu (F8)', 'Zen Mode (F8)'),
           click: () => {
             const win = getMainWindow()
             if (win) toggleZenMode(win)
           }
         },
-        { label: 'Tam Ekran', role: 'togglefullscreen' },
+        { label: pickLang('Tam Ekran', 'Toggle Full Screen'), role: 'togglefullscreen' },
         {
-          label: 'Geliştirici Araçları',
+          label: pickLang('Geliştirici Araçları', 'Developer Tools'),
           accelerator: isMac() ? 'Cmd+Option+I' : 'Ctrl+Shift+I',
           click: () => ipcSenders.openDevTools()
         }
@@ -487,7 +516,7 @@ class AppMenu {
 
   private getNavigateMenu(): MenuConfig {
     return {
-      label: 'Gezinti',
+      label: pickLang('Gezinti', 'Navigate'),
       submenu: [
         // {
         //   label: 'My Stuff',
@@ -495,38 +524,38 @@ class AppMenu {
         //   click: () => ipcSenders.openOasis()
         // },
         {
-          label: 'Sekmelerde Ara',
+          label: pickLang('Sekmelerde Ara', 'Search Tabs'),
           accelerator: 'CmdOrCtrl+K',
           click: () => ipcSenders.openTabSearch()
         },
         {
-          label: 'Komut Paleti',
+          label: pickLang('Komut Paleti', 'Command Palette'),
           accelerator: 'CmdOrCtrl+Shift+K',
           click: () => ipcSenders.openCommandPalette()
         },
         {
-          label: 'Tarama Geçmişi',
+          label: pickLang('Tarama Geçmişi', 'Browsing History'),
           accelerator: 'CmdOrCtrl+Y',
           click: () => ipcSenders.openHistory()
         },
         {
-          label: 'İndirilenler',
+          label: pickLang('İndirilenler', 'Downloads'),
           accelerator: 'CmdOrCtrl+J',
           click: () => ipcSenders.openDownloads()
         },
         {
-          label: 'Okuma Listesi ve Vurgular',
+          label: pickLang('Okuma Listesi ve Vurgular', 'Reading List & Highlights'),
           accelerator: 'CmdOrCtrl+Shift+B',
           click: () => ipcSenders.openReadingList()
         },
         { type: 'separator' },
         {
-          label: 'Sekmeyi Yenile',
+          label: pickLang('Sekmeyi Yenile', 'Reload Tab'),
           accelerator: 'CmdOrCtrl+R',
           click: () => ipcSenders.reloadActiveTab()
         },
         {
-          label: 'Sekmeyi Zorla Yenile',
+          label: pickLang('Sekmeyi Zorla Yenile', 'Force Reload Tab'),
           accelerator: 'CmdOrCtrl+Shift+R',
           click: () => ipcSenders.reloadActiveTab(true)
         }
@@ -540,7 +569,7 @@ class AppMenu {
       label: 'Nitorel',
       submenu: [
         {
-          label: "Sayfayı Marks'a ekle (.md)",
+          label: pickLang("Sayfayı Marks'a ekle (.md)", 'Save Page to Marks (.md)'),
           accelerator: 'CmdOrCtrl+Shift+M',
           click: async () => {
             const contents = getActiveViewWebContents()
@@ -549,7 +578,7 @@ class AppMenu {
           }
         },
         {
-          label: "Seçimi Dump'a gönder",
+          label: pickLang("Seçimi Dump'a gönder", 'Send Selection to Dump'),
           accelerator: 'CmdOrCtrl+Shift+D',
           click: async () => {
             const contents = getActiveViewWebContents()
@@ -564,7 +593,10 @@ class AppMenu {
               log.error('Failed to read active page selection for Dump', error)
               new Notification({
                 title: 'Nitorel Dump',
-                body: `Seçim okunamadı: ${error instanceof Error ? error.message : String(error)}`,
+                body: pickLang(
+                  `Seçim okunamadı: ${error instanceof Error ? error.message : String(error)}`,
+                  `Could not read selection: ${error instanceof Error ? error.message : String(error)}`
+                ),
                 silent: true
               }).show()
               return
@@ -572,7 +604,7 @@ class AppMenu {
             if (!selection.trim()) {
               new Notification({
                 title: 'Nitorel Dump',
-                body: 'Önce metin seç.',
+                body: pickLang('Önce metin seç.', 'Select some text first.'),
                 silent: true
               }).show()
               return
@@ -586,12 +618,12 @@ class AppMenu {
         },
         { type: 'separator' },
         {
-          label: "Nitorel Profil'i aç",
+          label: pickLang("Nitorel Profil'i aç", 'Open Nitorel Profile'),
           accelerator: 'CmdOrCtrl+Shift+N',
           click: openProfile
         },
         {
-          label: 'Sayfayı Markdown Olarak Kopyala',
+          label: pickLang('Sayfayı Markdown Olarak Kopyala', 'Copy Page as Markdown'),
           click: async () => {
             const contents = getActiveViewWebContents()
             if (!contents || contents.isDestroyed()) return
@@ -599,51 +631,60 @@ class AppMenu {
             new Notification({
               title: 'Nitorel Surf',
               body: res.ok
-                ? 'Sayfa Markdown olarak panoya kopyalandı.'
-                : res.warning || 'Sayfa Markdown olarak kopyalanamadı.',
+                ? pickLang(
+                    'Sayfa Markdown olarak panoya kopyalandı.',
+                    'Page copied to clipboard as Markdown.'
+                  )
+                : res.warning ||
+                  pickLang(
+                    'Sayfa Markdown olarak kopyalanamadı.',
+                    'Could not copy page as Markdown.'
+                  ),
               silent: true
             }).show()
           }
         },
         {
-          label: 'Nitorel ayarları (Marks, .md)',
+          label: pickLang('Nitorel ayarları (Marks, .md)', 'Nitorel Settings (Marks, .md)'),
           click: () => createSettingsWindow('nitorel')
         },
         {
-          label: 'Nitorel ile giriş yap (senkron)',
+          label: pickLang('Nitorel ile giriş yap (senkron)', 'Sign in with Nitorel (Sync)'),
           click: async () => {
             try {
               const account = await signIn(getMainWindow() ?? undefined)
               new Notification({
                 title: 'Nitorel',
-                body: account.signedIn ? `Giriş yapıldı: ${account.email}` : 'Giriş yapılamadı.',
+                body: account.signedIn
+                  ? pickLang(`Giriş yapıldı: ${account.email}`, `Signed in: ${account.email}`)
+                  : pickLang('Giriş yapılamadı.', 'Sign-in failed.'),
                 silent: true
               }).show()
             } catch (err) {
               if (String(err).includes('cancelled')) return
               new Notification({
                 title: 'Nitorel',
-                body: `Giriş yapılamadı: ${err}`,
+                body: pickLang(`Giriş yapılamadı: ${err}`, `Sign-in failed: ${err}`),
                 silent: true
               }).show()
             }
           }
         },
         {
-          label: 'Nitorel hesabından çıkış yap',
+          label: pickLang('Nitorel hesabından çıkış yap', 'Sign out of Nitorel Account'),
           click: async () => {
             const account = await getAccount()
             if (!account.signedIn) return
             await signOut()
             new Notification({
               title: 'Nitorel',
-              body: 'Surf hesaptan çıkış yaptı.',
+              body: pickLang('Surf hesaptan çıkış yaptı.', 'Surf signed out of your account.'),
               silent: true
             }).show()
           }
         },
         {
-          label: 'Oturumu kontrol et',
+          label: pickLang('Oturumu kontrol et', 'Check Session'),
           click: async () => {
             let body: string
             let signedOut = false
@@ -651,11 +692,20 @@ class AppMenu {
               const account = await getNitorelAccount()
               signedOut = !account
               body = account
-                ? `Bağlı: ${account.email || account.id}`
-                : "Oturum yok: Profil'den giriş yap."
+                ? pickLang(
+                    `Bağlı: ${account.email || account.id}`,
+                    `Connected: ${account.email || account.id}`
+                  )
+                : pickLang(
+                    "Oturum yok: Profil'den giriş yap.",
+                    'Not signed in: sign in via Profile.'
+                  )
             } catch (error) {
               log.error('Nitorel session check failed', error)
-              body = `Oturum kontrol edilemedi: ${error instanceof Error ? error.message : String(error)}`
+              body = pickLang(
+                `Oturum kontrol edilemedi: ${error instanceof Error ? error.message : String(error)}`,
+                `Could not check session: ${error instanceof Error ? error.message : String(error)}`
+              )
             }
             new Notification({
               title: 'Nitorel',
@@ -670,34 +720,41 @@ class AppMenu {
   }
 
   private getToolsMenu(): MenuConfig {
+    const adblockerEnabled = getUserConfig().settings.adblockerEnabled ?? false
     return {
-      label: 'Araçlar',
+      label: pickLang('Araçlar', 'Tools'),
       submenu: [
         {
           id: 'autofillPassword',
-          label: 'Şifre Doldur (Kasa)',
+          label: pickLang('Şifre Doldur (Kasa)', 'Autofill Password (Vault)'),
           accelerator: 'CmdOrCtrl+Shift+L',
           click: () => void triggerAutofillForActiveTab()
         },
         {
           id: 'managePasswords',
-          label: 'Şifre Kasası ve Tarayıcı Geçişi…',
+          label: pickLang(
+            'Şifre Kasası ve Tarayıcı Geçişi…',
+            'Password Vault & Browser Migration…'
+          ),
           click: () => createSettingsWindow('passwords')
         },
         { type: 'separator' },
         {
-          label: 'Eklentiler (Deneysel)',
+          label: pickLang('Eklentiler (Deneysel)', 'Extensions (Experimental)'),
           submenu: [
-            { label: 'Eklenti laboratuvarını aç', click: () => openExtensionLab() },
             {
-              label: 'Klasörden yükle…',
+              label: pickLang('Eklenti laboratuvarını aç', 'Open Extension Lab'),
+              click: () => openExtensionLab()
+            },
+            {
+              label: pickLang('Klasörden yükle…', 'Load from folder…'),
               click: () => {
                 const win = getMainWindow()
                 if (win) void installLabExtension(win)
               }
             },
             {
-              label: 'Yüklü eklentiler / kaldır…',
+              label: pickLang('Yüklü eklentiler / kaldır…', 'Installed extensions / remove…'),
               click: () => {
                 const win = getMainWindow()
                 if (win) void manageLabExtensions(win)
@@ -708,24 +765,24 @@ class AppMenu {
         { type: 'separator' },
         {
           id: 'adblocker',
-          // this will automatically change to the correct label on startup
-          // based on the previous stored state when the adblocker is initialized
-          label: 'Reklam Engelleyiciyi Aç',
+          label: adblockerEnabled
+            ? pickLang('Reklam Engelleyiciyi Kapat', 'Disable Adblocker')
+            : pickLang('Reklam Engelleyiciyi Aç', 'Enable Adblocker'),
           click: () => toggleAdblocker('persist:horizon')
         },
         { type: 'separator' },
         {
-          label: 'Uygulamayı Yenile',
+          label: pickLang('Uygulamayı Yenile', 'Reload App'),
           role: 'reload',
           accelerator: 'CmdOrCtrl+Alt+R'
         },
         {
-          label: 'Uygulamayı Zorla Yenile',
+          label: pickLang('Uygulamayı Zorla Yenile', 'Force Reload App'),
           role: 'forceReload',
           accelerator: 'CmdOrCtrl+Alt+Shift+R'
         },
         {
-          label: 'Nitorel Surf Geliştirici Araçları',
+          label: pickLang('Nitorel Surf Geliştirici Araçları', 'Nitorel Surf Developer Tools'),
           accelerator: isMac() ? 'Cmd+Shift+I' : 'Option+Shift+I',
           role: 'toggleDevTools'
         }
@@ -735,18 +792,18 @@ class AppMenu {
 
   private getWindowMenu(): MenuConfig {
     return {
-      label: 'Pencere',
+      label: pickLang('Pencere', 'Window'),
       submenu: [
-        { label: 'Simge Durumuna Küçült', role: 'minimize' },
-        { label: 'Yakınlaştır', role: 'zoom' },
+        { label: pickLang('Simge Durumuna Küçült', 'Minimize'), role: 'minimize' },
+        { label: pickLang('Yakınlaştır', 'Zoom'), role: 'zoom' },
         ...(isMac()
           ? ([
               { type: 'separator' },
-              { label: 'Tümünü Öne Getir', role: 'front' },
+              { label: pickLang('Tümünü Öne Getir', 'Bring All to Front'), role: 'front' },
               { type: 'separator' },
-              { label: 'Pencere', role: 'window' }
+              { label: pickLang('Pencere', 'Window'), role: 'window' }
             ] as MenuConfig[])
-          : [{ label: 'Kapat', role: 'close' as const }])
+          : [{ label: pickLang('Kapat', 'Close'), role: 'close' as const }])
       ]
     }
   }

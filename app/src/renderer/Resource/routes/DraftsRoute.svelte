@@ -9,6 +9,8 @@
     SurfLoader
   } from '@deta/ui'
   import { onMount } from 'svelte'
+  import { fromStore } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import { MaskedScroll } from '@deta/ui'
   import { contextMenu, type CtxItem } from '@deta/ui'
   import { SearchResourceTags, truncate, useDebounce, useLogScope } from '@deta/utils'
@@ -33,6 +35,9 @@
     messagePort,
     resourcesPanelOpen = false
   }: { messagePort: MessagePortClient; resourcesPanelOpen?: boolean } = $props()
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   const log = useLogScope('DraftsRoute')
   const resourceManager = useResourceManager()
@@ -60,10 +65,10 @@
       return [
         {
           label: hasActiveTabMention
-            ? 'Sayfa analiz ediliyor'
+            ? L('Sayfa analiz ediliyor', 'Analyzing page')
             : hasMentions
-              ? 'Bahsedilenler analiz ediliyor'
-              : 'İstemler oluşturuluyor',
+              ? L('Bahsedilenler analiz ediliyor', 'Analyzing mentions')
+              : L('İstemler oluşturuluyor', 'Generating prompts'),
           prompt: '',
           loading: true
         }
@@ -88,11 +93,14 @@
 
   const handleDeleteNote = async (note: ResourceNote) => {
     const { closeType: confirmed } = await openDialog({
-      title: `Sil: <i>${truncate(note.metadata.name, 26)}</i>`,
-      message: `Bu işlem geri alınamaz.`,
+      title: L(
+        `Sil: <i>${truncate(note.metadata.name, 26)}</i>`,
+        `Delete: <i>${truncate(note.metadata.name, 26)}</i>`
+      ),
+      message: L('Bu işlem geri alınamaz.', 'This action cannot be undone.'),
       actions: [
-        { title: 'İptal', type: 'reset' },
-        { title: 'Sil', type: 'submit', kind: 'danger' }
+        { title: L('İptal', 'Cancel'), type: 'reset' },
+        { title: L('Sil', 'Delete'), type: 'submit', kind: 'danger' }
       ]
     })
     if (!confirmed) return
@@ -154,7 +162,7 @@
 </script>
 
 <svelte:head>
-  <title>Taslaklar</title>
+  <title>{L('Taslaklar', 'Drafts')}</title>
 </svelte:head>
 
 <NotebookLayout>
@@ -162,7 +170,7 @@
     <div class="tty-wrapper">
       <div class="name">
         <NotebookCover
-          title="Taslaklar"
+          title={L('Taslaklar', 'Drafts')}
           height="5ch"
           fontSize="0.3rem"
           --round-base="6px"
@@ -173,7 +181,7 @@
             ['#f7f2e8', '#f7f2e8']
           ]}
         />
-        <h1>Taslaklar</h1>
+        <h1>{L('Taslaklar', 'Drafts')}</h1>
       </div>
     </div>
 

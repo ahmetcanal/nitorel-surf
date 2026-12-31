@@ -1,7 +1,8 @@
-import { writable } from 'svelte/store'
+import { derived } from 'svelte/store'
 
 import { createWikipediaAPI, WikipediaAPI } from '@deta/web-parser'
 import { optimisticParseJSON } from '@deta/utils'
+import { appLanguage, pickLang } from '@deta/utils/i18n'
 import { ModelTiers } from '@deta/types/src/ai.types'
 
 import { ContextItemBase } from './base'
@@ -23,7 +24,7 @@ export class ContextItemWikipedia extends ContextItemBase {
       data: 'https://wikipedia.org/favicon.ico'
     })
 
-    this.label = writable('Wikipedia’ya Sor')
+    this.label = derived(appLanguage, (lang) => pickLang('Wikipedia’ya Sor', 'Ask Wikipedia', lang))
 
     this.api = createWikipediaAPI()
   }

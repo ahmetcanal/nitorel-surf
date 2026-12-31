@@ -1,11 +1,16 @@
+import { pickLang } from '@deta/utils/i18n'
 import type { SlashMenuItem } from './types'
 
 export const BUILT_IN_SLASH_COMMANDS = [
   {
     id: 'plain-text',
     icon: 'paragraph',
-    title: 'Düz Metin',
-    section: 'Ekle',
+    get title(): string {
+      return pickLang('Düz Metin', 'Plain Text')
+    },
+    get section(): string {
+      return pickLang('Ekle', 'Insert')
+    },
     keywords: ['plain', 'text', 'paragraph', 'p'],
     command: (_, editor, range) => {
       editor.chain().focus().deleteRange(range).setParagraph().run()
@@ -14,8 +19,12 @@ export const BUILT_IN_SLASH_COMMANDS = [
   {
     id: 'heading-1',
     icon: 'h1',
-    title: 'Başlık 1',
-    section: 'Ekle',
+    get title(): string {
+      return pickLang('Başlık 1', 'Heading 1')
+    },
+    get section(): string {
+      return pickLang('Ekle', 'Insert')
+    },
     keywords: ['1', 'first', 'heading', 'title', 'header', '#'],
     tagline: '#',
     command: (_, editor, range) => {
@@ -25,8 +34,12 @@ export const BUILT_IN_SLASH_COMMANDS = [
   {
     id: 'heading-2',
     icon: 'h2',
-    title: 'Başlık 2',
-    section: 'Ekle',
+    get title(): string {
+      return pickLang('Başlık 2', 'Heading 2')
+    },
+    get section(): string {
+      return pickLang('Ekle', 'Insert')
+    },
     keywords: ['2', 'second', 'heading', 'title', 'header', '##'],
     tagline: '##',
     command: (_, editor, range) => {
@@ -36,8 +49,12 @@ export const BUILT_IN_SLASH_COMMANDS = [
   {
     id: 'heading-3',
     icon: 'h3',
-    title: 'Başlık 3',
-    section: 'Ekle',
+    get title(): string {
+      return pickLang('Başlık 3', 'Heading 3')
+    },
+    get section(): string {
+      return pickLang('Ekle', 'Insert')
+    },
     keywords: ['3', 'third', 'heading', 'title', 'header', '###'],
     tagline: '###',
     command: (_, editor, range) => {
@@ -47,8 +64,12 @@ export const BUILT_IN_SLASH_COMMANDS = [
   {
     id: 'list-bulleted',
     icon: 'list',
-    title: 'Madde İşaretli Liste',
-    section: 'Ekle',
+    get title(): string {
+      return pickLang('Madde İşaretli Liste', 'Bulleted List')
+    },
+    get section(): string {
+      return pickLang('Ekle', 'Insert')
+    },
     keywords: ['list', 'bullet', '-', 'unordered', '•'],
     tagline: '‒',
     command: (_, editor, range) => {
@@ -58,8 +79,12 @@ export const BUILT_IN_SLASH_COMMANDS = [
   {
     id: 'list-numbered',
     icon: 'list-numbered',
-    title: 'Numaralı Liste',
-    section: 'Ekle',
+    get title(): string {
+      return pickLang('Numaralı Liste', 'Numbered List')
+    },
+    get section(): string {
+      return pickLang('Ekle', 'Insert')
+    },
     keywords: [
       'list',
       'numbered',
@@ -83,8 +108,12 @@ export const BUILT_IN_SLASH_COMMANDS = [
   {
     id: 'list-tasks',
     icon: 'list-check',
-    title: 'Yapılacaklar Listesi',
-    section: 'Ekle',
+    get title(): string {
+      return pickLang('Yapılacaklar Listesi', 'Task List')
+    },
+    get section(): string {
+      return pickLang('Ekle', 'Insert')
+    },
     keywords: ['list', 'tasks', 'to do', 'checked', 'unchecked', '[]'],
     tagline: '[]',
     command: (_, editor, range) => {
@@ -94,8 +123,12 @@ export const BUILT_IN_SLASH_COMMANDS = [
   {
     id: 'details-block',
     icon: 'list-details',
-    title: 'Açılır Liste',
-    section: 'Ekle',
+    get title(): string {
+      return pickLang('Açılır Liste', 'Toggle List')
+    },
+    get section(): string {
+      return pickLang('Ekle', 'Insert')
+    },
     keywords: ['list', 'block', '>', 'details', 'summary'],
     tagline: '>',
     command: (_, editor, range) => {
@@ -105,8 +138,12 @@ export const BUILT_IN_SLASH_COMMANDS = [
   {
     id: 'table-block',
     icon: 'table',
-    title: 'Tablo',
-    section: 'Ekle',
+    get title(): string {
+      return pickLang('Tablo', 'Table')
+    },
+    get section(): string {
+      return pickLang('Ekle', 'Insert')
+    },
     keywords: ['table', 'grid', '|'],
     tagline: '',
     command: (_, editor, range) => {
@@ -116,8 +153,12 @@ export const BUILT_IN_SLASH_COMMANDS = [
   {
     id: 'blockquote',
     icon: 'quote',
-    title: 'Alıntı',
-    section: 'Ekle',
+    get title(): string {
+      return pickLang('Alıntı', 'Quote')
+    },
+    get section(): string {
+      return pickLang('Ekle', 'Insert')
+    },
     keywords: ['quote', '|'],
     tagline: '|',
     command: (_, editor, range) => {
@@ -127,8 +168,12 @@ export const BUILT_IN_SLASH_COMMANDS = [
   {
     id: 'code-block',
     icon: 'code-block',
-    title: 'Kod Bloğu',
-    section: 'Ekle',
+    get title(): string {
+      return pickLang('Kod Bloğu', 'Code Block')
+    },
+    get section(): string {
+      return pickLang('Ekle', 'Insert')
+    },
     keywords: ['code', 'block', '```'],
     tagline: '```',
     command: (_, editor, range) => {
@@ -138,8 +183,12 @@ export const BUILT_IN_SLASH_COMMANDS = [
   {
     id: 'divider',
     icon: 'minus',
-    title: 'Ayırıcı',
-    section: 'Ekle',
+    get title(): string {
+      return pickLang('Ayırıcı', 'Divider')
+    },
+    get section(): string {
+      return pickLang('Ekle', 'Insert')
+    },
     keywords: ['divider', 'horizontal rule', 'line', '---'],
     tagline: '---',
     command: (_, editor, range) => {

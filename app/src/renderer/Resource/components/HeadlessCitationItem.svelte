@@ -1,7 +1,12 @@
 <script lang="ts">
+  import { fromStore } from 'svelte/store'
   import { getHostname, truncate } from '@deta/utils'
   import { siteFavicon } from '@deta/utils/browser'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import { Icon } from '@deta/icons'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   export let url: string
   export let title: string
@@ -21,7 +26,7 @@
     {#if hostname && faviconUrl && !faviconFailed}
       <img
         src={faviconUrl}
-        alt="kaynak simgesi"
+        alt={L('kaynak simgesi', 'source icon')}
         class="citation-icon"
         on:error={() => (faviconFailed = true)}
       />

@@ -212,7 +212,7 @@ test('PiP window, Glance modal, and Sidebar Split Group wiring invariants hold',
 
   // Sidebar visually groups split tabs into a split-group card
   assert.match(sidebar, /data-split-group-card/)
-  assert.match(sidebar, /Bölünmüş ·/)
+  assert.match(sidebar, /Bölünmüş/)
   assert.match(sidebar, /dissolveSplitGroup/)
 
   // Core renders main-DOM split drop overlay & per-pane headers

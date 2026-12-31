@@ -1,3 +1,5 @@
+import { pickLang } from '@deta/utils/i18n'
+
 /**
  * Pure URL normalization, validation, and Markdown export helpers for
  * Persistent Web Highlights. Pure module (no Electron imports) for Node testing.
@@ -42,7 +44,7 @@ export function formatHighlightsAsMarkdown(
   highlights: readonly WebHighlightRecord[]
 ): string {
   const safeTitle = (title || url).trim()
-  const lines = [`# ${safeTitle}`, '', `Kaynak: ${url}`, '']
+  const lines = [`# ${safeTitle}`, '', pickLang(`Kaynak: ${url}`, `Source: ${url}`), '']
   for (const h of highlights) {
     lines.push(`> ${h.text}`)
     lines.push('')

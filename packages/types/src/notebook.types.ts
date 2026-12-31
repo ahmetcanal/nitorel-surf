@@ -61,6 +61,10 @@ export interface NotebookEntry {
   manually_added: number
 }
 
+const isEn = (): boolean => (globalThis as Record<string, unknown>).__NITOREL_APP_LANG__ === 'en'
+
 export const NotebookDefaults = {
-  NOTE_DEFAULT_NAME: 'Adsız Not'
-} as const
+  get NOTE_DEFAULT_NAME(): string {
+    return isEn() ? 'Untitled Note' : 'Adsız Not'
+  }
+}

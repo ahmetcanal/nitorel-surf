@@ -1,6 +1,11 @@
 <script lang="ts">
   import { onMount } from 'svelte'
+  import { fromStore } from 'svelte/store'
+  import { appLanguage, pickLang, type AppLanguage } from '@deta/utils/i18n'
   import type { UserSettings } from '@deta/types'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   export let settings: UserSettings | undefined
   export let onUpdateSettings: (patch: Partial<UserSettings>) => void
@@ -78,24 +83,49 @@
   let profileBusy = false
   let profileNote = ''
 
-  const MIGRATION_HINTS: Record<
-    'chromium' | 'firefox' | 'bitwarden',
-    { bookmarks: string; passwords: string }
-  > = {
-    chromium: {
-      bookmarks:
+  function getMigrationHints(
+    browser: 'chromium' | 'firefox' | 'bitwarden',
+    lang: AppLanguage
+  ): { bookmarks: string; passwords: string } {
+    if (browser === 'firefox') {
+      return {
+        bookmarks: pickLang(
+          'Firefox → Yer İmlerini Yönet → İçe Aktar ve Yedekle → HTML olarak dışa aktar (.html)',
+          'Firefox → Manage Bookmarks → Import and Backup → Export Bookmarks to HTML (.html)',
+          lang
+        ),
+        passwords: pickLang(
+          'Ayarlar → Gizlilik ve Güvenlik → Kayıtlı Hesaplar → ⋯ → Hesapları dışa aktar (.csv)',
+          'Settings → Privacy & Security → Saved Logins → ⋯ → Export Logins (.csv)',
+          lang
+        )
+      }
+    }
+    if (browser === 'bitwarden') {
+      return {
+        bookmarks: pickLang(
+          'Yer imleri için tarayıcından aldığın HTML dosyasını kullanabilirsin.',
+          'For bookmarks, you can use the HTML file exported from your browser.',
+          lang
+        ),
+        passwords: pickLang(
+          'Bitwarden → Araçlar → Kasayı Dışa Aktar → .csv biçimi',
+          'Bitwarden → Tools → Export Vault → .csv format',
+          lang
+        )
+      }
+    }
+    return {
+      bookmarks: pickLang(
         'Chrome / Brave / Edge → Yer İmleri Yöneticisi → ⋮ → Yer imlerini dışa aktar (.html)',
-      passwords: 'Ayarlar → Şifre Yöneticisi → Ayarlar → Şifreleri dışa aktar (.csv)'
-    },
-    firefox: {
-      bookmarks:
-        'Firefox → Yer İmlerini Yönet → İçe Aktar ve Yedekle → HTML olarak dışa aktar (.html)',
-      passwords:
-        'Ayarlar → Gizlilik ve Güvenlik → Kayıtlı Hesaplar → ⋯ → Hesapları dışa aktar (.csv)'
-    },
-    bitwarden: {
-      bookmarks: 'Yer imleri için tarayıcından aldığın HTML dosyasını kullanabilirsin.',
-      passwords: 'Bitwarden → Araçlar → Kasayı Dışa Aktar → .csv biçimi'
+        'Chrome / Brave / Edge → Bookmark Manager → ⋮ → Export bookmarks (.html)',
+        lang
+      ),
+      passwords: pickLang(
+        'Ayarlar → Şifre Yöneticisi → Ayarlar → Şifreleri dışa aktar (.csv)',
+        'Settings → Password Manager → Settings → Export passwords (.csv)',
+        lang
+      )
     }
   }
 
@@ -159,11 +189,17 @@
       }
       const dupText =
         res.duplicatesSkipped && res.duplicatesSkipped > 0
-          ? ` (${res.duplicatesSkipped} mevcut kayıt atlandı)`
+          ? L(
+              ` (${res.duplicatesSkipped} mevcut kayıt atlandı)`,
+              ` (${res.duplicatesSkipped} existing entries skipped)`
+            )
           : ''
-      migrationNote = `Yer imleri aktarıldı: ${res.foldersCreated ?? 0} klasör, ${res.linksAdded ?? 0} bağlantı${dupText}.`
+      migrationNote = L(
+        `Yer imleri aktarıldı: ${res.foldersCreated ?? 0} klasör, ${res.linksAdded ?? 0} bağlantı${dupText}.`,
+        `Bookmarks imported: ${res.foldersCreated ?? 0} folders, ${res.linksAdded ?? 0} links${dupText}.`
+      )
     } catch {
-      migrationError = 'Yer imi dosyası aktarılamadı.'
+      migrationError = L('Yer imi dosyası aktarılamadı.', 'Failed to import bookmarks file.')
     } finally {
       migrationBusy = false
     }
@@ -184,15 +220,26 @@
       const s = res.summary
       if (s) {
         const extra: string[] = []
-        if (s.updated > 0) extra.push(`${s.updated} güncellendi`)
-        if (s.duplicatesSkipped > 0) extra.push(`${s.duplicatesSkipped} tekrar atlandı`)
+        if (s.updated > 0) extra.push(L(`${s.updated} güncellendi`, `${s.updated} updated`))
+        if (s.duplicatesSkipped > 0)
+          extra.push(
+            L(`${s.duplicatesSkipped} tekrar atlandı`, `${s.duplicatesSkipped} duplicates skipped`)
+          )
         if (s.skippedInvalid > 0)
-          extra.push(`${s.skippedInvalid} HTTPS olmayan/geçersiz satır atlandı`)
-        migrationNote = `Şifreler aktarıldı: ${s.added} yeni kayıt${extra.length ? ` (${extra.join(', ')})` : ''}.`
+          extra.push(
+            L(
+              `${s.skippedInvalid} HTTPS olmayan/geçersiz satır atlandı`,
+              `${s.skippedInvalid} non-HTTPS/invalid rows skipped`
+            )
+          )
+        migrationNote = L(
+          `Şifreler aktarıldı: ${s.added} yeni kayıt${extra.length ? ` (${extra.join(', ')})` : ''}.`,
+          `Passwords imported: ${s.added} new entries${extra.length ? ` (${extra.join(', ')})` : ''}.`
+        )
       }
       await refreshVault()
     } catch {
-      migrationError = 'CSV şifre dosyası aktarılamadı.'
+      migrationError = L('CSV şifre dosyası aktarılamadı.', 'Failed to import CSV password file.')
     } finally {
       migrationBusy = false
     }
@@ -203,7 +250,10 @@
     backupNote = ''
     backupError = ''
     if (backupPassphrase.length < 8) {
-      backupError = 'Şifreli dışa aktarma için en az 8 karakterli bir parola gir.'
+      backupError = L(
+        'Şifreli dışa aktarma için en az 8 karakterli bir parola gir.',
+        'Enter a passphrase of at least 8 characters for encrypted export.'
+      )
       return
     }
     backupBusy = true
@@ -214,10 +264,13 @@
         backupError = res.error
         return
       }
-      backupNote = `${res.count ?? 0} şifre kaydı AES-256-GCM ile şifrelenerek dışa aktarıldı.`
+      backupNote = L(
+        `${res.count ?? 0} şifre kaydı AES-256-GCM ile şifrelenerek dışa aktarıldı.`,
+        `${res.count ?? 0} password entries exported encrypted with AES-256-GCM.`
+      )
       backupPassphrase = ''
     } catch {
-      backupError = 'Şifreli dışa aktarma başarısız oldu.'
+      backupError = L('Şifreli dışa aktarma başarısız oldu.', 'Encrypted export failed.')
     } finally {
       backupBusy = false
     }
@@ -228,7 +281,10 @@
     backupNote = ''
     backupError = ''
     if (!backupPassphrase) {
-      backupError = 'Şifreli yedeği açmak için parolasını gir.'
+      backupError = L(
+        'Şifreli yedeği açmak için parolasını gir.',
+        'Enter the passphrase to unlock the encrypted backup.'
+      )
       return
     }
     backupBusy = true
@@ -241,12 +297,15 @@
       }
       const s = res.summary
       backupNote = s
-        ? `Şifreli yedek içe aktarıldı: ${s.added} eklendi, ${s.updated} güncellendi.`
-        : 'Şifreli yedek içe aktarıldı.'
+        ? L(
+            `Şifreli yedek içe aktarıldı: ${s.added} eklendi, ${s.updated} güncellendi.`,
+            `Encrypted backup imported: ${s.added} added, ${s.updated} updated.`
+          )
+        : L('Şifreli yedek içe aktarıldı.', 'Encrypted backup imported.')
       backupPassphrase = ''
       await refreshVault()
     } catch {
-      backupError = 'Şifreli yedek içe aktarılamadı.'
+      backupError = L('Şifreli yedek içe aktarılamadı.', 'Failed to import encrypted backup.')
     } finally {
       backupBusy = false
     }
@@ -281,7 +340,7 @@
       showAddForm = false
       await refreshVault()
     } catch {
-      addError = 'Kayıt eklenemedi.'
+      addError = L('Kayıt eklenemedi.', 'Failed to add entry.')
     } finally {
       addBusy = false
     }
@@ -326,9 +385,9 @@
     try {
       const saved = await window.api.contactProfileSave(profile)
       if (saved) profile = saved
-      profileNote = 'Yerel iletişim profili kaydedildi.'
+      profileNote = L('Yerel iletişim profili kaydedildi.', 'Local contact profile saved.')
     } catch {
-      profileNote = 'Profil kaydedilemedi.'
+      profileNote = L('Profil kaydedilemedi.', 'Failed to save profile.')
     } finally {
       profileBusy = false
     }
@@ -341,7 +400,7 @@
     try {
       const cleared = await window.api.contactProfileClear()
       if (cleared) profile = cleared
-      profileNote = 'Yerel iletişim profili temizlendi.'
+      profileNote = L('Yerel iletişim profili temizlendi.', 'Local contact profile cleared.')
     } finally {
       profileBusy = false
     }
@@ -351,14 +410,21 @@
 <section class="card" data-migration-card>
   <div class="card-head">
     <div>
-      <h3>Başka tarayıcıdan aktar</h3>
+      <h3>{L('Başka tarayıcıdan aktar', 'Import from another browser')}</h3>
       <p class="muted">
-        Yer imlerini (HTML) ve şifrelerini (CSV) tek ekrandan aktararak 1 dakikada geç.
+        {L(
+          'Yer imlerini (HTML) ve şifrelerini (CSV) tek ekrandan aktararak 1 dakikada geç.',
+          'Switch in a minute by importing your bookmarks (HTML) and passwords (CSV) from one screen.'
+        )}
       </p>
     </div>
   </div>
 
-  <div class="browser-pills" role="tablist" aria-label="Kaynak tarayıcı rehberi">
+  <div
+    class="browser-pills"
+    role="tablist"
+    aria-label={L('Kaynak tarayıcı rehberi', 'Source browser guide')}
+  >
     <button
       type="button"
       class="pill-btn"
@@ -386,8 +452,14 @@
   </div>
 
   <div class="hint-box">
-    <p><strong>Yer imleri:</strong> {MIGRATION_HINTS[guideBrowser].bookmarks}</p>
-    <p><strong>Şifreler:</strong> {MIGRATION_HINTS[guideBrowser].passwords}</p>
+    <p>
+      <strong>{L('Yer imleri:', 'Bookmarks:')}</strong>
+      {getMigrationHints(guideBrowser, langState.current).bookmarks}
+    </p>
+    <p>
+      <strong>{L('Şifreler:', 'Passwords:')}</strong>
+      {getMigrationHints(guideBrowser, langState.current).passwords}
+    </p>
   </div>
 
   <div class="action-row">
@@ -397,7 +469,7 @@
       disabled={migrationBusy}
       on:click={handleImportBookmarks}
     >
-      Yer İmlerini Aktar (.html)
+      {L('Yer İmlerini Aktar (.html)', 'Import Bookmarks (.html)')}
     </button>
     <button
       type="button"
@@ -405,7 +477,7 @@
       disabled={migrationBusy || (status !== null && !status.encryptionAvailable)}
       on:click={handleImportPasswordsCsv}
     >
-      Şifreleri Aktar (.csv)
+      {L('Şifreleri Aktar (.csv)', 'Import Passwords (.csv)')}
     </button>
   </div>
 
@@ -417,24 +489,27 @@
   {/if}
 
   <div class="divider-block">
-    <strong>Şifreli kasa yedeği (AES-256-GCM)</strong>
+    <strong>{L('Şifreli kasa yedeği (AES-256-GCM)', 'Encrypted vault backup (AES-256-GCM)')}</strong
+    >
     <small class="muted">
-      Şifreler hiçbir zaman düz metin dışa aktarılmaz; aktarım dosyası verdiğin parolayla
-      şifrelenir.
+      {L(
+        'Şifreler hiçbir zaman düz metin dışa aktarılmaz; aktarım dosyası verdiğin parolayla şifrelenir.',
+        'Passwords are never exported in plain text; the export file is encrypted with your passphrase.'
+      )}
     </small>
     <div class="backup-row">
       <input
         type="password"
         class="input"
-        placeholder="Yedek parolası (en az 8 karakter)"
+        placeholder={L('Yedek parolası (en az 8 karakter)', 'Backup passphrase (min 8 characters)')}
         autocomplete="new-password"
         bind:value={backupPassphrase}
       />
       <button type="button" class="btn" disabled={backupBusy} on:click={handleExportEncrypted}>
-        Şifreli Dışa Aktar
+        {L('Şifreli Dışa Aktar', 'Encrypted Export')}
       </button>
       <button type="button" class="btn" disabled={backupBusy} on:click={handleImportEncrypted}>
-        Yedekten Aktar
+        {L('Yedekten Aktar', 'Import Backup')}
       </button>
     </div>
     {#if backupNote}
@@ -449,30 +524,44 @@
 <section class="card" data-password-vault-card>
   <div class="card-head">
     <div>
-      <h3>Yerleşik Şifre Kasası</h3>
+      <h3>{L('Yerleşik Şifre Kasası', 'Built-in Password Vault')}</h3>
       <p class="muted">
-        Birebir HTTPS origin eşleşmesi · Kısayol: <code>Ctrl+Shift+L</code> · R2 yedeğine dahil edilmez.
+        {#if langState.current === 'en'}
+          Exact HTTPS origin matching · Shortcut: <code>Ctrl+Shift+L</code> · Excluded from R2 backups.
+        {:else}
+          Birebir HTTPS origin eşleşmesi · Kısayol: <code>Ctrl+Shift+L</code> · R2 yedeğine dahil edilmez.
+        {/if}
       </p>
     </div>
     {#if status}
       <span class="badge" class:ok={status.encryptionAvailable}>
-        {status.encryptionAvailable ? `${status.backendLabel} · ${status.count}` : 'Anahtarlık yok'}
+        {status.encryptionAvailable
+          ? `${status.backendLabel} · ${status.count}`
+          : L('Anahtarlık yok', 'No keyring')}
       </span>
     {/if}
   </div>
 
   {#if status && !status.encryptionAvailable}
     <p class="error-note" role="alert">
-      Sistem anahtarlığı (libsecret / Windows DPAPI) kullanılamıyor. Şifreler şifresiz kaydedilmez.
+      {L(
+        'Sistem anahtarlığı (libsecret / Windows DPAPI) kullanılamıyor. Şifreler şifresiz kaydedilmez.',
+        'System keyring (libsecret / Windows DPAPI) is unavailable. Passwords are not saved unencrypted.'
+      )}
     </p>
   {/if}
 
   {#if settings}
     <label class="row">
       <span class="row-text">
-        <strong>Girişlerde şifre kaydetmeyi öner</strong>
+        <strong
+          >{L('Girişlerde şifre kaydetmeyi öner', 'Offer to save passwords on sign-in')}</strong
+        >
         <small>
-          HTTPS giriş formlarında yeni veya değişen şifreler için kaydetme önerisi gösterir.
+          {L(
+            'HTTPS giriş formlarında yeni veya değişen şifreler için kaydetme önerisi gösterir.',
+            'Shows a save prompt for new or updated passwords on HTTPS sign-in forms.'
+          )}
         </small>
       </span>
       <input
@@ -485,14 +574,26 @@
 
     <label class="row">
       <span class="row-text">
-        <strong>Harici CLI köprüsü (isteğe bağlı, salt-okunur)</strong>
+        <strong>
+          {L(
+            'Harici CLI köprüsü (isteğe bağlı, salt-okunur)',
+            'External CLI bridge (optional, read-only)'
+          )}
+        </strong>
         <small>
-          Sistemde kurulu ve kilidi açık <code>bw</code> (Bitwarden) veya <code>op</code>
-          (1Password) CLI varsa yalnızca okuma amaçlı hızlı doldurmaya dahil eder.
+          {#if langState.current === 'en'}
+            If an unlocked <code>bw</code> (Bitwarden) or <code>op</code> (1Password) CLI is installed
+            on your system, includes it in quick autofill as read-only.
+          {:else}
+            Sistemde kurulu ve kilidi açık <code>bw</code> (Bitwarden) veya <code>op</code>
+            (1Password) CLI varsa yalnızca okuma amaçlı hızlı doldurmaya dahil eder.
+          {/if}
           {#if status}
-            · Algılanan: bw ({status.clis.bw ? 'kurulu' : 'yok'}), op ({status.clis.op
-              ? 'kurulu'
-              : 'yok'})
+            · {L('Algılanan:', 'Detected:')} bw ({status.clis.bw
+              ? L('kurulu', 'installed')
+              : L('yok', 'not found')}), op ({status.clis.op
+              ? L('kurulu', 'installed')
+              : L('yok', 'not found')})
             {#if status.cliMessage}
               <br /><span class="cli-warning" role="status">{status.cliMessage}</span>
             {/if}
@@ -510,7 +611,9 @@
           setTimeout(() => void refreshVault(), 300)
         }}
       >
-        <option value="off">Kapalı (yalnız yerleşik kasa)</option>
+        <option value="off"
+          >{L('Kapalı (yalnız yerleşik kasa)', 'Off (built-in vault only)')}</option
+        >
         <option value="bw">Bitwarden CLI (bw)</option>
         <option value="op">1Password CLI (op)</option>
       </select>
@@ -521,7 +624,7 @@
     <input
       type="search"
       class="input"
-      placeholder="Site, kullanıcı adı veya başlık ara…"
+      placeholder={L('Site, kullanıcı adı veya başlık ara…', 'Search site, username, or title…')}
       bind:value={query}
     />
     <button
@@ -530,7 +633,7 @@
       disabled={status !== null && !status.encryptionAvailable}
       on:click={() => (showAddForm = !showAddForm)}
     >
-      {showAddForm ? 'Vazgeç' : '+ Yeni kayıt'}
+      {showAddForm ? L('Vazgeç', 'Cancel') : L('+ Yeni kayıt', '+ New entry')}
     </button>
   </div>
 
@@ -539,30 +642,36 @@
       <input
         type="text"
         class="input"
-        placeholder="https://ornek.com"
+        placeholder={L('https://ornek.com', 'https://example.com')}
         bind:value={newOrigin}
         required
       />
       <input
         type="text"
         class="input"
-        placeholder="Kullanıcı adı veya e-posta"
+        placeholder={L('Kullanıcı adı veya e-posta', 'Username or email')}
         bind:value={newUsername}
       />
       <div class="password-input-row">
-        <input type="text" class="input" placeholder="Şifre" bind:value={newPassword} required />
+        <input
+          type="text"
+          class="input"
+          placeholder={L('Şifre', 'Password')}
+          bind:value={newPassword}
+          required
+        />
         <button type="button" class="btn small" on:click={handleGenerateNewPassword}>
-          Güçlü üret
+          {L('Güçlü üret', 'Generate strong')}
         </button>
       </div>
       <div class="add-form-foot">
         <input
           type="text"
           class="input"
-          placeholder="Başlık (isteğe bağlı)"
+          placeholder={L('Başlık (isteğe bağlı)', 'Title (optional)')}
           bind:value={newTitle}
         />
-        <button type="submit" class="btn primary" disabled={addBusy}>Kaydet</button>
+        <button type="submit" class="btn primary" disabled={addBusy}>{L('Kaydet', 'Save')}</button>
       </div>
       {#if addError}
         <p class="error-note" role="alert">{addError}</p>
@@ -571,12 +680,15 @@
   {/if}
 
   {#if loading}
-    <p class="muted">Kasa yükleniyor…</p>
+    <p class="muted">{L('Kasa yükleniyor…', 'Loading vault…')}</p>
   {:else if filterEntries(entries, query).length === 0}
     <p class="muted">
       {entries.length === 0
-        ? 'Henüz kayıtlı şifre yok. Yukarıdan CSV aktarabilir veya yeni kayıt ekleyebilirsin.'
-        : 'Aramana uyan şifre kaydı bulunamadı.'}
+        ? L(
+            'Henüz kayıtlı şifre yok. Yukarıdan CSV aktarabilir veya yeni kayıt ekleyebilirsin.',
+            'No saved passwords yet. You can import a CSV above or add a new entry.'
+          )
+        : L('Aramana uyan şifre kaydı bulunamadı.', 'No password entries match your search.')}
     </p>
   {:else}
     <ul class="vault-list">
@@ -584,20 +696,22 @@
         <li>
           <div class="item-info">
             <strong>{item.title}</strong>
-            <small>{item.origin} · {item.username || '(kullanıcı adı yok)'}</small>
+            <small
+              >{item.origin} · {item.username || L('(kullanıcı adı yok)', '(no username)')}</small
+            >
             {#if revealedId === item.id}
               <code class="revealed-secret">{revealedSecret}</code>
             {/if}
           </div>
           <div class="item-actions">
             <button type="button" class="btn small" on:click={() => toggleReveal(item.id)}>
-              {revealedId === item.id ? 'Gizle' : 'Göster'}
+              {revealedId === item.id ? L('Gizle', 'Hide') : L('Göster', 'Show')}
             </button>
             <button type="button" class="btn small" on:click={() => handleCopy(item.id)}>
-              {copyNoticeId === item.id ? 'Kopyalandı' : 'Kopyala'}
+              {copyNoticeId === item.id ? L('Kopyalandı', 'Copied') : L('Kopyala', 'Copy')}
             </button>
             <button type="button" class="btn small danger" on:click={() => handleDelete(item.id)}>
-              Sil
+              {L('Sil', 'Delete')}
             </button>
           </div>
         </li>
@@ -609,53 +723,90 @@
 <section class="card" data-contact-profile-card>
   <div class="card-head">
     <div>
-      <h3>Yerel İletişim Profili</h3>
+      <h3>{L('Yerel İletişim Profili', 'Local Contact Profile')}</h3>
       <p class="muted">
-        İsteğe bağlı hızlı form doldurma (<code>Ctrl+Shift+L</code> menüsünden tek tıkla uygulanır).
-        Yalnız yerel cihazda saklanır; kredi kartı bilgisi kapsam dışıdır.
+        {#if langState.current === 'en'}
+          Optional quick form autofill (applied in one click from the <code>Ctrl+Shift+L</code> menu).
+          Stored only on this device; credit card information is out of scope.
+        {:else}
+          İsteğe bağlı hızlı form doldurma (<code>Ctrl+Shift+L</code> menüsünden tek tıkla uygulanır).
+          Yalnız yerel cihazda saklanır; kredi kartı bilgisi kapsam dışıdır.
+        {/if}
       </p>
     </div>
   </div>
 
   <form class="profile-grid" on:submit|preventDefault={handleSaveProfile}>
     <label class="field">
-      <span>Ad Soyad</span>
-      <input type="text" class="input" placeholder="Ahmet Yılmaz" bind:value={profile.fullName} />
-    </label>
-    <label class="field">
-      <span>E-posta</span>
-      <input type="email" class="input" placeholder="ad@ornek.com" bind:value={profile.email} />
-    </label>
-    <label class="field">
-      <span>Telefon</span>
-      <input type="tel" class="input" placeholder="+90 5xx xxx xx xx" bind:value={profile.phone} />
-    </label>
-    <label class="field full">
-      <span>Adres</span>
+      <span>{L('Ad Soyad', 'Full Name')}</span>
       <input
         type="text"
         class="input"
-        placeholder="Mahalle, sokak, bina ve daire"
+        placeholder={L('Ahmet Yılmaz', 'Jane Doe')}
+        bind:value={profile.fullName}
+      />
+    </label>
+    <label class="field">
+      <span>{L('E-posta', 'Email')}</span>
+      <input
+        type="email"
+        class="input"
+        placeholder={L('ad@ornek.com', 'name@example.com')}
+        bind:value={profile.email}
+      />
+    </label>
+    <label class="field">
+      <span>{L('Telefon', 'Phone')}</span>
+      <input
+        type="tel"
+        class="input"
+        placeholder={L('+90 5xx xxx xx xx', '+1 555 010 0199')}
+        bind:value={profile.phone}
+      />
+    </label>
+    <label class="field full">
+      <span>{L('Adres', 'Address')}</span>
+      <input
+        type="text"
+        class="input"
+        placeholder={L('Mahalle, sokak, bina ve daire', 'Street address, apartment, suite')}
         bind:value={profile.address}
       />
     </label>
     <label class="field">
-      <span>Şehir</span>
-      <input type="text" class="input" placeholder="İstanbul" bind:value={profile.city} />
+      <span>{L('Şehir', 'City')}</span>
+      <input
+        type="text"
+        class="input"
+        placeholder={L('İstanbul', 'New York')}
+        bind:value={profile.city}
+      />
     </label>
     <label class="field">
-      <span>Posta Kodu</span>
-      <input type="text" class="input" placeholder="34000" bind:value={profile.postalCode} />
+      <span>{L('Posta Kodu', 'Postal Code')}</span>
+      <input
+        type="text"
+        class="input"
+        placeholder={L('34000', '10001')}
+        bind:value={profile.postalCode}
+      />
     </label>
     <label class="field full">
-      <span>Ülke</span>
-      <input type="text" class="input" placeholder="Türkiye" bind:value={profile.country} />
+      <span>{L('Ülke', 'Country')}</span>
+      <input
+        type="text"
+        class="input"
+        placeholder={L('Türkiye', 'United States')}
+        bind:value={profile.country}
+      />
     </label>
 
     <div class="action-row full">
-      <button type="submit" class="btn primary" disabled={profileBusy}>Profili Kaydet</button>
+      <button type="submit" class="btn primary" disabled={profileBusy}>
+        {L('Profili Kaydet', 'Save Profile')}
+      </button>
       <button type="button" class="btn" disabled={profileBusy} on:click={handleClearProfile}>
-        Temizle
+        {L('Temizle', 'Clear')}
       </button>
       {#if profileNote}
         <span class="ok-note">{profileNote}</span>

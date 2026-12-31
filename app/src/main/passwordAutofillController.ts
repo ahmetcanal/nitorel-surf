@@ -55,6 +55,7 @@ import {
 } from './passwordVaultStore'
 import { importBookmarksHtmlToStore } from './surfCollectionsStore'
 import type { SurfCollectionsSnapshot } from '@deta/services/ipc'
+import { pickLang } from '@deta/utils/i18n'
 
 const AUTOFILL_FILL_CREDENTIALS_CHANNEL = 'nitorel-autofill:fill-credentials'
 const AUTOFILL_FILL_GENERATED_CHANNEL = 'nitorel-autofill:fill-generated-password'
@@ -149,10 +150,14 @@ export async function triggerAutofillForActiveTab(
       void touchPasswordEntryUsed(localMatches[0].id)
     }
     if (mainWin && !mainWin.isDestroyed()) {
+      const host = new URL(origin).hostname
       mainWin.webContents.send(PASSWORD_AUTOFILL_FEEDBACK_EVENT, {
         message: match.username
-          ? `${new URL(origin).hostname} (${match.username}) dolduruldu.`
-          : `${new URL(origin).hostname} şifresi dolduruldu.`
+          ? pickLang(
+              `${host} (${match.username}) dolduruldu.`,
+              `Filled ${host} (${match.username}).`
+            )
+          : pickLang(`${host} şifresi dolduruldu.`, `Filled password for ${host}.`)
       })
     }
     return { action: 'filled', origin, username: match.username }
@@ -252,9 +257,11 @@ export function registerPasswordAndMigrationIpc(
       | { ok: true; entry: PasswordVaultPublicEntry; status: 'added' | 'updated' }
       | { ok: false; error: string }
     > => {
-      if (!validateIPCSender(event)) return { ok: false, error: 'Yetkisiz istek.' }
+      if (!validateIPCSender(event)) {
+        return { ok: false, error: pickLang('Yetkisiz istek.', 'Unauthorized request.') }
+      }
       if (!input || typeof input !== 'object' || Array.isArray(input)) {
-        return { ok: false, error: 'Geçersiz kayıt verisi.' }
+        return { ok: false, error: pickLang('Geçersiz kayıt verisi.', 'Invalid entry data.') }
       }
       const rec = input as Record<string, unknown>
       try {
@@ -270,7 +277,10 @@ export function registerPasswordAndMigrationIpc(
       } catch (error) {
         return {
           ok: false,
-          error: error instanceof Error ? error.message : 'Kayıt kaydedilemedi.'
+          error:
+            error instanceof Error
+              ? error.message
+              : pickLang('Kayıt kaydedilemedi.', 'Could not save entry.')
         }
       }
     }
@@ -318,9 +328,11 @@ export function registerPasswordAndMigrationIpc(
       event,
       payload: unknown
     ): Promise<{ ok: boolean; status?: 'added' | 'updated'; error?: string }> => {
-      if (!validateIPCSender(event)) return { ok: false, error: 'Yetkisiz istek.' }
+      if (!validateIPCSender(event)) {
+        return { ok: false, error: pickLang('Yetkisiz istek.', 'Unauthorized request.') }
+      }
       if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
-        return { ok: false, error: 'Geçersiz istek.' }
+        return { ok: false, error: pickLang('Geçersiz istek.', 'Invalid request.') }
       }
       const rec = payload as Record<string, unknown>
       if (typeof rec.promptId !== 'string') return { ok: false }
@@ -333,7 +345,10 @@ export function registerPasswordAndMigrationIpc(
       } catch (error) {
         return {
           ok: false,
-          error: error instanceof Error ? error.message : 'Şifre kaydedilemedi.'
+          error:
+            error instanceof Error
+              ? error.message
+              : pickLang('Şifre kaydedilemedi.', 'Could not save password.')
         }
       }
     }
@@ -417,29 +432,49 @@ export function registerPasswordAndMigrationIpc(
   ipcMain.handle(
     'password-vault:fill-entry',
     async (event, payload: unknown): Promise<{ ok: boolean; error?: string }> => {
-      if (!validateIPCSender(event)) return { ok: false, error: 'Yetkisiz istek.' }
+      if (!validateIPCSender(event)) {
+        return { ok: false, error: pickLang('Yetkisiz istek.', 'Unauthorized request.') }
+      }
       if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
-        return { ok: false, error: 'Geçersiz istek.' }
+        return { ok: false, error: pickLang('Geçersiz istek.', 'Invalid request.') }
       }
       const rec = payload as Record<string, unknown>
       const entryId = typeof rec.entryId === 'string' ? rec.entryId : ''
       const source = rec.source === 'bw' || rec.source === 'op' ? rec.source : 'local'
-      if (!entryId) return { ok: false, error: 'Kayıt seçilmedi.' }
+      if (!entryId) return { ok: false, error: pickLang('Kayıt seçilmedi.', 'No entry selected.') }
 
       const active = getActiveViewWebContents()
       if (!isNormalHorizonTab(active)) {
-        return { ok: false, error: 'Aktif normal web sekmesi bulunamadı.' }
+        return {
+          ok: false,
+          error: pickLang(
+            'Aktif normal web sekmesi bulunamadı.',
+            'No active standard web tab found.'
+          )
+        }
       }
       const origin = normalizeVaultOrigin(active.getURL())
       if (!origin) {
-        return { ok: false, error: 'Otomatik doldurma yalnızca HTTPS sayfalarda çalışır.' }
+        return {
+          ok: false,
+          error: pickLang(
+            'Otomatik doldurma yalnızca HTTPS sayfalarda çalışır.',
+            'Autofill only works on HTTPS pages.'
+          )
+        }
       }
 
       if (source === 'local') {
         const matches = await getPasswordEntriesForOrigin(origin)
         const entry = matches.find((item) => item.id === entryId)
         if (!entry) {
-          return { ok: false, error: 'Bu adresle birebir eşleşen kayıt bulunamadı.' }
+          return {
+            ok: false,
+            error: pickLang(
+              'Bu adresle birebir eşleşen kayıt bulunamadı.',
+              'No entry exactly matching this address was found.'
+            )
+          }
         }
         active.send(AUTOFILL_FILL_CREDENTIALS_CHANNEL, {
           expectedOrigin: origin,
@@ -453,7 +488,13 @@ export function registerPasswordAndMigrationIpc(
       const { items: cliItems } = await getExternalCliForOrigin(origin)
       const cliMatch = cliItems.find((item) => item.id === entryId)
       if (!cliMatch) {
-        return { ok: false, error: 'Harici kasada bu adresle eşleşen kayıt bulunamadı.' }
+        return {
+          ok: false,
+          error: pickLang(
+            'Harici kasada bu adresle eşleşen kayıt bulunamadı.',
+            'No matching entry found in the external vault for this address.'
+          )
+        }
       }
       active.send(AUTOFILL_FILL_CREDENTIALS_CHANNEL, {
         expectedOrigin: origin,
@@ -467,14 +508,28 @@ export function registerPasswordAndMigrationIpc(
   ipcMain.handle(
     'password-vault:fill-generated',
     async (event, opts?: unknown): Promise<{ ok: boolean; copied?: boolean; error?: string }> => {
-      if (!validateIPCSender(event)) return { ok: false, error: 'Yetkisiz istek.' }
+      if (!validateIPCSender(event)) {
+        return { ok: false, error: pickLang('Yetkisiz istek.', 'Unauthorized request.') }
+      }
       const active = getActiveViewWebContents()
       if (!isNormalHorizonTab(active)) {
-        return { ok: false, error: 'Aktif normal web sekmesi bulunamadı.' }
+        return {
+          ok: false,
+          error: pickLang(
+            'Aktif normal web sekmesi bulunamadı.',
+            'No active standard web tab found.'
+          )
+        }
       }
       const origin = normalizeVaultOrigin(active.getURL())
       if (!origin) {
-        return { ok: false, error: 'Şifre üretici yalnızca HTTPS sayfalarda doldurur.' }
+        return {
+          ok: false,
+          error: pickLang(
+            'Şifre üretici yalnızca HTTPS sayfalarda doldurur.',
+            'Password generator only fills on HTTPS pages.'
+          )
+        }
       }
       const rec = opts && typeof opts === 'object' ? (opts as Record<string, unknown>) : undefined
       const password = createStrongPassword({
@@ -491,19 +546,23 @@ export function registerPasswordAndMigrationIpc(
   )
 
   ipcMain.handle('password-vault:import-csv', async (event) => {
-    if (!validateIPCSender(event)) return { canceled: true, error: 'Yetkisiz istek.' }
+    if (!validateIPCSender(event)) {
+      return { canceled: true, error: pickLang('Yetkisiz istek.', 'Unauthorized request.') }
+    }
     const win = BrowserWindow.fromWebContents(event.sender) ?? getMainWindow()
+    const csvDialogOptions: Electron.OpenDialogOptions = {
+      title: pickLang(
+        'Şifreleri CSV Dosyasından Aktar (Chrome / Brave / Firefox / Bitwarden)',
+        'Import Passwords from CSV File (Chrome / Brave / Firefox / Bitwarden)'
+      ),
+      properties: ['openFile'],
+      filters: [
+        { name: pickLang('CSV Şifre Dosyası', 'CSV Password File'), extensions: ['csv', 'txt'] }
+      ]
+    }
     const picked = await (win
-      ? dialog.showOpenDialog(win, {
-          title: 'Şifreleri CSV Dosyasından Aktar (Chrome / Brave / Firefox / Bitwarden)',
-          properties: ['openFile'],
-          filters: [{ name: 'CSV Şifre Dosyası', extensions: ['csv', 'txt'] }]
-        })
-      : dialog.showOpenDialog({
-          title: 'Şifreleri CSV Dosyasından Aktar (Chrome / Brave / Firefox / Bitwarden)',
-          properties: ['openFile'],
-          filters: [{ name: 'CSV Şifre Dosyası', extensions: ['csv', 'txt'] }]
-        }))
+      ? dialog.showOpenDialog(win, csvDialogOptions)
+      : dialog.showOpenDialog(csvDialogOptions))
     if (picked.canceled || !picked.filePaths[0]) {
       return { canceled: true }
     }
@@ -511,7 +570,13 @@ export function registerPasswordAndMigrationIpc(
       const filePath = picked.filePaths[0]
       const stat = await fs.stat(filePath)
       if (stat.size > PASSWORD_CSV_MAX_BYTES) {
-        return { canceled: false, error: 'Seçilen CSV dosyası 10 MB sınırını aşıyor.' }
+        return {
+          canceled: false,
+          error: pickLang(
+            'Seçilen CSV dosyası 10 MB sınırını aşıyor.',
+            'The selected CSV file exceeds the 10 MB limit.'
+          )
+        }
       }
       const csvText = await fs.readFile(filePath, 'utf8')
       const summary = await importPasswordsFromCsvText(csvText)
@@ -519,31 +584,41 @@ export function registerPasswordAndMigrationIpc(
     } catch (error) {
       return {
         canceled: false,
-        error: error instanceof Error ? error.message : 'CSV dosyası içe aktarılamadı.'
+        error:
+          error instanceof Error
+            ? error.message
+            : pickLang('CSV dosyası içe aktarılamadı.', 'Could not import CSV file.')
       }
     }
   })
 
   ipcMain.handle('password-vault:export-encrypted', async (event, passphrase: unknown) => {
-    if (!validateIPCSender(event)) return { canceled: true, error: 'Yetkisiz istek.' }
+    if (!validateIPCSender(event)) {
+      return { canceled: true, error: pickLang('Yetkisiz istek.', 'Unauthorized request.') }
+    }
     if (typeof passphrase !== 'string' || passphrase.length < PASSWORD_EXPORT_MIN_PASSPHRASE) {
       return {
         canceled: false,
-        error: `Dışa aktarma parolası en az ${PASSWORD_EXPORT_MIN_PASSPHRASE} karakter olmalı.`
+        error: pickLang(
+          `Dışa aktarma parolası en az ${PASSWORD_EXPORT_MIN_PASSPHRASE} karakter olmalı.`,
+          `Export passphrase must be at least ${PASSWORD_EXPORT_MIN_PASSPHRASE} characters.`
+        )
       }
     }
     const win = BrowserWindow.fromWebContents(event.sender) ?? getMainWindow()
+    const exportDialogOptions: Electron.SaveDialogOptions = {
+      title: pickLang('Şifre Kasasını Şifreli Dışa Aktar', 'Export Encrypted Password Vault'),
+      defaultPath: 'nitorel-surf-sifreler.nitorel-passwords.json',
+      filters: [
+        {
+          name: pickLang('Şifreli Nitorel Şifre Yedeği', 'Encrypted Nitorel Password Backup'),
+          extensions: ['json']
+        }
+      ]
+    }
     const picked = await (win
-      ? dialog.showSaveDialog(win, {
-          title: 'Şifre Kasasını Şifreli Dışa Aktar',
-          defaultPath: 'nitorel-surf-sifreler.nitorel-passwords.json',
-          filters: [{ name: 'Şifreli Nitorel Şifre Yedeği', extensions: ['json'] }]
-        })
-      : dialog.showSaveDialog({
-          title: 'Şifre Kasasını Şifreli Dışa Aktar',
-          defaultPath: 'nitorel-surf-sifreler.nitorel-passwords.json',
-          filters: [{ name: 'Şifreli Nitorel Şifre Yedeği', extensions: ['json'] }]
-        }))
+      ? dialog.showSaveDialog(win, exportDialogOptions)
+      : dialog.showSaveDialog(exportDialogOptions))
     if (picked.canceled || !picked.filePath) {
       return { canceled: true }
     }
@@ -554,28 +629,41 @@ export function registerPasswordAndMigrationIpc(
     } catch (error) {
       return {
         canceled: false,
-        error: error instanceof Error ? error.message : 'Şifreli yedek kaydedilemedi.'
+        error:
+          error instanceof Error
+            ? error.message
+            : pickLang('Şifreli yedek kaydedilemedi.', 'Could not save encrypted backup.')
       }
     }
   })
 
   ipcMain.handle('password-vault:import-encrypted', async (event, passphrase: unknown) => {
-    if (!validateIPCSender(event)) return { canceled: true, error: 'Yetkisiz istek.' }
+    if (!validateIPCSender(event)) {
+      return { canceled: true, error: pickLang('Yetkisiz istek.', 'Unauthorized request.') }
+    }
     if (typeof passphrase !== 'string' || passphrase.length === 0) {
-      return { canceled: false, error: 'Şifreli yedeği açmak için parola gerekli.' }
+      return {
+        canceled: false,
+        error: pickLang(
+          'Şifreli yedeği açmak için parola gerekli.',
+          'Passphrase is required to unlock the encrypted backup.'
+        )
+      }
     }
     const win = BrowserWindow.fromWebContents(event.sender) ?? getMainWindow()
+    const importDialogOptions: Electron.OpenDialogOptions = {
+      title: pickLang('Şifreli Şifre Yedeğini İçe Aktar', 'Import Encrypted Password Backup'),
+      properties: ['openFile'],
+      filters: [
+        {
+          name: pickLang('Şifreli Nitorel Şifre Yedeği', 'Encrypted Nitorel Password Backup'),
+          extensions: ['json']
+        }
+      ]
+    }
     const picked = await (win
-      ? dialog.showOpenDialog(win, {
-          title: 'Şifreli Şifre Yedeğini İçe Aktar',
-          properties: ['openFile'],
-          filters: [{ name: 'Şifreli Nitorel Şifre Yedeği', extensions: ['json'] }]
-        })
-      : dialog.showOpenDialog({
-          title: 'Şifreli Şifre Yedeğini İçe Aktar',
-          properties: ['openFile'],
-          filters: [{ name: 'Şifreli Nitorel Şifre Yedeği', extensions: ['json'] }]
-        }))
+      ? dialog.showOpenDialog(win, importDialogOptions)
+      : dialog.showOpenDialog(importDialogOptions))
     if (picked.canceled || !picked.filePaths[0]) {
       return { canceled: true }
     }
@@ -583,7 +671,13 @@ export function registerPasswordAndMigrationIpc(
       const filePath = picked.filePaths[0]
       const stat = await fs.stat(filePath)
       if (stat.size > PASSWORD_CSV_MAX_BYTES) {
-        return { canceled: false, error: 'Seçilen yedek dosyası 10 MB sınırını aşıyor.' }
+        return {
+          canceled: false,
+          error: pickLang(
+            'Seçilen yedek dosyası 10 MB sınırını aşıyor.',
+            'The selected backup file exceeds the 10 MB limit.'
+          )
+        }
       }
       const raw = await fs.readFile(filePath, 'utf8')
       const summary = await importEncryptedPasswordVaultJson(raw, passphrase)
@@ -591,7 +685,10 @@ export function registerPasswordAndMigrationIpc(
     } catch (error) {
       return {
         canceled: false,
-        error: error instanceof Error ? error.message : 'Şifreli yedek açılamadı.'
+        error:
+          error instanceof Error
+            ? error.message
+            : pickLang('Şifreli yedek açılamadı.', 'Could not unlock encrypted backup.')
       }
     }
   })
@@ -618,18 +715,38 @@ export function registerPasswordAndMigrationIpc(
   ipcMain.handle(
     'contact-profile:fill-active',
     async (event): Promise<{ ok: boolean; error?: string }> => {
-      if (!validateIPCSender(event)) return { ok: false, error: 'Yetkisiz istek.' }
+      if (!validateIPCSender(event)) {
+        return { ok: false, error: pickLang('Yetkisiz istek.', 'Unauthorized request.') }
+      }
       const active = getActiveViewWebContents()
       if (!isNormalHorizonTab(active)) {
-        return { ok: false, error: 'Aktif normal web sekmesi bulunamadı.' }
+        return {
+          ok: false,
+          error: pickLang(
+            'Aktif normal web sekmesi bulunamadı.',
+            'No active standard web tab found.'
+          )
+        }
       }
       const origin = normalizeVaultOrigin(active.getURL())
       if (!origin) {
-        return { ok: false, error: 'İletişim profili yalnızca HTTPS sayfalarda doldurulur.' }
+        return {
+          ok: false,
+          error: pickLang(
+            'İletişim profili yalnızca HTTPS sayfalarda doldurulur.',
+            'Contact profile can only be filled on HTTPS pages.'
+          )
+        }
       }
       const profile = await getContactProfile()
       if (!hasContactProfileData(profile)) {
-        return { ok: false, error: 'Önce Ayarlar → Şifreler bölümünden iletişim profilini kaydet.' }
+        return {
+          ok: false,
+          error: pickLang(
+            'Önce Ayarlar → Şifreler bölümünden iletişim profilini kaydet.',
+            'Save your contact profile in Settings → Passwords first.'
+          )
+        }
       }
       active.send(AUTOFILL_FILL_CONTACT_CHANNEL, {
         expectedOrigin: origin,
@@ -641,19 +758,23 @@ export function registerPasswordAndMigrationIpc(
 
   // --- Faz 2: Unified Browser Migration (HTML Bookmarks from Settings) ---
   ipcMain.handle('browser-migration:import-bookmarks-html', async (event) => {
-    if (!validateIPCSender(event)) return { canceled: true, error: 'Yetkisiz istek.' }
+    if (!validateIPCSender(event)) {
+      return { canceled: true, error: pickLang('Yetkisiz istek.', 'Unauthorized request.') }
+    }
     const win = BrowserWindow.fromWebContents(event.sender) ?? getMainWindow()
+    const bookmarksDialogOptions: Electron.OpenDialogOptions = {
+      title: pickLang(
+        'Yer İmlerini İçe Aktar (Chrome / Brave / Firefox HTML)',
+        'Import Bookmarks (Chrome / Brave / Firefox HTML)'
+      ),
+      properties: ['openFile'],
+      filters: [
+        { name: pickLang('HTML Yer İmleri', 'HTML Bookmarks'), extensions: ['html', 'htm'] }
+      ]
+    }
     const picked = await (win
-      ? dialog.showOpenDialog(win, {
-          title: 'Yer İmlerini İçe Aktar (Chrome / Brave / Firefox HTML)',
-          properties: ['openFile'],
-          filters: [{ name: 'HTML Yer İmleri', extensions: ['html', 'htm'] }]
-        })
-      : dialog.showOpenDialog({
-          title: 'Yer İmlerini İçe Aktar (Chrome / Brave / Firefox HTML)',
-          properties: ['openFile'],
-          filters: [{ name: 'HTML Yer İmleri', extensions: ['html', 'htm'] }]
-        }))
+      ? dialog.showOpenDialog(win, bookmarksDialogOptions)
+      : dialog.showOpenDialog(bookmarksDialogOptions))
     if (picked.canceled || !picked.filePaths[0]) {
       return { canceled: true }
     }
@@ -661,7 +782,13 @@ export function registerPasswordAndMigrationIpc(
       const filePath = picked.filePaths[0]
       const stat = await fs.stat(filePath)
       if (stat.size > MAX_BOOKMARKS_FILE_BYTES) {
-        return { canceled: false, error: 'Seçilen HTML dosyası 10 MB sınırını aşıyor.' }
+        return {
+          canceled: false,
+          error: pickLang(
+            'Seçilen HTML dosyası 10 MB sınırını aşıyor.',
+            'The selected HTML file exceeds the 10 MB limit.'
+          )
+        }
       }
       const html = await fs.readFile(filePath, 'utf8')
       const summary = await importBookmarksHtmlToStore(html, onCollectionsChanged)
@@ -672,7 +799,13 @@ export function registerPasswordAndMigrationIpc(
         duplicatesSkipped: summary.duplicatesSkipped
       }
     } catch {
-      return { canceled: false, error: 'HTML yer imi dosyası okunurken bir hata oluştu.' }
+      return {
+        canceled: false,
+        error: pickLang(
+          'HTML yer imi dosyası okunurken bir hata oluştu.',
+          'An error occurred while reading the HTML bookmarks file.'
+        )
+      }
     }
   })
 }

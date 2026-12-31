@@ -1,14 +1,24 @@
 <script lang="ts">
+  import { fromStore } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import { pdfSlickStore } from '../../store'
   import { Menu, MenuButton, MenuItems, MenuItem } from '@rgossiaux/svelte-headlessui'
   import { clsx } from 'clsx'
 
-  const presets = new Map([
-    ['auto', 'Otomatik'],
-    ['page-actual', 'Gerçek Boyut'],
-    ['page-fit', 'Sayfaya Sığdır'],
-    ['page-width', 'Sayfa Genişliği']
-  ])
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
+
+  const presetItems: Array<[string, string, string]> = [
+    ['auto', 'Otomatik', 'Auto'],
+    ['page-actual', 'Gerçek Boyut', 'Actual Size'],
+    ['page-fit', 'Sayfaya Sığdır', 'Page Fit'],
+    ['page-width', 'Sayfa Genişliği', 'Page Width']
+  ]
+
+  const getPresetLabel = (scaleValue: string | undefined): string | null => {
+    const match = presetItems.find(([key]) => key === scaleValue)
+    return match ? L(match[1], match[2]) : null
+  }
 
   const zoomVals = new Map([
     [0.5, '50%'],
@@ -37,12 +47,10 @@
         e.stopPropagation()
       }}
     >
-      <span class="sr-only">Yakınlaştırma seçeneklerini aç</span>
+      <span class="sr-only">{L('Yakınlaştırma seçeneklerini aç', 'Open zoom options')}</span>
       <div class="flex px-1 w-full">
         <span class={`flex-1 px-1 ${$pdfSlickStore?.pdfSlick ? 'opacity-100' : 'opacity-0'}`}>
-          {$pdfSlickStore?.scaleValue && presets.has($pdfSlickStore?.scaleValue)
-            ? presets.get($pdfSlickStore?.scaleValue)
-            : `${~~($pdfSlickStore?.scale * 100)}%`}
+          {getPresetLabel($pdfSlickStore?.scaleValue) ?? `${~~($pdfSlickStore?.scale * 100)}%`}
         </span>
 
         <div class="w-4 h-4">
@@ -58,7 +66,7 @@
       tabindex={-1}
     >
       <div class="py-1">
-        {#each Array.from(presets.entries()) as [value, label]}
+        {#each presetItems as [value, trLabel, enLabel] (value)}
           <MenuItem
             on:click={() => {
               if ($pdfSlickStore.pdfSlick) {
@@ -71,7 +79,7 @@
                 'text-slate-700': !active
               })}
           >
-            {label}
+            {L(trLabel, enLabel)}
           </MenuItem>
         {/each}
       </div>

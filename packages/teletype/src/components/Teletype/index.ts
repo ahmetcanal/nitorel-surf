@@ -5,6 +5,7 @@ import { type Writable, writable, get } from 'svelte/store'
 import type { Action, ActionPanelOption, Confirmation, Notification, Options } from './types'
 import { useDebounce } from '../../utils/debounce'
 import { useLogScope } from '@deta/utils'
+import { pickLang } from '@deta/utils/i18n'
 import type { Editor } from '@deta/editor'
 
 class TeletypeCore {
@@ -40,7 +41,7 @@ class TeletypeCore {
       open: false,
       loading: false,
       captureKeys: true,
-      placeholder: 'Bir komut yaz ya da ara',
+      placeholder: pickLang('Bir komut yaz ya da ara', 'Type a command or search'),
       nestedSearch: false,
       iconComponent: undefined,
       localSearch: true,
@@ -137,14 +138,18 @@ class TeletypeCore {
 
   showConfirmationPrompt(confirmation: Confirmation) {
     const confirmationPrompt = {
-      title: confirmation.title || 'Bunu yapmak istediğine emin misin?',
-      message: confirmation.message || 'Bu işlem geri alınamaz.',
+      title:
+        confirmation.title ||
+        pickLang('Bunu yapmak istediğine emin misin?', 'Are you sure you want to do this?'),
+      message:
+        confirmation.message ||
+        pickLang('Bu işlem geri alınamaz.', 'This action cannot be undone.'),
       showInput: confirmation.showInput || false,
       inputRequired: confirmation.inputRequired || false,
       placeholder: confirmation.placeholder || '',
-      confirmText: confirmation.confirmText || 'Confirm',
+      confirmText: confirmation.confirmText || pickLang('Onayla', 'Confirm'),
       value: confirmation.value || '',
-      cancelText: confirmation.cancelText || 'Cancel',
+      cancelText: confirmation.cancelText || pickLang('İptal', 'Cancel'),
       danger: confirmation.danger || false,
       inputType: confirmation.inputType || 'text',
       error: confirmation.error || '',

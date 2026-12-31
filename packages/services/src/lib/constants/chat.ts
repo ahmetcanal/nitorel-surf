@@ -1,4 +1,5 @@
 import { MentionItemType, type MentionItem } from '@deta/editor'
+import { pickLang } from '@deta/utils/i18n'
 
 export enum ContextItemTypes {
   RESOURCE = 'resource',
@@ -16,8 +17,12 @@ export enum ContextItemTypes {
 
 export const NO_CONTEXT_MENTION = {
   id: 'general',
-  label: 'Bağlam Yok',
-  suggestionLabel: 'Bağlam Yok',
+  get label(): string {
+    return pickLang('Bağlam Yok', 'No Context')
+  },
+  get suggestionLabel(): string {
+    return pickLang('Bağlam Yok', 'No Context')
+  },
   aliases: ['general', 'none', 'no context'],
   icon: 'icon;;circle',
   type: MentionItemType.BUILT_IN
@@ -26,7 +31,9 @@ export const NO_CONTEXT_MENTION = {
 export const EVERYTHING_MENTION = {
   id: ContextItemTypes.EVERYTHING,
   label: 'Nitorel Surf',
-  suggestionLabel: 'Tüm Kitaplığım',
+  get suggestionLabel(): string {
+    return pickLang('Tüm Kitaplığım', 'All My Library')
+  },
   aliases: ['everything', 'all my stuff', 'all your stuff', 'surf'],
   icon: 'icon;;save',
   type: MentionItemType.BUILT_IN
@@ -34,8 +41,12 @@ export const EVERYTHING_MENTION = {
 
 export const INBOX_MENTION = {
   id: ContextItemTypes.INBOX,
-  label: 'Gelen Kutusu',
-  suggestionLabel: 'Gelen Kutusu',
+  get label(): string {
+    return pickLang('Gelen Kutusu', 'Inbox')
+  },
+  get suggestionLabel(): string {
+    return pickLang('Gelen Kutusu', 'Inbox')
+  },
   aliases: ['inbox', 'home', 'stuff', 'surf', 'recent'],
   icon: 'icon;;circle-dot',
   type: MentionItemType.BUILT_IN
@@ -43,16 +54,24 @@ export const INBOX_MENTION = {
 
 export const ACTIVE_CONTEXT_MENTION = {
   id: ContextItemTypes.ACTIVE_SPACE,
-  label: 'Etkin',
-  suggestionLabel: 'Etkin Defter',
+  get label(): string {
+    return pickLang('Etkin', 'Active')
+  },
+  get suggestionLabel(): string {
+    return pickLang('Etkin Defter', 'Active Notebook')
+  },
   icon: 'icon;;sparkles',
   type: MentionItemType.BUILT_IN
 } as MentionItem
 
 export const ACTIVE_TAB_MENTION = {
   id: ContextItemTypes.ACTIVE_TAB,
-  label: 'Etkin Sekme',
-  suggestionLabel: 'Etkin Sekme',
+  get label(): string {
+    return pickLang('Etkin Sekme', 'Active Tab')
+  },
+  get suggestionLabel(): string {
+    return pickLang('Etkin Sekme', 'Active Tab')
+  },
   aliases: ['tab', 'active'],
   icon: 'icon;;sparkles',
   type: MentionItemType.BUILT_IN
@@ -60,8 +79,12 @@ export const ACTIVE_TAB_MENTION = {
 
 export const TABS_MENTION = {
   id: 'tabs',
-  label: 'Sekmeler',
-  suggestionLabel: 'Açık Sekmeler',
+  get label(): string {
+    return pickLang('Sekmeler', 'Tabs')
+  },
+  get suggestionLabel(): string {
+    return pickLang('Açık Sekmeler', 'Open Tabs')
+  },
   aliases: ['tabs', 'context', 'active'],
   icon: 'icon;;world',
   type: MentionItemType.BUILT_IN
@@ -70,7 +93,9 @@ export const TABS_MENTION = {
 export const WIKIPEDIA_SEARCH_MENTION = {
   id: ContextItemTypes.WIKIPEDIA,
   label: 'Wikipedia',
-  suggestionLabel: 'Wikipedia’ya Sor',
+  get suggestionLabel(): string {
+    return pickLang('Wikipedia’ya Sor', 'Ask Wikipedia')
+  },
   aliases: ['wiki'],
   icon: 'image;;https://en.wikipedia.org/static/favicon/wikipedia.ico',
   type: MentionItemType.BUILT_IN
@@ -78,8 +103,12 @@ export const WIKIPEDIA_SEARCH_MENTION = {
 
 export const BROWSER_HISTORY_MENTION = {
   id: ContextItemTypes.BROWSING_HISTORY,
-  label: 'Gezinme Geçmişi',
-  suggestionLabel: 'Gezinme Geçmişi',
+  get label(): string {
+    return pickLang('Gezinme Geçmişi', 'Browsing History')
+  },
+  get suggestionLabel(): string {
+    return pickLang('Gezinme Geçmişi', 'Browsing History')
+  },
   aliases: ['history', 'browser history', 'tabs'],
   icon: 'icon;;history',
   type: MentionItemType.BUILT_IN
@@ -87,8 +116,12 @@ export const BROWSER_HISTORY_MENTION = {
 
 export const WEB_SEARCH_MENTION = {
   id: ContextItemTypes.WEB_SEARCH,
-  label: 'Web Araması',
-  suggestionLabel: 'Web Araması',
+  get label(): string {
+    return pickLang('Web Araması', 'Web Search')
+  },
+  get suggestionLabel(): string {
+    return pickLang('Web Araması', 'Web Search')
+  },
   aliases: ['web', 'web search'],
   icon: 'icon;;world',
   type: MentionItemType.BUILT_IN
@@ -97,7 +130,9 @@ export const WEB_SEARCH_MENTION = {
 export const MODEL_CLAUDE_MENTION = {
   id: 'model-anthropic',
   label: 'Claude',
-  suggestionLabel: 'Claude’a Sor',
+  get suggestionLabel(): string {
+    return pickLang('Claude’a Sor', 'Ask Claude')
+  },
   aliases: ['anthropic', 'claude', 'sonnet'],
   icon: 'icon;;claude',
   type: MentionItemType.MODEL,
@@ -107,7 +142,9 @@ export const MODEL_CLAUDE_MENTION = {
 export const MODEL_GPT_MENTION = {
   id: 'model-openai',
   label: 'ChatGPT',
-  suggestionLabel: 'ChatGPT’ye Sor',
+  get suggestionLabel(): string {
+    return pickLang('ChatGPT’ye Sor', 'Ask ChatGPT')
+  },
   aliases: ['openai', 'gpt', 'gpt-4o'],
   icon: 'icon;;open-ai',
   type: MentionItemType.MODEL,
@@ -117,7 +154,9 @@ export const MODEL_GPT_MENTION = {
 export const MODEL_GEMINI_MENTION = {
   id: 'model-gemini',
   label: 'Gemini',
-  suggestionLabel: 'Gemini’ye Sor',
+  get suggestionLabel(): string {
+    return pickLang('Gemini’ye Sor', 'Ask Gemini')
+  },
   aliases: ['gemini', 'flash'],
   icon: 'icon;;gemini',
   type: MentionItemType.MODEL,
@@ -126,8 +165,12 @@ export const MODEL_GEMINI_MENTION = {
 
 export const NOTE_MENTION = {
   id: 'note',
-  label: 'Not',
-  suggestionLabel: 'Bu Not',
+  get label(): string {
+    return pickLang('Not', 'Note')
+  },
+  get suggestionLabel(): string {
+    return pickLang('Bu Not', 'This Note')
+  },
   aliases: ['this', 'myself', 'active'],
   icon: 'icon;;docs',
   type: MentionItemType.BUILT_IN

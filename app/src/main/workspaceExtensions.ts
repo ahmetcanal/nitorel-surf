@@ -1,6 +1,7 @@
 import { app, BrowserWindow, dialog, session, type Session } from 'electron'
 import { open, readFile, realpath, rename, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
+import { pickLang } from '@deta/utils/i18n'
 import { extensionPageUrl, inspectExtensionManifest } from './extensionLabPolicy'
 import {
   WORKSPACE_EXTENSIONS_FILE,
@@ -57,18 +58,25 @@ async function readAndInspectUnpackedFolder(folderPath: string): Promise<{
   const folder = await realpath(checkedPath)
   const manifestPath = await realpath(join(folder, 'manifest.json'))
   if (dirname(manifestPath) !== folder) {
-    throw new Error('manifest.json seçili eklenti klasörünün içinde olmalı.')
+    throw new Error(
+      pickLang(
+        'manifest.json seçili eklenti klasörünün içinde olmalı.',
+        'manifest.json must be inside the selected extension folder.'
+      )
+    )
   }
   const file = await open(manifestPath, 'r')
   let text: string
   try {
     const stat = await file.stat()
     if (!stat.isFile() || stat.size > 256 * 1024) {
-      throw new Error('Geçersiz manifest.json dosyası.')
+      throw new Error(pickLang('Geçersiz manifest.json dosyası.', 'Invalid manifest.json file.'))
     }
     text = await file.readFile('utf8')
     if (Buffer.byteLength(text) > 256 * 1024) {
-      throw new Error('manifest.json dosyası çok büyük.')
+      throw new Error(
+        pickLang('manifest.json dosyası çok büyük.', 'manifest.json file is too large.')
+      )
     }
   } finally {
     await file.close()
@@ -209,7 +217,10 @@ export async function installWorkspaceExtension(
   busyWorkspaces.add(workspace.id)
   try {
     const picked = await dialog.showOpenDialog(parent, {
-      title: `${workspace.name} çalışma alanına açık (unpacked) eklenti klasörü seç`,
+      title: pickLang(
+        `${workspace.name} çalışma alanına açık (unpacked) eklenti klasörü seç`,
+        `Select unpacked extension folder for workspace ${workspace.name}`
+      ),
       properties: ['openDirectory']
     })
     if (picked.canceled || !picked.filePaths[0] || parent.isDestroyed()) {
@@ -221,23 +232,36 @@ export async function installWorkspaceExtension(
     if (ses.extensions.getAllExtensions().some((ext) => ext.path === folder)) {
       return {
         ok: false,
-        error: 'Bu eklenti klasörü bu çalışma alanında zaten yüklü. Güncellemek için önce kaldır.',
+        error: pickLang(
+          'Bu eklenti klasörü bu çalışma alanında zaten yüklü. Güncellemek için önce kaldır.',
+          'This extension folder is already loaded in this workspace. Remove it first to update.'
+        ),
         extensions: await listWorkspaceExtensions(workspace.id)
       }
     }
 
     const confirm = await dialog.showMessageBox(parent, {
       type: 'warning',
-      title: `${workspace.name} · Eklenti Yükleme Onayı`,
+      title: pickLang(
+        `${workspace.name} · Eklenti Yükleme Onayı`,
+        `${workspace.name} · Confirm Extension Installation`
+      ),
       message: `${info.name} ${info.version} (MV${info.manifestVersion})`,
-      detail:
+      detail: pickLang(
         `Hedef çalışma alanı: ${workspace.name} (yalıtılmış kalıcı oturum)\n` +
-        `Bildirilen izinler ve site eşleşmeleri:\n` +
-        `${info.permissions.join('\n').slice(0, 5000) || 'Yok'}\n\n` +
-        `Bu eklenti yalnızca "${workspace.name}" çalışma alanının kalıcı oturumunda çalışır; ` +
-        `diğer çalışma alanlarına veya genel ana oturuma erişmez. ` +
-        `Electron MV3 declarativeNetRequest ve bazı Chrome API'leri desteklenmeyebilir.`,
-      buttons: ['Vazgeç', 'Bu Alana Yükle'],
+          `Bildirilen izinler ve site eşleşmeleri:\n` +
+          `${info.permissions.join('\n').slice(0, 5000) || 'Yok'}\n\n` +
+          `Bu eklenti yalnızca "${workspace.name}" çalışma alanının kalıcı oturumunda çalışır; ` +
+          `diğer çalışma alanlarına veya genel ana oturuma erişmez. ` +
+          `Electron MV3 declarativeNetRequest ve bazı Chrome API'leri desteklenmeyebilir.`,
+        `Target workspace: ${workspace.name} (isolated persistent session)\n` +
+          `Declared permissions and host matches:\n` +
+          `${info.permissions.join('\n').slice(0, 5000) || 'None'}\n\n` +
+          `This extension runs only in the persistent session for workspace "${workspace.name}"; ` +
+          `it cannot access other workspaces or the main session. ` +
+          `Electron MV3 declarativeNetRequest and some Chrome APIs may not be supported.`
+      ),
+      buttons: [pickLang('Vazgeç', 'Cancel'), pickLang('Bu Alana Yükle', 'Load into Workspace')],
       defaultId: 0,
       cancelId: 0
     })
@@ -314,7 +338,7 @@ export function openWorkspaceExtensionPage(
     parent,
     width: 480,
     height: 650,
-    title: 'Çalışma Alanı Eklentisi',
+    title: pickLang('Çalışma Alanı Eklentisi', 'Workspace Extension'),
     webPreferences: {
       session: ses,
       sandbox: true,

@@ -14,6 +14,11 @@
   } from './tree.types'
   import type { TreeStore } from './tree.store.svelte'
   import { useLogScope } from '@deta/utils'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
+  import { fromStore } from 'svelte/store'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   type TreeNodeProps<T extends BaseTreeNode = BaseTreeNode> = {
     node: T
@@ -190,7 +195,7 @@
           value={node.label}
           onConfirm={handleRenamableConfirm}
           onCancel={handleRenamableCancel}
-          placeholder="Ad gir..."
+          placeholder={L('Ad gir...', 'Enter name...')}
           disabled={true}
           class="tree-node-renamable"
         />

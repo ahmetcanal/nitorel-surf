@@ -36,7 +36,11 @@ export type UserConfig = {
   show_changelog: boolean
 }
 
+export type AppLanguage = 'tr' | 'en'
+
 export type UserSettings = {
+  app_language?: AppLanguage
+  language_selected?: boolean
   embedding_model: 'english_small' | 'english_large' | 'multilingual_small' | 'multilingual_large'
   tabs_orientation: 'vertical' | 'horizontal'
   app_style: 'light' | 'dark' // Note intentionally used app_style as "app_theme" would be themes in the future?

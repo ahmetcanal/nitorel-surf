@@ -1,3 +1,5 @@
+import { pickLang } from '@deta/utils/i18n'
+
 // Pure policy shared by native extension installation and tests.
 export const EXTENSION_LAB_PARTITION = 'persist:nitorel-extension-lab'
 
@@ -17,7 +19,9 @@ export function inspectExtensionManifest(raw: unknown): {
   manifestVersion: 2 | 3
   permissions: string[]
 } {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('Geçersiz manifest.')
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new Error(pickLang('Geçersiz manifest.', 'Invalid manifest.'))
+  }
   const m = raw as Record<string, unknown>
   if (
     (m.manifest_version !== 2 && m.manifest_version !== 3) ||
@@ -26,13 +30,18 @@ export function inspectExtensionManifest(raw: unknown): {
     typeof m.version !== 'string' ||
     !m.version.trim()
   ) {
-    throw new Error('manifest.json: ad, sürüm ve MV2/MV3 gerekli.')
+    throw new Error(
+      pickLang(
+        'manifest.json: ad, sürüm ve MV2/MV3 gerekli.',
+        'manifest.json: name, version, and MV2/MV3 are required.'
+      )
+    )
   }
   const permissions = new Set<string>()
   function collect(value: unknown) {
     if (value === undefined) return
     if (!Array.isArray(value) || value.some((v) => typeof v !== 'string')) {
-      throw new Error('Geçersiz izin listesi.')
+      throw new Error(pickLang('Geçersiz izin listesi.', 'Invalid permissions list.'))
     }
     for (const entry of value) permissions.add(entry)
   }
@@ -46,12 +55,19 @@ export function inspectExtensionManifest(raw: unknown): {
   }
   if (Array.isArray(m.content_scripts)) {
     for (const script of m.content_scripts) {
-      if (!script || typeof script !== 'object') throw new Error('Geçersiz content script.')
+      if (!script || typeof script !== 'object') {
+        throw new Error(pickLang('Geçersiz content script.', 'Invalid content script.'))
+      }
       collect(script.matches)
     }
   }
   if (['nativeMessaging', 'debugger'].some((p) => permissions.has(p))) {
-    throw new Error('Native messaging ve debugger izinleri deneysel oturumda desteklenmiyor.')
+    throw new Error(
+      pickLang(
+        'Native messaging ve debugger izinleri deneysel oturumda desteklenmiyor.',
+        'Native messaging and debugger permissions are not supported in the experimental session.'
+      )
+    )
   }
   return {
     name: m.name,

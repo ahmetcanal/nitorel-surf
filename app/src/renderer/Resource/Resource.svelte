@@ -1,5 +1,7 @@
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte'
+  import { fromStore } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import * as router from '@mateothegreat/svelte5-router'
   import { Router, type RouteConfig } from '@mateothegreat/svelte5-router'
 
@@ -18,6 +20,9 @@
   import { ViewLocation } from '@deta/types'
   import NotebookEditor from './components/notebook/NotebookEditor/NotebookEditor.svelte'
   import { Notebook } from '@deta/services/notebooks'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   const notebookId = window.location.pathname.slice(1) || null
 
@@ -107,12 +112,12 @@
 
   let title = $derived(
     notebookId === 'drafts'
-      ? 'Drafts'
+      ? L('Taslaklar', 'Drafts')
       : notebookId === 'history'
-        ? 'History'
+        ? L('Geçmiş', 'History')
         : !notebookId
           ? 'Nitorel Surf'
-          : 'Notebook'
+          : L('Defter', 'Notebook')
   )
 
   $effect(() => localStorage.setItem('notebook_resourcePanelOpen', resourcesPanelOpen.toString()))
@@ -201,7 +206,7 @@
         onmousedown={startResize}
         role="separator"
         aria-orientation="vertical"
-        aria-label="Kenar çubuğunu yeniden boyutlandır"
+        aria-label={L('Kenar çubuğunu yeniden boyutlandır', 'Resize sidebar')}
       ></div>
     </aside>
   {/if}

@@ -1,3 +1,4 @@
+import { pickLang, type AppLanguage } from '@deta/utils/i18n'
 import type {
   MarksBookmarkItem,
   MarksCollection,
@@ -63,8 +64,8 @@ export const FOLDER_TAB = 'folder'
 export const pinnedDumpKey = (pin: PinnedDump): string =>
   typeof pin === 'string' ? `list:${pin}` : `shared:${pin.id}`
 
-export const pinnedDumpTitle = (pin: PinnedDump): string =>
-  typeof pin === 'string' ? pin || 'Gelen kutusu' : pin.name
+export const pinnedDumpTitle = (pin: PinnedDump, lang?: AppLanguage): string =>
+  typeof pin === 'string' ? pin || pickLang('Gelen kutusu', 'Inbox', lang) : pin.name
 
 function normalizePinnedDump(value: unknown): PinnedDump | null {
   if (typeof value === 'string') return value

@@ -2,6 +2,8 @@
 
 <script lang="ts">
   import { onDestroy, tick } from 'svelte'
+  import { fromStore } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import { Icon } from '@deta/icons'
   import { useTabs } from '@deta/services/tabs'
   import { useViewManager } from '@deta/services/views'
@@ -10,9 +12,13 @@
   import {
     createPointerSelectGuard,
     filterPaletteCommands,
+    localizePaletteCategory,
     parsePaletteQuery,
     type PaletteCommand
   } from './commandPalette'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   let {
     open = false,
@@ -175,7 +181,7 @@
           kind: 'command',
           title: cmd.title,
           subtitle: cmd.subtitle,
-          badge: cmd.category,
+          badge: localizePaletteCategory(cmd.category, langState.current),
           shortcut: cmd.shortcut,
           run: cmd.run
         })
@@ -189,19 +195,23 @@
     // 1. Open tabs
     for (const tab of tabsService.tabs) {
       const url = tab.view.urlValue || ''
-      const title = tab.customTitle || tab.view.titleValue || getCleanHostname(url) || 'Yeni Sekme'
+      const title =
+        tab.customTitle ||
+        tab.view.titleValue ||
+        getCleanHostname(url) ||
+        L('Yeni Sekme', 'New Tab')
       const hay = `${title} ${url}`.toLocaleLowerCase('tr')
       if (needle && !hay.includes(needle)) continue
       const badges: string[] = []
-      if (tab.id === activeId) badges.push('Açık')
-      if (tab.pinned) badges.push('Sabit')
-      if (tab.sleeping) badges.push('Uyuyor')
+      if (tab.id === activeId) badges.push(L('Açık', 'Active'))
+      if (tab.pinned) badges.push(L('Sabit', 'Pinned'))
+      if (tab.sleeping) badges.push(L('Uyuyor', 'Sleeping'))
       items.push({
         key: `tab:${tab.id}`,
         kind: 'tab',
         title,
-        subtitle: getCleanHostname(url) || url || 'Sekme',
-        badge: badges.join(' · ') || 'Sekme',
+        subtitle: getCleanHostname(url) || url || L('Sekme', 'Tab'),
+        badge: badges.join(' · ') || L('Sekme', 'Tab'),
         tabId: tab.id,
         url
       })
@@ -215,7 +225,7 @@
         key: `mob:${mt.id}`,
         kind: 'mobile-tab',
         title: mt.title || getCleanHostname(mt.url) || mt.url,
-        subtitle: `Telefondan gönderildi · ${getCleanHostname(mt.url) || mt.url}`,
+        subtitle: `${L('Telefondan gönderildi', 'Sent from phone')} · ${getCleanHostname(mt.url) || mt.url}`,
         badge: 'Android',
         mobileTabId: mt.id,
         url: mt.url
@@ -227,7 +237,7 @@
     for (let idx = 0; idx < Math.min(closed.length, needle ? 10 : 5); idx++) {
       const ct = closed[idx]
       const url = ct.url || ''
-      const title = ct.title || getCleanHostname(url) || url || 'Kapatılan Sekme'
+      const title = ct.title || getCleanHostname(url) || url || L('Kapatılan Sekme', 'Closed Tab')
       const hay = `${title} ${url}`.toLocaleLowerCase('tr')
       if (needle && !hay.includes(needle)) continue
       items.push({
@@ -235,7 +245,7 @@
         kind: 'closed-tab',
         title,
         subtitle: getCleanHostname(url) || url,
-        badge: 'Son kapatılan',
+        badge: L('Son kapatılan', 'Recently closed'),
         closedIndex: idx,
         url
       })
@@ -245,7 +255,7 @@
     if (collections) {
       const folderNames = new Map(collections.folders.map((f) => [f.id, f.name]))
       for (const link of collections.links) {
-        const folderName = folderNames.get(link.folderId) ?? 'Koleksiyon'
+        const folderName = folderNames.get(link.folderId) ?? L('Koleksiyon', 'Collection')
         const hay = `${link.title} ${link.url} ${folderName}`.toLocaleLowerCase('tr')
         if (needle && !hay.includes(needle)) continue
         items.push({
@@ -253,7 +263,7 @@
           kind: 'collection',
           title: link.title || getCleanHostname(link.url) || link.url,
           subtitle: `${folderName} · ${getCleanHostname(link.url) || link.url}`,
-          badge: 'Koleksiyon',
+          badge: L('Koleksiyon', 'Collection'),
           url: link.url
         })
       }
@@ -270,10 +280,10 @@
           title: hit.title || getCleanHostname(hit.url) || hit.url,
           subtitle: hit.snippet || getCleanHostname(hit.url) || hit.url,
           badge: hit.matchedBody
-            ? 'Çevrimdışı tam metin'
+            ? L('Çevrimdışı tam metin', 'Offline full text')
             : hit.read
-              ? 'Okuma · Okundu'
-              : 'Okuma listesi',
+              ? L('Okuma · Okundu', 'Reading · Read')
+              : L('Okuma listesi', 'Reading list'),
           readingListId: hit.id,
           url: hit.url
         })
@@ -291,7 +301,9 @@
           subtitle: entry.excerpt
             ? entry.excerpt.slice(0, 90)
             : getCleanHostname(entry.url) || entry.url,
-          badge: entry.read ? 'Okuma · Okundu' : 'Okuma listesi',
+          badge: entry.read
+            ? L('Okuma · Okundu', 'Reading · Read')
+            : L('Okuma listesi', 'Reading list'),
           readingListId: entry.id,
           url: entry.url
         })
@@ -310,7 +322,7 @@
           kind: 'highlight',
           title: `“${(hl.text || '').replace(/\s+/g, ' ').trim().slice(0, 100)}”`,
           subtitle: `${hl.title || getCleanHostname(hl.url) || hl.url}`,
-          badge: 'Vurgu',
+          badge: L('Vurgu', 'Highlight'),
           url: hl.url
         })
         if (++hlCount >= 10) break
@@ -330,7 +342,7 @@
           kind: 'history',
           title: entry.title || getCleanHostname(entry.url) || entry.url,
           subtitle: getCleanHostname(entry.url) || entry.url,
-          badge: 'Geçmiş',
+          badge: L('Geçmiş', 'History'),
           url: entry.url
         })
         if (histMatches.length >= 16) break
@@ -399,7 +411,7 @@
     class="modal-backdrop"
     role="dialog"
     aria-modal="true"
-    aria-label="Hızlı Arama ve Komut Paleti"
+    aria-label={L('Hızlı Arama ve Komut Paleti', 'Quick Search and Command Palette')}
     tabindex="-1"
     onclick={(e) => {
       if (e.target === e.currentTarget) onClose()
@@ -414,9 +426,18 @@
           type="text"
           class="search-input"
           placeholder={parsed.commandsOnly
-            ? 'Komut ara (Compact, Split, Workspace, Reader, Marks…)…'
-            : 'Sekme, koleksiyon, geçmiş veya komut (> ile) ara…'}
-          aria-label="Sekme, koleksiyon veya komut ara"
+            ? L(
+                'Komut ara (Compact, Split, Workspace, Reader, Marks…)…',
+                'Search commands (Compact, Split, Workspace, Reader, Marks…)…'
+              )
+            : L(
+                'Sekme, koleksiyon, geçmiş veya komut (> ile) ara…',
+                'Search tabs, collections, history, or commands (with >)…'
+              )}
+          aria-label={L(
+            'Sekme, koleksiyon veya komut ara',
+            'Search tabs, collections, or commands'
+          )}
           bind:value={query}
           oninput={() => {
             // A new query starts from its best match, not from the row under the cursor.
@@ -428,7 +449,7 @@
           type="button"
           class="mode-chip"
           class:active={parsed.commandsOnly}
-          title="Komut Paleti modunu aç/kapat (>)"
+          title={L('Komut Paleti modunu aç/kapat (>)', 'Toggle Command Palette mode (>)')}
           onclick={() => {
             query = parsed.commandsOnly ? parsed.needle : `> ${query}`
             selectedIndex = 0
@@ -436,13 +457,13 @@
             void tick().then(() => inputEl?.focus())
           }}
         >
-          &gt; Komutlar
+          &gt; {L('Komutlar', 'Commands')}
         </button>
         <button
           type="button"
           class="close-btn"
-          aria-label="Kapat"
-          title="Kapat (Esc)"
+          aria-label={L('Kapat', 'Close')}
+          title={L('Kapat (Esc)', 'Close (Esc)')}
           onclick={onClose}
         >
           <Icon name="close" size="16" />
@@ -453,8 +474,11 @@
         {#if results.length === 0}
           <div class="empty-state">
             {parsed.commandsOnly
-              ? 'Eşleşen komut bulunamadı.'
-              : 'Eşleşen sekme, komut, koleksiyon veya geçmiş kaydı yok.'}
+              ? L('Eşleşen komut bulunamadı.', 'No matching commands found.')
+              : L(
+                  'Eşleşen sekme, komut, koleksiyon veya geçmiş kaydı yok.',
+                  'No matching tabs, commands, collections, or history entries.'
+                )}
           </div>
         {:else}
           {#each results as item, idx (item.key)}
@@ -490,8 +514,8 @@
                   <button
                     type="button"
                     class="row-close"
-                    title="Sekmeyi kapat"
-                    aria-label="Sekmeyi kapat"
+                    title={L('Sekmeyi kapat', 'Close tab')}
+                    aria-label={L('Sekmeyi kapat', 'Close tab')}
                     onclick={(e) => closeTabItem(item.tabId!, e)}
                   >
                     <Icon name="close" size="13" />
@@ -505,7 +529,11 @@
 
       <footer class="modal-foot">
         <span
-          >↑/↓ seç · Enter çalıştır · <code>&gt;</code> komutlar · Ctrl+Shift+K komut paleti</span
+          >{L('↑/↓ seç · Enter çalıştır ·', '↑/↓ select · Enter run ·')} <code>&gt;</code>
+          {L(
+            'komutlar · Ctrl+Shift+K komut paleti',
+            'commands · Ctrl+Shift+K command palette'
+          )}</span
         >
       </footer>
     </div>

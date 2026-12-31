@@ -9,6 +9,7 @@ import { ContextItemResource } from './resource'
 import { ContextItemSpace } from './space'
 import { ContextItemTypes, ContextItemIconTypes, type ContextItemIcon } from './types'
 import { useDebounce, wait } from '@deta/utils'
+import { appLanguage, pickLang } from '@deta/utils/i18n'
 import { ViewType } from '../../views'
 
 export class ContextItemActiveTab extends ContextItemBase {
@@ -30,11 +31,11 @@ export class ContextItemActiveTab extends ContextItemBase {
     this.currentTab = writable(null)
     this.currentTabUrl = writable(null)
 
-    this.label = derived([this.item], ([item]) => {
+    this.label = derived([this.item, appLanguage], ([item, lang]) => {
       if (item) {
         return item.labelValue
       } else {
-        return 'Etkin Sekme'
+        return pickLang('Etkin Sekme', 'Active Tab', lang)
       }
     })
 

@@ -6,6 +6,7 @@ import {
   randomUUID,
   scryptSync
 } from 'node:crypto'
+import { pickLang } from '@deta/utils/i18n'
 
 export const PASSWORD_VAULT_VERSION = 1
 export const PASSWORD_VAULT_MAX_ENTRIES = 2000
@@ -203,11 +204,16 @@ export function upsertPasswordEntry(
 ): { snapshot: PasswordVaultSnapshot; entry: PasswordVaultEntry; status: 'added' | 'updated' } {
   const origin = normalizeVaultOrigin(input.origin)
   if (!origin) {
-    throw new Error('Şifre kasası yalnızca geçerli HTTPS adreslerini (https://...) kabul eder.')
+    throw new Error(
+      pickLang(
+        'Şifre kasası yalnızca geçerli HTTPS adreslerini (https://...) kabul eder.',
+        'Password vault only accepts valid HTTPS addresses (https://...).'
+      )
+    )
   }
   const password = sanitizePassword(input.password)
   if (!password) {
-    throw new Error('Şifre boş olamaz.')
+    throw new Error(pickLang('Şifre boş olamaz.', 'Password cannot be empty.'))
   }
   const username = stripControlChars(input.username, 256)
   const hostname = new URL(origin).hostname
@@ -240,7 +246,12 @@ export function upsertPasswordEntry(
   }
 
   if (snapshot.entries.length >= PASSWORD_VAULT_MAX_ENTRIES) {
-    throw new Error(`Şifre kasası üst sınırına (${PASSWORD_VAULT_MAX_ENTRIES}) ulaştı.`)
+    throw new Error(
+      pickLang(
+        `Şifre kasası üst sınırına (${PASSWORD_VAULT_MAX_ENTRIES}) ulaştı.`,
+        `Password vault reached its maximum capacity (${PASSWORD_VAULT_MAX_ENTRIES}).`
+      )
+    )
   }
 
   const created: PasswordVaultEntry = {
@@ -426,7 +437,10 @@ export function parsePasswordsCsv(csvText: string): PasswordCsvParseResult {
 
   if (urlIdx === -1 || passIdx === -1) {
     throw new Error(
-      'Desteklenen şifre CSV başlıkları bulunamadı (Chrome, Brave, Firefox veya Bitwarden CSV).'
+      pickLang(
+        'Desteklenen şifre CSV başlıkları bulunamadı (Chrome, Brave, Firefox veya Bitwarden CSV).',
+        'No supported password CSV headers found (Chrome, Brave, Firefox, or Bitwarden CSV).'
+      )
     )
   }
 
@@ -520,7 +534,10 @@ export function encryptVaultExport(
 ): EncryptedPasswordExportEnvelope {
   if (typeof passphrase !== 'string' || passphrase.length < PASSWORD_EXPORT_MIN_PASSPHRASE) {
     throw new Error(
-      `Dışa aktarma parolası en az ${PASSWORD_EXPORT_MIN_PASSPHRASE} karakter olmalı.`
+      pickLang(
+        `Dışa aktarma parolası en az ${PASSWORD_EXPORT_MIN_PASSPHRASE} karakter olmalı.`,
+        `Export passphrase must be at least ${PASSWORD_EXPORT_MIN_PASSPHRASE} characters.`
+      )
     )
   }
   const salt = randomBytes(16)
@@ -552,10 +569,10 @@ export function encryptVaultExport(
 
 export function decryptVaultExport(raw: unknown, passphrase: string): PasswordVaultSnapshot {
   if (typeof passphrase !== 'string' || passphrase.length === 0) {
-    throw new Error('Şifre çözme parolası gerekli.')
+    throw new Error(pickLang('Şifre çözme parolası gerekli.', 'Decryption passphrase is required.'))
   }
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-    throw new Error('Geçersiz şifreli yedek dosyası.')
+    throw new Error(pickLang('Geçersiz şifreli yedek dosyası.', 'Invalid encrypted backup file.'))
   }
   const env = raw as Record<string, unknown>
   if (
@@ -568,7 +585,9 @@ export function decryptVaultExport(raw: unknown, passphrase: string): PasswordVa
     typeof env.tag !== 'string' ||
     typeof env.ciphertext !== 'string'
   ) {
-    throw new Error('Desteklenmeyen şifreli yedek biçimi.')
+    throw new Error(
+      pickLang('Desteklenmeyen şifreli yedek biçimi.', 'Unsupported encrypted backup format.')
+    )
   }
 
   const params = env.kdfParams as Record<string, unknown> | undefined
@@ -576,7 +595,9 @@ export function decryptVaultExport(raw: unknown, passphrase: string): PasswordVa
   const r = typeof params?.r === 'number' ? params.r : SCRYPT_R
   const p = typeof params?.p === 'number' ? params.p : SCRYPT_P
   if (N < 16384 || N > 131072 || (N & (N - 1)) !== 0 || r < 1 || r > 16 || p < 1 || p > 4) {
-    throw new Error('Geçersiz anahtar türetme parametreleri.')
+    throw new Error(
+      pickLang('Geçersiz anahtar türetme parametreleri.', 'Invalid key derivation parameters.')
+    )
   }
 
   const salt = Buffer.from(env.salt, 'base64')
@@ -584,7 +605,7 @@ export function decryptVaultExport(raw: unknown, passphrase: string): PasswordVa
   const tag = Buffer.from(env.tag, 'base64')
   const ciphertext = Buffer.from(env.ciphertext, 'base64')
   if (salt.length !== 16 || iv.length !== 12 || tag.length !== 16) {
-    throw new Error('Bozuk şifreli yedek başlığı.')
+    throw new Error(pickLang('Bozuk şifreli yedek başlığı.', 'Corrupted encrypted backup header.'))
   }
 
   const key = scryptSync(passphrase, salt, SCRYPT_KEY_LEN, {
@@ -599,6 +620,11 @@ export function decryptVaultExport(raw: unknown, passphrase: string): PasswordVa
     const plain = Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString('utf8')
     return sanitizePasswordVaultSnapshot(JSON.parse(plain))
   } catch {
-    throw new Error('Parola yanlış veya şifreli yedek dosyası bozulmuş.')
+    throw new Error(
+      pickLang(
+        'Parola yanlış veya şifreli yedek dosyası bozulmuş.',
+        'Incorrect passphrase or corrupted encrypted backup file.'
+      )
+    )
   }
 }

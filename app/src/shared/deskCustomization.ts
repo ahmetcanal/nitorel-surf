@@ -1,4 +1,5 @@
 import type { BookmarksBarMode, DeskCustomShortcut, DeskCustomizationSettings } from '@deta/types'
+import { pickLang } from '@deta/utils/i18n'
 
 export type NormalizedDeskCustomization = {
   show_greeting: boolean
@@ -86,11 +87,12 @@ export function sanitizeCustomShortcuts(raw: unknown): DeskCustomShortcut[] {
     const url = sanitizeCustomShortcutUrl(rec.url)
     if (!url) continue
     const rawName = typeof rec.name === 'string' ? rec.name.trim().slice(0, 32) : ''
-    let fallbackName = 'Kısayol'
+    let fallbackName = pickLang('Kısayol', 'Shortcut')
     try {
-      fallbackName = new URL(url).hostname.replace(/^www\./, '').slice(0, 32) || 'Kısayol'
+      fallbackName =
+        new URL(url).hostname.replace(/^www\./, '').slice(0, 32) || pickLang('Kısayol', 'Shortcut')
     } catch {
-      fallbackName = 'Kısayol'
+      fallbackName = pickLang('Kısayol', 'Shortcut')
     }
     const name = rawName || fallbackName
     const rawId = typeof rec.id === 'string' ? rec.id.trim().slice(0, 48) : ''
@@ -142,11 +144,23 @@ export function addCustomShortcut(
   input: { name: string; url: string; target?: 'sidebar' | 'tab' }
 ): { ok: true; next: NormalizedDeskCustomization } | { ok: false; error: string } {
   if (current.custom_shortcuts.length >= MAX_CUSTOM_SHORTCUTS) {
-    return { ok: false, error: `En fazla ${MAX_CUSTOM_SHORTCUTS} özel kısayol eklenebilir.` }
+    return {
+      ok: false,
+      error: pickLang(
+        `En fazla ${MAX_CUSTOM_SHORTCUTS} özel kısayol eklenebilir.`,
+        `You can add up to ${MAX_CUSTOM_SHORTCUTS} custom shortcuts.`
+      )
+    }
   }
   const url = sanitizeCustomShortcutUrl(input.url)
   if (!url) {
-    return { ok: false, error: 'Geçerli bir web adresi girin (ör. linear.app veya https://...).' }
+    return {
+      ok: false,
+      error: pickLang(
+        'Geçerli bir web adresi girin (ör. linear.app veya https://...).',
+        'Enter a valid web address (e.g., linear.app or https://...).'
+      )
+    }
   }
   const hostname = new URL(url).hostname.replace(/^www\./, '')
   const name = (input.name || '').trim().slice(0, 32) || hostname.slice(0, 32)

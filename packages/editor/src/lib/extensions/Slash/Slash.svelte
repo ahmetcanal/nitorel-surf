@@ -2,9 +2,14 @@
 
 <script lang="ts">
   import { onMount } from 'svelte'
+  import { fromStore } from 'svelte/store'
   import type { Editor } from '@tiptap/core'
   import { DynamicIcon } from '@deta/icons'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import type { SlashMenuItem, SlashCommandPayload } from './types'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   export let editor: Editor
   export let items: SlashMenuItem[] = []
@@ -124,11 +129,11 @@
         <div class="slash-item-icon">
           <DynamicIcon name="spinner" size="16px" />
         </div>
-        <p class="slash-item-title">Kitaplığında aranıyor…</p>
+        <p class="slash-item-title">{L('Kitaplığında aranıyor…', 'Searching your library…')}</p>
       </div>
     {:else}
       <div class="slash-item">
-        <p class="slash-item-title">Hiçbir şey bulunamadı</p>
+        <p class="slash-item-title">{L('Hiçbir şey bulunamadı', 'Nothing found')}</p>
       </div>
     {/if}
   </div>

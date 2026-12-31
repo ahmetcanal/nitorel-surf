@@ -2,6 +2,7 @@ import { app, clipboard, Notification, shell, type WebContents } from 'electron'
 import { promises as fs } from 'fs'
 import path from 'path'
 import { useLogScope } from '@deta/utils'
+import { pickLang } from '@deta/utils/i18n'
 // Defuddle (MIT, kepano/defuddle 0.19.13), self-contained browser build: see vendor/defuddle.LICENSE.
 import defuddleSource from './vendor/defuddle.full.js?raw'
 import { getConfig, setConfig } from './config'
@@ -9,7 +10,7 @@ import { saveToMarks, type BridgeResult } from './nitorelBridge'
 import { getAccount, putMarksVaultFile } from './nitorelAccount'
 import { listWebHighlights } from './webHighlightsStore'
 import { normalizeHighlightUrl } from './webHighlightsPolicy'
-import { CLIP_CONTENT_MISSING_TEXT, runClipExtraction } from './nitorelClipExtract'
+import { getClipContentMissingText, runClipExtraction } from './nitorelClipExtract'
 import {
   buildClipMarkdown,
   clipFileName,
@@ -171,11 +172,17 @@ async function saveVault(base: string, markdown: string): Promise<string> {
 
 function marksText(result: BridgeResult): string {
   if (result.ok) {
-    if (result.status === 'duplicate') return 'Marks: zaten kayıtlı'
-    if (result.status === 'queued') return 'Marks: çevrimdışı kuyruğa alındı'
-    return 'Marks: eklendi'
+    if (result.status === 'duplicate') {
+      return pickLang('Marks: zaten kayıtlı', 'Marks: already saved')
+    }
+    if (result.status === 'queued') {
+      return pickLang('Marks: çevrimdışı kuyruğa alındı', 'Marks: queued offline')
+    }
+    return pickLang('Marks: eklendi', 'Marks: added')
   }
-  return result.reason === 'signed-out' ? 'Marks: nitorel.com oturumu yok' : 'Marks: eklenemedi'
+  return result.reason === 'signed-out'
+    ? pickLang('Marks: nitorel.com oturumu yok', 'Marks: not signed in on nitorel.com')
+    : pickLang('Marks: eklenemedi', 'Marks: could not add')
 }
 
 /** Clips the page in `contents` to every target switched on in Settings → Nitorel. */
@@ -185,7 +192,13 @@ export async function clipToMarks(contents: WebContents): Promise<ClipOutcome> {
     return {
       ok: false,
       title: contents.getTitle(),
-      results: [{ target: 'marks', ok: false, text: 'Yalnız web sayfaları kırpılabilir' }]
+      results: [
+        {
+          target: 'marks',
+          ok: false,
+          text: pickLang('Yalnız web sayfaları kırpılabilir', 'Only web pages can be clipped')
+        }
+      ]
     }
   }
 
@@ -239,12 +252,20 @@ export async function clipToMarks(contents: WebContents): Promise<ClipOutcome> {
   if (settings.vault) {
     const account = await getAccount()
     if (!account.signedIn) {
-      results.push({ target: 'vault', ok: false, text: 'Kasa: Surf’te Nitorel ile giriş yap' })
+      results.push({
+        target: 'vault',
+        ok: false,
+        text: pickLang('Kasa: Surf’te Nitorel ile giriş yap', 'Vault: sign in with Nitorel in Surf')
+      })
     } else {
       try {
         const vaultPath = await saveVault(base, markdown)
         savedAs.push(`kasa/${vaultPath}`)
-        results.push({ target: 'vault', ok: true, text: `Kasa: ${vaultPath}` })
+        results.push({
+          target: 'vault',
+          ok: true,
+          text: pickLang(`Kasa: ${vaultPath}`, `Vault: ${vaultPath}`)
+        })
       } catch (err) {
         const reason = (err as Error).message
         results.push({
@@ -252,10 +273,16 @@ export async function clipToMarks(contents: WebContents): Promise<ClipOutcome> {
           ok: false,
           text:
             reason === 'pro-required'
-              ? 'Kasa: bu hesap için henüz açık değil'
+              ? pickLang(
+                  'Kasa: bu hesap için henüz açık değil',
+                  'Vault: not enabled for this account yet'
+                )
               : reason === 'signed-out'
-                ? 'Kasa: oturum süresi doldu, tekrar giriş yap'
-                : `Kasa: yazılamadı (${reason})`
+                ? pickLang(
+                    'Kasa: oturum süresi doldu, tekrar giriş yap',
+                    'Vault: session expired, sign in again'
+                  )
+                : pickLang(`Kasa: yazılamadı (${reason})`, `Vault: write failed (${reason})`)
         })
       }
     }
@@ -265,10 +292,18 @@ export async function clipToMarks(contents: WebContents): Promise<ClipOutcome> {
     try {
       const file = await saveLocal(settings.localFolder, base, markdown)
       savedAs.push(path.basename(file))
-      results.push({ target: 'local', ok: true, text: `Bilgisayar: ${file}` })
+      results.push({
+        target: 'local',
+        ok: true,
+        text: pickLang(`Bilgisayar: ${file}`, `Computer: ${file}`)
+      })
     } catch (err) {
       log.error('local clip failed', err)
-      results.push({ target: 'local', ok: false, text: `Bilgisayar: yazılamadı (${err})` })
+      results.push({
+        target: 'local',
+        ok: false,
+        text: pickLang(`Bilgisayar: yazılamadı (${err})`, `Computer: write failed (${err})`)
+      })
     }
   }
 
@@ -278,13 +313,17 @@ export async function clipToMarks(contents: WebContents): Promise<ClipOutcome> {
   }
 
   if (!results.length) {
-    results.push({ target: 'marks', ok: false, text: 'Ayarlar → Nitorel’de bir hedef aç' })
+    results.push({
+      target: 'marks',
+      ok: false,
+      text: pickLang('Ayarlar → Nitorel’de bir hedef aç', 'Enable a target in Settings → Nitorel')
+    })
   }
 
   return {
     ok: results.some((r) => r.ok),
     title: clip.title || url,
-    ...(contentMissing ? { warning: CLIP_CONTENT_MISSING_TEXT } : {}),
+    ...(contentMissing ? { warning: getClipContentMissingText() } : {}),
     results
   }
 }
@@ -296,8 +335,10 @@ export function clipOutcomeLines(outcome: ClipOutcome): string[] {
 }
 
 /** Desktop notification (mako on Omarchy) with one line per target. */
-export function notifyClip(outcome: ClipOutcome) {
-  const title = outcome.ok ? `Marks'a eklendi · ${outcome.title}` : "Marks'a eklenemedi"
+export function notifyClip(outcome: ClipOutcome): void {
+  const title = outcome.ok
+    ? pickLang(`Marks'a eklendi · ${outcome.title}`, `Saved to Marks · ${outcome.title}`)
+    : pickLang("Marks'a eklenemedi", 'Could not save to Marks')
   const body = clipOutcomeLines(outcome).join('\n')
   if (Notification.isSupported()) new Notification({ title, body, silent: true }).show()
   log.log(title, body)
@@ -309,7 +350,11 @@ export async function clipPageToClipboard(
 ): Promise<{ ok: boolean; title: string; warning?: string }> {
   const url = contents.getURL()
   if (!/^https?:\/\//i.test(url)) {
-    return { ok: false, title: contents.getTitle(), warning: 'Yalnız web sayfaları kopyalanabilir' }
+    return {
+      ok: false,
+      title: contents.getTitle(),
+      warning: pickLang('Yalnız web sayfaları kopyalanabilir', 'Only web pages can be copied')
+    }
   }
   const settings = getClipperSettings()
   let clip: ClipData
@@ -355,7 +400,7 @@ export async function clipPageToClipboard(
   const title = clip.title.trim() || url
   if (Notification.isSupported()) {
     new Notification({
-      title: 'Sayfa Markdown olarak kopyalandı',
+      title: pickLang('Sayfa Markdown olarak kopyalandı', 'Page copied as Markdown'),
       body: title,
       silent: true
     }).show()
@@ -363,6 +408,6 @@ export async function clipPageToClipboard(
   return {
     ok: true,
     title,
-    ...(!clip.content.trim() ? { warning: CLIP_CONTENT_MISSING_TEXT } : {})
+    ...(!clip.content.trim() ? { warning: getClipContentMissingText() } : {})
   }
 }

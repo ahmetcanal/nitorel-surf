@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Icon } from '@deta/icons'
-  import { createEventDispatcher } from 'svelte'
+  import { createEventDispatcher, onDestroy } from 'svelte'
+  import { appLanguage, pickLang, type AppLanguage } from '@deta/utils/i18n'
 
   import {
     WEB_CONTENTS_ERRORS,
@@ -12,13 +13,23 @@
 
   const dispatch = createEventDispatcher<{ reload: void }>()
 
+  let currentLang: AppLanguage = appLanguage.get()
+  const unsubLang = appLanguage.subscribe((lang) => {
+    currentLang = lang
+  })
+  onDestroy(unsubLang)
+
   $: prettyError =
     WEB_CONTENTS_ERRORS[error.code] ||
     ({
       code: error.code,
       name: 'UNKNOWN_ERROR',
-      title: 'Web sitesi yüklenemedi',
-      description: 'Sayfa yüklenirken bir hata oluştu.'
+      title: pickLang('Web sitesi yüklenemedi', 'Website failed to load', currentLang),
+      description: pickLang(
+        'Sayfa yüklenirken bir hata oluştu.',
+        'An error occurred while loading the page.',
+        currentLang
+      )
     } as WebContentsErrorParsed)
 
   function handleReload() {
@@ -38,7 +49,9 @@
 
     <p class="code">{prettyError.name} ({prettyError.code})</p>
 
-    <button on:click={handleReload}> Sayfayı Yenile </button>
+    <button on:click={handleReload}>
+      {pickLang('Sayfayı Yenile', 'Reload Page', currentLang)}
+    </button>
   </div>
 </div>
 

@@ -13,9 +13,13 @@
   import { truncate } from '@deta/utils'
   import OverlayPopover from '../Overlays/OverlayPopover.svelte'
   import { fromStore, writable } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import { SvelteMap } from 'svelte/reactivity'
   import type { Resource } from '@deta/services/resources'
   import { isUrlBookmarkedInTarget } from '../Tabs/sidebarCollectionsTree'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   let {
     view
@@ -67,7 +71,7 @@
         const bIn = folderMatches.has(b.id)
         if (aIn && !bIn) return -1
         if (!aIn && bIn) return 1
-        return a.name.localeCompare(b.name, 'tr')
+        return a.name.localeCompare(b.name, langState.current)
       })
       .map(
         (col) =>
@@ -90,7 +94,8 @@
     payload: SurfCollectionsMutation
   ): Promise<SurfCollectionsMutationResult> => {
     const fn = api().surfCollectionsMutate
-    if (!fn) return { ok: false, error: 'Yer imi deposu hazır değil.' }
+    if (!fn)
+      return { ok: false, error: L('Yer imi deposu hazır değil.', 'Bookmark store is not ready.') }
     const res = await fn(payload)
     if (res.ok) applySnapshot(res.snapshot)
     return res
@@ -121,7 +126,11 @@
           collectionId: null,
           links: [{ url: activeUrl, title: activeTitle || undefined }]
         })
-        if (res.ok) feedback = 'Klasörsüz yer imi olarak sabitlendi.'
+        if (res.ok)
+          feedback = L(
+            'Klasörsüz yer imi olarak sabitlendi.',
+            'Pinned as an uncategorized bookmark.'
+          )
         else feedback = res.error
       }
     } finally {
@@ -162,7 +171,9 @@
     try {
       const created = await mutate({ type: 'create-collection', name: clean, parentId: null })
       if (!created.ok || !created.collectionId) {
-        feedback = created.ok ? 'Klasör oluşturulamadı.' : created.error
+        feedback = created.ok
+          ? L('Klasör oluşturulamadı.', 'Could not create folder.')
+          : created.error
         return
       }
       newFolderName = ''
@@ -185,8 +196,12 @@
       <span
         class="nitorel-save"
         class:saved={isSaved}
-        title={isSaved ? 'Yer imlerinde — klasörleri yönet' : 'Yer imlerine ekle'}
-        aria-label={isSaved ? 'Yer imlerinde' : 'Yer imlerine ekle'}
+        title={isSaved
+          ? L('Yer imlerinde — klasörleri yönet', 'In bookmarks — manage folders')
+          : L('Yer imlerine ekle', 'Add to bookmarks')}
+        aria-label={isSaved
+          ? L('Yer imlerinde', 'In bookmarks')
+          : L('Yer imlerine ekle', 'Add to bookmarks')}
       >
         {#if isSaved}
           <Icon name="check" size="13px" />
@@ -230,11 +245,15 @@
         >
           <Icon name={rootMatch ? 'check' : 'bookmark'} size="16px" />
           <div class="list-item-label">
-            {rootMatch ? 'Sabit yer iminden çıkar' : 'Yer imlerine sabitle (klasörsüz)'}
+            {rootMatch
+              ? L('Sabit yer iminden çıkar', 'Remove from pinned bookmarks')
+              : L('Yer imlerine sabitle (klasörsüz)', 'Pin to bookmarks (no folder)')}
           </div>
         </button>
       {:else}
-        <div class="empty-hint">Bu sayfa türü yer imine eklenemez.</div>
+        <div class="empty-hint">
+          {L('Bu sayfa türü yer imine eklenemez.', 'This page type cannot be bookmarked.')}
+        </div>
       {/if}
       {#if feedback}
         <p class="save-feedback" role="status">{feedback}</p>
@@ -245,12 +264,14 @@
       <hr class="divider" />
 
       <div class="notebooks-section">
-        <span class="section-kicker">KLASÖRE EKLE (İSTEĞE BAĞLI)</span>
+        <span class="section-kicker"
+          >{L('KLASÖRE EKLE (İSTEĞE BAĞLI)', 'ADD TO FOLDER (OPTIONAL)')}</span
+        >
         <SearchableList
           bind:this={searchableList}
           bind:value={searchValue}
           items={folderItems}
-          searchPlaceholder="Klasörlerde ara…"
+          searchPlaceholder={L('Klasörlerde ara…', 'Search folders…')}
           autofocus={true}
         >
           {#snippet itemRenderer(item)}
@@ -275,11 +296,11 @@
         <input
           type="text"
           bind:value={newFolderName}
-          placeholder="Yeni klasör oluştur…"
+          placeholder={L('Yeni klasör oluştur…', 'Create new folder…')}
           maxlength="80"
-          aria-label="Yeni yer imi klasörü"
+          aria-label={L('Yeni yer imi klasörü', 'New bookmark folder')}
         />
-        <button type="submit" disabled={busy || !newFolderName.trim()}>Ekle</button>
+        <button type="submit" disabled={busy || !newFolderName.trim()}>{L('Ekle', 'Add')}</button>
       </form>
     {/if}
   </div>

@@ -2,8 +2,13 @@
 
 <script lang="ts">
   import { onMount, tick } from 'svelte'
+  import { fromStore } from 'svelte/store'
   import { Icon } from '@deta/icons'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import type { PageMenuActionPayload, PageMenuEntry, PageMenuPayload } from '@deta/services/ipc'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   const api = window.api as unknown as {
     sendPageMenuAction: (payload: PageMenuActionPayload) => void
@@ -180,7 +185,7 @@
       class:placed
       role="menu"
       tabindex="-1"
-      aria-label="Sayfa menüsü"
+      aria-label={L('Sayfa menüsü', 'Page menu')}
       style:left={`${position.x}px`}
       style:top={`${position.y}px`}
     >
@@ -194,7 +199,7 @@
         class="menu placed"
         role="menu"
         tabindex="-1"
-        aria-label="Alt menü"
+        aria-label={L('Alt menü', 'Submenu')}
         style:left={`${subPosition.x}px`}
         style:top={`${subPosition.y}px`}
       >

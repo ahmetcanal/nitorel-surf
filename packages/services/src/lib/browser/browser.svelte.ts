@@ -1,4 +1,5 @@
 import { useLogScope } from '@deta/utils/io'
+import { pickLang } from '@deta/utils/i18n'
 
 import { Resource, ResourceNote, useResourceManager } from '../resources'
 import { useViewManager, WebContentsView } from '../views'
@@ -410,7 +411,7 @@ export class BrowserService {
         await this.navigateToUrl(payload.openTabUrl, { target: 'tab' })
         payload.mentions.unshift({
           id: 'active_tab',
-          label: 'Etkin Sekme',
+          label: pickLang('Etkin Sekme', 'Active Tab'),
           type: MentionItemType.ACTIVE_TAB,
           icon: 'sparkles'
         })
@@ -561,7 +562,7 @@ export class BrowserService {
         resource = await this.resourceManager.createResourceNote(
           '',
           {
-            name: 'Adsız Not'
+            name: pickLang('Adsız Not', 'Untitled Note')
           },
           [ResourceTag.preloadedResource(), ResourceTag.emptyResource()]
         )

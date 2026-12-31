@@ -69,6 +69,9 @@ function electronBuilderConfig() {
       uninstallDisplayName: params.buildName,
       createDesktopShortcut: 'always',
       include: 'build/installer.nsh',
+      installerLanguages: ['en_US', 'tr_TR'],
+      language: '1033',
+      displayLanguageSelector: true,
       perMachine: true,
       allowElevation: true,
       deleteAppDataOnUninstall: false

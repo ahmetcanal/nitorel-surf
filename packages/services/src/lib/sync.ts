@@ -3,6 +3,7 @@ import PQueue from 'p-queue'
 
 import { Toast, useToasts } from '@deta/ui'
 import { useLocalStorageStore, useLogScope, ResourceTag } from '@deta/utils'
+import { pickLang } from '@deta/utils/i18n'
 import { ResourceTypes } from '@deta/types'
 
 import { type ResourceManager } from './resources/resources.svelte'
@@ -142,13 +143,15 @@ export class SyncService {
         return
       }
 
-      toast = this.toasts.loading('Senkronlanacak bağlantılar kontrol ediliyor…')
+      toast = this.toasts.loading(
+        pickLang('Senkronlanacak bağlantılar kontrol ediliyor…', 'Checking for links to sync…')
+      )
       const links = await this.get<SyncLinkItem[]>('/links')
 
       this.log.debug('links', links)
 
       if (links.length === 0) {
-        toast.success('Senkron tamamlandı!')
+        toast.success(pickLang('Senkron tamamlandı!', 'Sync complete!'))
         return
       }
 
@@ -167,8 +170,12 @@ export class SyncService {
       let count = 0
 
       queue.on('completed', () => {
+        const nextCount = ++count
         toast?.update({
-          message: `Bağlantılar senkronlanıyor (${++count}/${links.length})…`
+          message: pickLang(
+            `Bağlantılar senkronlanıyor (${nextCount}/${links.length})…`,
+            `Syncing links (${nextCount}/${links.length})…`
+          )
         })
       })
 
@@ -187,30 +194,35 @@ export class SyncService {
       queue.start()
 
       toast.update({
-        message: `Syncing ${links.length} link${links.length > 1 ? 's' : ''}…`
+        message: pickLang(
+          `${links.length} bağlantı senkronlanıyor…`,
+          `Syncing ${links.length} link${links.length > 1 ? 's' : ''}…`
+        )
       })
 
       await queue.onIdle()
       this.log.debug('queue finished')
-      toast.update({ message: 'Tüm bağlantılar içe aktarıldı' })
+      toast.update({
+        message: pickLang('Tüm bağlantılar içe aktarıldı', 'All links imported')
+      })
 
       if (processedItems.length > 0) {
         this.log.debug('marking links as synced', processedItems)
-        toast.update({ message: 'Senkron tamamlanıyor…' })
+        toast.update({ message: pickLang('Senkron tamamlanıyor…', 'Finishing sync…') })
         await this.post('/synced', {
           ids: processedItems.map((link) => link.id)
         })
       }
 
       this.log.debug('sync complete')
-      toast.success('Senkron tamamlandı!')
+      toast.success(pickLang('Senkron tamamlandı!', 'Sync complete!'))
     } catch (e) {
       this.log.error('sync error', e)
-      const message = e instanceof Error ? e.message : 'bilinmeyen hata'
+      const message = e instanceof Error ? e.message : pickLang('bilinmeyen hata', 'unknown error')
       if (toast) {
-        toast.error('Senkron başarısız: ' + message)
+        toast.error(pickLang('Senkron başarısız: ', 'Sync failed: ') + message)
       } else {
-        this.toasts.error('Senkron başarısız: ' + message)
+        this.toasts.error(pickLang('Senkron başarısız: ', 'Sync failed: ') + message)
       }
     }
   }

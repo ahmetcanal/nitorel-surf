@@ -1,5 +1,6 @@
 import { derived, get, writable, type Readable, type Writable } from 'svelte/store'
 import { isCrossSiteNavigation } from './siteLock'
+import { pickLang } from '@deta/utils/i18n'
 
 import {
   type HistoryEntry,
@@ -214,7 +215,7 @@ export class WebContents extends EventEmitterBase<WebContentsEmitterEvents> {
     const parsedError = WEB_CONTENTS_ERRORS[error.code]
 
     this.view.error.set(parsedError)
-    this.view.title.set(parsedError.title || 'Yüklenemedi')
+    this.view.title.set(parsedError.title || pickLang('Yüklenemedi', 'Failed to Load'))
     this.view.url.set(event.validatedURL)
 
     this.hide()

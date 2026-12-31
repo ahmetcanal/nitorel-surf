@@ -1,3 +1,5 @@
+import { pickLang, type AppLanguage } from '@deta/utils/i18n'
+
 export const GITHUB_ORIGIN = 'https://github.com'
 export const GITHUB_REPOS_KEY = 'nitorel-github-panel-repos-v1'
 
@@ -17,16 +19,55 @@ function pullSearch(query: string): string {
   return url.href
 }
 
-export const GITHUB_VIEWS = [
-  { id: 'mine', label: 'PR’larım', url: pullSearch('is:open is:pr author:@me') },
-  { id: 'review', label: 'İnceleme', url: pullSearch('is:open is:pr user-review-requested:@me') },
+export type GitHubView = {
+  readonly id: 'mine' | 'review' | 'failed' | 'notifications'
+  readonly label: string
+  readonly url: string
+}
+
+export const GITHUB_VIEWS: readonly GitHubView[] = [
+  {
+    id: 'mine',
+    get label(): string {
+      return pickLang('PR’larım', 'My PRs')
+    },
+    url: pullSearch('is:open is:pr author:@me')
+  },
+  {
+    id: 'review',
+    get label(): string {
+      return pickLang('İnceleme', 'Review')
+    },
+    url: pullSearch('is:open is:pr user-review-requested:@me')
+  },
   {
     id: 'failed',
-    label: 'Başarısız durumlar',
+    get label(): string {
+      return pickLang('Başarısız durumlar', 'Failed checks')
+    },
     url: pullSearch('is:open is:pr author:@me status:failure')
   },
-  { id: 'notifications', label: 'Bildirimler', url: GITHUB_ORIGIN + '/notifications' }
-] as const
+  {
+    id: 'notifications',
+    get label(): string {
+      return pickLang('Bildirimler', 'Notifications')
+    },
+    url: GITHUB_ORIGIN + '/notifications'
+  }
+]
+
+export function getGitHubViewLabel(id: GitHubView['id'], lang?: AppLanguage): string {
+  switch (id) {
+    case 'mine':
+      return pickLang('PR’larım', 'My PRs', lang)
+    case 'review':
+      return pickLang('İnceleme', 'Review', lang)
+    case 'failed':
+      return pickLang('Başarısız durumlar', 'Failed checks', lang)
+    case 'notifications':
+      return pickLang('Bildirimler', 'Notifications', lang)
+  }
+}
 
 export function normalizeGitHubRepo(raw: unknown): string | null {
   if (typeof raw !== 'string' || raw.length > 300) return null

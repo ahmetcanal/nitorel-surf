@@ -1,4 +1,5 @@
 import { app, BrowserWindow, Notification, type WebContents } from 'electron'
+import { pickLang } from '@deta/utils/i18n'
 import { randomUUID } from 'node:crypto'
 import fs from 'node:fs/promises'
 import path from 'node:path'
@@ -287,7 +288,7 @@ export async function saveActivePageToReadingList(
   const article: ReadingListArticle = {
     ...meta,
     contentHtml: extracted.contentHtml,
-    markdown: `# ${meta.title}\n\nKaynak: ${meta.url}\n\n${extracted.plainText}\n`
+    markdown: `# ${meta.title}\n\n${pickLang(`Kaynak: ${meta.url}`, `Source: ${meta.url}`)}\n\n${extracted.plainText}\n`
   }
 
   const task = writeQueue.then(async () => {
@@ -313,8 +314,11 @@ export async function saveActivePageToReadingList(
   const saved = await task
 
   new Notification({
-    title: 'Çevrimdışı Okuma Listesine Eklendi',
-    body: `${saved.title} (${saved.readMinutes} dk)`,
+    title: pickLang('Çevrimdışı Okuma Listesine Eklendi', 'Added to Offline Reading List'),
+    body: pickLang(
+      `${saved.title} (${saved.readMinutes} dk)`,
+      `${saved.title} (${saved.readMinutes} min)`
+    ),
     silent: true
   }).show()
   return saved
@@ -330,7 +334,7 @@ export async function openOfflineReadingWindow(id: string): Promise<boolean> {
     minWidth: 520,
     minHeight: 420,
     backgroundColor: '#fbf6ec',
-    title: `${article.title} — Çevrimdışı Okuma`,
+    title: pickLang(`${article.title} — Çevrimdışı Okuma`, `${article.title} — Offline Reading`),
     autoHideMenuBar: true,
     ...(process.platform === 'linux' ? { icon: appIcon } : {}),
     webPreferences: {
@@ -341,11 +345,15 @@ export async function openOfflineReadingWindow(id: string): Promise<boolean> {
     }
   })
 
-  const metaParts = [article.site, article.author, `${article.readMinutes} dk okuma`].filter(
-    Boolean
-  )
+  const metaParts = [
+    article.site,
+    article.author,
+    pickLang(`${article.readMinutes} dk okuma`, `${article.readMinutes} min read`)
+  ].filter(Boolean)
+  const htmlLang = pickLang('tr', 'en')
+  const offlineBadge = pickLang('Çevrimdışı Kopya', 'Offline Copy')
   const html = `<!doctype html>
-<html lang="tr">
+<html lang="${htmlLang}">
 <head>
   <meta charset="UTF-8" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https: http: data:; style-src 'unsafe-inline';" />
@@ -368,7 +376,7 @@ export async function openOfflineReadingWindow(id: string): Promise<boolean> {
 </head>
 <body>
   <main>
-    <span class="badge">Çevrimdışı Kopya</span>
+    <span class="badge">${offlineBadge}</span>
     <h1>${escapeReaderText(article.title)}</h1>
     <p class="meta">${escapeReaderText(metaParts.join(' · '))}</p>
     <article>${article.contentHtml}</article>

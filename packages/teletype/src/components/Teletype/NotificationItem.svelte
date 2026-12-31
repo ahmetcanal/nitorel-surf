@@ -1,5 +1,7 @@
 <script lang="ts">
   import { fade, slide, fly } from 'svelte/transition'
+  import { fromStore } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import type { Fn } from '@deta/types'
   import type { Notification } from './types'
   import Icon from './Icon.svelte'
@@ -20,6 +22,8 @@
   } = $props()
 
   let { text, icon, type, showDismiss, actionText, onClick: onClickHandler } = notification
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 </script>
 
 <div
@@ -46,7 +50,7 @@
     <button
       class="close"
       on:click|stopPropagation={onRemove}
-      aria-label="bildirimi sil"
+      aria-label={L('bildirimi sil', 'dismiss notification')}
       out:fade={{ duration: 200 }}
     >
       &times;

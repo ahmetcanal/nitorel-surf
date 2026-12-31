@@ -15,10 +15,15 @@
     type BrowserTypeItem
   } from '@deta/types'
   import { isMac, useLogScope, wait } from '@deta/utils'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
 
   import { createEventDispatcher } from 'svelte'
+  import { fromStore } from 'svelte/store'
   import ImportDataItem from './ImportDataItem.svelte'
   import ImportInstructionsItem from './ImportInstructionsItem.svelte'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   export let currentStepIdx = 0
   export let canGoNext = false
@@ -258,10 +263,10 @@
           >
             {#if showMinorBrowsers}
               <Icon name="minus" size="24px" />
-              <div class="browser-name">Daha Az Göster</div>
+              <div class="browser-name">{L('Daha Az Göster', 'Show Less')}</div>
             {:else}
               <Icon name="add" size="24px" />
-              <div class="browser-name">Daha Fazla Göster</div>
+              <div class="browser-name">{L('Daha Fazla Göster', 'Show More')}</div>
             {/if}
           </button>
         </div>
@@ -274,7 +279,7 @@
       <div class="step-wrapper">
         <div class="data-list">
           <ImportDataItem
-            label="Yer İmleri"
+            label={L('Yer İmleri', 'Bookmarks')}
             icon="bookmark"
             status={importStatuses.bookmarks}
             count={importDataCount.bookmarks}
@@ -283,7 +288,7 @@
           />
 
           <ImportDataItem
-            label="Gezinme Geçmişi"
+            label={L('Gezinme Geçmişi', 'Browsing History')}
             icon="history"
             status={importStatuses.history}
             count={importDataCount.history}
@@ -291,7 +296,7 @@
             disabled={!selectedBrowser?.supports.history}
           />
 
-          <ImportDataItem label="Uzantılar" icon="puzzle" disabled />
+          <ImportDataItem label={L('Uzantılar', 'Extensions')} icon="puzzle" disabled />
         </div>
       </div>
     {:else if currentStepIdx === 3}
@@ -299,7 +304,7 @@
         <div class="data-list">
           {#if selectedData.bookmarks}
             <ImportInstructionsItem
-              label="Yer İmleri"
+              label={L('Yer İmleri', 'Bookmarks')}
               icon="bookmark"
               shortcut={[isMac() ? 'cmd' : 'ctrl', 'O']}
             />
@@ -307,7 +312,7 @@
 
           {#if selectedData.history}
             <ImportInstructionsItem
-              label="Gezinme Geçmişi"
+              label={L('Gezinme Geçmişi', 'Browsing History')}
               icon="history"
               shortcut={[isMac() ? 'cmd' : 'ctrl', 'Y']}
             />

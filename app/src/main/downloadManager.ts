@@ -16,6 +16,7 @@ import {
   moveFileAcrossDevices
 } from './downloadPolicy'
 import { htmlToMarkdown, useLogScope } from '@deta/utils'
+import { pickLang } from '@deta/utils/i18n'
 import { useSFFSMain } from './sffs'
 import { interceptFlaggedDownload } from './phishingProtection'
 import { getUserConfig, updateUserConfigSettings } from './config'
@@ -227,7 +228,7 @@ export function initDownloadManager(partition: string) {
       log.debug('source is PDF viewer, skipping resource creation')
 
       downloadItem.setSaveDialogOptions({
-        title: 'PDF’i Kaydet',
+        title: pickLang('PDF’i Kaydet', 'Save PDF'),
         defaultPath: defaultPath
       })
 
@@ -297,8 +298,11 @@ export function initDownloadManager(partition: string) {
       if (state === 'completed' && resolvedSavePath) {
         try {
           const note = new Notification({
-            title: 'İndirme tamamlandı',
-            body: `${downloadItem.getFilename()} — açmak için tıklayın`,
+            title: pickLang('İndirme tamamlandı', 'Download completed'),
+            body: pickLang(
+              `${downloadItem.getFilename()} — açmak için tıklayın`,
+              `${downloadItem.getFilename()} — click to open`
+            ),
             silent: true
           })
           note.on('click', () => {
@@ -398,7 +402,7 @@ export function initDownloadManager(partition: string) {
             return
           }
           const { filePath, canceled } = await dialog.showSaveDialog(mainWindow, {
-            title: 'Dosyayı Kaydet',
+            title: pickLang('Dosyayı Kaydet', 'Save File'),
             defaultPath: defaultPath
           })
 
@@ -512,12 +516,14 @@ export const openResourceAsFile = async (resourceId: string, basePath: string) =
     if (!config.settings.acknowledged_editing_resource_files) {
       const { response } = await dialog.showMessageBox(mainWindow, {
         type: 'info',
-        buttons: ['Anladım', 'İptal'],
+        buttons: [pickLang('Anladım', 'Got it'), pickLang('İptal', 'Cancel')],
         defaultId: 0,
         cancelId: 1,
-        title: 'Kaynak Konumunu Aç',
-        message:
-          'Dikkat: Sorun yaşamamak için kaynak dosyalarını Nitorel Surf dışında yeniden adlandırma veya taşıma.'
+        title: pickLang('Kaynak Konumunu Aç', 'Open Resource Location'),
+        message: pickLang(
+          'Dikkat: Sorun yaşamamak için kaynak dosyalarını Nitorel Surf dışında yeniden adlandırma veya taşıma.',
+          'Note: To avoid issues, do not rename or move resource files outside Nitorel Surf.'
+        )
       })
 
       if (response !== 0) {
@@ -571,7 +577,7 @@ export const exportResource = async (resourceId: string, basePath: string) => {
 
     // prompt user to select save location
     const { filePath, canceled } = await dialog.showSaveDialog(mainWindow, {
-      title: 'Kaynağı Dışa Aktar',
+      title: pickLang('Kaynağı Dışa Aktar', 'Export Resource'),
       defaultPath: fileName
     })
 

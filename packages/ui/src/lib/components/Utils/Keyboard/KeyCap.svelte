@@ -1,6 +1,11 @@
 <script lang="ts">
   import { isMac } from '@deta/utils/system'
   import { lighten, darken, getContrastColor } from '@deta/utils/dom'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
+  import { fromStore } from 'svelte/store'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
   export let keySymbol: string
   export let size: 'tiny' | 'small' | 'medium' | 'large' = 'medium'
   export let isModifier = false
@@ -61,7 +66,7 @@
     --custom-shadow: ${colorVariants.shadow};
   ` : ''}
   role="img"
-  aria-label="{keySymbol} tuşu"
+  aria-label={L(`${keySymbol} tuşu`, `${keySymbol} key`)}
 >
   <div class="key-cap">
     {displayText}

@@ -2,6 +2,7 @@ import { mergeAttributes, Node, nodePasteRule } from '@tiptap/core'
 
 import { getEmbedUrlFromYoutubeUrl, isValidYoutubeUrl, YOUTUBE_REGEX_GLOBAL } from './utils'
 import { parseURL } from '@deta/utils'
+import { pickLang } from '@deta/utils/i18n'
 
 export interface YoutubeOptions {
   /**
@@ -312,7 +313,7 @@ export const Youtube = Node.create<YoutubeOptions>({
             class: 'error',
             style: `width: ${this.options.width}px; height: ${this.options.height}px; display: flex; align-items: center; justify-content: center;`
           },
-          'Video adresi eksik'
+          pickLang('Video adresi eksik', 'Video URL is missing')
         ]
       }
 
@@ -346,7 +347,7 @@ export const Youtube = Node.create<YoutubeOptions>({
             class: 'error',
             style: `width: ${this.options.width}px; height: ${this.options.height}px; display: flex; align-items: center; justify-content: center;`
           },
-          'Geçersiz video adresi'
+          pickLang('Geçersiz video adresi', 'Invalid video URL')
         ]
       }
 
@@ -378,7 +379,7 @@ export const Youtube = Node.create<YoutubeOptions>({
           class: 'error',
           style: `width: ${this.options.width}px; height: ${this.options.height}px; display: flex; align-items: center; justify-content: center;`
         },
-        'Video yüklenemedi'
+        pickLang('Video yüklenemedi', 'Failed to load video')
       ]
     }
   }

@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { pickLang } from '@deta/utils/i18n'
 import type {
   SurfCollectionsSnapshot,
   SurfCollection,
@@ -99,7 +100,12 @@ export function mergeCloudCollections(
     }
   }
   if (collections.length > 500 || items.length > 5000)
-    throw Error('Birleştirme koleksiyon kapasitesini aşıyor; hiçbir değişiklik yapılmadı.')
+    throw Error(
+      pickLang(
+        'Birleştirme koleksiyon kapasitesini aşıyor; hiçbir değişiklik yapılmadı.',
+        'Merge exceeds collection capacity; no changes were made.'
+      )
+    )
   const snapshot: SurfCollectionsSnapshot = {
     ...local,
     collections,

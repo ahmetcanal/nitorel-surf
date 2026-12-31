@@ -3,8 +3,12 @@
   import { Icon } from '@deta/icons'
   import { Button, ResourceLoader } from '@deta/ui'
   import BreadcrumbItems from './BreadcrumbItems.svelte'
-  import { writable } from 'svelte/store'
+  import { fromStore, writable } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import LocationBar from './LocationBar.svelte'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
   import { onMount, type Snippet } from 'svelte'
   import NavigationBarGroup from './NavigationBarGroup.svelte'
   import SaveState from './SaveState.svelte'
@@ -231,11 +235,14 @@
       const res = await window.api?.clearSiteDataForOrigin?.(activePageOrigin)
       if (res?.ok) {
         sitePermissionsList = []
-        siteDataFeedback = 'Site çerezleri, depolama ve izinleri temizlendi.'
+        siteDataFeedback = L(
+          'Site çerezleri, depolama ve izinleri temizlendi.',
+          'Site cookies, storage, and permissions cleared.'
+        )
         view.webContents?.reload()
       }
     } catch {
-      siteDataFeedback = 'Site verileri temizlenemedi.'
+      siteDataFeedback = L('Site verileri temizlenemedi.', 'Could not clear site data.')
     } finally {
       clearingSiteData = false
     }
@@ -252,14 +259,33 @@
       adblockStatus !== 'inherited'
   )
   const shieldTooltip = $derived.by(() => {
-    const conn = isHttpsPage ? 'HTTPS güvenli bağlantı' : 'Şifrelenmemiş HTTP bağlantısı'
-    if (!adblockGloballyEnabled) return `${conn} · Reklam engelleyici genel olarak kapalı`
+    const conn = isHttpsPage
+      ? L('HTTPS güvenli bağlantı', 'HTTPS secure connection')
+      : L('Şifrelenmemiş HTTP bağlantısı', 'Unencrypted HTTP connection')
+    if (!adblockGloballyEnabled)
+      return L(
+        `${conn} · Reklam engelleyici genel olarak kapalı`,
+        `${conn} · Ad blocker is globally off`
+      )
     if (adblockStatus === 'builtin')
-      return `${conn} · Dahili uyumluluk istisnası: reklam engelleme uygulanmıyor`
-    if (adblockStatus === 'inherited') return `${conn} · Üst alan adı istisnası: ayarlardan yönet`
+      return L(
+        `${conn} · Dahili uyumluluk istisnası: reklam engelleme uygulanmıyor`,
+        `${conn} · Built-in compatibility exception: ad blocking is not applied`
+      )
+    if (adblockStatus === 'inherited')
+      return L(
+        `${conn} · Üst alan adı istisnası: ayarlardan yönet`,
+        `${conn} · Parent domain exception: manage in settings`
+      )
     if (adblockStatus === 'user')
-      return `${conn} · Bu sitede duraklatıldı (yeniden açmak için tıkla)`
-    return `${conn} · Reklam engelleme ayarı açık (duraklatmak için tıkla)`
+      return L(
+        `${conn} · Bu sitede duraklatıldı (yeniden açmak için tıkla)`,
+        `${conn} · Paused on this site (click to re-enable)`
+      )
+    return L(
+      `${conn} · Reklam engelleme ayarı açık (duraklatmak için tıkla)`,
+      `${conn} · Ad blocking is enabled (click to pause)`
+    )
   })
 
   async function toggleSiteAdblockShield() {
@@ -298,17 +324,29 @@
 
   function formatUpdateTooltip(banner: UpdateBannerState): string {
     const versionNote = banner.current
-      ? `${banner.latest} (mevcut: ${banner.current})`
+      ? L(
+          `${banner.latest} (mevcut: ${banner.current})`,
+          `${banner.latest} (current: ${banner.current})`
+        )
       : banner.latest
     const actionHint =
       banner.channel === 'windows-installer'
-        ? 'Windows kurucusunu (.exe) indir'
+        ? L('Windows kurucusunu (.exe) indir', 'Download Windows installer (.exe)')
         : banner.channel === 'pacman'
-          ? 'pacman -Syu ile güncelle — yönergeleri aç'
+          ? L(
+              'pacman -Syu ile güncelle — yönergeleri aç',
+              'Update with pacman -Syu — open instructions'
+            )
           : banner.installHint
-            ? `${banner.installHint} — yönergeleri aç`
-            : 'güncelleme yönergelerini aç'
-    const base = `Yeni Nitorel Surf sürümü hazır: ${versionNote} · ${actionHint}`
+            ? L(
+                `${banner.installHint} — yönergeleri aç`,
+                `${banner.installHint} — open instructions`
+              )
+            : L('güncelleme yönergelerini aç', 'open update instructions')
+    const base = L(
+      `Yeni Nitorel Surf sürümü hazır: ${versionNote} · ${actionHint}`,
+      `New Nitorel Surf version available: ${versionNote} · ${actionHint}`
+    )
     return banner.notes ? `${base}\n${banner.notes}` : base
   }
 
@@ -421,11 +459,16 @@
   )
   const feedcrumbBadgeLabel = $derived(
     feedcrumbUnread !== null && feedcrumbUnread > 0
-      ? `${feedcrumbUnread} okunmamış${feedcrumbOpen ? '' : ' (son bilinen)'}`
+      ? L(
+          `${feedcrumbUnread} okunmamış${feedcrumbOpen ? '' : ' (son bilinen)'}`,
+          `${feedcrumbUnread} unread${feedcrumbOpen ? '' : ' (last known)'}`
+        )
       : ''
   )
   const feedcrumbTooltip = $derived(
-    feedcrumbBadgeLabel ? `Feedcrumb — ${feedcrumbBadgeLabel}` : 'Feedcrumb — Okuyucu'
+    feedcrumbBadgeLabel
+      ? `Feedcrumb — ${feedcrumbBadgeLabel}`
+      : L('Feedcrumb — Okuyucu', 'Feedcrumb — Reader')
   )
   let feedcrumbBrandUrl = $state(feedcrumbLogoUrl(Date.now()))
   let feedcrumbBrandFailed = $state(false)
@@ -504,8 +547,8 @@
       <Button
         size="md"
         square
-        title="Yer imlerini göster/gizle"
-        aria-label="Yer imlerini göster/gizle"
+        title={L('Yer imlerini göster/gizle', 'Toggle bookmarks')}
+        aria-label={L('Yer imlerini göster/gizle', 'Toggle bookmarks')}
         aria-pressed={notebookSidebarOpen}
         onclick={toggleNotebookSidebar}
       >
@@ -520,8 +563,8 @@
             <Button
               size="md"
               square
-              title="Yer imlerini göster/gizle"
-              aria-label="Yer imlerini göster/gizle"
+              title={L('Yer imlerini göster/gizle', 'Toggle bookmarks')}
+              aria-label={L('Yer imlerini göster/gizle', 'Toggle bookmarks')}
               aria-pressed={notebookSidebarOpen}
               onclick={toggleNotebookSidebar}
             >
@@ -563,11 +606,14 @@
         type="button"
         class="zoom-pill"
         data-zoom-pill
-        title="Yakınlaştırmayı sıfırla (Ctrl+0)"
-        aria-label={`Yakınlaştırma %${zoomPercent}, sıfırlamak için tıkla`}
+        title={L('Yakınlaştırmayı sıfırla (Ctrl+0)', 'Reset zoom (Ctrl+0)')}
+        aria-label={L(
+          `Yakınlaştırma %${zoomPercent}, sıfırlamak için tıkla`,
+          `Zoom ${zoomPercent}%, click to reset`
+        )}
         onclick={resetPageZoom}
       >
-        %{zoomPercent}
+        {L(`%${zoomPercent}`, `${zoomPercent}%`)}
       </button>
     {/if}
     {#if isWebPageUrl}
@@ -577,8 +623,11 @@
         class:muted={!adblockGloballyEnabled || isSiteAdblockExempt}
         class:insecure={!isHttpsPage}
         data-site-shield
-        title={`${shieldTooltip} · Site bilgisi, yakınlaştırma ve izinler`}
-        aria-label="Site bilgisi, koruma ve izinler"
+        title={L(
+          `${shieldTooltip} · Site bilgisi, yakınlaştırma ve izinler`,
+          `${shieldTooltip} · Site info, zoom, and permissions`
+        )}
+        aria-label={L('Site bilgisi, koruma ve izinler', 'Site info, protection, and permissions')}
         aria-expanded={siteInfoOpen}
         onclick={openSiteInfoPopover}
       >
@@ -592,8 +641,11 @@
           type="button"
           class="nav-tool-btn"
           data-password-vault-btn
-          title="Şifre Kasası ve Otomatik Doldurma (Ctrl+Shift+L)"
-          aria-label="Şifre Kasası ve Otomatik Doldurma"
+          title={L(
+            'Şifre Kasası ve Otomatik Doldurma (Ctrl+Shift+L)',
+            'Password Vault and Autofill (Ctrl+Shift+L)'
+          )}
+          aria-label={L('Şifre Kasası ve Otomatik Doldurma', 'Password Vault and Autofill')}
           onclick={openPasswordAutofillModal}
         >
           <svg
@@ -617,8 +669,8 @@
         type="button"
         class="nav-tool-btn"
         data-reader-mode-btn
-        title="Okuyucu Modu (Alt+R)"
-        aria-label="Okuyucu Modunu aç veya kapat"
+        title={L('Okuyucu Modu (Alt+R)', 'Reader Mode (Alt+R)')}
+        aria-label={L('Okuyucu Modunu aç veya kapat', 'Toggle Reader Mode')}
         onclick={toggleReaderMode}
       >
         <Icon name="book" size="15" />
@@ -627,8 +679,11 @@
         type="button"
         class="nav-tool-btn"
         data-screenshot-btn
-        title="Ekran Görüntüsü Al — Görünür Alan / Tüm Sayfa (Ctrl+Shift+1)"
-        aria-label="Ekran Görüntüsü Al"
+        title={L(
+          'Ekran Görüntüsü Al — Görünür Alan / Tüm Sayfa (Ctrl+Shift+1)',
+          'Take Screenshot — Visible Area / Full Page (Ctrl+Shift+1)'
+        )}
+        aria-label={L('Ekran Görüntüsü Al', 'Take Screenshot')}
         onclick={openScreenshotModal}
       >
         <svg
@@ -675,13 +730,16 @@
             <path d="M12 16V8.5" />
             <path d="M8.5 11.5 12 8l3.5 3.5" />
           </svg>
-          <span class="update-pill-label">Güncelle · {updateBanner.latest}</span>
+          <span class="update-pill-label">{L('Güncelle', 'Update')} · {updateBanner.latest}</span>
         </button>
         <button
           type="button"
           class="update-pill-close"
-          title="Simgeye küçült"
-          aria-label="Güncelleme bildirimini simgeye küçült"
+          title={L('Simgeye küçült', 'Minimize to icon')}
+          aria-label={L(
+            'Güncelleme bildirimini simgeye küçült',
+            'Minimize update notification to icon'
+          )}
           onclick={() => (updateCompact = true)}
         >
           ×
@@ -749,13 +807,15 @@
         <div class="site-info-card" data-site-info-panel>
           <div class="site-info-head">
             <span class="site-info-badge" class:insecure={!isHttpsPage}>
-              {isHttpsPage ? 'HTTPS Güvenli' : 'HTTP Şifresiz'}
+              {isHttpsPage
+                ? L('HTTPS Güvenli', 'HTTPS Secure')
+                : L('HTTP Şifresiz', 'HTTP Unencrypted')}
             </span>
             <strong class="site-info-host">{activePageHost}</strong>
           </div>
 
           <div class="site-info-row">
-            <span>Reklam engelleme</span>
+            <span>{L('Reklam engelleme', 'Ad blocking')}</span>
             <button
               type="button"
               class="site-info-btn"
@@ -765,12 +825,14 @@
                 siteInfoOpen = false
               }}
             >
-              {isSiteAdblockExempt ? 'Aç' : 'Bu sitede duraklat'}
+              {isSiteAdblockExempt
+                ? L('Aç', 'Enable')
+                : L('Bu sitede duraklat', 'Pause on this site')}
             </button>
           </div>
 
           <div class="site-info-row">
-            <span>Yakınlaştırma (kalıcı)</span>
+            <span>{L('Yakınlaştırma (kalıcı)', 'Zoom (persistent)')}</span>
             <div class="site-zoom-controls">
               <button type="button" class="site-info-btn" onclick={() => stepSiteZoom(-0.1)}>
                 −
@@ -778,10 +840,10 @@
               <button
                 type="button"
                 class="site-info-btn"
-                title="Sıfırla (%100)"
+                title={L('Sıfırla (%100)', 'Reset (100%)')}
                 onclick={resetPageZoom}
               >
-                %{zoomPercent}
+                {L(`%${zoomPercent}`, `${zoomPercent}%`)}
               </button>
               <button type="button" class="site-info-btn" onclick={() => stepSiteZoom(0.1)}>
                 +
@@ -791,25 +853,31 @@
 
           {#if activeSleepHost}
             <div class="site-info-row">
-              <span>Sekme uyutma</span>
+              <span>{L('Sekme uyutma', 'Tab sleeping')}</span>
               <button type="button" class="site-info-btn" onclick={toggleSiteNeverSleep}>
-                {isSiteSleepExempt ? 'Hiç uyutulmaz' : 'Hiç uyutma'}
+                {isSiteSleepExempt
+                  ? L('Hiç uyutulmaz', 'Never sleeps')
+                  : L('Hiç uyutma', 'Never sleep')}
               </button>
             </div>
           {/if}
 
           {#if sitePermissionsList.length > 0}
             <div class="site-info-perms">
-              <span class="site-info-subhead">Site izinleri</span>
+              <span class="site-info-subhead">{L('Site izinleri', 'Site permissions')}</span>
               {#each sitePermissionsList as perm (`${perm.sessionId}:${perm.permission}`)}
                 <div class="site-info-row">
-                  <span>{perm.permission} ({perm.allowed ? 'İzinli' : 'Engelli'})</span>
+                  <span>
+                    {perm.permission} ({perm.allowed
+                      ? L('İzinli', 'Allowed')
+                      : L('Engelli', 'Blocked')})
+                  </span>
                   <button
                     type="button"
                     class="site-info-btn"
                     onclick={() => void revokeOriginPermission(perm)}
                   >
-                    Sıfırla
+                    {L('Sıfırla', 'Reset')}
                   </button>
                 </div>
               {/each}
@@ -823,7 +891,9 @@
               disabled={clearingSiteData}
               onclick={() => void handleClearCurrentSiteData()}
             >
-              {clearingSiteData ? 'Temizleniyor…' : 'Bu sitenin çerez ve verilerini sil'}
+              {clearingSiteData
+                ? L('Temizleniyor…', 'Clearing…')
+                : L('Bu sitenin çerez ve verilerini sil', 'Clear cookies and data for this site')}
             </button>
             {#if siteDataFeedback}
               <p class="site-info-feedback">{siteDataFeedback}</p>
@@ -857,8 +927,8 @@
           data-nito-sidebar
           class:active={nitoOpen}
           aria-pressed={nitoOpen}
-          title="Surf’e sor"
-          aria-label="Surf’e sor — sağ paneli aç veya kapat"
+          title={L('Surf’e sor', 'Ask Surf')}
+          aria-label={L('Surf’e sor — sağ paneli aç veya kapat', 'Ask Surf — toggle right panel')}
           onclick={handleOpenNito}
         >
           <svg
@@ -874,7 +944,7 @@
           >
             <path d="M12 3l2.6 6.4L21 12l-6.4 2.6L12 21l-2.6-6.4L3 12l6.4-2.6L12 3z" />
           </svg>
-          <span>Sor</span>
+          <span>{L('Sor', 'Ask')}</span>
         </button>
       {/if}
       {#if deskConfig.toolbar_github}
@@ -884,8 +954,8 @@
           data-github-sidebar
           class:active={githubOpen}
           aria-pressed={githubOpen}
-          title="GitHub — PR ve bildirimler"
-          aria-label="GitHub sağ panelini aç veya kapat"
+          title={L('GitHub — PR ve bildirimler', 'GitHub — PRs & notifications')}
+          aria-label={L('GitHub sağ panelini aç veya kapat', 'Toggle GitHub right panel')}
           onclick={handleOpenGitHub}
         >
           {#if !githubLogoFailed}
@@ -912,7 +982,10 @@
           class:active={feedcrumbOpen}
           aria-pressed={feedcrumbOpen}
           title={feedcrumbTooltip}
-          aria-label={`${feedcrumbTooltip} — sağ paneli aç veya kapat`}
+          aria-label={L(
+            `${feedcrumbTooltip} — sağ paneli aç veya kapat`,
+            `${feedcrumbTooltip} — toggle right panel`
+          )}
           onclick={handleOpenFeedcrumb}
         >
           {#if !feedcrumbBrandFailed}
@@ -943,8 +1016,14 @@
           data-marks-writings-sidebar
           class:active={marksWritingsOpen}
           aria-pressed={marksWritingsOpen}
-          title="Marks Yeni Yazı — Yeni yazı editörünü kenar çubuğunda aç"
-          aria-label="Marks Yeni Yazı sağ panelini aç veya kapat"
+          title={L(
+            'Marks Yeni Yazı — Yeni yazı editörünü kenar çubuğunda aç',
+            'Marks New Post — Open new post editor in sidebar'
+          )}
+          aria-label={L(
+            'Marks Yeni Yazı sağ panelini aç veya kapat',
+            'Toggle Marks New Post right panel'
+          )}
           onclick={handleOpenMarksWritings}
         >
           <svg
@@ -972,8 +1051,8 @@
           class:active={sc.target === 'sidebar' &&
             viewManager.sidebarViewOpen &&
             $githubSidebarUrl === sc.url}
-          title={`${sc.name} (${sc.target === 'sidebar' ? 'sağ panel' : 'yeni sekme'})`}
-          aria-label={`${sc.name} kısayolunu aç`}
+          title={`${sc.name} (${sc.target === 'sidebar' ? L('sağ panel', 'right panel') : L('yeni sekme', 'new tab')})`}
+          aria-label={L(`${sc.name} kısayolunu aç`, `Open ${sc.name} shortcut`)}
           onclick={(e) => handleOpenCustomShortcut(sc.url, sc.target, e.ctrlKey || e.metaKey)}
         >
           <span class="custom-shortcut-badge" aria-hidden="true">{shortcutInitial(sc.name)}</span>
@@ -989,7 +1068,7 @@
         style="padding-block: 6px;padding-inline: 8px;"
       >
         <Icon name="list-check" size="1.1rem" />
-        <span>Ajanda</span>
+        <span>{L('Ajanda', 'Agenda')}</span>
       </Button>
     {/if}
   </NavigationBarGroup>

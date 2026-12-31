@@ -498,3 +498,57 @@ test('English landing page (/en) stays synced with version.json, hreflang, FAQ J
   assert.match(workerSrc, /'\/en':\s*\[enHtml/)
   assert.match(workerSrc, /'\/en\.html':\s*'\/en'/)
 })
+
+test('Turkish (index.html) and English (en.html) landing pages maintain 1:1 visual and structural parity', () => {
+  const enHtml = read('en.html')
+
+  // Identical CSS block
+  const extractStyle = (doc) => {
+    const m = doc.match(/<style>([\s\S]*?)<\/style>/)
+    assert.ok(m)
+    return m[1]
+  }
+  assert.equal(extractStyle(enHtml), extractStyle(html), 'en.html CSS must stay identical to index.html')
+
+  // Identical section, card, badge, install, and FAQ counts
+  const count = (doc, re) => (doc.match(re) || []).length
+  const checks = [
+    ['sections', /<section\b/g],
+    ['feature showcase tabs', /<button type="button" class="feat-btn"/g],
+    ['stage panels', /<div class="stage-panel"/g],
+    ['duo cards', /<div class="duo-card\b/g],
+    ['bento cards', /<article class="bento-card\b/g],
+    ['status badges', /<span class="status-badge status-(?:live|planned)">/g],
+    ['extension steps', /<article class="ext-step">/g],
+    ['install command rows', /<div class="cmd-row">/g],
+    ['visible FAQ items', /<details class="faq-item\b/g],
+    ['footer columns', /<nav class="nf-col"/g]
+  ]
+  for (const [label, re] of checks) {
+    assert.equal(
+      count(enHtml, re),
+      count(html, re),
+      `en.html ${label} count must match index.html`
+    )
+  }
+
+  // Interactive hero desk and sidebar guide must exist in both
+  for (const id of [
+    'id="theme-toggle"',
+    'id="hd-burger"',
+    'id="sa-urlform"',
+    'id="sa-assistant-demo"',
+    'id="sa-nitorel-demo"',
+    'id="pile-arena"',
+    'id="guide-panel"',
+    'id="term-body"',
+    'class="nf-giant"'
+  ]) {
+    assert.ok(enHtml.includes(id), `en.html missing interactive element ${id}`)
+  }
+
+  // Both JSON-LD FAQPage graphs must have matching question counts
+  const enLd = JSON.parse(enHtml.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1])
+  const enFaq = enLd['@graph'].find((x) => x['@type'] === 'FAQPage')
+  assert.equal(enFaq.mainEntity.length, faqPage.mainEntity.length)
+})

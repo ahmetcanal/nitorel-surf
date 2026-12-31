@@ -8,6 +8,7 @@ import MentionComp from './Mention.svelte'
 import type { MentionItem } from '../../types'
 import type { MentionAction } from '@deta/types'
 import { createClassComponent } from 'svelte/legacy'
+import { pickLang } from '@deta/utils/i18n'
 
 // See `addAttributes` below
 export interface MentionNodeAttrs {
@@ -138,7 +139,12 @@ export const Mention = Node.create<MentionOptions>({
         pluginKey: MentionPluginKey,
         preventReTrigger: true,
         dismissOnSpace: true,
-        placeholder: 'Sekme, defter ya da kaynak ara…',
+        get placeholder(): string {
+          return pickLang(
+            'Sekme, defter ya da kaynak ara…',
+            'Search tabs, notebooks, or resources…'
+          )
+        },
         command: ({ editor, range, props }) => {
           // increase range.to by one when the next node is of type "text"
           // and starts with a space character

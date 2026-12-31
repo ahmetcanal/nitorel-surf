@@ -1,9 +1,16 @@
-<script>
+<script lang="ts">
   import { createEventDispatcher } from 'svelte'
+  import { fromStore } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils'
+
   const dispatch = createEventDispatcher()
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 </script>
 
-<button class="youtube-button" on:click={() => dispatch('click')}>Videoya Sor</button>
+<button class="youtube-button" on:click={() => dispatch('click')}>
+  {L('Videoya Sor', 'Ask Video')}
+</button>
 
 <style>
   .youtube-button {

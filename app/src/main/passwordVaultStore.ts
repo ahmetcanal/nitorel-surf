@@ -2,6 +2,7 @@ import { app, clipboard, safeStorage } from 'electron'
 import { randomUUID } from 'node:crypto'
 import fs from 'node:fs/promises'
 import path from 'node:path'
+import { pickLang } from '@deta/utils/i18n'
 import {
   PASSWORD_VAULT_VERSION,
   decryptVaultExport,
@@ -62,7 +63,7 @@ function getVaultPath(): string {
 }
 
 function getEncryptionBackendLabel(): string {
-  if (!safeStorage.isEncryptionAvailable()) return 'Kullanılamıyor'
+  if (!safeStorage.isEncryptionAvailable()) return pickLang('Kullanılamıyor', 'Unavailable')
   if (process.platform === 'win32') return 'Windows DPAPI'
   if (process.platform === 'darwin') return 'macOS Keychain'
   try {
@@ -77,7 +78,10 @@ function getEncryptionBackendLabel(): string {
 function assertEncryptionReady(): void {
   if (!safeStorage.isEncryptionAvailable()) {
     throw new Error(
-      'Sistem anahtarlığı (libsecret / Windows DPAPI / Keychain) kullanılamıyor; şifreler düz metin kaydedilmez.'
+      pickLang(
+        'Sistem anahtarlığı (libsecret / Windows DPAPI / Keychain) kullanılamıyor; şifreler düz metin kaydedilmez.',
+        'System keyring (libsecret / Windows DPAPI / Keychain) is unavailable; passwords are never stored in plain text.'
+      )
     )
   }
 }
@@ -99,7 +103,9 @@ async function readVaultFromDisk(): Promise<PasswordVaultSnapshot> {
     raw.length <= MAGIC_HEADER.length ||
     !raw.subarray(0, MAGIC_HEADER.length).equals(MAGIC_HEADER)
   ) {
-    throw new Error('Şifre kasası dosyası geçersiz biçimde.')
+    throw new Error(
+      pickLang('Şifre kasası dosyası geçersiz biçimde.', 'Password vault file format is invalid.')
+    )
   }
   const encrypted = raw.subarray(MAGIC_HEADER.length)
   const json = safeStorage.decryptString(encrypted)

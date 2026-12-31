@@ -1,4 +1,5 @@
-import { writable } from 'svelte/store'
+import { derived } from 'svelte/store'
+import { appLanguage, pickLang } from '@deta/utils/i18n'
 
 import { ContextItemBase } from './base'
 import type { ContextService } from '../contextManager'
@@ -16,7 +17,7 @@ export class ContextItemWebSearch extends ContextItemBase {
   constructor(service: ContextService, links: SearchResultLink[] = []) {
     super(service, 'web_search', 'world')
 
-    this.label = writable('Web Araması')
+    this.label = derived(appLanguage, (lang) => pickLang('Web Araması', 'Web Search', lang))
     this.links = links
   }
 

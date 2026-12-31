@@ -1,6 +1,7 @@
 import { ipcRenderer as documentIPC, webUtils as documentWebUtils } from 'electron'
 
 import { ipcRenderer } from 'electron'
+import { initRendererAppLanguage, pickLang, setAppLanguage } from '@deta/utils/i18n'
 import type {
   WebAppExtractor,
   DetectedResource,
@@ -888,6 +889,24 @@ ipcRenderer.on('webview-event', (_event, payload) => {
   }
 })
 if (process.isMainFrame) {
+  initRendererAppLanguage()
+  void ipcRenderer
+    .invoke('get-user-config')
+    .then((cfg: { settings?: { app_language?: unknown } } | null | undefined) => {
+      if (cfg?.settings?.app_language !== undefined) {
+        setAppLanguage(cfg.settings.app_language)
+      }
+    })
+    .catch(() => {})
+  ipcRenderer.on(
+    'user-config-settings-change',
+    (_event, settings: { app_language?: unknown } | null | undefined) => {
+      if (settings?.app_language !== undefined) {
+        setAppLanguage(settings.app_language)
+      }
+    }
+  )
+
   // Handle special permission events
   window.addEventListener(WebViewGestureRequiredEventNames.RequestEnterPIP, () => {
     handleReuqestEnterPictureInPicture()
@@ -902,7 +921,10 @@ if (process.isMainFrame) {
       if (protocol === 'http:' && window.location.protocol === 'https:') {
         if (
           !confirm(
-            'Uyarı: Bu formu güvenli olmayan bir bağlantı üzerinden gönderiyorsun; gönderdiğin veriler başkaları tarafından görülebilir. Devam etmek istediğine emin misin?'
+            pickLang(
+              'Uyarı: Bu formu güvenli olmayan bir bağlantı üzerinden gönderiyorsun; gönderdiğin veriler başkaları tarafından görülebilir. Devam etmek istediğine emin misin?',
+              'Warning: You are submitting this form over an insecure connection; the data you send could be visible to others. Are you sure you want to continue?'
+            )
           )
         ) {
           e.stopPropagation()

@@ -1,11 +1,46 @@
+import { pickLang, type AppLanguage } from '@deta/utils/i18n'
+
+export type PaletteCommandCategory =
+  | 'Görünüm'
+  | 'Sekme'
+  | 'Çalışma Alanı'
+  | 'Nitorel'
+  | 'Araçlar'
+  | 'View'
+  | 'Tab'
+  | 'Workspace'
+  | 'Tools'
+
 export type PaletteCommand = {
   id: string
   title: string
   subtitle: string
   shortcut?: string
   keywords?: string[]
-  category: 'Görünüm' | 'Sekme' | 'Çalışma Alanı' | 'Nitorel' | 'Araçlar'
+  category: PaletteCommandCategory
   run: () => unknown
+}
+
+export function localizePaletteCategory(
+  category: PaletteCommandCategory,
+  lang?: AppLanguage
+): string {
+  switch (category) {
+    case 'Görünüm':
+    case 'View':
+      return pickLang('Görünüm', 'View', lang)
+    case 'Sekme':
+    case 'Tab':
+      return pickLang('Sekme', 'Tab', lang)
+    case 'Çalışma Alanı':
+    case 'Workspace':
+      return pickLang('Çalışma Alanı', 'Workspace', lang)
+    case 'Araçlar':
+    case 'Tools':
+      return pickLang('Araçlar', 'Tools', lang)
+    case 'Nitorel':
+      return 'Nitorel'
+  }
 }
 
 export type ParsedPaletteQuery = {
@@ -43,7 +78,7 @@ export function filterPaletteCommands(
   for (const cmd of commands) {
     const title = normalizeTurkish(cmd.title)
     const subtitle = normalizeTurkish(cmd.subtitle)
-    const category = normalizeTurkish(cmd.category)
+    const category = `${normalizeTurkish(cmd.category)} ${normalizeTurkish(localizePaletteCategory(cmd.category))}`
     const kw = (cmd.keywords ?? []).map(normalizeTurkish).join(' ')
     const hay = `${title} ${subtitle} ${category} ${kw}`
     if (!tokens.every((t) => hay.includes(t))) continue

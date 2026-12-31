@@ -20,6 +20,7 @@ import {
   parseStringIntoUrl,
   useLogScope
 } from '@deta/utils'
+import { pickLang } from '@deta/utils/i18n'
 import { get } from 'svelte/store'
 
 const log = useLogScope('ResourcePreviewUtil')
@@ -342,7 +343,11 @@ export const getResourcePreview = async (resource: Resource, opts?: PreviewOptio
 
         const source = data?.type === 'comment' ? (data.data as AnnotationCommentData).source : null
         const sourceClean =
-          source === 'inline_ai' ? `Satır İçi AI` : source === 'chat_ai' ? `Sayfa AI` : undefined
+          source === 'inline_ai'
+            ? pickLang('Satır İçi AI', 'Inline AI')
+            : source === 'chat_ai'
+              ? pickLang('Sayfa AI', 'Page AI')
+              : undefined
 
         previewData = {
           type: resource.type,

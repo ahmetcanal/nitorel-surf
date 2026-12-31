@@ -1,5 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte'
+  import { fromStore } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import { provideConfig } from '@deta/services'
   import { createResourceManager, type Resource } from '@deta/services/resources'
   import { provideAI } from '@deta/services/ai'
@@ -17,6 +19,9 @@
   } = $props()
 
   const resourceId = (route.result.path.params as any).resourceId as string
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   const log = useLogScope('ResourceRenderer')
   const messagePort = useMessagePortClient()
@@ -80,8 +85,8 @@
       <img src={`surf://surf/resource/${resource.id}?raw`} />
     {:else}
       <div>
-        <p><strong>Ad:</strong> {resource.metadata.name}</p>
-        <p><strong>Açıklama:</strong> {resource.type}</p>
+        <p><strong>{L('Ad:', 'Name:')}</strong> {resource.metadata.name}</p>
+        <p><strong>{L('Açıklama:', 'Description:')}</strong> {resource.type}</p>
       </div>
     {/if}
   {:else}

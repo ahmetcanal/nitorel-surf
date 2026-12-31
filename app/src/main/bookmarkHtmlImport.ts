@@ -3,6 +3,7 @@ import type {
   SurfCollectionsMutationResult,
   SurfCollectionsSnapshot
 } from './surfCollectionsPolicy'
+import { pickLang } from '@deta/utils/i18n'
 
 export interface ParsedBookmarkLink {
   url: string
@@ -25,7 +26,8 @@ export interface BookmarkImportSummary {
 const MAX_IMPORT_BYTES = 10 * 1024 * 1024 // 10 MB
 const MAX_IMPORT_LINKS = 5000
 const MAX_FOLDER_DEPTH = 5
-const DEFAULT_IMPORT_FOLDER_NAME = 'İçe Aktarılan Yer İmleri'
+const defaultImportFolderName = (): string =>
+  pickLang('İçe Aktarılan Yer İmleri', 'Imported Bookmarks')
 
 const NAMED_HTML_ENTITIES: Record<string, string> = {
   amp: '&',
@@ -104,11 +106,11 @@ export function parseBookmarksHtml(
   normalizeUrl: (raw: string) => string | null
 ): ParsedBookmarkFolder {
   if (typeof html !== 'string' || html.length === 0) {
-    return { name: DEFAULT_IMPORT_FOLDER_NAME, links: [], children: [] }
+    return { name: defaultImportFolderName(), links: [], children: [] }
   }
   const source = html.length > MAX_IMPORT_BYTES ? html.slice(0, MAX_IMPORT_BYTES) : html
   const root: ParsedBookmarkFolder = {
-    name: DEFAULT_IMPORT_FOLDER_NAME,
+    name: defaultImportFolderName(),
     links: [],
     children: []
   }

@@ -13,8 +13,9 @@
 </script>
 
 <script lang="ts">
-  import { writable, derived, type Writable, get } from 'svelte/store'
+  import { fromStore, writable, derived, type Writable, get } from 'svelte/store'
   import { createEventDispatcher, onDestroy, onMount, tick } from 'svelte'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import tippy, { type Instance, type Placement, type Props } from 'tippy.js'
   import type { Editor as TiptapEditor } from '@tiptap/core'
 
@@ -110,7 +111,7 @@
   import Surflet from './Surflet.svelte'
   import WebSearch from './WebSearch.svelte'
   import { createResourcesFromMediaItems, processPaste } from '@deta/services'
-  import { predefinedSurfletCode } from './predefinedSurflets'
+  import { getPredefinedSurfletCode } from './predefinedSurflets'
   import { createRemoteMentionsFetcher, createResourcesMentionsFetcher } from '@deta/services/ai'
   import type { LinkClickHandler } from '@deta/editor/src/lib/extensions/Link/helpers/clickHandler'
   import { EditorAIGeneration, NoteEditor } from '@deta/services/ai'
@@ -135,6 +136,9 @@
   export let resource: ResourceNote | ResourceJSON
   export let origin: string = ''
   export let onCitationClick: (event: CitationClickEvent) => void
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   const log = useLogScope('TextCard')
   const resourceManager = useResourceManager()
@@ -388,7 +392,7 @@
         value = writable(html)
       }
 
-      title = resource.metadata.name ?? 'Untitled'
+      title = resource.metadata.name ?? L('Adsız', 'Untitled')
 
       unsubs.push(
         value.subscribe((value) => {
@@ -560,7 +564,6 @@
 
   let focusInput: () => void
 
-  const editorPlaceholder = writable<string>(`Yaz ya da komutlar için / yaz…`)
   const mentionItemsFetcher = createRemoteMentionsFetcher(resourceId) // createMentionsFetcher({ ai, resourceManager }, resourceId)
   const linkItemsFetcher = createResourcesMentionsFetcher(resourceManager, resourceId)
 
@@ -1109,7 +1112,10 @@
   const createNewNote = async (title?: string) => {
     const resource = await resourceManager.createResourceNote(
       '',
-      { name: title ?? `Note ${getFormattedDate(Date.now())}` },
+      {
+        name:
+          title ?? L(`Not ${getFormattedDate(Date.now())}`, `Note ${getFormattedDate(Date.now())}`)
+      },
       undefined,
       true
     )
@@ -1233,10 +1239,16 @@
 
     // Update both local and global AI generation state
     isGeneratingAI.set(true)
-    startAIGeneration('text-resource', `Yanıt oluşturuluyor: ${query.substring(0, 30)}...`)
+    startAIGeneration(
+      'text-resource',
+      L(
+        `Yanıt oluşturuluyor: ${query.substring(0, 30)}...`,
+        `Generating response: ${query.substring(0, 30)}...`
+      )
+    )
     chatInputComp?.showStatus({
       type: 'status',
-      value: loadingMessage || 'Thinking...'
+      value: loadingMessage || L('Düşünülüyor...', 'Thinking...')
     })
 
     if (options.focusEnd) {
@@ -1254,7 +1266,10 @@
 
       if (!chat || !query) {
         log.error('Failed to create chat')
-        updateAIGenerationProgress(100, 'AI çıktısı oluşturulurken hata')
+        updateAIGenerationProgress(
+          100,
+          L('AI çıktısı oluşturulurken hata', 'Error generating AI output')
+        )
         return
       }
 
@@ -1268,7 +1283,7 @@
       let createdLoading = false
 
       // Update progress
-      updateAIGenerationProgress(25, 'Sohbet modu belirleniyor...')
+      updateAIGenerationProgress(25, L('Sohbet modu belirleniyor...', 'Determining chat mode...'))
 
       const textQuery = getEditorContentText(query)
 
@@ -1293,11 +1308,11 @@
           aiGeneration?.updateStatus('generating')
           chatInputComp?.showStatus({
             type: 'status',
-            value: 'Yanıtlanıyor...'
+            value: L('Yanıtlanıyor...', 'Answering...')
           })
 
           // Update progress
-          updateAIGenerationProgress(50, 'Yanıt oluşturuluyor...')
+          updateAIGenerationProgress(50, L('Yanıt oluşturuluyor...', 'Generating response...'))
 
           await tick()
 
@@ -1340,8 +1355,9 @@
 
       log.debug('autocomplete response', response)
       if (response.error) {
-        log.error('AI çıktısı oluşturulurken hata', response.error)
-        let errorMsg = response.error.message || 'Bilinmeyen bir hata oluştu'
+        log.error('Error generating AI output', response.error)
+        let errorMsg =
+          response.error.message || L('Bilinmeyen bir hata oluştu', 'An unknown error occurred')
         aiGeneration.updateStatus('failed')
         chatInputComp?.showStatus({
           type: 'error',
@@ -1353,7 +1369,10 @@
         aiGeneration.updateStatus('failed')
         chatInputComp?.showStatus({
           type: 'error',
-          value: 'Üzgünüm, bilinmeyen bir nedenle yanıt oluşturulamadı.'
+          value: L(
+            'Üzgünüm, bilinmeyen bir nedenle yanıt oluşturulamadı.',
+            'Sorry, could not generate a response for an unknown reason.'
+          )
         })
       } else {
         const content = await parseChatOutputToHtml(response.output)
@@ -1366,7 +1385,10 @@
 
         // Generate title if needed (empty/default title and any AI generation)
         const shouldGenerateTitle =
-          (!title || title.trim() === '' || title.startsWith('Untitled')) &&
+          (!title ||
+            title.trim() === '' ||
+            title.startsWith('Untitled') ||
+            title.startsWith('Adsız')) &&
           showTitle &&
           !readOnlyMode
 
@@ -1387,7 +1409,7 @@
         // })
       }
     } catch (err) {
-      log.error('AI çıktısı oluşturulurken hata', err)
+      log.error('Error generating AI output', err)
       aiGeneration?.updateStatus('failed')
       chatInputComp?.showStatus({
         type: 'error',
@@ -1395,7 +1417,10 @@
       })
 
       // Update global AI generation state to indicate error
-      updateAIGenerationProgress(100, 'AI çıktısı oluşturulurken hata')
+      updateAIGenerationProgress(
+        100,
+        L('AI çıktısı oluşturulurken hata', 'Error generating AI output')
+      )
     } finally {
       // Reset both local and global generation state
       isGeneratingAI.set(false)
@@ -1503,7 +1528,7 @@
       showBubbleMenu.set(false)
 
       if (response.error) {
-        log.error('AI çıktısı oluşturulurken hata', response.error)
+        log.error('Error generating AI output', response.error)
 
         return
       }
@@ -1694,7 +1719,10 @@
         mentions,
         PageChatMessageSentEventTrigger.NoteWebSearch,
         undefined,
-        'Sorunu yanıtlamak için sonuçlar işleniyor...'
+        L(
+          'Sorunu yanıtlamak için sonuçlar işleniyor...',
+          'Processing results to answer your question...'
+        )
       )
     } catch (e) {
       log.error('Error handling web search completed', e)
@@ -1828,7 +1856,7 @@
 
           return {
             id: `resource-${resource.id}`,
-            section: 'Kitaplığım',
+            section: L('Kitaplığım', 'My Library'),
             title:
               resource.metadata?.name ||
               (canonicalURL ? truncateURL(canonicalURL, 15) : getFileType(resource.type)),
@@ -1874,13 +1902,13 @@
   const showBasicsPopover = async () => {
     showInfoPopover(
       'output[data-id="basics-query"]',
-      `Press ${isMac() ? '⌥' : 'ctrl'} + ↵`,
+      L(`${isMac() ? '⌥' : 'ctrl'} + ↵ tuşlarına bas`, `Press ${isMac() ? '⌥' : 'ctrl'} + ↵`),
       'right'
     )
   }
 
   const showSimilarityPopover = async () => {
-    showInfoPopover('output[data-id="similarity-selection"]', `Metin Seç`, 'left')
+    showInfoPopover('output[data-id="similarity-selection"]', L('Metin Seç', 'Select Text'), 'left')
   }
 
   let unsubs: Array<() => void> = []
@@ -2046,7 +2074,7 @@
       const currentPosition = editor.view.state.selection.from
 
       // Use the provided code or fall back to predefined code
-      const surfletCode = code || predefinedSurfletCode
+      const surfletCode = code || getPredefinedSurfletCode(langState.current)
 
       // Remove markdown code block markers if present
       const cleanCode = surfletCode.replace(/```javascript|```/g, '')
@@ -2388,7 +2416,10 @@
       // Create content for the footer
       let content = [
         { type: 'paragraph', content: [{ type: 'text', text: ' ' }] }, // Use a space instead of empty string
-        { type: 'paragraph', content: [{ type: 'text', text: 'Faydalı kaynaklar:' }] },
+        {
+          type: 'paragraph',
+          content: [{ type: 'text', text: L('Faydalı kaynaklar:', 'Useful resources:') }]
+        },
         {
           type: 'bulletList',
           content: links.map((link) => ({
@@ -2563,7 +2594,10 @@
             bind:floatingMenuShown={$floatingMenuShown}
             bind:focused={editorFocused}
             bind:editorElement
-            placeholderNewLine={$editorPlaceholder}
+            placeholderNewLine={L(
+              'Yaz ya da komutlar için / yaz…',
+              'Write, or type / for commands…'
+            )}
             citationComponent={CitationItem}
             surfletComponent={Surflet}
             webSearchComponent={WebSearch}
@@ -2583,7 +2617,7 @@
             onLinkClick={handleLinkClick}
             readOnly={readOnlyMode}
             enableTitleNode={showTitle && !readOnlyMode}
-            titlePlaceholder="Adsız"
+            titlePlaceholder={L('Adsız', 'Untitled')}
             initialTitle={title}
             onTitleChange={handleTitleChange}
             {slashItemsFetcher}

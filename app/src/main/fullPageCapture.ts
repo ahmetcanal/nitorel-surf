@@ -1,4 +1,5 @@
 import type { WebContents } from 'electron'
+import { pickLang } from '@deta/utils/i18n'
 
 /*
  * Full-page screenshots for a tab's WebContents.
@@ -98,7 +99,7 @@ export async function captureFullPagePng(contents: WebContents): Promise<Buffer>
       returnByValue: true
     })) as { result?: { value?: PageSize } }
     const size = evaluated.result?.value
-    if (!size) throw new Error('sayfa boyutu okunamadı')
+    if (!size) throw new Error(pickLang('sayfa boyutu okunamadı', 'could not read page size'))
     const { width, height } = clampCaptureSize(size)
 
     await dbg.sendCommand('Emulation.setDeviceMetricsOverride', {
@@ -117,7 +118,7 @@ export async function captureFullPagePng(contents: WebContents): Promise<Buffer>
       captureBeyondViewport: false,
       clip: { x: 0, y: 0, width, height, scale: 1 }
     })) as { data?: string }
-    if (!shot?.data) throw new Error('boş ekran görüntüsü')
+    if (!shot?.data) throw new Error(pickLang('boş ekran görüntüsü', 'empty screenshot'))
     return Buffer.from(shot.data, 'base64')
   } finally {
     if (!contents.isDestroyed() && dbg.isAttached()) {

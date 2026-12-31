@@ -15,6 +15,7 @@ import {
   isDev,
   parseUrlIntoCanonical
 } from '@deta/utils'
+import { pickLang } from '@deta/utils/i18n'
 import { ConfigService, useConfig } from '../config'
 import { KVStore, useKVTable } from '../kv'
 import { WebContentsView, type WebContents } from './webContentsView.svelte'
@@ -239,7 +240,7 @@ export class ViewManager extends EventEmitterBase<ViewManagerEmitterEvents> {
             id: generateID(),
             partition: 'persist:horizon',
             url: type === 'surf' ? 'surf://surf/resource/blank' : 'about:blank',
-            title: 'Yeni Sekme',
+            title: pickLang('Yeni Sekme', 'New Tab'),
             faviconUrl: '',
             navigationHistoryIndex: -1,
             navigationHistory: [],

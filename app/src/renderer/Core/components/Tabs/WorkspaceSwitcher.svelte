@@ -1,5 +1,7 @@
 <script lang="ts">
   import { tick } from 'svelte'
+  import { fromStore } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import {
     workspacesStore,
     WORKSPACE_COLORS,
@@ -10,6 +12,9 @@
     type WorkspaceColor
   } from '../../stores/workspaces'
   import { useTabs } from '@deta/services/tabs'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   const tabsService = useTabs()
   const COLOR_ORDER = Object.keys(WORKSPACE_COLORS) as WorkspaceColor[]
@@ -80,7 +85,8 @@
       const res = await api.workspaceExtensionsInstall({ id: ws.id, name: ws.name })
       workspaceExtensions = res.extensions ?? []
       if (res.error) extMessage = res.error
-      else if (res.ok) extMessage = `${ws.name} oturumuna yüklendi.`
+      else if (res.ok)
+        extMessage = L(`${ws.name} oturumuna yüklendi.`, `Loaded into ${ws.name} session.`)
     } finally {
       extBusy = false
     }
@@ -137,7 +143,13 @@
   function addWorkspace() {
     const used = new Set($workspacesStore.workspaces.map((w) => w.color))
     const color = COLOR_ORDER.find((c) => !used.has(c)) ?? 'plum'
-    const created = createNewWorkspace(`Alan ${$workspacesStore.workspaces.length + 1}`, color)
+    const created = createNewWorkspace(
+      L(
+        `Alan ${$workspacesStore.workspaces.length + 1}`,
+        `Space ${$workspacesStore.workspaces.length + 1}`
+      ),
+      color
+    )
     if (!created) return
     switchTo(created.id)
     void startRename(created.id, created.name)
@@ -167,8 +179,11 @@
     const count = tabCounts[id] ?? 0
     const message =
       count > 0
-        ? `"${name}" çalışma alanı silinsin mi? İçindeki ${count} sekme ilk çalışma alanına taşınır.`
-        : `"${name}" çalışma alanı silinsin mi?`
+        ? L(
+            `"${name}" çalışma alanı silinsin mi? İçindeki ${count} sekme ilk çalışma alanına taşınır.`,
+            `Delete workspace "${name}"? Its ${count} tabs will be moved to the first workspace.`
+          )
+        : L(`"${name}" çalışma alanı silinsin mi?`, `Delete workspace "${name}"?`)
     if (!window.confirm(message)) return
     deleteWorkspace(id)
     switchTo($workspacesStore.activeWorkspaceId)
@@ -178,7 +193,7 @@
 <div
   class="workspace-switcher"
   role="tablist"
-  aria-label="Çalışma alanları"
+  aria-label={L('Çalışma alanları', 'Workspaces')}
   data-workspace-switcher
 >
   {#each $workspacesStore.workspaces as ws, idx (ws.id)}
@@ -189,7 +204,7 @@
         class="ws-edit"
         style:--ws-color={WORKSPACE_COLORS[ws.color].hex}
         maxlength="32"
-        aria-label="Çalışma alanı adı"
+        aria-label={L('Çalışma alanı adı', 'Workspace name')}
         bind:value={editingName}
         onblur={commitRename}
         onkeydown={(e) => {
@@ -205,7 +220,10 @@
         class="ws-chip"
         class:active
         style:--ws-color={WORKSPACE_COLORS[ws.color].hex}
-        title={`${ws.name}${idx < 4 ? ` (Ctrl+Alt+${idx + 1})` : ''} · çift tık: yeniden adlandır · sağ tık: renk · orta tık: sil`}
+        title={L(
+          `${ws.name}${idx < 4 ? ` (Ctrl+Alt+${idx + 1})` : ''} · çift tık: yeniden adlandır · sağ tık: renk · orta tık: sil`,
+          `${ws.name}${idx < 4 ? ` (Ctrl+Alt+${idx + 1})` : ''} · double-click: rename · right-click: color · middle-click: delete`
+        )}
         onclick={() => switchTo(ws.id)}
         ondblclick={() => void startRename(ws.id, ws.name)}
         oncontextmenu={(e) => {
@@ -228,8 +246,8 @@
     <button
       type="button"
       class="ws-add"
-      title="Yeni çalışma alanı"
-      aria-label="Yeni çalışma alanı"
+      title={L('Yeni çalışma alanı', 'New workspace')}
+      aria-label={L('Yeni çalışma alanı', 'New workspace')}
       onclick={addWorkspace}
     >
       +
@@ -240,14 +258,14 @@
 {#if activeWorkspace}
   <div class="ws-ext-panel" data-workspace-extensions>
     <div class="ws-ext-head">
-      <span class="ws-ext-title">{activeWorkspace.name} · Eklentiler</span>
+      <span class="ws-ext-title">{activeWorkspace.name} · {L('Eklentiler', 'Extensions')}</span>
       <button
         type="button"
         class="ws-ext-btn"
         disabled={extBusy}
         onclick={() => void handleInstallWorkspaceExtension()}
       >
-        + Klasör yükle
+        {L('+ Klasör yükle', '+ Load folder')}
       </button>
     </div>
     {#if extMessage}
@@ -256,13 +274,16 @@
     {#each workspaceExtensions as ext (ext.id)}
       <div class="ws-ext-row">
         <div class="ws-ext-info">
-          <strong title={ext.permissions.join(', ') || 'İzin yok'}>
+          <strong title={ext.permissions.join(', ') || L('İzin yok', 'No permissions')}>
             {ext.name} <small>v{ext.version} · MV{ext.manifestVersion}</small>
           </strong>
           <small class="ws-ext-perms">
             {ext.permissions.length
-              ? `İzinler (${ext.permissions.length}): ${ext.permissions.slice(0, 3).join(', ')}${ext.permissions.length > 3 ? '…' : ''}`
-              : 'İzin bildirimi yok'}
+              ? L(
+                  `İzinler (${ext.permissions.length}): ${ext.permissions.slice(0, 3).join(', ')}${ext.permissions.length > 3 ? '…' : ''}`,
+                  `Permissions (${ext.permissions.length}): ${ext.permissions.slice(0, 3).join(', ')}${ext.permissions.length > 3 ? '…' : ''}`
+                )
+              : L('İzin bildirimi yok', 'No permissions declared')}
           </small>
         </div>
         <div class="ws-ext-actions">
@@ -270,27 +291,33 @@
             <button
               type="button"
               class="ws-ext-mini"
-              title="Eklenti sayfasını aç"
+              title={L('Eklenti sayfasını aç', 'Open extension page')}
               onclick={() => void handleOpenWorkspaceExtensionPage(ext.id, ext.popupPath!)}
             >
-              Aç
+              {L('Aç', 'Open')}
             </button>
           {/if}
           <button
             type="button"
             class="ws-ext-mini ws-ext-remove"
-            title="Eklentiyi bu çalışma alanından kaldır"
+            title={L(
+              'Eklentiyi bu çalışma alanından kaldır',
+              'Remove extension from this workspace'
+            )}
             disabled={extBusy}
             onclick={() => void handleRemoveWorkspaceExtension(ext.id)}
           >
-            Kaldır
+            {L('Kaldır', 'Remove')}
           </button>
         </div>
       </div>
     {:else}
-      <small class="ws-ext-note"
-        >Yalnız bu alanın yalıtılmış kalıcı oturumunda çalışır (.crx engelli; açık klasör).</small
-      >
+      <small class="ws-ext-note">
+        {L(
+          'Yalnız bu alanın yalıtılmış kalıcı oturumunda çalışır (.crx engelli; açık klasör).',
+          'Runs only in this workspace’s isolated persistent session (.crx blocked; unpacked folder).'
+        )}
+      </small>
     {/each}
   </div>
 {/if}

@@ -1,4 +1,5 @@
 import { app, type WebContents } from 'electron'
+import { pickLang } from '@deta/utils/i18n'
 import { getUserConfig } from './config'
 import { httpsUpgradeFallback, httpsUpgradeFor, httpsUpgradeSucceeded } from './httpsUpgrade'
 import { interceptFlaggedNavigation } from './phishingProtection'
@@ -44,7 +45,17 @@ const WAYBACK_WORLD_ID = 1120
 
 /** A card in the page's corner, in its own isolated world, offering the archived copy. */
 function showWaybackCard(contents: WebContents, url: string, status: number): void {
-  const data = JSON.stringify({ archive: waybackUrl(url), status })
+  const data = JSON.stringify({
+    archive: waybackUrl(url),
+    ariaLabel: pickLang('Arşiv kopyası', 'Archived copy'),
+    heading: pickLang(`Bu sayfa bulunamadı (${status})`, `Page not found (${status})`),
+    body: pickLang(
+      "Wayback Machine'de arşivlenmiş bir kopyası olabilir.",
+      'An archived copy may be available on the Wayback Machine.'
+    ),
+    closeLabel: pickLang('Kapat', 'Close'),
+    openLabel: pickLang('Arşivi aç', 'Open archive')
+  })
   const code = `(() => {
     const ID = 'nitorel-surf-wayback-card';
     document.getElementById(ID)?.remove();
@@ -61,11 +72,16 @@ function showWaybackCard(contents: WebContents, url: string, status: number): vo
       button{font:600 13px Inter,system-ui,sans-serif;border-radius:9px;padding:7px 12px;cursor:pointer;border:1.5px solid currentColor;background:transparent;color:inherit}
       .go{background:#1b1712;color:#fbf6ec;border-color:#1b1712}
     </style>
-    <div class="card" role="dialog" aria-label="Arşiv kopyası">
-      <strong>Bu sayfa bulunamadı (\${data.status})</strong>
-      <span>Wayback Machine'de arşivlenmiş bir kopyası olabilir.</span>
-      <div class="row"><button class="close" type="button">Kapat</button><button class="go" type="button">Arşivi aç</button></div>
+    <div class="card" role="dialog">
+      <strong class="heading"></strong>
+      <span class="body"></span>
+      <div class="row"><button class="close" type="button"></button><button class="go" type="button"></button></div>
     </div>\`;
+    root.querySelector('.card').setAttribute('aria-label', data.ariaLabel);
+    root.querySelector('.heading').textContent = data.heading;
+    root.querySelector('.body').textContent = data.body;
+    root.querySelector('.close').textContent = data.closeLabel;
+    root.querySelector('.go').textContent = data.openLabel;
     root.querySelector('.close').addEventListener('click', () => host.remove());
     root.querySelector('.go').addEventListener('click', () => { location.href = data.archive; });
     (document.body || document.documentElement).appendChild(host);

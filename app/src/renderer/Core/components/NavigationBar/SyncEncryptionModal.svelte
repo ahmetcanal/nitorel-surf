@@ -1,6 +1,11 @@
 <script lang="ts">
   import { onMount } from 'svelte'
+  import { fromStore } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import { useViewManager, ViewManagerEmitterNames } from '@deta/services/views'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
   let { captureState, onClose }: { captureState: () => unknown; onClose: () => void } = $props()
   const viewManager = useViewManager()
   let status = $state<'loading' | 'new' | 'locked' | 'on' | 'error'>('loading')
@@ -32,7 +37,7 @@
         if (status === 'loading') status = 'error'
       }
     } catch {
-      error = 'İşlem tamamlanamadı.'
+      error = L('İşlem tamamlanamadı.', 'Operation could not be completed.')
       if (status === 'loading') status = 'error'
     } finally {
       busy = false
@@ -42,7 +47,10 @@
   function submit() {
     if (busy) return
     if (creating && (passphrase.length < 12 || passphrase !== repeat)) {
-      error = 'En az 12 karakter girin; parolalar aynı olmalı.'
+      error = L(
+        'En az 12 karakter girin; parolalar aynı olmalı.',
+        'Enter at least 12 characters; passphrases must match.'
+      )
       return
     }
     void run(resetting ? 'reset' : 'unlock')
@@ -76,23 +84,27 @@
   aria-labelledby="sync-encryption-title"
 >
   <header>
-    <h2 id="sync-encryption-title">Senkron şifrelemesi</h2>
-    <button type="button" onclick={onClose} disabled={busy} aria-label="Kapat">×</button>
+    <h2 id="sync-encryption-title">{L('Senkron şifrelemesi', 'Sync encryption')}</h2>
+    <button type="button" onclick={onClose} disabled={busy} aria-label={L('Kapat', 'Close')}
+      >×</button
+    >
   </header>
   <p>
-    Sekme, alan ve koleksiyon senkronunu bu cihazda şifreler. Not kasası kapsam dışıdır. Parola
-    unutulursa bulut kopyası okunamaz. Diğer cihazlardaki Surf de güncel olmalı.
+    {L(
+      'Sekme, alan ve koleksiyon senkronunu bu cihazda şifreler. Not kasası kapsam dışıdır. Parola unutulursa bulut kopyası okunamaz. Diğer cihazlardaki Surf de güncel olmalı.',
+      'Encrypts tab, workspace, and collection sync on this device. Notes vault is excluded. If the passphrase is forgotten, the cloud copy cannot be read. Surf on other devices must also be up to date.'
+    )}
   </p>
-  {#if status === 'loading'}<p role="status">Yükleniyor…</p>
+  {#if status === 'loading'}<p role="status">{L('Yükleniyor…', 'Loading…')}</p>
   {:else if status === 'error'}<p role="alert">{error}</p>
   {:else if status === 'on' && !resetting}
-    <p class="on" role="status">Bu cihazda açık.</p>
+    <p class="on" role="status">{L('Bu cihazda açık.', 'Enabled on this device.')}</p>
     {#if error}<p role="alert">{error}</p>{/if}
     <footer>
       <button type="button" disabled={busy} onclick={() => void run('forget')}
-        >Anahtarı bu cihazdan sil</button
+        >{L('Anahtarı bu cihazdan sil', 'Remove key from this device')}</button
       >
-      <button type="button" disabled={busy} onclick={onClose}>Kapat</button>
+      <button type="button" disabled={busy} onclick={onClose}>{L('Kapat', 'Close')}</button>
     </footer>
   {:else}
     <form
@@ -101,9 +113,14 @@
         submit()
       }}
     >
-      {#if resetting}<p>Bulut kopyası bu cihazdaki düzenle değiştirilecek.</p>{/if}
+      {#if resetting}<p>
+          {L(
+            'Bulut kopyası bu cihazdaki düzenle değiştirilecek.',
+            'The cloud copy will be replaced with the layout on this device.'
+          )}
+        </p>{/if}
       <label
-        >Senkron parolası<input
+        >{L('Senkron parolası', 'Sync passphrase')}<input
           type={reveal ? 'text' : 'password'}
           autocomplete={creating ? 'new-password' : 'current-password'}
           spellcheck="false"
@@ -115,7 +132,7 @@
       >
       {#if creating}
         <label
-          >Parola tekrar<input
+          >{L('Parola tekrar', 'Confirm passphrase')}<input
             type={reveal ? 'text' : 'password'}
             autocomplete="new-password"
             spellcheck="false"
@@ -126,19 +143,28 @@
           /></label
         >
       {/if}
-      <label class="reveal"><input type="checkbox" bind:checked={reveal} />Parolayı göster</label>
-      {#if creating}<p class="hint">En az 12 karakter.</p>{/if}
+      <label class="reveal"
+        ><input type="checkbox" bind:checked={reveal} />{L(
+          'Parolayı göster',
+          'Show passphrase'
+        )}</label
+      >
+      {#if creating}<p class="hint">{L('En az 12 karakter.', 'At least 12 characters.')}</p>{/if}
       {#if error}<p role="alert">{error}</p>{/if}
       <footer>
         {#if status === 'locked' && !resetting}<button
             class="link"
             type="button"
             disabled={busy}
-            onclick={() => (resetting = true)}>Parolamı unuttum</button
+            onclick={() => (resetting = true)}>{L('Parolamı unuttum', 'Forgot passphrase')}</button
           >{/if}
-        <button type="button" disabled={busy} onclick={onClose}>Vazgeç</button>
+        <button type="button" disabled={busy} onclick={onClose}>{L('Vazgeç', 'Cancel')}</button>
         <button class="primary" type="submit" disabled={busy || !passphrase}
-          >{busy ? 'İşleniyor…' : creating ? 'Şifrelemeyi aç' : 'Kilidi aç'}</button
+          >{busy
+            ? L('İşleniyor…', 'Processing…')
+            : creating
+              ? L('Şifrelemeyi aç', 'Enable encryption')
+              : L('Kilidi aç', 'Unlock')}</button
         >
       </footer>
     </form>

@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { useLogScope } from '@deta/utils'
+import { pickLang } from '@deta/utils/i18n'
 import {
   computeRetryDelayMs,
   enqueueCaptureItem,
@@ -148,8 +149,11 @@ export async function flushOfflineCaptureQueue(
     if (sent > 0 && Notification.isSupported()) {
       const body =
         sent === 1
-          ? 'Çevrimdışı bekleyen 1 kayıt gönderildi.'
-          : `Çevrimdışı bekleyen ${sent} kayıt gönderildi.`
+          ? pickLang('Çevrimdışı bekleyen 1 kayıt gönderildi.', 'Sent 1 queued offline item.')
+          : pickLang(
+              `Çevrimdışı bekleyen ${sent} kayıt gönderildi.`,
+              `Sent ${sent} queued offline items.`
+            )
       new Notification({ title: 'Nitorel', body, silent: true }).show()
     }
     return { sent, remaining: current.length, signedOut }

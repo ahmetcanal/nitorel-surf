@@ -38,6 +38,8 @@
   import { Icon } from '@deta/icons'
   import NotebookEditor from './NotebookEditor/NotebookEditor.svelte'
   import { onMount } from 'svelte'
+  import { fromStore } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import { useMessagePortClient } from '@deta/services/messagePort'
 
   let {
@@ -49,6 +51,9 @@
     title: string
     open: boolean
   } = $props()
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   const notebookManager = useNotebookManager()
   const notebooksList = $derived(
@@ -107,7 +112,7 @@
 
     await notebookManager.createNotebook(
       {
-        name: 'Adsız Defter'
+        name: L('Adsız Defter', 'Untitled Notebook')
       },
       true
     )
@@ -123,11 +128,17 @@
 
   const handleDeleteNotebook = async (notebook: Notebook) => {
     const { closeType: confirmed } = await openDialog({
-      title: `Sil: <i>${truncate(notebook.nameValue, 26)}</i>`,
-      message: `Bu işlem geri alınamaz. <br>Kaynakların silinmeyecek.`,
+      title: L(
+        `Sil: <i>${truncate(notebook.nameValue, 26)}</i>`,
+        `Delete: <i>${truncate(notebook.nameValue, 26)}</i>`
+      ),
+      message: L(
+        'Bu işlem geri alınamaz. <br>Kaynakların silinmeyecek.',
+        'This action cannot be undone. <br>Your resources will not be deleted.'
+      ),
       actions: [
-        { title: 'İptal', type: 'reset' },
-        { title: 'Sil', type: 'submit', kind: 'danger' }
+        { title: L('İptal', 'Cancel'), type: 'reset' },
+        { title: L('Sil', 'Delete'), type: 'submit', kind: 'danger' }
       ]
     })
     if (!confirmed) return
@@ -151,11 +162,14 @@
 
   const onDeleteResource = async (resource: Resource) => {
     const { closeType: confirmed } = await openDialog({
-      title: `Sil: <i>${truncate(resource.metadata.name, 26)}</i>`,
-      message: `Bu işlem geri alınamaz.`,
+      title: L(
+        `Sil: <i>${truncate(resource.metadata.name, 26)}</i>`,
+        `Delete: <i>${truncate(resource.metadata.name, 26)}</i>`
+      ),
+      message: L('Bu işlem geri alınamaz.', 'This action cannot be undone.'),
       actions: [
-        { title: 'İptal', type: 'reset' },
-        { title: 'Sil', type: 'submit', kind: 'danger' }
+        { title: L('İptal', 'Cancel'), type: 'reset' },
+        { title: L('Sil', 'Delete'), type: 'submit', kind: 'danger' }
       ]
     })
     if (!confirmed) return
@@ -231,7 +245,9 @@
     <header class="px pt">
       <Button size="md" onclick={() => (open = true)}>
         <Icon name="sidebar.left" style="opacity: 0.5;" />
-        <span class="typo-title-sm" style="opacity: 0.5;">Kaynakları Göster</span>
+        <span class="typo-title-sm" style="opacity: 0.5;">
+          {L('Kaynakları Göster', 'Show Resources')}
+        </span>
       </Button>
     </header>
   {:else if notebookId === 'drafts'}
@@ -239,7 +255,9 @@
       <div class="hstack" style="gap: 0.5rem;">
         <Button size="md" onclick={() => (open = false)}>
           <Icon name="sidebar.left" style="opacity: 0.5;" />
-          <span class="typo-title-sm" style="opacity: 0.5;">Kaynakları Gizle</span>
+          <span class="typo-title-sm" style="opacity: 0.5;">
+            {L('Kaynakları Gizle', 'Hide Resources')}
+          </span>
         </Button>
         <!--<h1>
           {query ? 'Arama Sonuçları' : 'Taslaklar'}
@@ -264,7 +282,7 @@
       >
         {#snippet children([resources, searchResult, searching])}
           {#if !query || (searchResult ?? resources).length > 0}
-            <NotebookSidebarSection title="Notlar" class="chapters" open={query}>
+            <NotebookSidebarSection title={L('Notlar', 'Notes')} class="chapters" open={query}>
               <ul>
                 {#each searchResult ?? resources as resource (resource.id)}
                   <ResourceLoader {resource}>
@@ -292,12 +310,16 @@
       >
         {#snippet children([resources, searchResult, searching])}
           {#if !query || (searchResult ?? resources).length > 0}
-            <NotebookSidebarSection title="Medya" class="sources" open>
+            <NotebookSidebarSection title={L('Medya', 'Media')} class="sources" open>
               {#if (searchResult ?? resources).length <= 0}
                 <div class="px py">
                   <div class="empty">
                     <p class="typo-title-sm">
-                      Burada görünmeleri için bu deftere web sayfaları ekle. <!--or drop in files to add to this notebook.-->
+                      {L(
+                        'Burada görünmeleri için bu deftere web sayfaları ekle.',
+                        'Add web pages to this notebook for them to appear here.'
+                      )}
+                      <!--or drop in files to add to this notebook.-->
                     </p>
                   </div>
                 </div>
@@ -324,7 +346,8 @@
                 </div>
                 {#if resourceRenderCnt < (searchResult ?? resources).length}
                   <div style="text-align:center;width:100%;margin-top:1rem;">
-                    <span class="typo-title-sm" style="opacity: 0.5;">Daha fazlası için kaydır</span
+                    <span class="typo-title-sm" style="opacity: 0.5;"
+                      >{L('Daha fazlası için kaydır', 'Scroll for more')}</span
                     >
                   </div>
                 {/if}
@@ -339,7 +362,9 @@
       <div class="hstack" style="gap: 0.5rem;">
         <Button size="md" onclick={() => (open = false)}>
           <Icon name="sidebar.left" style="opacity: 0.5;" />
-          <span class="typo-title-sm" style="opacity: 0.5;">Kaynakları Gizle</span>
+          <span class="typo-title-sm" style="opacity: 0.5;">
+            {L('Kaynakları Gizle', 'Hide Resources')}
+          </span>
         </Button>
       </div>
       <div class="hstack" style="gap: 0.5rem;">
@@ -354,7 +379,7 @@
     <MaskedScroll --padding={'0.5rem 0.5rem 0rem 0.5rem'}>
       {#if !query || (query !== null && query.length > 0 && notebooksList.length > 0)}
         <NotebookSidebarSection
-          title="Defterler"
+          title={L('Defterler', 'Notebooks')}
           class="notebooks"
           open={query}
           --closed-height="15rem"
@@ -368,7 +393,7 @@
                 onclick={async (event) => {
                   const notebook = await notebookManager.createNotebook(
                     {
-                      name: 'Adsız Defter'
+                      name: L('Adsız Defter', 'Untitled Notebook')
                     },
                     true
                   )
@@ -389,7 +414,7 @@
                 }}
               >
                 <NotebookCover
-                  title="Taslaklar"
+                  title={L('Taslaklar', 'Drafts')}
                   height="18ch"
                   fontSize="0.9rem"
                   color={[
@@ -418,13 +443,13 @@
                       !notebook.data.pinned
                         ? {
                             type: 'action',
-                            text: 'Favorilere Ekle',
+                            text: L('Favorilere Ekle', 'Add to Favorites'),
                             icon: 'heart',
                             action: () => handlePinNotebook(notebook.id)
                           }
                         : {
                             type: 'action',
-                            text: 'Favorilerden Çıkar',
+                            text: L('Favorilerden Çıkar', 'Remove from Favorites'),
                             icon: 'heart.off',
                             action: () => handleUnPinNotebook(notebook.id)
                           },
@@ -436,7 +461,7 @@
                       },*/
                       {
                         type: 'action',
-                        text: 'Özelleştir',
+                        text: L('Özelleştir', 'Customize'),
                         icon: 'edit',
                         action: () => (isCustomizingNotebook = notebook)
                       },
@@ -444,7 +469,7 @@
                       {
                         type: 'action',
                         kind: 'danger',
-                        text: 'Sil',
+                        text: L('Sil', 'Delete'),
                         icon: 'trash',
                         action: () => handleDeleteNotebook(notebook)
                       }
@@ -470,7 +495,7 @@
       >
         {#snippet children([resources, searchResult, searching])}
           {#if !query || (searchResult ?? resources).length > 0}
-            <NotebookSidebarSection title="Notlar" class="chapters" open={query}>
+            <NotebookSidebarSection title={L('Notlar', 'Notes')} class="chapters" open={query}>
               <ul>
                 {#if !query}
                   <NotebookSidebarNoteName onclick={() => handleCreateNote()} />
@@ -501,12 +526,16 @@
       >
         {#snippet children([resources, searchResult, searching])}
           {#if !query || (searchResult ?? resources).length > 0}
-            <NotebookSidebarSection title="Medya" class="sources" open>
+            <NotebookSidebarSection title={L('Medya', 'Media')} class="sources" open>
               {#if (searchResult ?? resources).length <= 0}
                 <div class="px py">
                   <div class="empty">
                     <p class="typo-title-sm">
-                      Burada görünmeleri için bu deftere web sayfaları ekle. <!--or drop in files to add to this notebook.-->
+                      {L(
+                        'Burada görünmeleri için bu deftere web sayfaları ekle.',
+                        'Add web pages to this notebook for them to appear here.'
+                      )}
+                      <!--or drop in files to add to this notebook.-->
                     </p>
                   </div>
                 </div>
@@ -533,7 +562,8 @@
                 </div>
                 {#if resourceRenderCnt < (searchResult ?? resources).length}
                   <div style="text-align:center;width:100%;margin-top:1rem;">
-                    <span class="typo-title-sm" style="opacity: 0.5;">Daha fazlası için kaydır</span
+                    <span class="typo-title-sm" style="opacity: 0.5;"
+                      >{L('Daha fazlası için kaydır', 'Scroll for more')}</span
                     >
                   </div>
                 {/if}
@@ -558,7 +588,9 @@
           <div class="hstack" style="gap: 0.5rem; ">
             <Button size="md" onclick={() => (open = false)}>
               <Icon name="sidebar.left" style="opacity: 0.5;" />
-              <span class="typo-title-sm" style="opacity: 0.5;">Kaynakları Gizle</span>
+              <span class="typo-title-sm" style="opacity: 0.5;">
+                {L('Kaynakları Gizle', 'Hide Resources')}
+              </span>
             </Button>
             <!--<h1>
               {query ? 'Arama Sonuçları' : notebook ? notebook.nameValue : title}
@@ -581,7 +613,7 @@
                   items: [
                     {
                       type: 'action',
-                      text: 'Özelleştir',
+                      text: L('Özelleştir', 'Customize'),
                       icon: 'edit',
                       action: () => (isCustomizingNotebook = notebook)
                     },
@@ -589,7 +621,7 @@
                     {
                       type: 'action',
                       kind: 'danger',
-                      text: 'Sil',
+                      text: L('Sil', 'Delete'),
                       icon: 'trash',
                       action: () => handleDeleteNotebook(notebook)
                     }
@@ -600,7 +632,7 @@
           {/if}
 
           {#if !query || filterNoteResources(notebook.contents, searchResult).length > 0}
-            <NotebookSidebarSection title="Notlar" class="chapters" open={query}>
+            <NotebookSidebarSection title={L('Notlar', 'Notes')} class="chapters" open={query}>
               <ul>
                 {#if !query}
                   <NotebookSidebarNoteName onclick={() => handleCreateNote()} />
@@ -615,7 +647,7 @@
               </ul>
             </NotebookSidebarSection>
           {:else if !query}
-            <NotebookSidebarSection title="Notlar" class="chapters" open={query}>
+            <NotebookSidebarSection title={L('Notlar', 'Notes')} class="chapters" open={query}>
               <ul>
                 <NotebookSidebarNoteName onclick={() => handleCreateNote()} />
               </ul>
@@ -623,12 +655,16 @@
           {/if}
 
           {#if !query || filterOtherResources(notebook.contents, searchResult).length > 0}
-            <NotebookSidebarSection title="Medya" class="sources" open>
+            <NotebookSidebarSection title={L('Medya', 'Media')} class="sources" open>
               {#if filterOtherResources(notebook.contents, searchResult).length <= 0}
                 <div class="px py">
                   <div class="empty">
                     <p class="typo-title-sm">
-                      Burada görünmeleri için bu deftere web sayfaları ekle. <!--or drop in files to add to this notebook.-->
+                      {L(
+                        'Burada görünmeleri için bu deftere web sayfaları ekle.',
+                        'Add web pages to this notebook for them to appear here.'
+                      )}
+                      <!--or drop in files to add to this notebook.-->
                     </p>
                   </div>
                 </div>
@@ -656,7 +692,8 @@
                 </div>
                 {#if resourceRenderCnt < filterOtherResources(notebook.contents, searchResult).length}
                   <div style="text-align:center;width:100%;margin-top:1rem;">
-                    <span class="typo-title-sm" style="opacity: 0.5;">Daha fazlası için kaydır</span
+                    <span class="typo-title-sm" style="opacity: 0.5;"
+                      >{L('Daha fazlası için kaydır', 'Scroll for more')}</span
                     >
                   </div>
                 {/if}

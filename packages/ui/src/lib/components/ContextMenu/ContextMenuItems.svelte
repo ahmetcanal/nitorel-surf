@@ -2,7 +2,11 @@
   import { DynamicIcon, Icon } from '@deta/icons'
   import { closeContextMenu, type CtxItem } from './ContextMenu.svelte'
   import { onMount, tick, getContext, setContext } from 'svelte'
-  import { writable, get } from 'svelte/store'
+  import { writable, get, fromStore } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   export let items: CtxItem[]
   export let subMenuRef: string | undefined = undefined
@@ -291,7 +295,7 @@
     <div class="search-container">
       <input
         type="text"
-        placeholder="Ara..."
+        placeholder={L('Ara...', 'Search...')}
         bind:value={$searchQuery}
         bind:this={searchInputElement}
         class="search-input"

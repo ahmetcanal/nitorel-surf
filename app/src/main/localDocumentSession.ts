@@ -1,4 +1,5 @@
 import { ipcMain, type WebContents } from 'electron'
+import { getAppLanguage, type AppLanguage } from '@deta/utils/i18n'
 import { readLocalDocument } from './localDocumentAccess'
 import { readDocumentArchive } from './localDocumentArchive'
 import type { LocalDocumentIsolation } from './localDocumentIsolation'
@@ -6,6 +7,7 @@ import type { LocalDocumentIsolation } from './localDocumentIsolation'
 type DocumentPayload = Awaited<ReturnType<typeof readLocalDocument>> & {
   archive?: Map<string, Uint8Array>
   renderedMarkdown?: string
+  appLanguage?: AppLanguage
 }
 
 const documents = new WeakMap<
@@ -45,7 +47,7 @@ export function registerLocalDocumentIPC(): void {
     }
 
     // Keep the binding only for this native viewer so reload continues to work.
-    return binding.payload
+    return { ...binding.payload, appLanguage: getAppLanguage() }
   })
 
   registered = true

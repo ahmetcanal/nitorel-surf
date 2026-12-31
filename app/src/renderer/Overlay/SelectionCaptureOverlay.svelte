@@ -2,7 +2,9 @@
 
 <script lang="ts">
   import { onMount, tick } from 'svelte'
+  import { fromStore } from 'svelte/store'
   import { Icon } from '@deta/icons'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import type {
     NitorelCaptureResult,
     NitorelMarksCollection,
@@ -12,6 +14,9 @@
     SelectionOverlayActionPayload,
     SelectionOverlayPayload
   } from '@deta/services/ipc'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   type OverlayApi = {
     nitorelMarksLibrary?: (opts?: {
@@ -194,7 +199,9 @@
     const current = state
     const copied = (await api().selectionOverlayCopy?.(current.viewId)) === true
     if (state?.token !== current.token) return
-    feedback = copied ? { tone: 'ok', text: 'Kopyalandı' } : { tone: 'warn', text: 'Kopyalanamadı' }
+    feedback = copied
+      ? { tone: 'ok', text: L('Kopyalandı', 'Copied') }
+      : { tone: 'warn', text: L('Kopyalanamadı', 'Could not copy') }
     clearCloseTimer()
     closeTimer = setTimeout(() => closeOverlay(true), copied ? 700 : 1600)
   }
@@ -219,27 +226,30 @@
           tone: 'ok',
           text:
             res.status === 'queued'
-              ? 'Çevrimdışı kuyruğa alındı; bağlantı gelince gönderilecek'
-              : "Dump'a gönderildi"
+              ? L(
+                  'Çevrimdışı kuyruğa alındı; bağlantı gelince gönderilecek',
+                  'Queued offline; will be sent when back online'
+                )
+              : L("Dump'a gönderildi", 'Sent to Dump')
         }
         closeTimer = setTimeout(() => closeOverlay(true), 1200)
       } else if (res.reason === 'signed-out') {
         feedback = {
           tone: 'warn',
-          text: 'Nitorel oturumu yok',
+          text: L('Nitorel oturumu yok', 'Not signed in to Nitorel'),
           retryTarget: 'dump',
           signedOut: true
         }
       } else {
         feedback = {
           tone: 'warn',
-          text: 'Gönderilemedi',
+          text: L('Gönderilemedi', 'Could not send'),
           retryTarget: 'dump'
         }
       }
     } catch {
       if (state?.token !== current.token) return
-      feedback = { tone: 'warn', text: 'Gönderilemedi', retryTarget: 'dump' }
+      feedback = { tone: 'warn', text: L('Gönderilemedi', 'Could not send'), retryTarget: 'dump' }
     } finally {
       busy = null
     }
@@ -289,25 +299,40 @@
         }
         const targetLabel =
           res.status === 'queued'
-            ? 'Çevrimdışı kuyruğa alındı; bağlantı gelince gönderilecek'
+            ? L(
+                'Çevrimdışı kuyruğa alındı; bağlantı gelince gönderilecek',
+                'Queued offline; will be sent when back online'
+              )
             : res.targetKind === 'collection' && res.collectionName
-              ? `Marks · ${res.collectionName} defterine kaydedildi`
+              ? L(
+                  `Marks · ${res.collectionName} defterine kaydedildi`,
+                  `Saved to Marks · ${res.collectionName}`
+                )
               : res.warning === 'collection_assign_failed'
-                ? 'Deftere atanamadı; Marks Gelen Kutusu’na kaydedildi'
-                : 'Marks Gelen Kutusu’na kaydedildi'
+                ? L(
+                    'Deftere atanamadı; Marks Gelen Kutusu’na kaydedildi',
+                    'Could not assign notebook; saved to Marks Inbox'
+                  )
+                : L('Marks Gelen Kutusu’na kaydedildi', 'Saved to Marks Inbox')
         feedback = { tone: 'ok', text: targetLabel }
         closeTimer = setTimeout(() => closeOverlay(true), 1400)
       } else if (res.reason === 'signed-out') {
         feedback = {
           tone: 'warn',
-          text: 'Nitorel oturumu yok. Alıntın duruyor.',
+          text: L(
+            'Nitorel oturumu yok. Alıntın duruyor.',
+            'Not signed in to Nitorel. Your quote is still here.'
+          ),
           retryTarget: 'marks',
           signedOut: true
         }
       } else {
         feedback = {
           tone: 'warn',
-          text: 'Marks’a kaydedilemedi. Alıntın duruyor.',
+          text: L(
+            'Marks’a kaydedilemedi. Alıntın duruyor.',
+            'Could not save to Marks. Your quote is still here.'
+          ),
           retryTarget: 'marks'
         }
       }
@@ -315,7 +340,10 @@
       if (state?.token !== current.token) return
       feedback = {
         tone: 'warn',
-        text: 'Marks’a kaydedilemedi. Alıntın duruyor.',
+        text: L(
+          'Marks’a kaydedilemedi. Alıntın duruyor.',
+          'Could not save to Marks. Your quote is still here.'
+        ),
         retryTarget: 'marks'
       }
     } finally {
@@ -337,33 +365,41 @@
 
 {#if state}
   {#if state.mode === 'toolbar'}
-    <div class="sel-toolbar" role="toolbar" aria-label="Seçili metni kaydet">
+    <div
+      class="sel-toolbar"
+      role="toolbar"
+      aria-label={L('Seçili metni kaydet', 'Save selected text')}
+    >
       {#if feedback}
         <div class="toolbar-status" data-tone={feedback.tone} role="status">
           <span>{feedback.tone === 'ok' ? '✓' : '!'} {feedback.text}</span>
           {#if feedback.signedOut}
-            <button type="button" class="tb-inline-btn" onclick={openProfile}>Giriş yap</button>
+            <button type="button" class="tb-inline-btn" onclick={openProfile}>
+              {L('Giriş yap', 'Sign in')}
+            </button>
           {/if}
           {#if feedback.retryTarget === 'dump'}
-            <button type="button" class="tb-inline-btn" onclick={submitDump}>Tekrar dene</button>
+            <button type="button" class="tb-inline-btn" onclick={submitDump}>
+              {L('Tekrar dene', 'Try again')}
+            </button>
           {/if}
         </div>
       {:else}
         <button
           type="button"
           class="tb-copy"
-          title="Kopyala"
-          aria-label="Seçimi kopyala"
+          title={L('Kopyala', 'Copy')}
+          aria-label={L('Seçimi kopyala', 'Copy selection')}
           disabled={busy !== null}
           onclick={copySelection}
         >
           <Icon name="copy" size="16px" />
         </button>
         <button type="button" class="tb-dump" disabled={busy !== null} onclick={submitDump}>
-          {busy === 'dump' ? 'Gönderiliyor…' : 'Dump’a gönder'}
+          {busy === 'dump' ? L('Gönderiliyor…', 'Sending…') : L('Dump’a gönder', 'Send to Dump')}
         </button>
         <button type="button" class="tb-marks" disabled={busy !== null} onclick={openPreview}>
-          Marks’a kaydet →
+          {L('Marks’a kaydet →', 'Save to Marks →')}
         </button>
       {/if}
     </div>
@@ -372,21 +408,21 @@
       class="marks-preview"
       role="dialog"
       aria-modal="false"
-      aria-label="Marks kayıt önizlemesi"
+      aria-label={L('Marks kayıt önizlemesi', 'Marks save preview')}
     >
       <header class="preview-head">
-        <span class="preview-kicker">MARKS / KAYIT ÖNİZLEMESİ</span>
+        <span class="preview-kicker">{L('MARKS / KAYIT ÖNİZLEMESİ', 'MARKS / SAVE PREVIEW')}</span>
         <button
           type="button"
           class="preview-close"
-          aria-label="Kapat"
+          aria-label={L('Kapat', 'Close')}
           onclick={() => closeOverlay(true)}
         >
           ×
         </button>
       </header>
 
-      <h2 class="preview-title">Kaynaklı alıntı</h2>
+      <h2 class="preview-title">{L('Kaynaklı alıntı', 'Sourced quote')}</h2>
 
       <blockquote class="preview-quote">
         “{state.quote}”
@@ -400,40 +436,55 @@
       </p>
 
       <div class="preview-field">
-        <label class="sr-only" for="marks-target-select">Kayıt hedefi</label>
+        <label class="sr-only" for="marks-target-select"
+          >{L('Kayıt hedefi', 'Save destination')}</label
+        >
         {#if collectionsStatus === 'ready' && collections.length > 0}
           <select
             id="marks-target-select"
             bind:value={selectedCollectionId}
             disabled={busy !== null}
           >
-            <option value="">Hedef: Marks Gelen Kutusu</option>
+            <option value="">{L('Hedef: Marks Gelen Kutusu', 'Destination: Marks Inbox')}</option>
             {#each collections as col (col.id)}
-              <option value={col.id}>Hedef: Marks · {col.name}</option>
+              <option value={col.id}
+                >{L(`Hedef: Marks · ${col.name}`, `Destination: Marks · ${col.name}`)}</option
+              >
             {/each}
           </select>
         {:else}
           <div class="target-readonly">
             {#if collectionsStatus === 'loading'}
-              Hedef: Marks defterleri kontrol ediliyor…
+              {L(
+                'Hedef: Marks defterleri kontrol ediliyor…',
+                'Destination: Checking Marks notebooks…'
+              )}
             {:else if collectionsStatus === 'signed-out'}
-              Hedef: Marks Gelen Kutusu (oturum gerekli)
+              {L(
+                'Hedef: Marks Gelen Kutusu (oturum gerekli)',
+                'Destination: Marks Inbox (sign-in required)'
+              )}
             {:else}
-              Hedef: Marks Gelen Kutusu
+              {L('Hedef: Marks Gelen Kutusu', 'Destination: Marks Inbox')}
             {/if}
           </div>
         {/if}
       </div>
 
       <div class="preview-field">
-        <label class="sr-only" for="marks-comment-input">İsteğe bağlı yorum</label>
+        <label class="sr-only" for="marks-comment-input"
+          >{L('İsteğe bağlı yorum', 'Optional comment')}</label
+        >
         <input
           id="marks-comment-input"
           bind:this={commentInputEl}
           type="text"
           bind:value={comment}
           disabled={busy !== null}
-          placeholder="Bir satır yorum ekle… (isteğe bağlı)"
+          placeholder={L(
+            'Bir satır yorum ekle… (isteğe bağlı)',
+            'Add a one-line comment… (optional)'
+          )}
           maxlength="400"
           onkeydown={(e) => {
             if (e.key === 'Enter' && !e.isComposing) {
@@ -452,10 +503,14 @@
           <span>{feedback.tone === 'ok' ? '✓' : '!'} {feedback.text}</span>
           <div class="feedback-actions">
             {#if feedback.signedOut}
-              <button type="button" class="fb-btn" onclick={openProfile}>Giriş yap</button>
+              <button type="button" class="fb-btn" onclick={openProfile}>
+                {L('Giriş yap', 'Sign in')}
+              </button>
             {/if}
             {#if feedback.retryTarget === 'marks'}
-              <button type="button" class="fb-btn" onclick={submitMarks}>Tekrar dene</button>
+              <button type="button" class="fb-btn" onclick={submitMarks}>
+                {L('Tekrar dene', 'Try again')}
+              </button>
             {/if}
           </div>
         </div>
@@ -463,10 +518,10 @@
 
       <footer class="preview-foot">
         <button type="button" class="esc-hint" onclick={() => closeOverlay(true)}>
-          Esc Kapat
+          {L('Esc Kapat', 'Esc Close')}
         </button>
         <button type="button" class="save-btn" disabled={busy !== null} onclick={submitMarks}>
-          {busy === 'marks' ? 'Kaydediliyor…' : 'Marks’a kaydet'}
+          {busy === 'marks' ? L('Kaydediliyor…', 'Saving…') : L('Marks’a kaydet', 'Save to Marks')}
         </button>
       </footer>
     </section>

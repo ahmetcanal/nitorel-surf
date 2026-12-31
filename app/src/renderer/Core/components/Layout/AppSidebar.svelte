@@ -22,8 +22,12 @@
   import { onMount } from 'svelte'
   import { isInternalRendererURL, useDebounce } from '@deta/utils'
   import { useResourceManager } from '@deta/services/resources'
-  import { writable } from 'svelte/store'
+  import { fromStore, writable } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import { NotebookDefaults, ViewLocation } from '@deta/types'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   let { hidden = false }: { hidden?: boolean } = $props()
 
@@ -98,7 +102,7 @@
     const id = viewManager.activeSidebarView.id
     const source = tabsService.activeTabValue?.view
     if (!source || source.id === id) {
-      assistantContextError = 'Önce okunacak web sekmesini aç.'
+      assistantContextError = L('Önce okunacak web sekmesini aç.', 'Open a web tab to read first.')
       return
     }
     attachingContext = true
@@ -107,7 +111,9 @@
       const result = await window.api.surfAssistantAttach(id, source.id, kind)
       if (!result.ok && surfAssistantMode) assistantContextError = result.message
     } catch {
-      if (surfAssistantMode) assistantContextError = 'Bağlam eklenemedi.'
+      if (surfAssistantMode) {
+        assistantContextError = L('Bağlam eklenemedi.', 'Could not attach context.')
+      }
     } finally {
       attachingContext = false
     }
@@ -122,7 +128,10 @@
       // Do not duplicate app code, export auth tokens, or inject reader DOM scripts.
       await tabsService.openOrCreate(FEEDCRUMB_READER, { active: true, activate: true }, true)
     } catch {
-      feedcrumbTabError = 'Feedcrumb sekmede açılamadı. Tekrar deneyin.'
+      feedcrumbTabError = L(
+        'Feedcrumb sekmede açılamadı. Tekrar deneyin.',
+        'Could not open Feedcrumb in a tab. Please try again.'
+      )
     } finally {
       openingFeedcrumbTab = false
     }
@@ -267,8 +276,8 @@
                 type="button"
                 class="sidebar-collapse-btn"
                 data-sidebar-close
-                title="Sağ paneli gizle"
-                aria-label="Sağ paneli gizle"
+                title={L('Sağ paneli gizle', 'Hide right panel')}
+                aria-label={L('Sağ paneli gizle', 'Hide right panel')}
                 onclick={() => viewManager.setSidebarState({ open: false })}
               >
                 <svg
@@ -286,11 +295,11 @@
                   <path d="M15 4v16" />
                   <path d="m10 9 3 3-3 3" />
                 </svg>
-                <span>Gizle</span>
+                <span>{L('Gizle', 'Hide')}</span>
               </button>
               <Button size="md" onclick={() => (agendaOverride = false)}>
                 <Icon name="notebook" size="1.1em" />
-                <span>Sayfaya dön</span>
+                <span>{L('Sayfaya dön', 'Back to page')}</span>
               </Button>
             </div>
           </div>
@@ -299,13 +308,16 @@
           </div>
         {:else if viewManager.activeSidebarView}
           {#if surfAssistantMode}
-            <div class="assistant-sidebar-tools" aria-label="Surf asistanı bağlamı">
+            <div
+              class="assistant-sidebar-tools"
+              aria-label={L('Surf asistanı bağlamı', 'Surf assistant context')}
+            >
               <button
                 type="button"
                 class="feedcrumb-panel-action"
                 data-sidebar-close
-                title="Sağ paneli gizle"
-                aria-label="Sağ paneli gizle"
+                title={L('Sağ paneli gizle', 'Hide right panel')}
+                aria-label={L('Sağ paneli gizle', 'Hide right panel')}
                 onclick={() => viewManager.setSidebarState({ open: false })}
               >
                 <svg
@@ -325,21 +337,31 @@
                 <button
                   type="button"
                   disabled={attachingContext}
-                  title="Aktif sayfa metnini gönderim öncesinde incelemek için ekle"
-                  onclick={() => void attachAssistantContext('page')}>Açık sekmeyi oku</button
+                  title={L(
+                    'Aktif sayfa metnini gönderim öncesinde incelemek için ekle',
+                    'Attach active page text to review before sending'
+                  )}
+                  onclick={() => void attachAssistantContext('page')}
                 >
+                  {L('Açık sekmeyi oku', 'Read active tab')}
+                </button>
                 <button
                   type="button"
                   disabled={attachingContext}
-                  title="Seçili metni gönderim öncesinde incelemek için ekle"
-                  onclick={() => void attachAssistantContext('selection')}>Seçili metin</button
+                  title={L(
+                    'Seçili metni gönderim öncesinde incelemek için ekle',
+                    'Attach selected text to review before sending'
+                  )}
+                  onclick={() => void attachAssistantContext('selection')}
                 >
+                  {L('Seçili metin', 'Selected text')}
+                </button>
               </div>
               <button
                 type="button"
                 class="feedcrumb-panel-action"
-                title="Paneli yenile"
-                aria-label="Paneli yenile"
+                title={L('Paneli yenile', 'Refresh panel')}
+                aria-label={L('Paneli yenile', 'Refresh panel')}
                 onclick={refreshSidebarPage}
               >
                 <svg
@@ -370,8 +392,8 @@
                     type="button"
                     class="feedcrumb-panel-action"
                     data-sidebar-close
-                    title="Sağ paneli gizle"
-                    aria-label="Sağ paneli gizle"
+                    title={L('Sağ paneli gizle', 'Hide right panel')}
+                    aria-label={L('Sağ paneli gizle', 'Hide right panel')}
                     onclick={() => viewManager.setSidebarState({ open: false })}
                   >
                     <svg
@@ -391,14 +413,19 @@
                     </svg>
                   </button>
                   <!-- TODO: Implement sth like surf://new -->
-                  <Button size="md" square onclick={handleNewNote} title="Yeni not">
+                  <Button
+                    size="md"
+                    square
+                    onclick={handleNewNote}
+                    title={L('Yeni not', 'New note')}
+                  >
                     <Icon name="edit" size="1.2em" />
                   </Button>
                   <Button
                     size="md"
                     square
                     onclick={() => (agendaOverride = true)}
-                    title="Haftalık ajanda"
+                    title={L('Haftalık ajanda', 'Weekly agenda')}
                   >
                     <Icon name="list-check" size="1.2em" />
                   </Button>
@@ -412,8 +439,8 @@
                       type="button"
                       class="feedcrumb-panel-action"
                       data-feedcrumb-refresh
-                      title="Feedcrumb'u yenile"
-                      aria-label="Feedcrumb'u yenile"
+                      title={L("Feedcrumb'u yenile", 'Refresh Feedcrumb')}
+                      aria-label={L("Feedcrumb'u yenile", 'Refresh Feedcrumb')}
                       onclick={refreshFeedcrumb}
                     >
                       <svg
@@ -432,8 +459,8 @@
                       type="button"
                       class="feedcrumb-panel-action"
                       data-feedcrumb-open-tab
-                      title="Feedcrumb'u sekmede aç"
-                      aria-label="Feedcrumb'u sekmede aç"
+                      title={L("Feedcrumb'u sekmede aç", 'Open Feedcrumb in tab')}
+                      aria-label={L("Feedcrumb'u sekmede aç", 'Open Feedcrumb in tab')}
                       disabled={openingFeedcrumbTab}
                       onclick={() => void openFeedcrumbInTab()}
                     >
@@ -454,8 +481,8 @@
                       type="button"
                       class="feedcrumb-panel-action"
                       data-sidebar-app-refresh
-                      title="Paneli yenile"
-                      aria-label="Paneli yenile"
+                      title={L('Paneli yenile', 'Refresh panel')}
+                      aria-label={L('Paneli yenile', 'Refresh panel')}
                       onclick={refreshSidebarPage}
                     >
                       <svg
@@ -475,8 +502,8 @@
                         type="button"
                         class="feedcrumb-panel-action"
                         data-sidebar-app-open-tab
-                        title="Yeni sekmede aç"
-                        aria-label="Yeni sekmede aç"
+                        title={L('Yeni sekmede aç', 'Open in new tab')}
+                        aria-label={L('Yeni sekmede aç', 'Open in new tab')}
                         disabled={openingSidebarTab}
                         onclick={() => void openSidebarPageInTab()}
                       >

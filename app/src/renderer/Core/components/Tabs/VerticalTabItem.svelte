@@ -1,5 +1,10 @@
 <script lang="ts">
+  import { fromStore } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import { useTabs, TabItem } from '@deta/services/tabs'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
   import { Favicon, Button, type CtxItem, contextMenu } from '@deta/ui'
   import { Icon } from '@deta/icons'
   import { endSplitDrag, startSplitDrag } from '../../stores/splitDrag'
@@ -65,7 +70,10 @@
     if (event.dataTransfer) {
       event.dataTransfer.effectAllowed = 'copyMove'
     }
-    startSplitDrag({ tabId: tab.id, title: tab.customTitle || tab.view.titleValue || 'Sekme' })
+    startSplitDrag({
+      tabId: tab.id,
+      title: tab.customTitle || tab.view.titleValue || L('Sekme', 'Tab')
+    })
   }
 
   function handleDragEnd() {
@@ -88,43 +96,43 @@
     {
       type: 'action',
       icon: 'reload',
-      text: 'Sekmeyi Yenile',
+      text: L('Sekmeyi Yenile', 'Reload Tab'),
       action: () => tab.view.webContents?.reload()
     },
     {
       type: 'action',
       icon: tab.pinned ? 'unpin' : 'pin',
-      text: tab.pinned ? 'Sabitlemeyi Kaldır' : 'Sekmeyi Sabitle',
+      text: tab.pinned ? L('Sabitlemeyi Kaldır', 'Unpin Tab') : L('Sekmeyi Sabitle', 'Pin Tab'),
       action: () => (tab.pinned ? tab.unpin() : tab.pin())
     },
     {
       type: 'action',
       icon: 'add',
-      text: 'Sekmeyi Çoğalt',
+      text: L('Sekmeyi Çoğalt', 'Duplicate Tab'),
       action: () => duplicateTab()
     },
     {
       type: 'action',
       icon: 'copy',
-      text: 'Adresi Kopyala',
+      text: L('Adresi Kopyala', 'Copy URL'),
       action: () => tab.copyURL()
     },
     {
       type: 'action',
       icon: 'sidebar.right',
-      text: 'Kenar Çubuğunda Aç',
+      text: L('Kenar Çubuğunda Aç', 'Open in Sidebar'),
       action: () => browser.moveTabToSidebar(tab)
     },
     {
       type: 'action',
       icon: 'close',
-      text: 'Diğer Sekmeleri Kapat',
+      text: L('Diğer Sekmeleri Kapat', 'Close Other Tabs'),
       action: () => closeOtherTabs()
     },
     {
       type: 'action',
       icon: 'close',
-      text: 'Sekmeyi Kapat',
+      text: L('Sekmeyi Kapat', 'Close Tab'),
       action: () => closeTab(true)
     }
   ])

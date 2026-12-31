@@ -1,5 +1,6 @@
 import { useLogScope } from '@deta/utils/io'
 import { isMac, wait } from '@deta/utils'
+import { getAppLanguage } from '@deta/utils/i18n'
 import { ResourceTag, SearchResourceTags } from '@deta/utils/formatting'
 import { ResourceTypes } from '@deta/types'
 
@@ -9,8 +10,10 @@ import { Notebook, useNotebookManager } from './notebooks'
 import { useConfig } from './config'
 
 import { onboardingNotebook } from './constants/examples'
-import * as OnboardingNoteWelcome from './constants/onboarding/00.welcome.md'
-import * as OnboardingNoteManual from './constants/onboarding/01.manual.md'
+import * as OnboardingNoteWelcomeTr from './constants/onboarding/00.welcome.md'
+import * as OnboardingNoteManualTr from './constants/onboarding/01.manual.md'
+import * as OnboardingNoteWelcomeEn from './constants/onboarding/00.welcome.en.md'
+import * as OnboardingNoteManualEn from './constants/onboarding/01.manual.en.md'
 
 const log = useLogScope('DemoItems')
 
@@ -101,7 +104,10 @@ export type DemoNote = {
   content: string
 }
 
-export function parseNoteContent(note: typeof OnboardingNoteWelcome, gettingStartedLink?: string) {
+export function parseNoteContent(
+  note: typeof OnboardingNoteWelcomeTr,
+  gettingStartedLink?: string
+) {
   return note.html
     .replaceAll('$MOD', isMac() ? '⌘' : 'Ctrl')
     .replaceAll('$OPT', isMac() ? '⌥' : 'Alt')
@@ -156,6 +162,9 @@ export async function createDemoNote(note: DemoNote, notebook: Notebook) {
 
 export async function createDemoNotes(notebook: Notebook) {
   const resourceManager = useResourceManager()
+  const isEn = getAppLanguage() === 'en'
+  const OnboardingNoteWelcome = isEn ? OnboardingNoteWelcomeEn : OnboardingNoteWelcomeTr
+  const OnboardingNoteManual = isEn ? OnboardingNoteManualEn : OnboardingNoteManualTr
 
   const manualResource = await createDemoNote(
     {

@@ -341,20 +341,32 @@ export const BUILT_IN_MODELS = [
   }
 ] as Model[]
 
+const isEn = (): boolean => (globalThis as Record<string, unknown>).__NITOREL_APP_LANG__ === 'en'
+const pick = (tr: string, en: string): string => (isEn() ? en : tr)
+
 export const DEFAULT_AI_MODEL = BuiltInModelIDs.GPT4_1
 
 export const RECOMMENDED_AI_MODELS = [
   {
     id: BuiltInModelIDs.GPT5,
-    description: 'Genel kullanım için en yetenekli model'
+    get description(): string {
+      return pick('Genel kullanım için en yetenekli model', 'Most capable model for general use')
+    }
   },
   {
     id: BuiltInModelIDs.ClaudeSonnet45,
-    description: 'Mükemmel analiz ve yaratıcılık becerileri'
+    get description(): string {
+      return pick(
+        'Mükemmel analiz ve yaratıcılık becerileri',
+        'Excellent analytical and creative skills'
+      )
+    }
   },
   {
     id: BuiltInModelIDs.Gemini2Flash,
-    description: 'Sağlam güvenilirlikte hızlı yanıtlar'
+    get description(): string {
+      return pick('Sağlam güvenilirlikte hızlı yanıtlar', 'Fast responses with solid reliability')
+    }
   }
 ]
 

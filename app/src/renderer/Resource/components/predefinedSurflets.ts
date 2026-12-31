@@ -1,18 +1,33 @@
+import { pickLang, type AppLanguage } from '@deta/utils/i18n'
+
 /**
  * Predefined Surflet code examples for onboarding and demonstrations
  */
 
 /**
- * Moon Landing Timeline Surflet code
+ * Double Pendulum Simulation Surflet code
  */
-export const predefinedSurfletCode = `\`\`\`javascript
+export function getPredefinedSurfletCode(lang?: AppLanguage): string {
+  const htmlLang = pickLang('tr', 'en', lang)
+  const titleText = pickLang('Çift Sarkaç Simülasyonu', 'Double Pendulum Simulation', lang)
+  const gravityLabel = pickLang('Yerçekimi', 'Gravity', lang)
+  const length1Label = pickLang('Uzunluk 1', 'Length 1', lang)
+  const length2Label = pickLang('Uzunluk 2', 'Length 2', lang)
+  const mass1Label = pickLang('Kütle 1', 'Mass 1', lang)
+  const mass2Label = pickLang('Kütle 2', 'Mass 2', lang)
+  const trailLabel = pickLang('İz', 'Trail', lang)
+  const playTitle = pickLang('Oynat/Duraklat', 'Play/Pause', lang)
+  const resetTitle = pickLang('Sıfırla', 'Reset', lang)
+  const clearTrailTitle = pickLang('İzleri Temizle', 'Clear Trail', lang)
+
+  return `\`\`\`javascript
 
 <!DOCTYPE html>
-<html lang="tr">
+<html lang="${htmlLang}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Çift Sarkaç Simülasyonu</title>
+    <title>${titleText}</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
     <style>
         * {
@@ -131,34 +146,34 @@ export const predefinedSurfletCode = `\`\`\`javascript
         <canvas id="pendulumCanvas" width="420" height="350"></canvas>
         <div class="controls">
             <div class="control">
-                <label>Yerçekimi</label>
+                <label>${gravityLabel}</label>
                 <input type="range" id="gravity" min="0.1" max="2" step="0.1" value="0.8">
             </div>
             <div class="control">
-                <label>Uzunluk 1</label>
+                <label>${length1Label}</label>
                 <input type="range" id="length1" min="50" max="120" value="80">
             </div>
             <div class="control">
-                <label>Uzunluk 2</label>
+                <label>${length2Label}</label>
                 <input type="range" id="length2" min="50" max="120" value="80">
             </div>
             <div class="control">
-                <label>Kütle 1</label>
+                <label>${mass1Label}</label>
                 <input type="range" id="mass1" min="5" max="30" value="10">
             </div>
             <div class="control">
-                <label>Kütle 2</label>
+                <label>${mass2Label}</label>
                 <input type="range" id="mass2" min="5" max="30" value="10">
             </div>
             <div class="control trail-color">
-                <label>İz</label>
+                <label>${trailLabel}</label>
                 <input type="color" id="trailColor" value="#ff9a76">
             </div>
         </div>
         <div class="buttons">
-            <button id="playBtn" title="Play/Pause"><span id="playIcon">▶</span></button>
-            <button id="resetBtn" title="Sıfırla">↻</button>
-            <button id="clearTrailBtn" title="İzleri Temizle">✖</button>
+            <button id="playBtn" title="${playTitle}"><span id="playIcon">▶</span></button>
+            <button id="resetBtn" title="${resetTitle}">↻</button>
+            <button id="clearTrailBtn" title="${clearTrailTitle}">✖</button>
         </div>
     </div>
 
@@ -417,3 +432,6 @@ export const predefinedSurfletCode = `\`\`\`javascript
 
 
 \`\`\``
+}
+
+export const predefinedSurfletCode: string = getPredefinedSurfletCode()

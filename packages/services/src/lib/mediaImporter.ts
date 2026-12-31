@@ -7,6 +7,7 @@ import {
   truncate,
   getFileKind
 } from '@deta/utils'
+import { pickLang } from '@deta/utils/i18n'
 import {
   ResourceTagsBuiltInKeys,
   type SFFSResourceMetadata,
@@ -618,8 +619,8 @@ export const promptForFilesAndTurnIntoResources = async (
   notebookId?: string
 ) => {
   const files = await promptUserToSelectFiles({
-    title: 'Bağlam Olarak Kullanılacak Dosyayı Seç',
-    buttonLabel: 'Import to Nitorel Surf',
+    title: pickLang('Bağlam Olarak Kullanılacak Dosyayı Seç', 'Select File to Use as Context'),
+    buttonLabel: pickLang('Nitorel Surf’e Aktar', 'Import to Nitorel Surf'),
     filters: [
       {
         name: 'Dosyalar',

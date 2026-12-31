@@ -1,27 +1,28 @@
 <script lang="ts">
   import { DynamicIcon, Icon } from '@deta/icons'
+  import { appLanguage, pickLang, type AppLanguage } from '@deta/utils/i18n'
   import type { SelectItem } from '.'
 
   export let item: SelectItem
 
   $: space = typeof item?.data?.contents !== 'undefined' ? (item.data as any) : undefined
 
-  const getAlternativeLabel = (item: SelectItem) => {
+  const getAlternativeLabel = (item: SelectItem, lang: AppLanguage) => {
     if (!item.data?.type || item.data.type !== 'context-item') return undefined
 
     const contextItem = item.data
 
     if (contextItem.value === `context-item;;active-context`) {
-      return 'Etkin Defter'
+      return pickLang('Etkin Defter', 'Active Notebook', lang)
     } else if (contextItem.value === `context-item;;active-tab`) {
-      return 'Etkin Sekme'
+      return pickLang('Etkin Sekme', 'Active Tab', lang)
     } else {
       return undefined
     }
   }
 
   $: label = item.label
-  $: labelValue = getAlternativeLabel(item) ?? label
+  $: labelValue = getAlternativeLabel(item, $appLanguage) ?? label
 </script>
 
 <div class="item">

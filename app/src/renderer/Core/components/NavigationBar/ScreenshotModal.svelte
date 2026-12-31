@@ -2,8 +2,13 @@
 
 <script lang="ts">
   import { onDestroy } from 'svelte'
+  import { fromStore } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import { Icon } from '@deta/icons'
   import { useViewManager } from '@deta/services/views'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   let {
     open = false,
@@ -45,10 +50,17 @@
     try {
       const image = await capturePreview()
       if (request !== previewRequest || !open || mode !== 'region') return
-      if (!image?.startsWith('data:image/png;base64,')) throw new Error('Önizleme alınamadı.')
+      if (!image?.startsWith('data:image/png;base64,')) {
+        throw new Error(L('Önizleme alınamadı.', 'Could not capture preview.'))
+      }
       preview = image
     } catch {
-      if (request === previewRequest) previewError = 'Önizleme alınamadı. Tekrar dene.'
+      if (request === previewRequest) {
+        previewError = L(
+          'Önizleme alınamadı. Tekrar dene.',
+          'Could not capture preview. Try again.'
+        )
+      }
     } finally {
       if (request === previewRequest) previewBusy = false
     }
@@ -152,7 +164,7 @@
     class="modal-backdrop"
     role="dialog"
     aria-modal="true"
-    aria-label="Ekran Görüntüsü Al"
+    aria-label={L('Ekran Görüntüsü Al', 'Take Screenshot')}
     tabindex="-1"
     onclick={(e) => {
       if (e.target === e.currentTarget) onClose()
@@ -162,13 +174,13 @@
     <div class="modal-card" class:region-mode={mode === 'region'}>
       <header class="modal-head">
         <div class="modal-title">
-          <h2>Ekran Görüntüsü</h2>
+          <h2>{L('Ekran Görüntüsü', 'Screenshot')}</h2>
         </div>
         <button
           type="button"
           class="close-btn"
-          aria-label="Kapat"
-          title="Kapat (Esc)"
+          aria-label={L('Kapat', 'Close')}
+          title={L('Kapat (Esc)', 'Close (Esc)')}
           onclick={onClose}
         >
           <Icon name="close" size="16" />
@@ -176,9 +188,9 @@
       </header>
 
       <div class="modal-body">
-        <p class="prompt">Neyi yakalamak istersin?</p>
+        <p class="prompt">{L('Neyi yakalamak istersin?', 'What would you like to capture?')}</p>
 
-        <div class="mode-grid" role="radiogroup" aria-label="Yakalama alanı">
+        <div class="mode-grid" role="radiogroup" aria-label={L('Yakalama alanı', 'Capture area')}>
           <button
             type="button"
             class="mode-card"
@@ -190,8 +202,13 @@
               mode = 'visible'
             }}
           >
-            <strong>Görünür Alan</strong>
-            <small>Ekranda şu an gördüğün bölümü anında yakalar.</small>
+            <strong>{L('Görünür Alan', 'Visible Area')}</strong>
+            <small>
+              {L(
+                'Ekranda şu an gördüğün bölümü anında yakalar.',
+                'Instantly captures what is currently visible on screen.'
+              )}
+            </small>
           </button>
 
           <button
@@ -205,8 +222,13 @@
               mode = 'full'
             }}
           >
-            <strong>Tüm Sayfa</strong>
-            <small>Sayfanın başından sonuna kadar tamamını tek PNG olarak çeker.</small>
+            <strong>{L('Tüm Sayfa', 'Full Page')}</strong>
+            <small>
+              {L(
+                'Sayfanın başından sonuna kadar tamamını tek PNG olarak çeker.',
+                'Captures the entire page from top to bottom as a single PNG.'
+              )}
+            </small>
           </button>
           <button
             type="button"
@@ -216,39 +238,55 @@
             aria-checked={mode === 'region'}
             onclick={chooseRegion}
           >
-            <strong>Bölge Seç</strong>
-            <small>Önizlemede sürükleyerek alan seç.</small>
+            <strong>{L('Bölge Seç', 'Select Region')}</strong>
+            <small
+              >{L(
+                'Önizlemede sürükleyerek alan seç.',
+                'Drag on the preview to select an area.'
+              )}</small
+            >
           </button>
         </div>
 
         {#if mode === 'region'}
           {#if previewBusy}
-            <p role="status">Önizleme hazırlanıyor…</p>
+            <p role="status">{L('Önizleme hazırlanıyor…', 'Preparing preview…')}</p>
           {:else if previewError}
             <p role="alert">{previewError}</p>
-            <button type="button" class="action-btn" onclick={chooseRegion}>Tekrar dene</button>
+            <button type="button" class="action-btn" onclick={chooseRegion}>
+              {L('Tekrar dene', 'Try again')}
+            </button>
           {:else if preview}
             <div class="region-toolbar">
-              <span>Yakalamak istediğin alanı sürükleyerek seç.</span>
+              <span>
+                {L(
+                  'Yakalamak istediğin alanı sürükleyerek seç.',
+                  'Drag to select the area you want to capture.'
+                )}
+              </span>
               <button
                 type="button"
                 class="action-btn"
                 onclick={() => {
                   selection = { x: 0, y: 0, width: 1, height: 1 }
-                }}>Tümünü seç</button
+                }}>{L('Tümünü seç', 'Select all')}</button
               >
             </div>
             <div
               class="region-preview"
               role="group"
-              aria-label="Ekran görüntüsü seçim alanı"
+              aria-label={L('Ekran görüntüsü seçim alanı', 'Screenshot selection area')}
               onpointerdown={startRegion}
               onpointermove={updateRegion}
               onpointerup={finishRegion}
               onpointercancel={cancelRegion}
               onlostpointercapture={cancelRegion}
             >
-              <img src={preview} alt="Sayfanın yakalanmış önizlemesi" draggable="false" />
+              <img
+                src={preview}
+                alt={L('Sayfanın yakalanmış önizlemesi', 'Captured page preview')}
+                draggable="false"
+              />
               {#if selection}
                 <div
                   class="region-selection"
@@ -269,7 +307,7 @@
             disabled={busy || (mode === 'region' && (!preview || !selection))}
             onclick={() => runCapture('clipboard')}
           >
-            Panoya Kopyala
+            {L('Panoya Kopyala', 'Copy to Clipboard')}
           </button>
           <button
             type="button"
@@ -277,13 +315,18 @@
             disabled={busy || (mode === 'region' && (!preview || !selection))}
             onclick={() => runCapture('save')}
           >
-            PNG Olarak Kaydet…
+            {L('PNG Olarak Kaydet…', 'Save as PNG…')}
           </button>
         </div>
       </div>
 
       <footer class="modal-foot">
-        <span>Kısayol: Ctrl+Shift+1 · Esc ile kapat</span>
+        <span
+          >{L(
+            'Kısayol: Ctrl+Shift+1 · Esc ile kapat',
+            'Shortcut: Ctrl+Shift+1 · Esc to close'
+          )}</span
+        >
       </footer>
     </div>
   </div>

@@ -2,6 +2,7 @@
   import { derived } from 'svelte/store'
 
   import { useLogScope } from '@deta/utils/io'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import { ProviderIcons, ProviderLabels, RECOMMENDED_AI_MODELS } from '@deta/types/src/ai.types'
 
   import { Dropdown, type DropdownItem } from '@deta/ui'
@@ -20,21 +21,21 @@
   const ai = useAI()
   const log = useLogScope('ModelPicker')
 
-const modelItems = derived([ai.models], ([models]) => {
+const modelItems = derived([ai.models, appLanguage], ([models, lang]) => {
     let allItems: DropdownItem[] = []
 
     // Recommended models section
     const recommendedModelIds = RECOMMENDED_AI_MODELS.map(m => m.id)
     const recommendedModels = models.filter(model => recommendedModelIds.includes(model.id))
     if (recommendedModels.length > 0) {
-        allItems.push({ label: 'Önerilen', type: 'title' })
+        allItems.push({ label: pickLang('Önerilen', 'Recommended', lang), type: 'title' })
         allItems.push(...recommendedModels.map(model => ({
             id: model.id,
             label: model.label,
             icon: model.icon,
             description: RECOMMENDED_AI_MODELS.find(m => m.id === model.id)?.description,
             rightIcon: !model.vision ? 'vision.off' : '',
-            rightLabel: !model.vision ? 'Görsel Yok' : undefined,
+            rightLabel: !model.vision ? pickLang('Görsel Yok', 'No Vision', lang) : undefined,
             action: () => selectModel(model.id)
         })))
         allItems.push({ type: 'separator' })
@@ -49,7 +50,7 @@ const modelItems = derived([ai.models], ([models]) => {
     //         label: model.label,
     //         icon: model.icon,
     //         rightIcon: !model.vision ? 'vision.off' : '',
-    //         rightLabel: !model.vision ? 'Görsel Yok' : undefined,
+    //         rightLabel: !model.vision ? pickLang('Görsel Yok', 'No Vision', lang) : undefined,
     //         action: () => selectModel(model.id)
     //     })))
     //     allItems.push({ type: 'separator' })
@@ -59,7 +60,7 @@ const modelItems = derived([ai.models], ([models]) => {
     const providerModels = models // .filter(model => model.provider !== 'custom')
     const providers = [...new Set(providerModels.map(model => model.provider))]
 
-    allItems.push({ label: 'Tüm Sağlayıcılar', type: 'title' })
+    allItems.push({ label: pickLang('Tüm Sağlayıcılar', 'All Providers', lang), type: 'title' })
     providers.forEach(provider => {
         const providerGroupModels = providerModels.filter(model => model.provider === provider)
         allItems.push({
@@ -71,7 +72,7 @@ const modelItems = derived([ai.models], ([models]) => {
                 label: model.label,
                 icon: model.icon,
                 rightIcon: !model.vision ? 'vision.off' : '',
-                rightLabel: !model.vision ? 'Görsel Yok' : undefined,
+                rightLabel: !model.vision ? pickLang('Görsel Yok', 'No Vision', lang) : undefined,
                 action: () => selectModel(model.id)
             }))
         })
@@ -79,7 +80,7 @@ const modelItems = derived([ai.models], ([models]) => {
 
     allItems.push({
         id: 'configure',
-        label: 'AI Modellerini Yapılandır',
+        label: pickLang('AI Modellerini Yapılandır', 'Configure AI Models', lang),
         icon: 'settings',
         topSeparator: true,
         action: () => openModelSettings()

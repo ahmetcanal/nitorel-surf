@@ -2,6 +2,8 @@
 
 <script lang="ts">
   import { onMount, untrack } from 'svelte'
+  import { fromStore } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import type {
     NitorelCaptureResult,
     NitorelDumpNote,
@@ -9,6 +11,9 @@
   } from '@deta/services/ipc'
   import { pinnedDumpTitle, type PinnedDump } from './researchDeskState'
   import { nextDumpPollDelay } from './pinnedDumpPoll'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   /*
    * One pinned Dump list in the desk panel: read it, tick notes off, add a line.
@@ -66,7 +71,7 @@
   let pendingAdd: { text: string; shared: string; id: string } | null = null
 
   const isShared = $derived(typeof list !== 'string')
-  const title = $derived(pinnedDumpTitle(list))
+  const title = $derived(pinnedDumpTitle(list, langState.current))
   // Open notes first; the order inside each half is the one Dump gave.
   const sorted = $derived([...notes.filter((n) => !n.done), ...notes.filter((n) => n.done)])
   const openCount = $derived(notes.filter((n) => !n.done).length)
@@ -164,9 +169,16 @@
         res = await send()
       }
     }
-    if (res === 'conflict') message = 'Liste başka yerde değişti, yenilendi.'
-    else if (res === 'signed-out') message = 'Nitorel oturumu yok, işaretlenemedi.'
-    else if (res === 'failed') message = 'İşaretlenemedi.'
+    if (res === 'conflict') {
+      message = L('Liste başka yerde değişti, yenilendi.', 'List changed elsewhere, refreshed.')
+    } else if (res === 'signed-out') {
+      message = L(
+        'Nitorel oturumu yok, işaretlenemedi.',
+        'Not signed in to Nitorel, could not update.'
+      )
+    } else if (res === 'failed') {
+      message = L('İşaretlenemedi.', 'Could not update.')
+    }
     // Every write moves the revision on, so the next tick needs the fresh one.
     if (res === 'ok' || res === 'conflict') await load(pin, 'quiet')
     busyId = null
@@ -199,12 +211,21 @@
     message = ''
     const res = await send(pin, text)
     adding = false
-    if (res === 'signed-out') message = 'Nitorel oturumu yok. Metnin duruyor.'
-    else if (res === 'failed') message = 'Eklenemedi. Metnin duruyor.'
-    else {
+    if (res === 'signed-out') {
+      message = L(
+        'Nitorel oturumu yok. Metnin duruyor.',
+        'Not signed in to Nitorel. Your text is still here.'
+      )
+    } else if (res === 'failed') {
+      message = L('Eklenemedi. Metnin duruyor.', 'Could not add. Your text is still here.')
+    } else {
       draft = ''
-      if (res === 'queued') message = 'Çevrimdışı kuyruğa alındı; bağlantı gelince gidecek.'
-      else await load(pin, 'quiet')
+      if (res === 'queued') {
+        message = L(
+          'Çevrimdışı kuyruğa alındı; bağlantı gelince gidecek.',
+          'Queued offline; will be sent when back online.'
+        )
+      } else await load(pin, 'quiet')
     }
   }
 </script>
@@ -213,36 +234,49 @@
   class="list"
   hidden={!active}
   role="tabpanel"
-  aria-label={`Sabit Dump listesi: ${title}`}
+  aria-label={L(`Sabit Dump listesi: ${title}`, `Pinned Dump list: ${title}`)}
   data-pinned-dump-list={title}
 >
   <header>
     <span class="muted">
-      {isShared ? '👥 Paylaşılan liste' : 'Dump listesi'}
+      {isShared ? L('👥 Paylaşılan liste', '👥 Shared list') : L('Dump listesi', 'Dump list')}
       {#if status === 'ready' && notes.length > 0}
-        · {partial ? `${count} nottan ilk ${notes.length}` : `${openCount} açık`}
+        · {partial
+          ? L(`${count} nottan ilk ${notes.length}`, `First ${notes.length} of ${count} notes`)
+          : L(`${openCount} açık`, `${openCount} open`)}
       {/if}
     </span>
     <div class="actions">
       <button type="button" class="link" onclick={() => api().nitorelOpenApp('dump')}>
-        Dump’ta aç ↗
+        {L('Dump’ta aç ↗', 'Open in Dump ↗')}
       </button>
-      <button type="button" class="link" data-unpin-dump-list onclick={onUnpin}>Kaldır</button>
+      <button type="button" class="link" data-unpin-dump-list onclick={onUnpin}>
+        {L('Kaldır', 'Unpin')}
+      </button>
     </div>
   </header>
 
   {#if status === 'loading'}
-    <p class="muted" role="status">Notlar getiriliyor…</p>
+    <p class="muted" role="status">{L('Notlar getiriliyor…', 'Loading notes…')}</p>
   {:else if status === 'signed-out'}
-    <p class="muted">Bu listeyi görmek için Nitorel’e giriş yap.</p>
+    <p class="muted">
+      {L('Bu listeyi görmek için Nitorel’e giriş yap.', 'Sign in to Nitorel to view this list.')}
+    </p>
     <button type="button" class="link" onclick={() => api().openURL(PROFILE, true)}>
-      Giriş yap
+      {L('Giriş yap', 'Sign in')}
     </button>
   {:else if status === 'gone'}
-    <p class="muted">Bu paylaşılan liste artık yok ya da erişimin kaldırıldı.</p>
+    <p class="muted">
+      {L(
+        'Bu paylaşılan liste artık yok ya da erişimin kaldırıldı.',
+        'This shared list no longer exists or your access was removed.'
+      )}
+    </p>
   {:else if status === 'failed'}
-    <p class="muted">Liste alınamadı.</p>
-    <button type="button" class="link" onclick={() => load(list)}>Tekrar dene</button>
+    <p class="muted">{L('Liste alınamadı.', 'Could not load list.')}</p>
+    <button type="button" class="link" onclick={() => load(list)}>
+      {L('Tekrar dene', 'Try again')}
+    </button>
   {:else}
     {#if sorted.length > 0}
       <ul>
@@ -265,7 +299,7 @@
         {/each}
       </ul>
     {:else}
-      <p class="muted">Bu listede not yok.</p>
+      <p class="muted">{L('Bu listede not yok.', 'No notes in this list.')}</p>
     {/if}
 
     <form onsubmit={add}>
@@ -273,11 +307,11 @@
         type="text"
         bind:value={draft}
         maxlength="1800"
-        placeholder="Bir satır ekle…"
-        aria-label={`${title} listesine ekle`}
+        placeholder={L('Bir satır ekle…', 'Add a line…')}
+        aria-label={L(`${title} listesine ekle`, `Add to ${title} list`)}
       />
       <button type="submit" class="add" disabled={adding || !draft.trim()}>
-        {adding ? '…' : 'Ekle'}
+        {adding ? '…' : L('Ekle', 'Add')}
       </button>
     </form>
   {/if}

@@ -1,6 +1,7 @@
 import { type MentionItem } from '@deta/editor'
 import type { ActionProvider, TeletypeAction } from '../types'
 import { generateUUID, useLogScope, truncate } from '@deta/utils'
+import { pickLang } from '@deta/utils/i18n'
 import { useBrowser } from '../../browser'
 import { Notebook, useNotebookManager } from '../../notebooks'
 
@@ -27,16 +28,19 @@ export class NotebooksProvider implements ActionProvider {
         actions.push(this.createAction(item, 80 - index, ['search', 'notebook', 'note', 'context']))
       })
 
-      if ('drafts'.includes(query.trim().toLowerCase())) {
+      if (
+        'drafts'.includes(query.trim().toLowerCase()) ||
+        'taslaklar'.includes(query.trim().toLowerCase())
+      ) {
         actions.push({
           id: generateUUID(),
-          name: 'Taslaklar',
+          name: pickLang('Taslaklar', 'Drafts'),
           icon: `notebook`,
-          section: 'Defterlerin',
+          section: pickLang('Defterlerin', 'Your Notebooks'),
           priority: 80,
           keywords: ['search', 'notebook', 'note', 'context'],
           description: ``,
-          buttonText: 'Aç',
+          buttonText: pickLang('Aç', 'Open'),
           handler: async () => {
             await this.browser.openNotebookInCurrentTab('drafts')
           }
@@ -54,11 +58,11 @@ export class NotebooksProvider implements ActionProvider {
       id: generateUUID(),
       name: truncate(notebook.nameValue, 30),
       icon: `notebook`,
-      section: 'Defterlerin',
+      section: pickLang('Defterlerin', 'Your Notebooks'),
       priority,
       keywords,
       description: ``,
-      buttonText: 'Aç',
+      buttonText: pickLang('Aç', 'Open'),
       handler: async () => {
         await this.browser.openNotebookInCurrentTab(notebook.id)
       }

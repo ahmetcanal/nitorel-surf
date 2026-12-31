@@ -2,6 +2,8 @@
 
 <script lang="ts">
   import { onMount } from 'svelte'
+  import { fromStore } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import type {
     SurfCollection,
     SurfCollectionColor,
@@ -17,6 +19,9 @@
     getRootBookmarkItems
   } from './sidebarCollectionsTree'
 
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
+
   type CoreCollectionsApi = {
     surfCollectionsGet?: () => Promise<SurfCollectionsSnapshot>
     surfCollectionsMutate?: (
@@ -25,13 +30,13 @@
     onSurfCollectionsChanged?: (cb: (snapshot: SurfCollectionsSnapshot) => void) => () => void
   }
 
-  const COLORS: { id: SurfCollectionColor; hex: string; label: string }[] = [
-    { id: 'amber', hex: '#c68a3f', label: 'Kehribar' },
-    { id: 'teal', hex: '#4b8fa6', label: 'Turkuaz' },
-    { id: 'violet', hex: '#846cb4', label: 'Mor' },
-    { id: 'rose', hex: '#d07d88', label: 'Gül' },
-    { id: 'ink', hex: '#4c463e', label: 'Mürekkep' }
-  ]
+  const COLORS = $derived<{ id: SurfCollectionColor; hex: string; label: string }[]>([
+    { id: 'amber', hex: '#c68a3f', label: L('Kehribar', 'Amber') },
+    { id: 'teal', hex: '#4b8fa6', label: L('Turkuaz', 'Teal') },
+    { id: 'violet', hex: '#846cb4', label: L('Mor', 'Violet') },
+    { id: 'rose', hex: '#d07d88', label: L('Gül', 'Rose') },
+    { id: 'ink', hex: '#4c463e', label: L('Mürekkep', 'Ink') }
+  ])
 
   let {
     collapsed = false,
@@ -116,7 +121,8 @@
     payload: SurfCollectionsMutation
   ): Promise<SurfCollectionsMutationResult> => {
     const fn = api().surfCollectionsMutate
-    if (!fn) return { ok: false, error: 'Yer imi deposu hazır değil.' }
+    if (!fn)
+      return { ok: false, error: L('Yer imi deposu hazır değil.', 'Bookmark store is not ready.') }
     const res = await fn(payload)
     if (res.ok) {
       applySnapshot(res.snapshot)
@@ -180,14 +186,14 @@
         rootName = ''
         flashBanner(
           (res.addedCount ?? 0) > 0
-            ? 'Bağlantı yer imlerine sabitlendi'
-            : 'Bu bağlantı zaten sabitli'
+            ? L('Bağlantı yer imlerine sabitlendi', 'Link pinned to bookmarks')
+            : L('Bu bağlantı zaten sabitli', 'This link is already pinned')
         )
       } else {
         rootError = res.error
       }
     } catch {
-      rootError = 'Bağlantı eklenemedi.'
+      rootError = L('Bağlantı eklenemedi.', 'Could not add link.')
     } finally {
       rootBusy = false
     }
@@ -214,7 +220,7 @@
         rootError = res.error
       }
     } catch {
-      rootError = 'Oluşturulamadı.'
+      rootError = L('Oluşturulamadı.', 'Could not create folder.')
     } finally {
       rootBusy = false
     }
@@ -263,12 +269,18 @@
   const saveUrlToCollection = async (url: string, title: string, collectionId: string) => {
     if (inlineBusy) return
     if (!/^https?:\/\//i.test(url)) {
-      flashBanner('Yalnızca web sekmeleri yer imi klasörüne eklenebilir.')
+      flashBanner(
+        L(
+          'Yalnızca web sekmeleri yer imi klasörüne eklenebilir.',
+          'Only web tabs can be added to a bookmark folder.'
+        )
+      )
       return
     }
     inlineBusy = true
     try {
-      const targetName = collections.find((c) => c.id === collectionId)?.name ?? 'Klasör'
+      const targetName =
+        collections.find((c) => c.id === collectionId)?.name ?? L('Klasör', 'Folder')
       const res = await mutate({
         type: 'add-links',
         collectionId,
@@ -277,15 +289,15 @@
       if (res.ok) {
         onEnsureExpanded(collectionId)
         if ((res.addedCount ?? 0) > 0) {
-          flashBanner(`${targetName} içine eklendi`)
+          flashBanner(L(`${targetName} içine eklendi`, `Added to ${targetName}`))
         } else {
-          flashBanner(`Zaten ${targetName} içinde`)
+          flashBanner(L(`Zaten ${targetName} içinde`, `Already in ${targetName}`))
         }
       } else {
         flashBanner(res.error)
       }
     } catch {
-      flashBanner('Bağlantı eklenemedi.')
+      flashBanner(L('Bağlantı eklenemedi.', 'Could not add link.'))
     } finally {
       inlineBusy = false
     }
@@ -313,12 +325,12 @@
 
         if (res.ok) {
           onEnsureExpanded(collectionId)
-          flashBanner('Bağlantı taşındı.')
+          flashBanner(L('Bağlantı taşındı.', 'Link moved.'))
         } else {
           flashBanner(res.error)
         }
       } catch {
-        flashBanner('Bağlantı taşınamadı.')
+        flashBanner(L('Bağlantı taşınamadı.', 'Could not move link.'))
       }
       return
     }
@@ -349,7 +361,7 @@
 
   const handleMoveLinkToRoot = async (itemId: string) => {
     const res = await mutate({ type: 'edit-link', itemId, collectionId: null })
-    if (res.ok) flashBanner('Bağlantı kök dizine taşındı.')
+    if (res.ok) flashBanner(L('Bağlantı kök dizine taşındı.', 'Link moved to root.'))
     else flashBanner(res.error)
   }
 
@@ -379,7 +391,8 @@
         }
       } else if (inlineForm.mode === 'add-link') {
         const collectionId = inlineForm.targetId
-        const targetName = collections.find((c) => c.id === collectionId)?.name ?? 'Klasör'
+        const targetName =
+          collections.find((c) => c.id === collectionId)?.name ?? L('Klasör', 'Folder')
         const res = await mutate({
           type: 'add-links',
           collectionId,
@@ -390,7 +403,9 @@
           inlineName = ''
           onEnsureExpanded(collectionId)
           flashBanner(
-            (res.addedCount ?? 0) > 0 ? `${targetName} içine eklendi` : `Zaten ${targetName} içinde`
+            (res.addedCount ?? 0) > 0
+              ? L(`${targetName} içine eklendi`, `Added to ${targetName}`)
+              : L(`Zaten ${targetName} içinde`, `Already in ${targetName}`)
           )
         } else {
           inlineError = res.error
@@ -421,14 +436,14 @@
         }
       }
     } catch {
-      inlineError = 'İşlem tamamlanamadı.'
+      inlineError = L('İşlem tamamlanamadı.', 'Operation could not be completed.')
     } finally {
       inlineBusy = false
     }
   }
 </script>
 
-<section class="sidebar-collections" aria-label="Yer imi klasörleri">
+<section class="sidebar-collections" aria-label={L('Yer imi klasörleri', 'Bookmark folders')}>
   <header class="section-head">
     <button
       type="button"
@@ -452,15 +467,15 @@
         <path d="M4 12l8 4.5 8-4.5" />
         <path d="M4 16.5L12 21l8-4.5" />
       </svg>
-      <span class="sec-label">Yer İmleri</span>
+      <span class="sec-label">{L('Yer İmleri', 'Bookmarks')}</span>
     </button>
     <div class="sec-actions">
       <button
         type="button"
         class="sec-btn"
         data-sidebar-new-link
-        title="Klasörsüz bağlantı sabitle"
-        aria-label="Klasörsüz bağlantı sabitle"
+        title={L('Klasörsüz bağlantı sabitle', 'Pin uncategorized link')}
+        aria-label={L('Klasörsüz bağlantı sabitle', 'Pin uncategorized link')}
         onclick={startCreateRootLink}
       >
         <svg
@@ -482,8 +497,8 @@
         type="button"
         class="sec-btn"
         data-sidebar-new-collection
-        title="Yeni yer imi klasörü oluştur"
-        aria-label="Yeni yer imi klasörü oluştur"
+        title={L('Yeni yer imi klasörü oluştur', 'Create new bookmark folder')}
+        aria-label={L('Yeni yer imi klasörü oluştur', 'Create new bookmark folder')}
         onclick={startCreateRoot}
       >
         +
@@ -503,9 +518,9 @@
             type="text"
             use:focusOnMount
             bind:value={rootName}
-            placeholder="Klasör adı…"
+            placeholder={L('Klasör adı…', 'Folder name…')}
             maxlength="80"
-            aria-label="Yeni yer imi klasörü adı"
+            aria-label={L('Yeni yer imi klasörü adı', 'New bookmark folder name')}
             onkeydown={(e) => {
               if (e.key === 'Escape') {
                 creatingRoot = false
@@ -525,7 +540,7 @@
             ×
           </button>
         </div>
-        <div class="color-row" role="radiogroup" aria-label="Klasör rengi">
+        <div class="color-row" role="radiogroup" aria-label={L('Klasör rengi', 'Folder color')}>
           {#each COLORS as c (c.id)}
             <button
               type="button"
@@ -551,9 +566,9 @@
             type="text"
             use:focusOnMount
             bind:value={rootName}
-            placeholder="x.com veya https://…"
+            placeholder={L('x.com veya https://…', 'x.com or https://…')}
             maxlength="1000"
-            aria-label="Sabitlenecek web adresi"
+            aria-label={L('Sabitlenecek web adresi', 'Web address to pin')}
             onkeydown={(e) => {
               if (e.key === 'Escape') {
                 creatingRootLink = false
@@ -580,26 +595,31 @@
     {/if}
 
     {#if !loaded}
-      <p class="state-note">Yükleniyor…</p>
+      <p class="state-note">{L('Yükleniyor…', 'Loading…')}</p>
     {:else if tree.length === 0 && rootLinks.length === 0 && !creatingRoot && !creatingRootLink}
       <div class="empty-block">
         <p class="state-note">
           {searchFilter.trim()
-            ? 'Eşleşen yer imi veya klasör yok.'
-            : 'Doğrudan bağlantı sabitle veya klasör oluştur.'}
+            ? L('Eşleşen yer imi veya klasör yok.', 'No matching bookmarks or folders.')
+            : L(
+                'Doğrudan bağlantı sabitle veya klasör oluştur.',
+                'Pin a link directly or create a folder.'
+              )}
         </p>
         {#if !searchFilter.trim()}
           <div class="empty-actions">
             <button type="button" class="inline-cta" onclick={startCreateRootLink}>
-              + Bağlantı
+              {L('+ Bağlantı', '+ Link')}
             </button>
-            <button type="button" class="inline-cta" onclick={startCreateRoot}> + Klasör </button>
+            <button type="button" class="inline-cta" onclick={startCreateRoot}>
+              {L('+ Klasör', '+ Folder')}
+            </button>
           </div>
         {/if}
       </div>
     {:else}
       {#if rootLinks.length > 0}
-        <div class="root-links-list" aria-label="Sabit bağlantılar">
+        <div class="root-links-list" aria-label={L('Sabit bağlantılar', 'Pinned links')}>
           {#each rootLinks as item (item.id)}
             <div class="root-link-row" data-col-root-link-id={item.id}>
               <button
@@ -617,8 +637,8 @@
               <button
                 type="button"
                 class="root-link-remove"
-                title="Yer imini kaldır"
-                aria-label={`${item.title} yer imini kaldır`}
+                title={L('Yer imini kaldır', 'Remove bookmark')}
+                aria-label={L(`${item.title} yer imini kaldır`, `Remove ${item.title} bookmark`)}
                 onclick={() => void handleRemoveLink(item.id)}
               >
                 ×

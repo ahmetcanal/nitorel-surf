@@ -1,3 +1,5 @@
+import { pickLang } from '@deta/utils/i18n'
+
 const ERROR_CODES_TO_IGNORE = [-3] // -3 is ERR_ABORTED
 
 export interface APIErrorMeta {
@@ -18,7 +20,9 @@ export class APIError extends Error {
 
     this.detail =
       meta.detail ||
-      (meta.status ? `Sunucu hatası ${meta.status || 500}` : 'Bilinmeyen bir sunucu hatası oluştu')
+      (meta.status
+        ? pickLang(`Sunucu hatası ${meta.status || 500}`, `Server error ${meta.status || 500}`)
+        : pickLang('Bilinmeyen bir sunucu hatası oluştu', 'An unknown server error occurred'))
 
     this.body = meta.body
     this.status = meta.status
@@ -33,7 +37,10 @@ export interface NetworkErrorMeta {
 
 export class NetworkError extends Error {
   constructor(meta: NetworkErrorMeta) {
-    const msg = meta.message || meta.cause?.message || 'Bilinmeyen bir ağ hatası oluştu'
+    const msg =
+      meta.message ||
+      meta.cause?.message ||
+      pickLang('Bilinmeyen bir ağ hatası oluştu', 'An unknown network error occurred')
 
     super(msg, { cause: meta.cause })
 
@@ -47,7 +54,7 @@ export const getErrorMessage = (err: unknown, fallback?: string) => {
   } else if (err instanceof NetworkError) {
     return err.message
   } else {
-    return fallback || 'Bilinmeyen bir hata oluştu'
+    return fallback || pickLang('Bilinmeyen bir hata oluştu', 'An unknown error occurred')
   }
 }
 

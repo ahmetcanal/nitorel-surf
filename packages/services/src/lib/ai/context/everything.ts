@@ -1,6 +1,7 @@
-import { writable } from 'svelte/store'
+import { derived } from 'svelte/store'
 
 import { SearchResourceTags } from '@deta/utils/formatting'
+import { appLanguage, pickLang } from '@deta/utils/i18n'
 
 import { ContextItemBase } from './base'
 import type { ContextService } from '../contextManager'
@@ -12,7 +13,7 @@ export class ContextItemEverything extends ContextItemBase {
   constructor(service: ContextService) {
     super(service, 'everything', 'save')
 
-    this.label = writable('Tüm Kitaplığım')
+    this.label = derived(appLanguage, (lang) => pickLang('Tüm Kitaplığım', 'All My Library', lang))
   }
 
   async getResourceIds(_prompt?: string) {

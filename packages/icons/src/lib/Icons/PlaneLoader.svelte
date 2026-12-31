@@ -5,6 +5,8 @@
   export let size: number | string = 32
 
   $: dim = typeof size === 'number' ? `${size}px` : size
+  const loadingLabel =
+    (globalThis as Record<string, unknown>).__NITOREL_APP_LANG__ === 'en' ? 'Loading' : 'Yükleniyor'
 </script>
 
 <span
@@ -12,7 +14,7 @@
   style:width={dim}
   style:height={dim}
   role="status"
-  aria-label="Yükleniyor"
+  aria-label={loadingLabel}
 >
   <FaceAnimated width="100%" height="100%" />
 </span>

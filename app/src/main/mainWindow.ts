@@ -13,6 +13,7 @@ import { WindowState } from './winState'
 import { initAdblocker } from './adblocker'
 import { initDownloadManager } from './downloadManager'
 import { isDev, isMac } from '@deta/utils/system'
+import { pickLang } from '@deta/utils/i18n'
 import { PDFViewerParams, parseURL } from '@deta/utils/formatting'
 
 import { IPC_EVENTS_MAIN } from '@deta/services/ipc'
@@ -632,10 +633,15 @@ function attachGoogleRejectedHint(contents: Electron.WebContents) {
       const box = document.createElement('div');
       box.className = 'box';
       const txt = document.createElement('div');
-      txt.textContent = 'Google, Electron tabanlı tarayıcılarda bazı hesaplar için doğrudan girişi kısıtlayabiliyor. Bu sitede e-posta/kod veya şifre ile giriş seçeneği varsa onu kullanabilirsiniz.';
+      txt.textContent = ${JSON.stringify(
+        pickLang(
+          'Google, Electron tabanlı tarayıcılarda bazı hesaplar için doğrudan girişi kısıtlayabiliyor. Bu sitede e-posta/kod veya şifre ile giriş seçeneği varsa onu kullanabilirsiniz.',
+          'Google may restrict direct sign-in for some accounts in Electron-based browsers. If this site offers email/code or password sign-in, you can use that instead.'
+        )
+      )};
       const closeBtn = document.createElement('button');
       closeBtn.type = 'button';
-      closeBtn.textContent = 'Tamam';
+      closeBtn.textContent = ${JSON.stringify(pickLang('Tamam', 'OK'))};
       closeBtn.addEventListener('click', () => host.remove());
       box.append(txt, closeBtn);
       shadow.append(style, box);

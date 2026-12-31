@@ -2,10 +2,15 @@
 
 <script lang="ts">
   import { onDestroy, tick } from 'svelte'
+  import { fromStore } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import { Icon } from '@deta/icons'
   import { useViewManager } from '@deta/services/views'
   import { isMac } from '@deta/utils'
   import { useConfig } from '@deta/services'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
   import {
     editableActions,
     editableShortcuts,
@@ -31,12 +36,16 @@
   const editableDefaults = new Set(
     editableActions.map((action) => labelCombo(editableShortcuts[action].combo))
   )
+  const editableLabel = (action: EditableShortcut) => {
+    void langState.current
+    return editableShortcuts[action].label
+  }
   const filteredEditable = $derived(
     editableActions.filter((action) => {
       const needle = query.trim().toLocaleLowerCase('tr')
       return (
         !needle ||
-        `${editableShortcuts[action].label} ${labelCombo(overrides[action] ?? editableShortcuts[action].combo)}`
+        `${editableLabel(action)} ${labelCombo(overrides[action] ?? editableShortcuts[action].combo)}`
           .toLocaleLowerCase('tr')
           .includes(needle)
       )
@@ -52,47 +61,107 @@
     void window.api.updateUserConfigSettings({ shortcut_overrides: next })
   }
 
-  const GROUPS = [
+  const GROUPS = $derived([
     {
-      title: 'Gezinme ve Sekmeler',
+      title: L('Gezinme ve Sekmeler', 'Navigation & Tabs'),
       items: [
-        { keys: `${mod} + T`, desc: 'Yeni sekme aç' },
-        { keys: `${mod} + W`, desc: 'Aktif sekmeyi kapat' },
-        { keys: `${mod} + Shift + T`, desc: 'Kapatılan son sekmeyi geri getir' },
-        { keys: `${mod} + L`, desc: 'Adres çubuğuna odaklan (@gh, @yt, @mdn bang destekli)' },
-        { keys: `${mod} + 1..9`, desc: 'Sekmeler arasında geçiş yap' },
-        { keys: `${mod} + O`, desc: 'Dikey / yatay sekme görünümü' },
-        { keys: `${mod} + Shift + P`, desc: 'Yeni Gizli Pencere (Incognito)' }
+        { keys: `${mod} + T`, desc: L('Yeni sekme aç', 'Open new tab') },
+        { keys: `${mod} + W`, desc: L('Aktif sekmeyi kapat', 'Close active tab') },
+        {
+          keys: `${mod} + Shift + T`,
+          desc: L('Kapatılan son sekmeyi geri getir', 'Reopen last closed tab')
+        },
+        {
+          keys: `${mod} + L`,
+          desc: L(
+            'Adres çubuğuna odaklan (@gh, @yt, @mdn bang destekli)',
+            'Focus address bar (supports @gh, @yt, @mdn bangs)'
+          )
+        },
+        { keys: `${mod} + 1..9`, desc: L('Sekmeler arasında geçiş yap', 'Switch between tabs') },
+        {
+          keys: `${mod} + O`,
+          desc: L('Dikey / yatay sekme görünümü', 'Vertical / horizontal tab layout')
+        },
+        {
+          keys: `${mod} + Shift + P`,
+          desc: L('Yeni Gizli Pencere (Incognito)', 'New Private Window (Incognito)')
+        }
       ]
     },
     {
-      title: 'Arama ve Araçlar',
+      title: L('Arama ve Araçlar', 'Search & Tools'),
       items: [
-        { keys: `${mod} + K`, desc: 'Açık sekmelerde, koleksiyonlarda ve geçmişte hızlı ara' },
-        { keys: `${mod} + F`, desc: 'Sayfada bul' },
-        { keys: `${mod} + G / F3`, desc: 'Sonraki / önceki arama eşleşmesi' },
-        { keys: `${mod} + Y`, desc: 'Tarama geçmişi' },
-        { keys: `${mod} + J`, desc: 'İndirme yöneticisi' },
-        { keys: `${mod} + Shift + B`, desc: 'Çevrimdışı Okuma Listesi ve Kalıcı Vurgular' },
-        { keys: `${mod} + Shift + 1`, desc: 'Ekran görüntüsü (Görünür Alan / Tüm Sayfa)' },
-        { keys: `${mod} + P`, desc: 'Yazdır / PDF kaydet' },
-        { keys: `${alt} + R`, desc: 'Okuyucu Modu (reklamsız okuma)' },
-        { keys: `${mod} + + / - / 0`, desc: 'Yakınlaştır / uzaklaştır / sıfırla' },
-        { keys: 'F8', desc: 'Zen Modunu aç/kapat (Esc ile çık)' },
-        { keys: 'F1', desc: 'Bu kısayol listesini aç/kapat' }
+        {
+          keys: `${mod} + K`,
+          desc: L(
+            'Açık sekmelerde, koleksiyonlarda ve geçmişte hızlı ara',
+            'Quick search across open tabs, collections, and history'
+          )
+        },
+        { keys: `${mod} + F`, desc: L('Sayfada bul', 'Find in page') },
+        {
+          keys: `${mod} + G / F3`,
+          desc: L('Sonraki / önceki arama eşleşmesi', 'Next / previous search match')
+        },
+        { keys: `${mod} + Y`, desc: L('Tarama geçmişi', 'Browsing history') },
+        { keys: `${mod} + J`, desc: L('İndirme yöneticisi', 'Downloads manager') },
+        {
+          keys: `${mod} + Shift + B`,
+          desc: L(
+            'Çevrimdışı Okuma Listesi ve Kalıcı Vurgular',
+            'Offline Reading List and Permanent Highlights'
+          )
+        },
+        {
+          keys: `${mod} + Shift + 1`,
+          desc: L(
+            'Ekran görüntüsü (Görünür Alan / Tüm Sayfa)',
+            'Screenshot (Visible Area / Full Page)'
+          )
+        },
+        { keys: `${mod} + P`, desc: L('Yazdır / PDF kaydet', 'Print / Save PDF') },
+        {
+          keys: `${alt} + R`,
+          desc: L('Okuyucu Modu (reklamsız okuma)', 'Reader Mode (distraction-free reading)')
+        },
+        {
+          keys: `${mod} + + / - / 0`,
+          desc: L('Yakınlaştır / uzaklaştır / sıfırla', 'Zoom in / zoom out / reset')
+        },
+        {
+          keys: 'F8',
+          desc: L('Zen Modunu aç/kapat (Esc ile çık)', 'Toggle Zen Mode (Esc to exit)')
+        },
+        {
+          keys: 'F1',
+          desc: L('Bu kısayol listesini aç/kapat', 'Toggle this shortcuts list')
+        }
       ]
     },
     {
       title: 'Nitorel PKM',
       items: [
-        { keys: `${mod} + Shift + M`, desc: "Sayfayı Nitorel Marks'a ekle (.md)" },
-        { keys: `${mod} + Shift + D`, desc: "Seçili metni Nitorel Dump'a gönder" },
-        { keys: `${mod} + Shift + A`, desc: 'Haftalık ajandayı aç' },
-        { keys: `${mod} + Shift + C`, desc: 'Aktif sekme adresini kopyala' },
-        { keys: `${mod} + ,`, desc: 'Ayarlar (Nitorel · Genel · Gizlilik)' }
+        {
+          keys: `${mod} + Shift + M`,
+          desc: L("Sayfayı Nitorel Marks'a ekle (.md)", 'Add page to Nitorel Marks (.md)')
+        },
+        {
+          keys: `${mod} + Shift + D`,
+          desc: L("Seçili metni Nitorel Dump'a gönder", 'Send selected text to Nitorel Dump')
+        },
+        { keys: `${mod} + Shift + A`, desc: L('Haftalık ajandayı aç', 'Open weekly agenda') },
+        {
+          keys: `${mod} + Shift + C`,
+          desc: L('Aktif sekme adresini kopyala', 'Copy active tab URL')
+        },
+        {
+          keys: `${mod} + ,`,
+          desc: L('Ayarlar (Nitorel · Genel · Gizlilik)', 'Settings (Nitorel · General · Privacy)')
+        }
       ]
     }
-  ]
+  ])
 
   let query = $state('')
   let inputEl: HTMLInputElement | undefined = $state()
@@ -151,7 +220,7 @@
     class="modal-backdrop"
     role="dialog"
     aria-modal="true"
-    aria-label="Klavye Kısayolları"
+    aria-label={L('Klavye Kısayolları', 'Keyboard Shortcuts')}
     tabindex="-1"
     onclick={(e) => {
       if (e.target === e.currentTarget) onClose()
@@ -160,12 +229,12 @@
   >
     <div class="modal-card">
       <header class="modal-head">
-        <h2>Klavye Kısayolları</h2>
+        <h2>{L('Klavye Kısayolları', 'Keyboard Shortcuts')}</h2>
         <button
           type="button"
           class="close-btn"
-          aria-label="Kapat"
-          title="Kapat (Esc)"
+          aria-label={L('Kapat', 'Close')}
+          title={L('Kapat (Esc)', 'Close (Esc)')}
           onclick={onClose}
         >
           <Icon name="close" size="16" />
@@ -177,7 +246,7 @@
           bind:this={inputEl}
           type="text"
           class="search-input"
-          placeholder="Kısayol veya özellik ara…"
+          placeholder={L('Kısayol veya özellik ara…', 'Search shortcuts or features…')}
           bind:value={query}
         />
       </div>
@@ -185,21 +254,28 @@
       <div class="modal-list">
         {#if filteredEditable.length > 0}
           <section class="group editable-group">
-            <h3>Düzenlenebilir kısayollar</h3>
+            <h3>{L('Düzenlenebilir kısayollar', 'Customizable shortcuts')}</h3>
             <p class="edit-hint">
-              Çakışan ve sistem için ayrılmış kombinasyonlar seçilemez. F1 daima bu pencereyi açar.
+              {L(
+                'Çakışan ve sistem için ayrılmış kombinasyonlar seçilemez. F1 daima bu pencereyi açar.',
+                'Conflicting and system-reserved combinations cannot be selected. F1 always opens this dialog.'
+              )}
             </p>
             <ul>
               {#each filteredEditable as action (action)}
                 <li>
-                  <span class="desc">{editableShortcuts[action].label}</span>
+                  <span class="desc">{editableLabel(action)}</span>
                   <select
-                    aria-label={`${editableShortcuts[action].label} kısayolu`}
+                    aria-label={L(
+                      `${editableLabel(action)} kısayolu`,
+                      `${editableLabel(action)} shortcut`
+                    )}
                     value={overrides[action] ?? ''}
                     onchange={(event) => changeShortcut(action, event.currentTarget.value)}
                   >
                     <option value=""
-                      >{labelCombo(editableShortcuts[action].combo)} (varsayılan)</option
+                      >{labelCombo(editableShortcuts[action].combo)}
+                      ({L('varsayılan', 'default')})</option
                     >
                     {#each assignableCombos as combo (combo)}
                       <option value={combo} disabled={!available(action, combo)}
@@ -215,7 +291,7 @@
               type="button"
               onclick={() => window.api.updateUserConfigSettings({ shortcut_overrides: {} })}
             >
-              Varsayılanlara dön
+              {L('Varsayılanlara dön', 'Reset to defaults')}
             </button>
           </section>
         {/if}
@@ -233,12 +309,12 @@
           </section>
         {/each}
         {#if filteredGroups.length === 0 && filteredEditable.length === 0}
-          <div class="empty-state">Eşleşen kısayol yok.</div>
+          <div class="empty-state">{L('Eşleşen kısayol yok.', 'No matching shortcuts.')}</div>
         {/if}
       </div>
 
       <footer class="modal-foot">
-        <span>F1 veya Esc ile kapat</span>
+        <span>{L('F1 veya Esc ile kapat', 'Press F1 or Esc to close')}</span>
       </footer>
     </div>
   </div>

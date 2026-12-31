@@ -1,19 +1,44 @@
 <script lang="ts" context="module">
+  import { pickLang } from '@deta/utils/i18n'
   import Notification from './Notification.svelte'
 
   export const NOTIFICATION_CONTENTS: Record<string, { title: string; body: string }> = {
     default_browser: {
-      title: '🏄‍♂️ Gezinmek keyifli mi?',
-      body: `Nitorel Surf’ü sevdiysen, gün boyu iş akışlarında seninle olması için
-ana tarayıcın yap.`
+      get title(): string {
+        return pickLang('🏄‍♂️ Gezinmek keyifli mi?', '🏄‍♂️ Enjoying browsing?')
+      },
+      get body(): string {
+        return pickLang(
+          `Nitorel Surf’ü sevdiysen, gün boyu iş akışlarında seninle olması için
+ana tarayıcın yap.`,
+          `If you’re enjoying Nitorel Surf, make it your default browser so it’s with you across your daily workflow.`
+        )
+      }
     },
     deanonymize_prompt: {
-      title: '👍 Nitorel Surf’ü geliştirmemize yardım et!',
-      body: `Görünüşe göre Nitorel Surf’ü epey kullanıyorsun!`
+      get title(): string {
+        return pickLang(
+          '👍 Nitorel Surf’ü geliştirmemize yardım et!',
+          '👍 Help us improve Nitorel Surf!'
+        )
+      },
+      get body(): string {
+        return pickLang(
+          `Görünüşe göre Nitorel Surf’ü epey kullanıyorsun!`,
+          `Looks like you’re using Nitorel Surf quite a bit!`
+        )
+      }
     },
     book_call: {
-      title: `✨ Harika gidiyorsun!`,
-      body: `Nitorel Surf’ü nasıl kullandığını, en sevdiğin özellikleri ve neyi geliştirmemiz gerektiğini duymak isteriz. <br>Kısa bir görüşmeye var mısın?`
+      get title(): string {
+        return pickLang(`✨ Harika gidiyorsun!`, `✨ You’re doing great!`)
+      },
+      get body(): string {
+        return pickLang(
+          `Nitorel Surf’ü nasıl kullandığını, en sevdiğin özellikleri ve neyi geliştirmemiz gerektiğini duymak isteriz. <br>Kısa bir görüşmeye var mısın?`,
+          `We’d love to hear how you use Nitorel Surf, your favorite features, and what we can improve. <br>Up for a quick chat?`
+        )
+      }
     }
   }
 

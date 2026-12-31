@@ -1,3 +1,4 @@
+import { pickLang } from '@deta/utils/i18n'
 import type { CloudLayout } from './cloudLayoutRestore'
 import type { WorkspaceRoutingState } from './workspaceRoutingModel'
 import type { ArchiveMinutes } from './tabArchiveModel'
@@ -144,7 +145,13 @@ export function persistCloudPreferences(
         rollbackFailed = true
       }
     }
-    if (rollbackFailed) throw Error('Ayarlar kısmen yazıldı; yerel depolama geri alınamadı.')
+    if (rollbackFailed)
+      throw Error(
+        pickLang(
+          'Ayarlar kısmen yazıldı; yerel depolama geri alınamadı.',
+          'Preferences were partially written and local storage could not be rolled back.'
+        )
+      )
     throw error
   }
 }

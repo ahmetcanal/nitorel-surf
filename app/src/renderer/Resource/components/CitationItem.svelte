@@ -12,7 +12,8 @@
 
 <script lang="ts">
   import { createEventDispatcher, getContext, onMount } from 'svelte'
-  import { type Writable, writable } from 'svelte/store'
+  import { fromStore, type Writable, writable } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import {
     copyToClipboard,
     generateID,
@@ -48,6 +49,9 @@
   export let info: CitationInfo | undefined = undefined
 
   export let toasts = useToasts()
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   const log = useLogScope('CitationItem')
 
@@ -168,7 +172,7 @@
       if (!url) {
         if (!resource) {
           log.error('Failed to open citation: no URL or resource')
-          toasts.error('Kaynak açılamadı')
+          toasts.error(L('Kaynak açılamadı', 'Could not open source'))
           return
         }
 
@@ -222,7 +226,12 @@
     log.debug('Citation clicked', citationID)
 
     if (citationType === 'image') {
-      toasts.info(`Görsel kaynaklar henüz kaynağa atlamayı desteklemiyor`)
+      toasts.info(
+        L(
+          'Görsel kaynaklar henüz kaynağa atlamayı desteklemiyor',
+          'Image citations do not support jumping to source yet'
+        )
+      )
       return
     }
 
@@ -278,7 +287,7 @@
     if (!url) return
 
     copyToClipboard(url)
-    toasts.success('Kaynak adresi panoya kopyalandı')
+    toasts.success(L('Kaynak adresi panoya kopyalandı', 'Source URL copied to clipboard'))
   }
 
   const isURL = (url: string) => {
@@ -325,7 +334,7 @@
     if (source?.metadata?.url) {
       tooltipText = truncateURL(source.metadata.url, maxTitleLength)
     } else if (citationType === 'image') {
-      tooltipText = 'screenshot or image'
+      tooltipText = L('ekran görüntüsü veya görsel', 'screenshot or image')
     } else {
       tooltipText = renderID
     }
@@ -377,7 +386,7 @@
   {#if skipContext}
     <div class="inline-flex items-center justify-center gap-1 select-none">
       {#if source?.metadata?.timestamp !== undefined && source.metadata.timestamp !== null}
-        <img src="https://www.youtube.com/favicon.ico" alt="YouTube simgesi" />
+        <img src="https://www.youtube.com/favicon.ico" alt={L('YouTube simgesi', 'YouTube icon')} />
         {#if !hideText}
           <div class="select-none">
             {#if general}
@@ -393,7 +402,7 @@
         {:else if (canonicalUrl || isURL(source.metadata.url)) && !faviconFailed}
           <img
             src={siteFavicon(canonicalUrl || source.metadata.url)}
-            alt="kaynak simgesi"
+            alt={L('kaynak simgesi', 'source icon')}
             on:error={() => (faviconFailed = true)}
           />
         {:else if resource?.type}
@@ -441,7 +450,7 @@
   {:else}
     <div class="inline-flex items-center justify-center gap-1 select-none">
       {#if source?.metadata?.timestamp !== undefined && source.metadata.timestamp !== null}
-        <img src="https://www.youtube.com/favicon.ico" alt="YouTube simgesi" />
+        <img src="https://www.youtube.com/favicon.ico" alt={L('YouTube simgesi', 'YouTube icon')} />
         {#if !hideText}
           <div class="select-none">
             {#if general}
@@ -457,7 +466,7 @@
         {:else if (canonicalUrl || isURL(source.metadata.url)) && !faviconFailed}
           <img
             src={siteFavicon(canonicalUrl || source.metadata.url)}
-            alt="kaynak simgesi"
+            alt={L('kaynak simgesi', 'source icon')}
             on:error={() => (faviconFailed = true)}
           />
         {:else if resource?.type}

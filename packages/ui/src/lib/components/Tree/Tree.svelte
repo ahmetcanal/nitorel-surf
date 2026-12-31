@@ -4,6 +4,11 @@
   import TreeDragItem from './TreeDragItem.svelte'
   import { createTreeStore, type TreeStore } from './tree.store.svelte'
   import type { Snippet } from 'svelte'
+  import { fromStore } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
   import type { BaseTreeNode, TreeConfig, TreeEvents, TreeNodeAction, TreeDragDropOperation } from './tree.types'
 
   type TreeProps<T extends BaseTreeNode = BaseTreeNode> = {
@@ -89,7 +94,7 @@
         {#if empty}
           {@render empty()}
         {:else}
-          <span class="tree-empty-text">Gösterilecek öğe yok</span>
+          <span class="tree-empty-text">{L('Gösterilecek öğe yok', 'No items to display')}</span>
         {/if}
       </div>
     {:else}

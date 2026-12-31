@@ -1,6 +1,10 @@
 <script lang="ts">
   import { fromStore, writable } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import { Icon } from '@deta/icons'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
   import { useBrowser } from '@deta/services/browser'
   import { isNitoPanelUrl } from '../../stores/nitoPanel'
   import { useConfig } from '@deta/services'
@@ -115,13 +119,13 @@
       tab !== undefined
         ? {
             type: 'action',
-            text: 'Kenar Çubuğunda Aç',
+            text: L('Kenar Çubuğunda Aç', 'Open in Sidebar'),
             icon: 'sidebar.right',
             action: () => browser.moveTabToSidebar(tab)
           }
         : {
             type: 'action',
-            text: 'Sekme Olarak Aç',
+            text: L('Sekme Olarak Aç', 'Open as Tab'),
             icon: 'arrow.up.right',
             action: () => {
               if (!isNitoPanelUrl($activeLocation)) browser.moveSidebarViewToTab()
@@ -131,7 +135,7 @@
 
     {
       type: 'action',
-      text: 'Adresi Kopyala',
+      text: L('Adresi Kopyala', 'Copy URL'),
       icon: 'copy',
       action: () => (tab ? tab.copyURL() : view.copyURL())
     },
@@ -139,7 +143,7 @@
     ...conditionalArrayItem<CtxItem>(/^https?:\/\//i.test($activeLocation || ''), [
       {
         type: 'action',
-        text: 'Markdown Bağlantısı Kopyala',
+        text: L('Markdown Bağlantısı Kopyala', 'Copy Markdown Link'),
         icon: 'link',
         action: () => {
           const md = formatMarkdownLink(view.titleValue || '', $activeLocation)
@@ -148,7 +152,7 @@
       },
       {
         type: 'action',
-        text: 'Sayfayı Markdown Kopyala',
+        text: L('Sayfayı Markdown Kopyala', 'Copy Page as Markdown'),
         icon: 'file',
         action: () => void window.api.copyPageAsMarkdown?.()
       }
@@ -158,36 +162,41 @@
     {
       type: 'action',
       text: globalForcedDark
-        ? 'Tüm Sitelerde Zorla Koyu: Açık'
-        : 'Tüm Sitelerde Zorla Koyu: Kapalı',
+        ? L('Tüm Sitelerde Zorla Koyu: Açık', 'Force Dark on All Sites: On')
+        : L('Tüm Sitelerde Zorla Koyu: Kapalı', 'Force Dark on All Sites: Off'),
       action: () =>
         void window.api.updateUserConfigSettings({ force_dark_enabled: !globalForcedDark })
     },
     ...conditionalArrayItem<CtxItem>(!!appearanceOrigin, {
       type: 'action',
-      text: siteForcedDark ? 'Bu Sitede Zorla Koyu Modu Kapat' : 'Bu Sitede Zorla Koyu Modu Aç',
+      text: siteForcedDark
+        ? L('Bu Sitede Zorla Koyu Modu Kapat', 'Disable Force Dark on This Site')
+        : L('Bu Sitede Zorla Koyu Modu Aç', 'Enable Force Dark on This Site'),
       action: () => changeSiteAppearance(!siteForcedDark)
     }),
     ...conditionalArrayItem<CtxItem>(hasSiteOverride, {
       type: 'action',
-      text: 'Bu Site İçin Genel Ayarı Kullan',
+      text: L('Bu Site İçin Genel Ayarı Kullan', 'Use Global Setting for This Site'),
       action: () => changeSiteAppearance(null)
     }),
 
     { type: 'separator' },
     {
       type: 'action',
-      text: 'Yeni Pencere (Ctrl+N)',
+      text: L('Yeni Pencere (Ctrl+N)', 'New Window (Ctrl+N)'),
       icon: 'add',
       action: () => void window.api?.openNormalWindow?.()
     },
     ...conditionalArrayItem<CtxItem>(tabsService.recentlyClosedTabsValue.length > 0, {
       type: 'sub-menu',
-      text: `Son Kapatılan Sekmeler (${Math.min(10, tabsService.recentlyClosedTabsValue.length)})`,
+      text: L(
+        `Son Kapatılan Sekmeler (${Math.min(10, tabsService.recentlyClosedTabsValue.length)})`,
+        `Recently Closed Tabs (${Math.min(10, tabsService.recentlyClosedTabsValue.length)})`
+      ),
       icon: 'history',
       items: tabsService.recentlyClosedTabsValue.slice(0, 10).map((closed, idx) => ({
         type: 'action',
-        text: (closed.title || closed.url || 'Sekme').slice(0, 48),
+        text: (closed.title || closed.url || L('Sekme', 'Tab')).slice(0, 48),
         action: () => void tabsService.reopenClosedTabAt(idx)
       }))
     }),
@@ -196,19 +205,19 @@
       { type: 'separator' },
       {
         type: 'action',
-        text: 'Sayfayı Yenile',
+        text: L('Sayfayı Yenile', 'Reload Page'),
         icon: 'reload',
         action: () => view.webContents.reload()
       },
       {
         type: 'action',
-        text: 'Geri Git',
+        text: L('Geri Git', 'Go Back'),
         icon: 'arrow.left',
         action: () => view.webContents.goBack()
       },
       {
         type: 'action',
-        text: 'İleri Git',
+        text: L('İleri Git', 'Go Forward'),
         icon: 'arrow.right',
         action: () => view.webContents.goForward()
       }
@@ -220,13 +229,13 @@
       $viewType === ViewType.Resource
         ? {
             type: 'action',
-            text: 'Canlı Sürümü Görüntüle',
+            text: L('Canlı Sürümü Görüntüle', 'View Live Version'),
             icon: 'world',
             action: () => handleOpenResource(false)
           }
         : {
             type: 'action',
-            text: 'Çevrimdışı Sürümü Görüntüle',
+            text: L('Çevrimdışı Sürümü Görüntüle', 'View Offline Version'),
             icon: 'save',
             action: () => handleOpenResource(true)
           }
@@ -234,14 +243,16 @@
 
     ...conditionalArrayItem<CtxItem>(!!resource, {
       type: 'action',
-      text: isMac() ? 'Finder’da Göster' : 'Dosya Yöneticisinde Göster',
+      text: isMac()
+        ? L('Finder’da Göster', 'Show in Finder')
+        : L('Dosya Yöneticisinde Göster', 'Show in File Manager'),
       icon: 'folder.open',
       action: () => handleOpenAsFile()
     }),
 
     ...conditionalArrayItem<CtxItem>(resource?.type === ResourceTypes.DOCUMENT_SPACE_NOTE, {
       type: 'action',
-      text: 'Markdown Olarak Dışa Aktar',
+      text: L('Markdown Olarak Dışa Aktar', 'Export as Markdown'),
       icon: 'save',
       action: () => handleExport()
     }),
@@ -250,7 +261,7 @@
       {
         type: 'action',
         kind: 'danger',
-        text: 'Nitorel Surf’ten Sil',
+        text: L('Nitorel Surf’ten Sil', 'Delete from Nitorel Surf'),
         icon: 'trash',
         action: onDeleteResource
       }
@@ -262,10 +273,10 @@
   type="button"
   class="page-actions-trigger ignore-click-outside"
   class:active={pageActionsOpen}
-  aria-label="Sayfa işlemleri"
+  aria-label={L('Sayfa işlemleri', 'Page actions')}
   aria-haspopup="menu"
   aria-expanded={pageActionsOpen}
-  title="Sayfa işlemleri"
+  title={L('Sayfa işlemleri', 'Page actions')}
   onclick={(event) => {
     if (pageActionsOpen) {
       closeContextMenu()

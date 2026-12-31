@@ -31,8 +31,12 @@
     useLogScope
   } from '@deta/utils'
   import Breadcrumb from './Breadcrumb.svelte'
-  import { writable } from 'svelte/store'
+  import { fromStore, writable } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import { contextMenu, RisoText, RisoTextController, type CtxItem } from '@deta/ui'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
   import { Icon } from '@deta/icons'
   import { cubicOut, expoOut } from 'svelte/easing'
   import { Tween } from 'svelte/motion'
@@ -75,7 +79,9 @@
 
     if ($viewTypeData.type === ViewType.Notebook || $viewTypeData.type === ViewType.NotebookHome) {
       if ($viewTitle.startsWith('surf://')) {
-        return $viewTypeData.type === ViewType.NotebookHome ? 'Nitorel Surf' : 'Defter'
+        return $viewTypeData.type === ViewType.NotebookHome
+          ? 'Nitorel Surf'
+          : L('Defter', 'Notebook')
       }
 
       return truncate($viewTitle, 69)
@@ -174,7 +180,7 @@
     const items: CtxItem[] = [
       {
         type: 'action',
-        text: 'Adresi kopyala',
+        text: L('Adresi kopyala', 'Copy URL'),
         icon: 'copy',
         disabled: !url,
         action: () => {
@@ -183,7 +189,7 @@
       },
       {
         type: 'action',
-        text: 'Markdown bağlantısı kopyala',
+        text: L('Markdown bağlantısı kopyala', 'Copy Markdown link'),
         icon: 'link',
         disabled: !url,
         action: () => {
@@ -199,7 +205,9 @@
           const isUrl = Boolean(parseStringIntoBrowserLocation(clip))
           items.push({
             type: 'action',
-            text: isUrl ? 'Yapıştır ve git' : 'Yapıştır ve ara',
+            text: isUrl
+              ? L('Yapıştır ve git', 'Paste and go')
+              : L('Yapıştır ve ara', 'Paste and search'),
             icon: 'arrow.right',
             action: () => navigateRawInput(clip)
           })
@@ -209,7 +217,7 @@
       }
       items.push({
         type: 'action',
-        text: 'Adresi düzenle',
+        text: L('Adresi düzenle', 'Edit URL'),
         icon: 'edit',
         action: () => {
           isEditingUrl = true
@@ -866,7 +874,9 @@
         bind:this={inputEl}
         type="text"
         value={inputValue}
-        placeholder={isNewTabLocation ? 'Adres gir veya web’de ara…' : ''}
+        placeholder={isNewTabLocation
+          ? L('Adres gir veya web’de ara…', 'Enter URL or search the web…')
+          : ''}
         autocomplete="off"
         spellcheck="false"
         oninput={handleLocationInput}
@@ -878,8 +888,12 @@
           class="location-copy-btn"
           class:copied={copiedLocation}
           data-location-copy-btn
-          title={copiedLocation ? 'Adres kopyalandı' : 'Adresi kopyala'}
-          aria-label={copiedLocation ? 'Adres kopyalandı' : 'Adresi kopyala'}
+          title={copiedLocation
+            ? L('Adres kopyalandı', 'URL copied')
+            : L('Adresi kopyala', 'Copy URL')}
+          aria-label={copiedLocation
+            ? L('Adres kopyalandı', 'URL copied')
+            : L('Adresi kopyala', 'Copy URL')}
           onmousedown={(e) => {
             e.preventDefault()
             e.stopPropagation()
@@ -953,7 +967,7 @@
     <div
       class="suggest-dropdown"
       role="listbox"
-      aria-label="Arama ve adres önerileri"
+      aria-label={L('Arama ve adres önerileri', 'Search and URL suggestions')}
       data-search-suggestions
     >
       {#each dropdownItems as item, idx (`${item.kind}:${item.kind === 'search' ? item.query : item.url}:${item.label}`)}
@@ -1004,12 +1018,12 @@
           <span class="suggest-label">{item.label}</span>
           <span class="suggest-kind">
             {item.kind === 'tab'
-              ? 'Sekmeye geç'
+              ? L('Sekmeye geç', 'Switch to tab')
               : item.kind === 'bookmark'
-                ? 'Yer imi'
+                ? L('Yer imi', 'Bookmark')
                 : item.kind === 'url'
-                  ? 'Adres'
-                  : 'Ara'}
+                  ? L('Adres', 'URL')
+                  : L('Ara', 'Search')}
           </span>
         </button>
       {/each}

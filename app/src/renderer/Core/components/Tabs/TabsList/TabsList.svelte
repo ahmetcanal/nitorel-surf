@@ -14,6 +14,10 @@
   import { workspacesStore, isTabInActiveWorkspace } from '../../../stores/workspaces'
   import { tabArchiveStore } from '../../../stores/tabArchive'
   import { fromStore } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   const tabsService = useTabs()
   const archivedState = fromStore(tabArchiveStore)
@@ -132,8 +136,8 @@
       type="button"
       class="horizontal-add-tab-btn"
       data-horizontal-add-tab
-      aria-label="Yeni sekme aç"
-      title="Yeni sekme (Ctrl+T)"
+      aria-label={L('Yeni sekme aç', 'Open new tab')}
+      title={L('Yeni sekme (Ctrl+T)', 'New tab (Ctrl+T)')}
       onclick={handleNewTab}
     >
       <svg

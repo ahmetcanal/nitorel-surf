@@ -10,7 +10,8 @@
   import { ResourceTypes, SpaceEntryOrigin } from '@deta/types'
   import { SearchResourceTags, truncate, useDebounce, useLogScope, wait } from '@deta/utils'
   import { onMount } from 'svelte'
-  import { get, writable } from 'svelte/store'
+  import { fromStore, writable } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import { type MessagePortClient } from '@deta/services/messagePort'
   import { handleResourceClick, openResource } from '../handlers/notebookOpenHandlers'
   import { Icon } from '@deta/icons'
@@ -37,6 +38,9 @@
 
   const notebookId = (route.result.path.params as any).notebookId as string
 
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
+
   const log = useLogScope('NotebookDetailRoute')
   const resourceManager = useResourceManager()
   const notebookManager = useNotebookManager()
@@ -61,10 +65,10 @@
       return [
         {
           label: hasActiveTabMention
-            ? 'Sayfa analiz ediliyor'
+            ? L('Sayfa analiz ediliyor', 'Analyzing page')
             : hasMentions
-              ? 'Bahsedilenler analiz ediliyor'
-              : 'İstemler oluşturuluyor',
+              ? L('Bahsedilenler analiz ediliyor', 'Analyzing mentions')
+              : L('İstemler oluşturuluyor', 'Generating prompts'),
           prompt: '',
           loading: true
         }
@@ -89,13 +93,13 @@
   let notebookData = $derived(notebook.data ?? writable(null))
   let isCustomizingNotebook = $state(null)
 
-  let title = $derived(notebook?.nameValue ?? 'Notebook')
+  let title = $derived(notebook?.nameValue ?? L('Defter', 'Notebook'))
 
   const handleCreateNote = async () => {
     const note = await resourceManager.createResourceNote(
       '',
       {
-        name: 'Adsız Not'
+        name: L('Adsız Not', 'Untitled Note')
       },
       undefined,
       true
@@ -112,11 +116,17 @@
 
   const handleDeleteNotebook = async (notebook: Notebook) => {
     const { closeType: confirmed } = await openDialog({
-      title: `Sil: <i>${truncate(notebook.nameValue, 26)}</i>`,
-      message: `Bu işlem geri alınamaz. <br>Kaynakların silinmeyecek.`,
+      title: L(
+        `Sil: <i>${truncate(notebook.nameValue, 26)}</i>`,
+        `Delete: <i>${truncate(notebook.nameValue, 26)}</i>`
+      ),
+      message: L(
+        'Bu işlem geri alınamaz. <br>Kaynakların silinmeyecek.',
+        'This action cannot be undone. <br>Your resources will not be deleted.'
+      ),
       actions: [
-        { title: 'İptal', type: 'reset' },
-        { title: 'Sil', type: 'submit', kind: 'danger' }
+        { title: L('İptal', 'Cancel'), type: 'reset' },
+        { title: L('Sil', 'Delete'), type: 'submit', kind: 'danger' }
       ]
     })
     if (!confirmed) return
@@ -236,7 +246,7 @@
                 items: [
                   {
                     type: 'action',
-                    text: 'Özelleştir',
+                    text: L('Özelleştir', 'Customize'),
                     icon: 'edit',
                     action: () => (isCustomizingNotebook = notebook)
                   },
@@ -244,7 +254,7 @@
                   {
                     type: 'action',
                     kind: 'danger',
-                    text: 'Sil',
+                    text: L('Sil', 'Delete'),
                     icon: 'trash',
                     action: () => handleDeleteNotebook(notebook)
                   }

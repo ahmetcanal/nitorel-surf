@@ -1,9 +1,7 @@
 import type { WebContents } from 'electron'
+import { pickLang } from '@deta/utils/i18n'
 import defuddleSource from './vendor/defuddle.full.js?raw'
-import {
-  READER_ALLOWED_TAGS,
-  READER_DROP_WITH_CONTENT_TAGS
-} from './readerSanitize'
+import { READER_ALLOWED_TAGS, READER_DROP_WITH_CONTENT_TAGS } from './readerSanitize'
 
 // Distinct isolated world so Reader Mode never touches the page's main JS world.
 const READER_WORLD_ID = 1100
@@ -30,6 +28,14 @@ export async function toggleReaderModeOnWebContents(
 
   const allowedJson = JSON.stringify(READER_ALLOWED_TAGS)
   const dropJson = JSON.stringify(READER_DROP_WITH_CONTENT_TAGS)
+  const readerLabelsJson = JSON.stringify({
+    headerPrefix: pickLang('Okuyucu Modu · ', 'Reader Mode · '),
+    readMinSuffix: pickLang(' dk okuma', ' min read'),
+    originalPage: pickLang('Orijinal Sayfa (Alt+R)', 'Original Page (Alt+R)'),
+    themePaper: pickLang('Kağıt', 'Paper'),
+    themeLight: pickLang('Açık', 'Light'),
+    themeDark: pickLang('Koyu', 'Dark')
+  })
 
   const script = `(() => {
     const HOST_ID = 'nitorel-surf-reader-host';
@@ -220,8 +226,9 @@ export async function toggleReaderModeOnWebContents(
     const toolbar = document.createElement('div');
     toolbar.className = 'toolbar';
 
+    const labels = ${readerLabelsJson};
     const left = document.createElement('div');
-    left.textContent = 'Okuyucu Modu · ' + readMin + ' dk okuma';
+    left.textContent = labels.headerPrefix + readMin + labels.readMinSuffix;
 
     const controls = document.createElement('div');
     controls.className = 'controls';
@@ -293,7 +300,7 @@ export async function toggleReaderModeOnWebContents(
 
     const closeBtn = document.createElement('button');
     closeBtn.type = 'button';
-    closeBtn.textContent = 'Orijinal Sayfa (Alt+R)';
+    closeBtn.textContent = labels.originalPage;
     closeBtn.addEventListener('click', (e) => {
       e.preventDefault();
       e.stopPropagation();
@@ -304,9 +311,9 @@ export async function toggleReaderModeOnWebContents(
       smaller,
       sizeLabel,
       larger,
-      mkTheme('paper', 'Kağıt'),
-      mkTheme('light', 'Açık'),
-      mkTheme('dark', 'Koyu'),
+      mkTheme('paper', labels.themePaper),
+      mkTheme('light', labels.themeLight),
+      mkTheme('dark', labels.themeDark),
       closeBtn
     );
     syncThemeButtons();
