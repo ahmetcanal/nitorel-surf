@@ -58,7 +58,7 @@
     latest: string
     url: string
     notes: string
-    channel?: 'pacman' | 'windows-installer' | 'manual'
+    channel?: 'pacman' | 'windows-installer' | 'macos-dmg' | 'manual'
     installHint?: string
     sha256?: string
   }
@@ -1425,6 +1425,11 @@
                     'Yeni Windows kurucusunu (.exe) GitHub Releases üzerinden indirip kurabilirsiniz.',
                     'You can download and install the new Windows installer (.exe) from GitHub Releases.'
                   )}
+                {:else if updateStatus.channel === 'macos-dmg'}
+                  {L(
+                    'Yeni macOS paketini (.dmg) GitHub Releases üzerinden indirip kurabilirsiniz.',
+                    'You can download and install the new macOS package (.dmg) from GitHub Releases.'
+                  )}
                 {:else if updateStatus.channel === 'pacman'}
                   {#if langState.current === 'en'}
                     To update on Arch / Omarchy, run <code>pacman -Syu</code> in your terminal.
@@ -1466,7 +1471,8 @@
                   on:click={() =>
                     openExternal(updateStatus?.url || 'https://nitorel.surf/#kurulum')}
                 >
-                  {updateStatus.channel === 'windows-installer'
+                  {updateStatus.channel === 'windows-installer' ||
+                  updateStatus.channel === 'macos-dmg'
                     ? L('Sürüm sayfasını aç', 'Open release page')
                     : L('Güncelleme yönergelerini aç', 'Open update instructions')}
                 </button>

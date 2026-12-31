@@ -3,6 +3,8 @@
  * - Linux (Arch / Omarchy): tracks `version` (e.g. "0.2.0-33") and `pacman -Syu`.
  * - Windows: tracks `windows.version` (GitHub Releases `.exe` installer + SHA256)
  *   so Linux Arch pkgrel updates never trigger false update banners on Windows.
+ * - macOS: tracks `macos.version` (GitHub Releases `.dmg`) the same way; without that section
+ *   there is no macOS release yet, so no update is offered.
  */
 
 export interface ParsedPackageVersion {
@@ -12,7 +14,7 @@ export interface ParsedPackageVersion {
   pkgrel: number
 }
 
-export type SurfUpdateChannel = 'pacman' | 'windows-installer' | 'manual'
+export type SurfUpdateChannel = 'pacman' | 'windows-installer' | 'macos-dmg' | 'manual'
 
 export interface ResolvedSurfUpdateStatus {
   available: boolean
@@ -28,11 +30,12 @@ export interface ResolvedSurfUpdateStatus {
 export const LINUX_UPDATE_FALLBACK_URL = 'https://nitorel.surf/#kurulum'
 export const WINDOWS_UPDATE_FALLBACK_URL =
   'https://github.com/ahmetcanal/nitorel-surf/releases/latest'
+export const MACOS_UPDATE_FALLBACK_URL = 'https://github.com/ahmetcanal/nitorel-surf/releases'
 export const WINDOWS_GITHUB_RELEASES_API =
   'https://api.github.com/repos/ahmetcanal/nitorel-surf/releases/latest'
 
 const ALLOWED_LINUX_UPDATE_URL_RE = /^https:\/\/nitorel\.surf(?:\/|#|\?|$)/i
-const ALLOWED_WINDOWS_UPDATE_URL_RE =
+const ALLOWED_RELEASE_UPDATE_URL_RE =
   /^https:\/\/(?:nitorel\.surf(?:\/|#|\?|$)|github\.com\/ahmetcanal\/nitorel-surf\/releases(?:\/|$))/i
 const ALLOWED_WINDOWS_EXE_DOWNLOAD_RE =
   /^https:\/\/github\.com\/ahmetcanal\/nitorel-surf\/releases\/download\/[^\s]+\.exe$/i
@@ -79,6 +82,17 @@ export function defaultPlatformUpdateStatus(
       installHint: 'GitHub Releases (.exe)'
     }
   }
+  if (platform === 'darwin') {
+    return {
+      available: false,
+      current,
+      latest: current,
+      url: MACOS_UPDATE_FALLBACK_URL,
+      notes: '',
+      channel: 'macos-dmg',
+      installHint: 'GitHub Releases (.dmg)'
+    }
+  }
   if (platform === 'linux') {
     return {
       available: false,
@@ -109,26 +123,26 @@ export function resolvePlatformUpdateStatus(
   const fallback = defaultPlatformUpdateStatus(current, platform)
   if (!data || typeof data !== 'object' || Array.isArray(data)) return fallback
 
-  if (platform === 'win32') {
-    const winRaw = data.windows
-    if (!winRaw || typeof winRaw !== 'object' || Array.isArray(winRaw)) {
+  if (platform === 'win32' || platform === 'darwin') {
+    const sectionRaw = platform === 'win32' ? data.windows : data.macos
+    if (!sectionRaw || typeof sectionRaw !== 'object' || Array.isArray(sectionRaw)) {
       return fallback
     }
-    const win = winRaw as Record<string, unknown>
-    const latest = typeof win.version === 'string' ? win.version.trim() : ''
+    const section = sectionRaw as Record<string, unknown>
+    const latest = typeof section.version === 'string' ? section.version.trim() : ''
     const url =
-      typeof win.url === 'string' && ALLOWED_WINDOWS_UPDATE_URL_RE.test(win.url.trim())
-        ? win.url.trim()
-        : WINDOWS_UPDATE_FALLBACK_URL
+      typeof section.url === 'string' && ALLOWED_RELEASE_UPDATE_URL_RE.test(section.url.trim())
+        ? section.url.trim()
+        : fallback.url
     const notes =
-      typeof win.notes === 'string'
-        ? win.notes.trim().slice(0, 240)
+      typeof section.notes === 'string'
+        ? section.notes.trim().slice(0, 240)
         : typeof data.notes === 'string'
           ? data.notes.trim().slice(0, 240)
           : ''
     const sha256 =
-      typeof win.sha256 === 'string' && SHA256_HEX_RE.test(win.sha256.trim())
-        ? win.sha256.trim().toLowerCase()
+      typeof section.sha256 === 'string' && SHA256_HEX_RE.test(section.sha256.trim())
+        ? section.sha256.trim().toLowerCase()
         : undefined
     return {
       available: isNewerPackageVersion(current, latest),
@@ -136,8 +150,8 @@ export function resolvePlatformUpdateStatus(
       latest: latest || current,
       url,
       notes,
-      channel: 'windows-installer',
-      installHint: 'GitHub Releases (.exe)',
+      channel: fallback.channel,
+      installHint: fallback.installHint,
       ...(sha256 ? { sha256 } : {})
     }
   }
@@ -191,7 +205,7 @@ export function resolveWindowsGitHubReleaseStatus(
 
   const htmlUrl =
     typeof release.html_url === 'string' &&
-    ALLOWED_WINDOWS_UPDATE_URL_RE.test(release.html_url.trim())
+    ALLOWED_RELEASE_UPDATE_URL_RE.test(release.html_url.trim())
       ? release.html_url.trim()
       : WINDOWS_UPDATE_FALLBACK_URL
   const rawNotes = typeof release.name === 'string' ? release.name.trim() : ''

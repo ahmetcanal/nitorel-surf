@@ -83,6 +83,12 @@ const destroyOrphanedHiddenWindows = () => {
   for (const w of remaining) w.destroy()
 }
 
+/*
+ * On macOS the app stays running after its last window is closed, and hidden helper windows stay
+ * with it. They must not stop the main window from coming back (Dock icon, opened link or file).
+ */
+const canReopenMainWindow = () => isMac() || BrowserWindow.getAllWindows().length === 0
+
 const openMainWindow = () => {
   localDocumentRendererReady = false
   const window = createWindow()
@@ -205,7 +211,7 @@ const handleOpenUrl = (url: string) => {
 
     if (!mainWindow || mainWindow?.isDestroyed()) {
       log.warn('No main window found')
-      if (BrowserWindow.getAllWindows().length === 0) {
+      if (canReopenMainWindow()) {
         IPC_EVENTS_MAIN.appReady.once(() => handleOpenUrl(url))
         openMainWindow()
       } else {
@@ -228,7 +234,7 @@ const flushLocalDocuments = () => {
 
   const window = getMainWindow()
   if (!window || window.isDestroyed()) {
-    if (isAppSetup && BrowserWindow.getAllWindows().length === 0) {
+    if (isAppSetup && canReopenMainWindow()) {
       openMainWindow()
     }
     return
@@ -487,11 +493,23 @@ const setupApplication = () => {
     })
 
   app
-    .on('open-url', (_event, url) =>
-      isAppLaunched ? handleOpenUrl(url) : (appOpenedWithURL = url)
-    )
+    .on('open-url', (event, url) => {
+      event.preventDefault()
+      if (isAppLaunched) handleOpenUrl(url)
+      else appOpenedWithURL = url
+    })
+    // macOS hands over files opened from Finder or dropped on the Dock icon here, not in argv.
+    // Before the window is ready they wait in the same list as launch arguments.
+    .on('open-file', (event, filePath) => {
+      event.preventDefault()
+      const localPaths = extractLocalDocumentPaths(['', filePath])
+      if (!localPaths.length) return
+      pendingLocalDocuments.push(...localPaths)
+      flushLocalDocuments()
+    })
     .on('activate', () => {
-      if (BrowserWindow.getAllWindows().length === 0) {
+      const mainWindow = getMainWindow()
+      if (isAppLaunched && (!mainWindow || mainWindow.isDestroyed()) && canReopenMainWindow()) {
         openMainWindow()
       }
     })
