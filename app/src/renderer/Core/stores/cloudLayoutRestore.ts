@@ -1,4 +1,4 @@
-import { pickLang } from '@deta/utils/i18n'
+import { pickLang } from '../../../shared/lang.mjs'
 import type { normalizeSurfState } from '../../../main/surfStatePolicy'
 import type { WorkspaceItem } from './workspacesModel'
 import type { IdentityMap } from '../../../main/surfStableIdentity'

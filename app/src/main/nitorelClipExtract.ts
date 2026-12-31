@@ -10,7 +10,7 @@
  */
 
 import type { ClipData } from './nitorelClipFormat'
-import { pickLang } from '@deta/utils/i18n'
+import { pickLang } from '../shared/lang.mjs'
 
 export type IsolatedWorldScript = { code: string }
 /** The shape of `WebContents.executeJavaScriptInIsolatedWorld`. */

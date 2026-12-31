@@ -1,4 +1,4 @@
-import { pickLang } from '@deta/utils/i18n'
+import { pickLang } from '../shared/lang.mjs'
 
 // Pure policy shared by native extension installation and tests.
 export const EXTENSION_LAB_PARTITION = 'persist:nitorel-extension-lab'

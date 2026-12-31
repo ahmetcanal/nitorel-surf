@@ -1,5 +1,5 @@
 import type { WebContents } from 'electron'
-import { pickLang } from '@deta/utils/i18n'
+import { pickLang } from '../shared/lang.mjs'
 
 /*
  * Full-page screenshots for a tab's WebContents.

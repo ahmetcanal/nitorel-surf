@@ -1,4 +1,4 @@
-import { pickLang } from '@deta/utils/i18n'
+import { pickLang } from '../shared/lang.mjs'
 
 export const NITOREL_AUTH_BASE = 'https://auth.nitorel.com'
 export const NITOREL_MCP_RESOURCE = 'https://mcp.nitorel.com/mcp'

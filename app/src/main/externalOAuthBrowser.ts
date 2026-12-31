@@ -10,7 +10,7 @@
 import { spawn } from 'child_process'
 import { accessSync, constants, existsSync } from 'fs'
 import path from 'path'
-import { pickLang } from '@deta/utils/i18n'
+import { pickLang } from '../shared/lang.mjs'
 
 const ALLOWED_OAUTH_AUTHORIZE_ORIGIN = 'https://auth.nitorel.com'
 const ALLOWED_OAUTH_AUTHORIZE_PATH = '/api/auth/oauth2/authorize'

@@ -1,7 +1,7 @@
 // End-to-end encryption of the browser state (surf-state). Pure: the transport and the key store are
 // passed in. Android's SurfStateCrypto.kt writes the same format; change both together.
 import { createCipheriv, createDecipheriv, pbkdf2, randomBytes } from 'node:crypto'
-import { pickLang } from '@deta/utils/i18n'
+import { pickLang } from '../shared/lang.mjs'
 
 export const SURF_ENCRYPTED_FORMAT = 'nitorel-surf-encrypted'
 export const MIN_SYNC_PASSPHRASE = 12

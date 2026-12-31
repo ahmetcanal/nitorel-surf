@@ -1,4 +1,4 @@
-import { pickLang } from '@deta/utils/i18n'
+import { pickLang } from '../../../shared/lang.mjs'
 import type { CloudLayout } from './cloudLayoutRestore'
 import type { WorkspaceRoutingState } from './workspaceRoutingModel'
 import type { ArchiveMinutes } from './tabArchiveModel'

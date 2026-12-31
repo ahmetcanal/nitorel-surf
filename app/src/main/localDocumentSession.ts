@@ -1,5 +1,5 @@
 import { ipcMain, type WebContents } from 'electron'
-import { getAppLanguage, type AppLanguage } from '@deta/utils/i18n'
+import { getAppLanguage, type AppLanguage } from '../shared/lang.mjs'
 import { readLocalDocument } from './localDocumentAccess'
 import { readDocumentArchive } from './localDocumentArchive'
 import type { LocalDocumentIsolation } from './localDocumentIsolation'

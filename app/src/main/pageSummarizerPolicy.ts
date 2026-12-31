@@ -1,4 +1,4 @@
-import { pickLang } from '@deta/utils/i18n'
+import { pickLang } from '../shared/lang.mjs'
 
 /**
  * Pure policy, request builder, parser, and offline extractive fallback for

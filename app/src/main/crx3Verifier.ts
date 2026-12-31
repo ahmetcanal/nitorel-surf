@@ -2,7 +2,7 @@ import { createHash, createPublicKey, createVerify } from 'node:crypto'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname, isAbsolute, normalize, resolve, sep } from 'node:path'
 import { ZipReader, Uint8ArrayReader, Uint8ArrayWriter } from '@zip.js/zip.js'
-import { pickLang } from '@deta/utils/i18n'
+import { pickLang } from '../shared/lang.mjs'
 
 // Keep in sync with chromeWebStorePolicy.ts so crx3Verifier.ts stays self-contained
 // for Node 24 native ESM unit tests without extensionless relative TS imports.

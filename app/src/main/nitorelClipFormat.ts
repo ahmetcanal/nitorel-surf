@@ -1,4 +1,4 @@
-import { pickLang } from '@deta/utils/i18n'
+import { pickLang } from '../shared/lang.mjs'
 
 /** Pure helpers for the Marks web clipper (no Electron imports; tested by scripts/test-nitorel-clip.mjs). */
 

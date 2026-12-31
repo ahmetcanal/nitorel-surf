@@ -1,4 +1,4 @@
-import { pickLang } from '@deta/utils/i18n'
+import { pickLang } from '../../../shared/lang.mjs'
 
 /**
  * Pure helpers for the one-way Surf -> vault export of notebook sources (saved pages, videos and documents).

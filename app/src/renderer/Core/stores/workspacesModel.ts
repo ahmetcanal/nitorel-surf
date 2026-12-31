@@ -1,4 +1,4 @@
-import { pickLang, type AppLanguage } from '@deta/utils/i18n'
+import { pickLang, type AppLanguage } from '../../../shared/lang.mjs'
 
 export const WORKSPACES_STORAGE_KEY = 'nitorel-workspaces-v1'
 

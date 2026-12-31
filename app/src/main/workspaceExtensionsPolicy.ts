@@ -1,4 +1,4 @@
-import { pickLang } from '@deta/utils/i18n'
+import { pickLang } from '../shared/lang.mjs'
 
 export const WORKSPACE_EXTENSIONS_FILE = 'nitorel-workspace-extensions.json'
 export const MAX_EXTENSIONS_PER_WORKSPACE = 20

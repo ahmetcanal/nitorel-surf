@@ -6,7 +6,7 @@ import {
   randomUUID,
   scryptSync
 } from 'node:crypto'
-import { pickLang } from '@deta/utils/i18n'
+import { pickLang } from '../shared/lang.mjs'
 
 export const PASSWORD_VAULT_VERSION = 1
 export const PASSWORD_VAULT_MAX_ENTRIES = 2000

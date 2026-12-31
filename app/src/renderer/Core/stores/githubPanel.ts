@@ -1,4 +1,4 @@
-import { pickLang, type AppLanguage } from '@deta/utils/i18n'
+import { pickLang, type AppLanguage } from '../../../shared/lang.mjs'
 
 export const GITHUB_ORIGIN = 'https://github.com'
 export const GITHUB_REPOS_KEY = 'nitorel-github-panel-repos-v1'

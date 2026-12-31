@@ -1,4 +1,4 @@
-import { pickLang } from '@deta/utils/i18n'
+import { pickLang } from '../shared/lang.mjs'
 
 /**
  * Pure parsers and request/error helpers for Nitorel Surf selection translation.

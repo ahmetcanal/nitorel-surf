@@ -1,4 +1,4 @@
-import { pickLang } from '@deta/utils/i18n'
+import { pickLang } from '../shared/lang.mjs'
 
 export const MAX_BACKUP_BYTES = 8 * 1024 * 1024
 export type BackupFolder = { id: string; name: string; parentId: string | null }

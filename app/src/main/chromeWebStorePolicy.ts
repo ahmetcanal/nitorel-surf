@@ -1,4 +1,4 @@
-import { pickLang } from '@deta/utils/i18n'
+import { pickLang } from '../shared/lang.mjs'
 
 export const BROWSER_EXTENSIONS_FILE = 'nitorel-browser-extensions.json'
 export const BROWSER_EXTENSIONS_DIR = 'nitorel-extensions'

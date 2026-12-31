@@ -1,4 +1,4 @@
-import { pickLang } from '@deta/utils/i18n'
+import { pickLang } from '../shared/lang.mjs'
 
 /**
  * Pure URL normalization, validation, and Markdown export helpers for

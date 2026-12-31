@@ -54,7 +54,7 @@ test('Surf assistant stays in the sidebar and cannot be opened as a tab via side
 
 test('context is staged only through trusted main renderer and fixed sidebar', () => {
   const sidebar = read('../src/renderer/Core/components/Layout/AppSidebar.svelte')
-  assert.match(sidebar, /\{#if surfAssistantMode\}\s*<div class="assistant-sidebar-tools"/)
+  assert.match(sidebar, /\{#if surfAssistantMode\}\s*<div\s+class="assistant-sidebar-tools"/)
   assert.match(sidebar, /attachAssistantContext\('page'\)/)
   assert.match(sidebar, /attachAssistantContext\('selection'\)/)
   assert.match(sidebar, /const source = tabsService\.activeTabValue\?\.view/)

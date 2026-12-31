@@ -1,5 +1,5 @@
 import type { normalizeSurfState } from './surfStatePolicy'
-import { pickLang } from '@deta/utils/i18n'
+import { pickLang } from '../shared/lang.mjs'
 export type State = ReturnType<typeof normalizeSurfState>
 // Keep referentially related data in one unit; never mix foreign tab/workspace IDs.
 const units = ['layout', 'collections', 'sidebar', 'github'] as const

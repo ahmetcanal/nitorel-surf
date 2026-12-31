@@ -1,5 +1,5 @@
 import type { BookmarksBarMode, DeskCustomShortcut, DeskCustomizationSettings } from '@deta/types'
-import { pickLang } from '@deta/utils/i18n'
+import { pickLang } from './lang.mjs'
 
 export type NormalizedDeskCustomization = {
   show_greeting: boolean

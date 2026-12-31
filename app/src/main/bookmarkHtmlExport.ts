@@ -1,5 +1,5 @@
 import type { SurfCollectionsSnapshot } from './surfCollectionsPolicy'
-import { pickLang } from '@deta/utils/i18n'
+import { pickLang } from '../shared/lang.mjs'
 
 const HTML_ESCAPE_MAP: Record<string, string> = {
   '&': '&amp;',

@@ -1,4 +1,4 @@
-import { pickLang } from '@deta/utils/i18n'
+import { pickLang } from './lang.mjs'
 
 // Shared by the native menu, WebContents input routing and renderer.
 export const editableShortcuts = {

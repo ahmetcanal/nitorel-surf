@@ -3,7 +3,7 @@ import type {
   SurfCollectionsMutationResult,
   SurfCollectionsSnapshot
 } from './surfCollectionsPolicy'
-import { pickLang } from '@deta/utils/i18n'
+import { pickLang } from '../shared/lang.mjs'
 
 export interface ParsedBookmarkLink {
   url: string

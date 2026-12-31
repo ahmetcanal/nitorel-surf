@@ -1,5 +1,5 @@
 import type { PageMenuEntry, PageMenuIcon } from '@deta/services/ipc'
-import { pickLang } from '@deta/utils/i18n'
+import { pickLang } from '../shared/lang.mjs'
 
 /** Everything the page menu needs to know about the right-clicked spot. */
 export type PageMenuContext = {
