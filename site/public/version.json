@@ -1,7 +1,7 @@
 {
-  "version": "0.2.0-71",
+  "version": "0.2.0-72",
   "url": "https://nitorel.surf/#kurulum",
-  "notes": "Passkey/WebAuthn çoklu hesap seçici (select-webauthn-account), Linux AppImage/.deb ve macOS/WinGet paketleme iyileştirmeleri ile nitorel.surf/en İngilizce açılış sayfası.",
+  "notes": "Seçili metinle Marks'ta akademik kaynak arama: sağ tık menüsünden Keşfet formunu seçimle doldurulmuş açar.",
   "windows": {
     "version": "0.2.0-71",
     "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-71",
