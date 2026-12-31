@@ -874,49 +874,6 @@ pub struct CompositeSpace {
     pub space_entries: Vec<SpaceEntry>,
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_get_hostname_from_uri() {
-        let uri = "https://www.google.com";
-        let hostname = get_hostname_from_uri(uri);
-        assert_eq!(hostname, Some("www.google.com".to_string()));
-
-        let uri = "https://deta.space";
-        let hostname = get_hostname_from_uri(uri);
-        assert_eq!(hostname, Some("deta.space".to_string()));
-
-        let uri = "non valid uri";
-        let hostname = get_hostname_from_uri(uri);
-        assert_eq!(hostname, None);
-
-        let uri = "https://google.com/search?q=hello";
-        let hostname = get_hostname_from_uri(uri);
-        assert_eq!(hostname, Some("google.com".to_string()));
-    }
-
-    #[test]
-    fn test_get_tags_from_resource_metadata() {
-        let metadata = ResourceMetadata {
-            id: random_uuid(),
-            resource_id: random_uuid(),
-            name: "test".to_string(),
-            source_uri: "https://www.google.com".to_string(),
-            alt: "".to_string(),
-            user_context: "".to_string(),
-        };
-        let tags = metadata.get_tags();
-        assert_eq!(tags.len(), 1);
-        assert_eq!(
-            tags[0].tag_name,
-            InternalResourceTagNames::Hostname.to_string()
-        );
-        assert_eq!(tags[0].tag_value, "www.google.com".to_string());
-    }
-}
-
 pub struct PaginatedResources {
     pub resources: Vec<Resource>,
     pub total: i64,
@@ -1029,4 +986,47 @@ pub struct PaginatedResult<T> {
     pub items: Vec<T>,
     pub next_cursor: Option<String>,
     pub has_more: bool,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_get_hostname_from_uri() {
+        let uri = "https://www.google.com";
+        let hostname = get_hostname_from_uri(uri);
+        assert_eq!(hostname, Some("www.google.com".to_string()));
+
+        let uri = "https://deta.space";
+        let hostname = get_hostname_from_uri(uri);
+        assert_eq!(hostname, Some("deta.space".to_string()));
+
+        let uri = "non valid uri";
+        let hostname = get_hostname_from_uri(uri);
+        assert_eq!(hostname, None);
+
+        let uri = "https://google.com/search?q=hello";
+        let hostname = get_hostname_from_uri(uri);
+        assert_eq!(hostname, Some("google.com".to_string()));
+    }
+
+    #[test]
+    fn test_get_tags_from_resource_metadata() {
+        let metadata = ResourceMetadata {
+            id: random_uuid(),
+            resource_id: random_uuid(),
+            name: "test".to_string(),
+            source_uri: "https://www.google.com".to_string(),
+            alt: "".to_string(),
+            user_context: "".to_string(),
+        };
+        let tags = metadata.get_tags();
+        assert_eq!(tags.len(), 1);
+        assert_eq!(
+            tags[0].tag_name,
+            InternalResourceTagNames::Hostname.to_string()
+        );
+        assert_eq!(tags[0].tag_value, "www.google.com".to_string());
+    }
 }

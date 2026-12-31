@@ -31,6 +31,8 @@ import { createFilter } from 'rollup-pluginutils'
 export type GroupedFiles = {
   files: string[]
   outputFile: string
+  /** Written between two files, so the last entry of one does not run into the next. */
+  separator?: string
 }
 
 export type Options = {
@@ -61,7 +63,7 @@ export default function concat(options: Options = {}): Plugin {
           try {
             if (filter(file)) {
               const content = fs.readFileSync(file, 'utf8')
-              code += `${content}\n`
+              code += `${code && group.separator ? group.separator : ''}${content}\n`
             }
           } catch (err) {
             this.warn(`Error reading file "${file}": ${err}`)
