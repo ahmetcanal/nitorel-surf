@@ -68,6 +68,7 @@ Nitorel Surf, sıradan tarayıcılardaki sekme yığını sorununu çözmek ve o
 ### Nitorel ekosistemi köprüsü ve yan panel
 - **Dump (`Ctrl+Shift+D`):** Seçili metni kaynak başlığı ve URL'siyle Nitorel Dump gelen kutusuna gönderir.
 - **Marks (`Ctrl+Shift+M`):** Sayfayı temiz Markdown'a çevirir, yerel/kasa/Marks hedeflerine kaydeder; sağ tıkla bağlantıyı doğrudan Marks'a ekler.
+- **Akademik kaynak ara (Marks) (sağ tık, Linux ve Windows 0.2.0-73):** Seçili metni Marks'ın Araştırma > Keşfet formuna yazar ve yeni sekmede açar; aramayı kullanıcı başlatır. Seçim adresin `#` bölümünde taşınır, aramaya basılmadan sunucuya gitmez. Marks'ta bulunan makale kaydedilir, PDF'ine soru sorulur (yanıttaki her cümle kaynaktan alıntıyla gösterilir), birden çok kaynak tek tabloda karşılaştırılır ve yazıda kaynak gösterilir. Ücretsiz Nitorel hesabı gerekir: https://marks.nitorel.com/#makale
 - **Yan panel (`Ctrl+Shift+A`) ve Marks Yeni Yazı:** Haftalık ajanda, Dump, Marks ve Day sekmeleri mevcut sayfanın yanında geniş yan panelde (`600px`, dar pencerede uyumlu) açılır. Üst çubuktaki kısayol doğrudan Marks **Yeni Yazı** düzenleyicisini açar. Ağ kesintisinde veya geçici servis hatalarında Dump/Marks/Day yakalamaları yerel kalıcı kuyruğa alınır ve bağlantı gelince otomatik iletilir.
 - **Profil (`Ctrl+Shift+N`):** `https://nitorel.com/profil` sayfasını yeni sekmede açar.
 - **Mobil & tarayıcı senkronu (`https://nitorel.surf/#bulut` ve `https://nitorel.surf/android#senkron`, ücretsiz hesapla):**
