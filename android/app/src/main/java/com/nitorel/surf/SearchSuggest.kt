@@ -1,9 +1,11 @@
 package com.nitorel.surf
 
+import android.content.Context
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.util.LruCache
+import androidx.core.content.edit
 import org.json.JSONArray
 import java.net.HttpURLConnection
 import java.net.URL
@@ -41,6 +43,14 @@ class SearchSuggest {
         }, DEBOUNCE_MS)
     }
 
+    fun isEnabled(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_ENABLED, true)
+
+    fun setEnabled(context: Context, on: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean(KEY_ENABLED, on) }
+        if (!on) cancel()
+    }
+
     fun cancel() {
         generation++
     }
@@ -74,6 +84,8 @@ class SearchSuggest {
     }
 
     private companion object {
+        const val PREFS = "search_suggest"
+        const val KEY_ENABLED = "enabled"
         const val ENDPOINT = "https://suggestqueries.google.com/complete/search"
         const val DEBOUNCE_MS = 120L
         const val MAX_QUERY = 120
