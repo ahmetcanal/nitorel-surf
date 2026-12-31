@@ -1,6 +1,8 @@
 <svelte:options runes={true} />
 
 <script lang="ts">
+  import { fromStore } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import type { SurfCollectionColor } from '@deta/services/ipc'
   import {
     COVER_ICONS,
@@ -8,6 +10,9 @@
     type BookCover,
     type CoverPattern
   } from './researchDeskState'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   /** Name and color travel with the folder to other devices; icon and pattern stay on this one. */
   let {
@@ -30,12 +35,12 @@
     onClose: () => void
   } = $props()
 
-  const PATTERN_LABELS: Record<CoverPattern, string> = {
-    plain: 'Düz',
-    lines: 'Çizgili',
-    dots: 'Noktalı',
-    grid: 'Kareli'
-  }
+  const PATTERN_LABELS = $derived<Record<CoverPattern, string>>({
+    plain: L('Düz', 'Plain'),
+    lines: L('Çizgili', 'Lines'),
+    dots: L('Noktalı', 'Dots'),
+    grid: L('Kareli', 'Grid')
+  })
 
   // svelte-ignore state_referenced_locally
   let draft = $state(name)
@@ -53,7 +58,7 @@
 
 <div class="editor" data-book-cover-editor>
   <label class="field">
-    <span class="caption">AD</span>
+    <span class="caption">{L('AD', 'NAME')}</span>
     <input
       type="text"
       bind:value={draft}
@@ -72,8 +77,8 @@
   </label>
 
   <div class="field">
-    <span class="caption">RENK</span>
-    <div class="options" role="group" aria-label="Kapak rengi">
+    <span class="caption">{L('RENK', 'COLOR')}</span>
+    <div class="options" role="group" aria-label={L('Kapak rengi', 'Cover color')}>
       {#each colors as c (c.id)}
         <button
           type="button"
@@ -89,8 +94,8 @@
   </div>
 
   <div class="field">
-    <span class="caption">DESEN</span>
-    <div class="options" role="group" aria-label="Kapak deseni">
+    <span class="caption">{L('DESEN', 'PATTERN')}</span>
+    <div class="options" role="group" aria-label={L('Kapak deseni', 'Cover pattern')}>
       {#each COVER_PATTERNS as pattern (pattern)}
         <button
           type="button"
@@ -105,21 +110,21 @@
   </div>
 
   <div class="field">
-    <span class="caption">SİMGE</span>
-    <div class="options" role="group" aria-label="Kapak simgesi">
+    <span class="caption">{L('SİMGE', 'ICON')}</span>
+    <div class="options" role="group" aria-label={L('Kapak simgesi', 'Cover icon')}>
       <button
         type="button"
         class="option"
         aria-pressed={cover.icon === ''}
         onclick={() => onCover({ ...cover, icon: '' })}
       >
-        Yok
+        {L('Yok', 'None')}
       </button>
       {#each COVER_ICONS as icon (icon)}
         <button
           type="button"
           class="option emoji"
-          aria-label={`Simge ${icon}`}
+          aria-label={L(`Simge ${icon}`, `Icon ${icon}`)}
           aria-pressed={cover.icon === icon}
           onclick={() => onCover({ ...cover, icon })}
         >
@@ -130,7 +135,7 @@
   </div>
 
   {#if error}<p class="error" role="alert">{error}</p>{/if}
-  <button type="button" class="done" onclick={onClose}>Tamam</button>
+  <button type="button" class="done" onclick={onClose}>{L('Tamam', 'Done')}</button>
 </div>
 
 <style lang="scss">

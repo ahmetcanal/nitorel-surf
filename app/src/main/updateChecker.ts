@@ -1,4 +1,5 @@
 import { app, shell } from 'electron'
+import { pickLang } from '@deta/utils/i18n'
 import { createHash } from 'node:crypto'
 import { createWriteStream } from 'node:fs'
 import fs from 'node:fs/promises'
@@ -108,21 +109,36 @@ const MAX_INSTALLER_BYTES = 350 * 1024 * 1024
  */
 export async function downloadAndVerifyWindowsUpdate(): Promise<WindowsUpdateDownloadResult> {
   if (process.platform !== 'win32') {
-    return { ok: false, error: 'Bu akış yalnızca Windows kurucusu içindir.' }
+    return {
+      ok: false,
+      error: pickLang(
+        'Bu akış yalnızca Windows kurucusu içindir.',
+        'This flow is only available for the Windows installer.'
+      )
+    }
   }
   const status = await checkForSurfUpdate(true)
   if (!status.available || !status.latest) {
-    return { ok: false, error: 'Yeni Windows sürümü bulunamadı.' }
+    return {
+      ok: false,
+      error: pickLang('Yeni Windows sürümü bulunamadı.', 'No new Windows version found.')
+    }
   }
   if (!status.sha256) {
     return {
       ok: false,
-      error: 'SHA-256 özeti doğrulaması eksik; GitHub Releases sayfasından indirin.'
+      error: pickLang(
+        'SHA-256 özeti doğrulaması eksik; GitHub Releases sayfasından indirin.',
+        'SHA-256 checksum verification is missing; download from the GitHub Releases page.'
+      )
     }
   }
   const downloadUrl = resolveWindowsInstallerDownloadUrl(status.latest)
   if (!downloadUrl) {
-    return { ok: false, error: 'Geçersiz sürüm indirme adresi.' }
+    return {
+      ok: false,
+      error: pickLang('Geçersiz sürüm indirme adresi.', 'Invalid release download URL.')
+    }
   }
 
   const downloadsDir = app.getPath('downloads')
@@ -140,11 +156,23 @@ export async function downloadAndVerifyWindowsUpdate(): Promise<WindowsUpdateDow
     })
     clearTimeout(timer)
     if (!res.ok || !res.body) {
-      return { ok: false, error: `Kurucu indirilemedi (HTTP ${res.status}).` }
+      return {
+        ok: false,
+        error: pickLang(
+          `Kurucu indirilemedi (HTTP ${res.status}).`,
+          `Could not download installer (HTTP ${res.status}).`
+        )
+      }
     }
     const contentLen = Number(res.headers.get('content-length') || 0)
     if (contentLen > MAX_INSTALLER_BYTES) {
-      return { ok: false, error: 'Kurucu dosya boyutu beklenen sınırı aşıyor.' }
+      return {
+        ok: false,
+        error: pickLang(
+          'Kurucu dosya boyutu beklenen sınırı aşıyor.',
+          'Installer file size exceeds the expected limit.'
+        )
+      }
     }
 
     const hash = createHash('sha256')
@@ -171,7 +199,13 @@ export async function downloadAndVerifyWindowsUpdate(): Promise<WindowsUpdateDow
     const actualSha = hash.digest('hex').toLowerCase()
     if (actualSha !== status.sha256.toLowerCase()) {
       await fs.unlink(tmpPath).catch(() => {})
-      return { ok: false, error: 'SHA-256 doğrulaması eşleşmedi; indirilen dosya silindi.' }
+      return {
+        ok: false,
+        error: pickLang(
+          'SHA-256 doğrulaması eşleşmedi; indirilen dosya silindi.',
+          'SHA-256 verification failed; downloaded file was deleted.'
+        )
+      }
     }
 
     await fs.rename(tmpPath, finalPath)
@@ -181,7 +215,10 @@ export async function downloadAndVerifyWindowsUpdate(): Promise<WindowsUpdateDow
     await fs.unlink(tmpPath).catch(() => {})
     return {
       ok: false,
-      error: `İndirme tamamlanamadı: ${err instanceof Error ? err.message : String(err)}`
+      error: pickLang(
+        `İndirme tamamlanamadı: ${err instanceof Error ? err.message : String(err)}`,
+        `Download failed: ${err instanceof Error ? err.message : String(err)}`
+      )
     }
   }
 }

@@ -3,7 +3,11 @@
   import { copyToClipboard, formatCodeLanguage, tooltip, useLogScope, wait } from '@deta/utils'
   import { afterUpdate, onMount } from 'svelte'
   import type { WebviewTag } from 'electron'
-  import { writable } from 'svelte/store'
+  import { fromStore, writable } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   let copyIcon: IconConfirmation
   let saveIcon: IconConfirmation
@@ -237,7 +241,7 @@
               : 'text-gray-400 hover:text-white hover:bg-gray-700'}"
             on:click={() => (showPreview = false)}
           >
-            Kod
+            {L('Kod', 'Code')}
           </button>
           <button
             class="px-3 py-1 text-sm {showPreview
@@ -247,7 +251,7 @@
             disabled={!isHTMLComplete}
           >
             <div class="flex items-center gap-2">
-              Önizleme
+              {L('Önizleme', 'Preview')}
               {#if !isHTMLComplete}
                 <Icon name="spinner" size="12px" class="animate-spin" color="white" />
               {/if}
@@ -259,7 +263,7 @@
       <div class="flex items-center gap-2">
         {#if isJS}
           <button
-            use:tooltip={{ text: 'Kodu Çalıştır', position: 'left' }}
+            use:tooltip={{ text: L('Kodu Çalıştır', 'Run Code'), position: 'left' }}
             class="flex items-center text-gray-500 p-1 rounded-md hover:bg-gray-600 hover:text-white transition-colors"
             on:click={() => executeJavaScript()}
             disabled={isExecuting}
@@ -274,7 +278,7 @@
           </button>
         {:else if showPreview}
           <button
-            use:tooltip={{ text: 'Uygulamayı Yenile', position: 'left' }}
+            use:tooltip={{ text: L('Uygulamayı Yenile', 'Reload App'), position: 'left' }}
             class="flex items-center text-gray-500 p-1 rounded-md hover:bg-gray-600 hover:text-white transition-colors"
             on:click={() => reloadApp()}
           >
@@ -289,7 +293,7 @@
         {/if}
 
         <button
-          use:tooltip={{ text: 'Kodu Kopyala', position: 'left' }}
+          use:tooltip={{ text: L('Kodu Kopyala', 'Copy Code'), position: 'left' }}
           class="flex items-center text-gray-500 p-1 rounded-md hover:bg-gray-600 hover:text-white transition-colors"
           on:click={handleCopyClick}
         >
@@ -297,7 +301,7 @@
         </button>
 
         <button
-          use:tooltip={{ text: 'Kitaplığa Kaydet', position: 'left' }}
+          use:tooltip={{ text: L('Kitaplığa Kaydet', 'Save to Library'), position: 'left' }}
           class="flex items-center text-gray-500 p-1 rounded-md hover:bg-gray-600 hover:text-white transition-colors"
           on:click={handleSaveApp}
         >

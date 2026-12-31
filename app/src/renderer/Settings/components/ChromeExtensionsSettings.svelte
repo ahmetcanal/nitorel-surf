@@ -1,6 +1,11 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte'
+  import { fromStore } from 'svelte/store'
   import { Icon } from '@deta/icons'
+  import { appLanguage, pickLang, type AppLanguage } from '@deta/utils/i18n'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   type BrowserExtensionView = {
     id: string
@@ -69,14 +74,25 @@
       const res = await window.api.browserExtensionsInstallWebStore(raw)
       if (res?.ok && res.extension) {
         storeInput = ''
-        statusNote = `${res.extension.name} (v${res.extension.version}) CRX3 doğrulamasıyla kuruldu.`
+        statusNote = L(
+          `${res.extension.name} (v${res.extension.version}) CRX3 doğrulamasıyla kuruldu.`,
+          `${res.extension.name} (v${res.extension.version}) installed with CRX3 verification.`
+        )
       } else if (res?.cancelled) {
-        statusNote = 'Kurulum iptal edildi.'
+        statusNote = L('Kurulum iptal edildi.', 'Installation cancelled.')
       } else {
-        errorNote = res?.error || 'Chrome Web Mağazası eklentisi kurulamadı.'
+        errorNote =
+          res?.error ||
+          L(
+            'Chrome Web Mağazası eklentisi kurulamadı.',
+            'Failed to install Chrome Web Store extension.'
+          )
       }
     } catch (err) {
-      errorNote = err instanceof Error ? err.message : 'Eklenti kurulamadı.'
+      errorNote =
+        err instanceof Error
+          ? err.message
+          : L('Eklenti kurulamadı.', 'Failed to install extension.')
     } finally {
       busy = false
       await refresh()
@@ -90,12 +106,18 @@
     try {
       const res = await window.api.browserExtensionsInstallCrx()
       if (res?.ok && res.extension) {
-        statusNote = `${res.extension.name} (.crx) doğrulandı ve kuruldu.`
+        statusNote = L(
+          `${res.extension.name} (.crx) doğrulandı ve kuruldu.`,
+          `${res.extension.name} (.crx) verified and installed.`
+        )
       } else if (!res?.cancelled) {
-        errorNote = res?.error || '.crx paketi kurulamadı.'
+        errorNote = res?.error || L('.crx paketi kurulamadı.', 'Failed to install .crx package.')
       }
     } catch (err) {
-      errorNote = err instanceof Error ? err.message : '.crx paketi kurulamadı.'
+      errorNote =
+        err instanceof Error
+          ? err.message
+          : L('.crx paketi kurulamadı.', 'Failed to install .crx package.')
     } finally {
       busy = false
       await refresh()
@@ -109,12 +131,19 @@
     try {
       const res = await window.api.browserExtensionsInstallUnpacked()
       if (res?.ok && res.extension) {
-        statusNote = `${res.extension.name} klasörden yüklendi.`
+        statusNote = L(
+          `${res.extension.name} klasörden yüklendi.`,
+          `${res.extension.name} loaded from folder.`
+        )
       } else if (!res?.cancelled) {
-        errorNote = res?.error || 'Eklenti klasörü yüklenemedi.'
+        errorNote =
+          res?.error || L('Eklenti klasörü yüklenemedi.', 'Failed to load extension folder.')
       }
     } catch (err) {
-      errorNote = err instanceof Error ? err.message : 'Eklenti klasörü yüklenemedi.'
+      errorNote =
+        err instanceof Error
+          ? err.message
+          : L('Eklenti klasörü yüklenemedi.', 'Failed to load extension folder.')
     } finally {
       busy = false
       await refresh()
@@ -125,7 +154,8 @@
     clearFeedback()
     const res = await window.api.browserExtensionsSetEnabled(ext.id, enabled)
     if (!res?.ok) {
-      errorNote = res?.error || 'Eklenti durumu güncellenemedi.'
+      errorNote =
+        res?.error || L('Eklenti durumu güncellenemedi.', 'Failed to update extension status.')
     }
     await refresh()
   }
@@ -134,7 +164,9 @@
     clearFeedback()
     const res = await window.api.browserExtensionsSetPinned(ext.id, !ext.pinned)
     if (!res?.ok) {
-      errorNote = res?.error || 'Araç çubuğu sabitleme güncellenemedi.'
+      errorNote =
+        res?.error ||
+        L('Araç çubuğu sabitleme güncellenemedi.', 'Failed to update toolbar pinning.')
     }
     await refresh()
   }
@@ -143,7 +175,7 @@
     clearFeedback()
     const res = await window.api.browserExtensionsOpenAction(ext.id)
     if (!res?.ok) {
-      errorNote = res?.error || 'Eklenti penceresi açılamadı.'
+      errorNote = res?.error || L('Eklenti penceresi açılamadı.', 'Failed to open extension popup.')
     }
   }
 
@@ -151,7 +183,8 @@
     clearFeedback()
     const res = await window.api.browserExtensionsOpenOptions(ext.id)
     if (!res?.ok) {
-      errorNote = res?.error || 'Eklenti ayarları açılamadı.'
+      errorNote =
+        res?.error || L('Eklenti ayarları açılamadı.', 'Failed to open extension options.')
     }
   }
 
@@ -162,9 +195,9 @@
     try {
       const res = await window.api.browserExtensionsRemove(ext.id)
       if (res?.ok) {
-        statusNote = `${ext.name} kaldırıldı.`
+        statusNote = L(`${ext.name} kaldırıldı.`, `${ext.name} removed.`)
       } else {
-        errorNote = res?.error || 'Eklenti kaldırılamadı.'
+        errorNote = res?.error || L('Eklenti kaldırılamadı.', 'Failed to remove extension.')
       }
     } finally {
       busy = false
@@ -176,24 +209,30 @@
     window.api.openURL(CHROME_WEB_STORE_URL, true)
   }
 
-  function sourceLabel(source: BrowserExtensionView['source']): string {
-    if (source === 'webstore') return 'Web Mağazası'
-    if (source === 'crx') return 'CRX3 Paketi'
-    return 'Yerel Klasör'
+  function sourceLabel(source: BrowserExtensionView['source'], lang: AppLanguage): string {
+    if (source === 'webstore') return pickLang('Web Mağazası', 'Web Store', lang)
+    if (source === 'crx') return pickLang('CRX3 Paketi', 'CRX3 Package', lang)
+    return pickLang('Yerel Klasör', 'Local Folder', lang)
   }
 </script>
 
 <section class="card">
   <div class="card-head">
-    <h3>Chrome Web Mağazası ve Yerel Kurulum</h3>
+    <h3>{L('Chrome Web Mağazası ve Yerel Kurulum', 'Chrome Web Store & Local Install')}</h3>
     <button type="button" class="btn small" on:click={openChromeWebStore}>
-      Chrome Web Mağazası’nı Aç
+      {L('Chrome Web Mağazası’nı Aç', 'Open Chrome Web Store')}
     </button>
   </div>
   <p class="muted">
-    Chrome Web Mağazası’nda bir eklenti sayfasını açtığında adres çubuğunda otomatik olarak
-    <strong>+ Surf’e Ekle</strong> düğmesi çıkar. İstersen aşağıya doğrudan mağaza bağlantısı veya 32
-    karakterli eklenti kimliği yapıştırarak da kurabilirsin.
+    {#if langState.current === 'en'}
+      When you open an extension page on the Chrome Web Store, an
+      <strong>+ Add to Surf</strong> button appears automatically in the address bar. You can also paste
+      a store URL or 32-character extension ID below to install it directly.
+    {:else}
+      Chrome Web Mağazası’nda bir eklenti sayfasını açtığında adres çubuğunda otomatik olarak
+      <strong>+ Surf’e Ekle</strong> düğmesi çıkar. İstersen aşağıya doğrudan mağaza bağlantısı veya
+      32 karakterli eklenti kimliği yapıştırarak da kurabilirsin.
+    {/if}
   </p>
 
   <form class="install-row" on:submit|preventDefault={handleInstallFromStore}>
@@ -201,20 +240,23 @@
       type="text"
       class="input"
       bind:value={storeInput}
-      placeholder="https://chromewebstore.google.com/detail/... veya 32 karakterli kimlik"
+      placeholder={L(
+        'https://chromewebstore.google.com/detail/... veya 32 karakterli kimlik',
+        'https://chromewebstore.google.com/detail/... or 32-character ID'
+      )}
       disabled={busy}
     />
     <button type="submit" class="btn primary" disabled={busy || !storeInput.trim()}>
-      {busy ? 'Kuruluyor…' : 'Mağazadan Kur'}
+      {busy ? L('Kuruluyor…', 'Installing…') : L('Mağazadan Kur', 'Install from Store')}
     </button>
   </form>
 
   <div class="action-row">
     <button type="button" class="btn" on:click={handleInstallCrx} disabled={busy}>
-      .crx Dosyası Kur (CRX3 Doğrulamalı)
+      {L('.crx Dosyası Kur (CRX3 Doğrulamalı)', 'Install .crx File (CRX3 Verified)')}
     </button>
     <button type="button" class="btn" on:click={handleInstallUnpacked} disabled={busy}>
-      Klasörden Kur (Unpacked)
+      {L('Klasörden Kur (Unpacked)', 'Load Unpacked Folder')}
     </button>
   </div>
 
@@ -228,16 +270,23 @@
 
 <section class="card">
   <div class="card-head">
-    <h3>Kurulu Eklentiler ({extensions.length})</h3>
-    <span class="badge-soft">Normal Tarama Profili</span>
+    <h3>
+      {L(`Kurulu Eklentiler (${extensions.length})`, `Installed Extensions (${extensions.length})`)}
+    </h3>
+    <span class="badge-soft">{L('Normal Tarama Profili', 'Standard Browsing Profile')}</span>
   </div>
 
   {#if loading}
-    <p class="muted">Eklentiler yükleniyor…</p>
+    <p class="muted">{L('Eklentiler yükleniyor…', 'Loading extensions…')}</p>
   {:else if extensions.length === 0}
     <p class="muted">
-      Henüz kurulu Chrome eklentisi yok. Chrome Web Mağazası’ndan beğendiğin eklentiyi açıp
-      <strong>+ Surf’e Ekle</strong> ile tek tıkla kurabilirsin.
+      {#if langState.current === 'en'}
+        No Chrome extensions installed yet. Open an extension on the Chrome Web Store and install it
+        in one click with <strong>+ Add to Surf</strong>.
+      {:else}
+        Henüz kurulu Chrome eklentisi yok. Chrome Web Mağazası’ndan beğendiğin eklentiyi açıp
+        <strong>+ Surf’e Ekle</strong> ile tek tıkla kurabilirsin.
+      {/if}
     </p>
   {:else}
     <ul class="ext-list">
@@ -256,17 +305,26 @@
                 <strong>{ext.name}</strong>
                 <span class="pill">v{ext.version}</span>
                 <span class="pill">MV{ext.manifestVersion}</span>
-                <span class="pill">{sourceLabel(ext.source)}</span>
-                <span class="pill safe" title="nitorel.com ve nitorel.surf alan adlarında engelli">
-                  nitorel.com korumalı
+                <span class="pill">{sourceLabel(ext.source, langState.current)}</span>
+                <span
+                  class="pill safe"
+                  title={L(
+                    'nitorel.com ve nitorel.surf alan adlarında engelli',
+                    'Blocked on nitorel.com and nitorel.surf domains'
+                  )}
+                >
+                  {L('nitorel.com korumalı', 'nitorel.com protected')}
                 </span>
               </div>
               {#if ext.permissions.length > 0}
                 <small class="ext-perms">
-                  İzinler:
+                  {L('İzinler:', 'Permissions:')}
                   {ext.permissions.slice(0, 6).join(', ')}
                   {#if ext.permissions.length > 6}
-                    +{ext.permissions.length - 6} daha
+                    {L(
+                      `+${ext.permissions.length - 6} daha`,
+                      `+${ext.permissions.length - 6} more`
+                    )}
                   {/if}
                 </small>
               {/if}
@@ -276,12 +334,12 @@
           <div class="ext-actions">
             {#if ext.enabled && ext.loaded && ext.popupPath}
               <button type="button" class="btn small" on:click={() => handleOpenPopup(ext)}>
-                Açılır Pencere
+                {L('Açılır Pencere', 'Popup')}
               </button>
             {/if}
             {#if ext.enabled && ext.loaded && ext.optionsPath}
               <button type="button" class="btn small" on:click={() => handleOpenOptions(ext)}>
-                Ayarlar
+                {L('Ayarlar', 'Options')}
               </button>
             {/if}
             <button
@@ -289,14 +347,16 @@
               class="btn small"
               class:pinned={ext.pinned}
               on:click={() => handleTogglePinned(ext)}
-              title={ext.pinned ? 'Araç çubuğundan kaldır' : 'Araç çubuğuna sabitle'}
+              title={ext.pinned
+                ? L('Araç çubuğundan kaldır', 'Unpin from toolbar')
+                : L('Araç çubuğuna sabitle', 'Pin to toolbar')}
             >
-              {ext.pinned ? 'Sabitli' : 'Sabitle'}
+              {ext.pinned ? L('Sabitli', 'Pinned') : L('Sabitle', 'Pin')}
             </button>
             <input
               type="checkbox"
               class="switch"
-              aria-label={`${ext.name} etkinleştir`}
+              aria-label={L(`${ext.name} etkinleştir`, `Enable ${ext.name}`)}
               checked={ext.enabled}
               on:change={(e) => handleToggleEnabled(ext, e.currentTarget.checked)}
             />
@@ -306,7 +366,7 @@
               on:click={() => handleRemove(ext)}
               disabled={busy}
             >
-              Kaldır
+              {L('Kaldır', 'Remove')}
             </button>
           </div>
         </li>
@@ -316,29 +376,53 @@
 </section>
 
 <section class="card">
-  <h3>Güvenlik ve Uyumluluk Sınırları</h3>
+  <h3>{L('Güvenlik ve Uyumluluk Sınırları', 'Security & Compatibility Limits')}</h3>
   <ul class="notes-list">
-    <li>
-      <strong>CRX3 kriptografik doğrulama:</strong> Mağazadan indirilen veya yerel <code>.crx</code>
-      paketleri açılmadan önce yayıncı imzası ve eklenti kimliği doğrulanır.
-    </li>
-    <li>
-      <strong>Nitorel ve yerel dosya koruması:</strong> Eklentiler <code>*.nitorel.com</code>,
-      <code>*.nitorel.surf</code> sayfalarına, yerel <code>file://</code> dosyalarına ve izole
-      çalışma alanlarına erişemez. <code>nativeMessaging</code> ve <code>debugger</code> izinleri reddedilir.
-    </li>
-    <li>
-      <strong>Desteklenen Chrome API’leri:</strong> İçerik betikleri, <code>storage</code>,
-      <code>scripting</code>, <code>runtime</code>, <code>alarms</code>, <code>i18n</code>, araç
-      çubuğu açılır pencereleri ve Nitorel köprüsüyle <code>tabs</code> / <code>windows</code>
-      çağrıları çalışır.
-    </li>
-    <li>
-      <strong>Bilinen Electron sınırları:</strong> <code>declarativeNetRequest</code> ağ tabanlı
-      reklam engelleyicileri (Surf’ün yerleşik reklam engelleyicisini kullan),
-      <code>sidePanel</code>, <code>cookies</code> ve <code>chrome.identity</code> API’leri Electron
-      çekirdeğinde henüz desteklenmez.
-    </li>
+    {#if langState.current === 'en'}
+      <li>
+        <strong>CRX3 cryptographic verification:</strong> Store downloads and local
+        <code>.crx</code> packages have their publisher signature and extension ID verified before unpacking.
+      </li>
+      <li>
+        <strong>Nitorel and local file protection:</strong> Extensions cannot access
+        <code>*.nitorel.com</code>, <code>*.nitorel.surf</code>, local <code>file://</code> files,
+        or isolated workspaces. <code>nativeMessaging</code> and <code>debugger</code> permissions are
+        rejected.
+      </li>
+      <li>
+        <strong>Supported Chrome APIs:</strong> Content scripts, <code>storage</code>,
+        <code>scripting</code>, <code>runtime</code>, <code>alarms</code>, <code>i18n</code>,
+        toolbar popups, and <code>tabs</code> / <code>windows</code> calls via the Nitorel bridge work.
+      </li>
+      <li>
+        <strong>Known Electron limits:</strong> Network-level <code>declarativeNetRequest</code> ad
+        blockers (use Surf’s built-in ad blocker instead), <code>sidePanel</code>,
+        <code>cookies</code>, and <code>chrome.identity</code> APIs are not yet supported in the Electron
+        runtime.
+      </li>
+    {:else}
+      <li>
+        <strong>CRX3 kriptografik doğrulama:</strong> Mağazadan indirilen veya yerel
+        <code>.crx</code> paketleri açılmadan önce yayıncı imzası ve eklenti kimliği doğrulanır.
+      </li>
+      <li>
+        <strong>Nitorel ve yerel dosya koruması:</strong> Eklentiler <code>*.nitorel.com</code>,
+        <code>*.nitorel.surf</code> sayfalarına, yerel <code>file://</code> dosyalarına ve izole
+        çalışma alanlarına erişemez. <code>nativeMessaging</code> ve <code>debugger</code> izinleri reddedilir.
+      </li>
+      <li>
+        <strong>Desteklenen Chrome API’leri:</strong> İçerik betikleri, <code>storage</code>,
+        <code>scripting</code>, <code>runtime</code>, <code>alarms</code>, <code>i18n</code>, araç
+        çubuğu açılır pencereleri ve Nitorel köprüsüyle <code>tabs</code> / <code>windows</code>
+        çağrıları çalışır.
+      </li>
+      <li>
+        <strong>Bilinen Electron sınırları:</strong> <code>declarativeNetRequest</code> ağ tabanlı
+        reklam engelleyicileri (Surf’ün yerleşik reklam engelleyicisini kullan),
+        <code>sidePanel</code>, <code>cookies</code> ve <code>chrome.identity</code> API’leri Electron
+        çekirdeğinde henüz desteklenmez.
+      </li>
+    {/if}
   </ul>
 </section>
 

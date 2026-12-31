@@ -2,6 +2,7 @@ import { app, BrowserWindow, dialog, net, type WebContents } from 'electron'
 import { readFile, rename, stat, writeFile } from 'fs/promises'
 import { join } from 'path'
 import { useLogScope } from '@deta/utils'
+import { pickLang } from '@deta/utils/i18n'
 import { getUserConfig } from './config'
 import { lookupHost as lookupIn, parseDomainList, type ThreatKind } from './threatLists'
 
@@ -137,22 +138,42 @@ async function confirmOpen(
   kind: ThreatKind,
   what: 'page' | 'download'
 ): Promise<boolean> {
-  const title = kind === 'phishing' ? 'Sahte site uyarısı' : 'Zararlı yazılım uyarısı'
+  const title =
+    kind === 'phishing'
+      ? pickLang('Sahte site uyarısı', 'Phishing site warning')
+      : pickLang('Zararlı yazılım uyarısı', 'Malware warning')
   const message =
     kind === 'phishing'
-      ? `${host} kimlik avı (sahte giriş) sitesi olarak bildirildi.`
-      : `${host} zararlı yazılım dağıtan bir adres olarak bildirildi.`
+      ? pickLang(
+          `${host} kimlik avı (sahte giriş) sitesi olarak bildirildi.`,
+          `${host} has been reported as a phishing (fake sign-in) site.`
+        )
+      : pickLang(
+          `${host} zararlı yazılım dağıtan bir adres olarak bildirildi.`,
+          `${host} has been reported for distributing malware.`
+        )
   const detail =
     (what === 'download'
-      ? 'Bu indirme durduruldu. '
-      : 'Bu sayfa şifreni, kart bilgini veya kişisel verilerini çalmaya çalışabilir. ') +
-    'Kaynak: malware-filter listeleri. Yanlış olduğunu düşünüyorsan yine de devam edebilirsin.'
+      ? pickLang('Bu indirme durduruldu. ', 'This download was stopped. ')
+      : pickLang(
+          'Bu sayfa şifreni, kart bilgini veya kişisel verilerini çalmaya çalışabilir. ',
+          'This page may try to steal your password, card details, or personal data. '
+        )) +
+    pickLang(
+      'Kaynak: malware-filter listeleri. Yanlış olduğunu düşünüyorsan yine de devam edebilirsin.',
+      'Source: malware-filter lists. If you believe this is a mistake, you can still continue.'
+    )
   const options = {
     type: 'warning' as const,
     title,
     message,
     detail,
-    buttons: ['Güvenli tarafta kal', what === 'download' ? 'Yine de indir' : 'Yine de aç'],
+    buttons: [
+      pickLang('Güvenli tarafta kal', 'Stay safe'),
+      what === 'download'
+        ? pickLang('Yine de indir', 'Download anyway')
+        : pickLang('Yine de aç', 'Open anyway')
+    ],
     defaultId: 0,
     cancelId: 0,
     noLink: true

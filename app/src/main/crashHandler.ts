@@ -1,5 +1,6 @@
 import { app, BrowserWindow, dialog, WebContents } from 'electron'
 import { useLogScope } from '@deta/utils'
+import { pickLang } from '@deta/utils/i18n'
 import { appendFile, mkdir, rename, stat } from 'fs/promises'
 import { join } from 'path'
 
@@ -115,9 +116,12 @@ export class CrashHandler {
     if (this.mainWindow) {
       const response = await this.showErrorMessage(
         this.mainWindow,
-        'Web Sitesi Yüklenemedi',
-        'Web sayfası çöktü. Kapatmak mı yoksa yeniden yüklemek mi istersin?',
-        ['Sayfayı Kapat', 'Yeniden Yükle'],
+        pickLang('Web Sitesi Yüklenemedi', 'Website Failed to Load'),
+        pickLang(
+          'Web sayfası çöktü. Kapatmak mı yoksa yeniden yüklemek mi istersin?',
+          'The web page crashed. Would you like to close or reload it?'
+        ),
+        [pickLang('Sayfayı Kapat', 'Close Page'), pickLang('Yeniden Yükle', 'Reload')],
         'warning'
       )
       if (!webContents.isDestroyed()) {
@@ -154,9 +158,16 @@ export class CrashHandler {
       if (this.mainWindow) {
         const response = await this.showErrorMessage(
           this.mainWindow,
-          'Web Sayfası Yanıt Vermiyor',
-          'Web sayfası yanıt vermiyor. Beklemek mi yoksa kapatmak mı istersin?',
-          ['Bekle', 'Sekmeyi Kapat', 'Yeniden Yükle'],
+          pickLang('Web Sayfası Yanıt Vermiyor', 'Web Page Unresponsive'),
+          pickLang(
+            'Web sayfası yanıt vermiyor. Beklemek mi yoksa kapatmak mı istersin?',
+            'The web page is not responding. Would you like to wait or close it?'
+          ),
+          [
+            pickLang('Bekle', 'Wait'),
+            pickLang('Sekmeyi Kapat', 'Close Tab'),
+            pickLang('Yeniden Yükle', 'Reload')
+          ],
           'warning'
         )
         if (!webContents.isDestroyed()) {
@@ -220,9 +231,12 @@ export class CrashHandler {
         if (this.mainWindow) {
           const { response } = await this.showErrorMessage(
             this.mainWindow,
-            'Uygulama Hatası',
-            'Nitorel Surf kritik bir hatayla karşılaştı. Uygulamayı yeniden yüklemek ister misin?',
-            ['Yeniden Yükle', 'Uygulamayı Kapat'],
+            pickLang('Uygulama Hatası', 'Application Error'),
+            pickLang(
+              'Nitorel Surf kritik bir hatayla karşılaştı. Uygulamayı yeniden yüklemek ister misin?',
+              'Nitorel Surf encountered a critical error. Would you like to reload the app?'
+            ),
+            [pickLang('Yeniden Yükle', 'Reload'), pickLang('Uygulamayı Kapat', 'Quit App')],
             'error'
           )
 
@@ -253,15 +267,28 @@ export class CrashHandler {
         !this.childErrorDialogOpen
       ) {
         this.childErrorDialogOpen = true
-        let msgDetail = `Alt süreç hatası\nTür: ${details.type}\nNeden: ${details.reason}\nÇıkış Kodu: ${details.exitCode}`
+        let msgDetail = pickLang(
+          `Alt süreç hatası\nTür: ${details.type}\nNeden: ${details.reason}\nÇıkış Kodu: ${details.exitCode}`,
+          `Child process error\nType: ${details.type}\nReason: ${details.reason}\nExit Code: ${details.exitCode}`
+        )
         if (details.serviceName) {
-          msgDetail += `\nServis Adı: ${details.serviceName}`
+          msgDetail += pickLang(
+            `\nServis Adı: ${details.serviceName}`,
+            `\nService Name: ${details.serviceName}`
+          )
         }
         if (details.name) {
-          msgDetail += `\nAd: ${details.name}`
+          msgDetail += pickLang(`\nAd: ${details.name}`, `\nName: ${details.name}`)
         }
-        msgDetail += `\n\nGezinme veya ses etkilendiyse çalışmanı kaydet ve Nitorel Surf’ü yeniden başlat.\nTanılama günlüğü: ${logPath}`
-        void this.showErrorMessage(this.mainWindow, 'Arka Plan Servisi Kesildi', msgDetail)
+        msgDetail += pickLang(
+          `\n\nGezinme veya ses etkilendiyse çalışmanı kaydet ve Nitorel Surf’ü yeniden başlat.\nTanılama günlüğü: ${logPath}`,
+          `\n\nIf browsing or audio is affected, save your work and restart Nitorel Surf.\nDiagnostic log: ${logPath}`
+        )
+        void this.showErrorMessage(
+          this.mainWindow,
+          pickLang('Arka Plan Servisi Kesildi', 'Background Service Interrupted'),
+          msgDetail
+        )
           .catch((error) => {
             this.log.warn('Could not show child process error:', error)
           })

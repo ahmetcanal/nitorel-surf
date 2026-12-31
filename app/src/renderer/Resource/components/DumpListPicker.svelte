@@ -2,12 +2,17 @@
 
 <script lang="ts">
   import { onMount } from 'svelte'
+  import { fromStore } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import type {
     NitorelDumpOptionsResult,
     NitorelDumpSharedList,
     NitorelDumpSharedListsResult
   } from '@deta/services/ipc'
   import { MAX_PINNED_DUMPS, pinnedDumpKey, type PinnedDump } from './researchDeskState'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   /* Pins and unpins Dump lists for the desk panel. */
   let {
@@ -68,38 +73,50 @@
   </button>
 {/snippet}
 
-<section class="picker" aria-label="Dump listesi seç" data-pinned-dump-picker>
+<section
+  class="picker"
+  aria-label={L('Dump listesi seç', 'Choose Dump list')}
+  data-pinned-dump-picker
+>
   <header>
     <span class="muted">
       {full
-        ? `En fazla ${MAX_PINNED_DUMPS} liste sabitlenir. Yenisi için birini kaldır.`
-        : `Sekme olarak sabitle · ${pins.length}/${MAX_PINNED_DUMPS}`}
+        ? L(
+            `En fazla ${MAX_PINNED_DUMPS} liste sabitlenir. Yenisi için birini kaldır.`,
+            `You can pin up to ${MAX_PINNED_DUMPS} lists. Unpin one to add another.`
+          )
+        : L(
+            `Sekme olarak sabitle · ${pins.length}/${MAX_PINNED_DUMPS}`,
+            `Pin as tab · ${pins.length}/${MAX_PINNED_DUMPS}`
+          )}
     </span>
-    <button type="button" class="link" onclick={onClose}>Kapat</button>
+    <button type="button" class="link" onclick={onClose}>{L('Kapat', 'Close')}</button>
   </header>
 
   {#if status === 'loading'}
-    <p class="muted" role="status">Listelerin getiriliyor…</p>
+    <p class="muted" role="status">{L('Listelerin getiriliyor…', 'Loading your lists…')}</p>
   {:else if status === 'signed-out'}
-    <p class="muted">Listelerini görmek için Nitorel’e giriş yap.</p>
+    <p class="muted">
+      {L('Listelerini görmek için Nitorel’e giriş yap.', 'Sign in to Nitorel to view your lists.')}
+    </p>
     <button
       type="button"
       class="link"
       onclick={() => api().openURL('https://nitorel.com/profil', true)}
     >
-      Giriş yap
+      {L('Giriş yap', 'Sign in')}
     </button>
   {:else if status === 'failed'}
-    <p class="muted">Dump’a ulaşılamadı.</p>
-    <button type="button" class="link" onclick={load}>Tekrar dene</button>
+    <p class="muted">{L('Dump’a ulaşılamadı.', 'Could not reach Dump.')}</p>
+    <button type="button" class="link" onclick={load}>{L('Tekrar dene', 'Try again')}</button>
   {:else}
-    <div class="chips" role="group" aria-label="Dump listelerin">
-      {@render chip('', 'Gelen kutusu')}
+    <div class="chips" role="group" aria-label={L('Dump listelerin', 'Your Dump lists')}>
+      {@render chip('', L('Gelen kutusu', 'Inbox'))}
       {#each lists as name (name)}{@render chip(name, name)}{/each}
     </div>
     {#if sharedLists.length > 0}
-      <span class="muted">Paylaşılan</span>
-      <div class="chips" role="group" aria-label="Paylaşılan listeler">
+      <span class="muted">{L('Paylaşılan', 'Shared')}</span>
+      <div class="chips" role="group" aria-label={L('Paylaşılan listeler', 'Shared lists')}>
         {#each sharedLists as shared (shared.id)}{@render chip(shared, `👥 ${shared.name}`)}{/each}
       </div>
     {/if}

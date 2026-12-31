@@ -1,7 +1,9 @@
 <script lang="ts">
   import { Icon } from '@deta/icons'
   import { MaskedScroll, SearchInput } from '@deta/ui'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import type { Snippet } from 'svelte'
+  import { fromStore } from 'svelte/store'
 
   import type { SearchableItem } from './searchable.types'
 
@@ -19,11 +21,13 @@
     items,
     itemRenderer,
     emptyState,
-    searchPlaceholder = 'Search...',
+    searchPlaceholder,
     autofocus = false
   }: SearchableListProps<any> = $props()
 
   let input: SearchInput
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   export const focus = () => {
     input?.focus()
@@ -43,7 +47,15 @@
 
 <div class="searchable-list">
   <div class="search-container">
-    <SearchInput bind:this={input} collapsed={false} bind:value={value} {autofocus} placeholder={searchPlaceholder} fullWidth animated={false}/>
+    <SearchInput
+      bind:this={input}
+      collapsed={false}
+      bind:value={value}
+      {autofocus}
+      placeholder={searchPlaceholder ?? L('Ara...', 'Search...')}
+      fullWidth
+      animated={false}
+    />
   </div>
 
   <div class="list-container">
@@ -59,7 +71,9 @@
           {:else}
             <div class="default-empty">
               <Icon name="search" size="1.5rem" />
-              <div>"{value}" için sonuç bulunamadı</div>
+              <div>
+                {L(`"${value}" için sonuç bulunamadı`, `No results found for "${value}"`)}
+              </div>
             </div>
           {/if}
         </div>

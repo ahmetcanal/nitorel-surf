@@ -1,24 +1,34 @@
 <script lang="ts">
+  import { fromStore } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import type { BrowserTypeItem } from '@deta/types'
   import type { ImportStatus } from './ImporterV2.svelte'
 
   export let currentStepIdx: number = 0
   export let selectedBrowser: BrowserTypeItem | null = null
   export let importStatus: ImportStatus
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 </script>
 
 {#if currentStepIdx === 0}
-  <h1>Kaldığın Yerden Devam Et</h1>
+  <h1>{L('Kaldığın Yerden Devam Et', 'Pick Up Where You Left Off')}</h1>
 {:else if currentStepIdx === 1}
-  <h1>Verilerini {selectedBrowser?.name} Tarayıcısından İçe Aktar</h1>
+  <h1>
+    {L(
+      `Verilerini ${selectedBrowser?.name} Tarayıcısından İçe Aktar`,
+      `Import Your Data from ${selectedBrowser?.name}`
+    )}
+  </h1>
 {:else if currentStepIdx === 2 && (importStatus === 'idle' || importStatus === 'importing')}
-  <h1>Verilerin İçe Aktarılıyor...</h1>
+  <h1>{L('Verilerin İçe Aktarılıyor...', 'Importing Your Data...')}</h1>
 {:else if currentStepIdx === 2 && importStatus === 'done'}
-  <h1>Hazırsın! 🎉</h1>
+  <h1>{L('Hazırsın! 🎉', 'You’re All Set! 🎉')}</h1>
 {:else if currentStepIdx === 2 && importStatus === 'error'}
-  <h1>Bir şeyler ters gitti!</h1>
+  <h1>{L('Bir şeyler ters gitti!', 'Something went wrong!')}</h1>
 {:else if currentStepIdx === 3}
-  <h1>Sonraki Adımlar</h1>
+  <h1>{L('Sonraki Adımlar', 'Next Steps')}</h1>
 {/if}
 
 <style lang="scss">

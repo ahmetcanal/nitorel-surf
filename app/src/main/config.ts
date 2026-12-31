@@ -3,7 +3,12 @@ import fs from 'fs'
 import path from 'path'
 import { type UserConfig } from '@deta/types'
 import { BUILT_IN_MODELS, BuiltInModelIDs, DEFAULT_AI_MODEL } from '@deta/types/src/ai.types'
-import { useLogScope } from '@deta/utils'
+import {
+  detectSystemLanguage,
+  normalizeAppLanguage,
+  setAppLanguage,
+  useLogScope
+} from '@deta/utils'
 
 const log = useLogScope('Config')
 
@@ -84,7 +89,12 @@ export const getUserConfig = (configPath?: string): UserConfig => {
     --- Default settings values for new users ---
   */
   if (!storedConfig.settings) {
+    const detectedLanguage = detectSystemLanguage(
+      typeof app?.getLocale === 'function' ? app.getLocale() : undefined
+    )
     storedConfig.settings = {
+      app_language: detectedLanguage,
+      language_selected: false,
       search_engine: 'google',
       search_suggestions: false,
       embedding_model: 'multilingual_small',
@@ -160,6 +170,22 @@ export const getUserConfig = (configPath?: string): UserConfig => {
   /*
     --- Migration for existing users to new config structure ---
   */
+  if (storedConfig.settings.app_language === undefined) {
+    storedConfig.settings.app_language = 'tr'
+    changedConfig = true
+  } else {
+    const normalizedLang = normalizeAppLanguage(storedConfig.settings.app_language, 'tr')
+    if (storedConfig.settings.app_language !== normalizedLang) {
+      storedConfig.settings.app_language = normalizedLang
+      changedConfig = true
+    }
+  }
+
+  if (typeof storedConfig.settings.language_selected !== 'boolean') {
+    storedConfig.settings.language_selected = true
+    changedConfig = true
+  }
+
   if (storedConfig.settings.app_style === undefined) {
     storedConfig.settings.app_style = 'light'
     changedConfig = true
@@ -445,11 +471,15 @@ export const getUserConfig = (configPath?: string): UserConfig => {
   }
 
   userConfig = storedConfig as UserConfig
+  setAppLanguage(userConfig.settings.app_language)
   return userConfig
 }
 
 export const setUserConfig = (config: UserConfig, configPath?: string): void => {
   userConfig = config
+  if (config.settings?.app_language) {
+    setAppLanguage(config.settings.app_language)
+  }
   const dir = configPath || app?.getPath?.('userData')
   if (dir) {
     setConfig(dir, config, USER_CONFIG_NAME)

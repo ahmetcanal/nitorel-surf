@@ -1,5 +1,7 @@
 <script lang="ts">
   import { isModKeyPressed, useLogScope } from '@deta/utils/io'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
+  import { fromStore } from 'svelte/store'
   import { useTeletype } from './index'
   import { createEventDispatcher, onMount, onDestroy } from 'svelte'
   import { slide, fade } from 'svelte/transition'
@@ -23,6 +25,8 @@
   let keydownHandler: ((e: KeyboardEvent) => void) | null = null
 
   const teletype = useTeletype()
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
   const log = useLogScope('Teletype → Action')
   const { inputValue, showActionPanel } = teletype
 
@@ -397,7 +401,10 @@
           <div
             class="shortcut"
             style="--tag-color: var(--background-accent)"
-            title="{modKeyShortcut} + {action.shortcut.toUpperCase()} tuşlarına bas"
+            title={L(
+              `${modKeyShortcut} + ${action.shortcut.toUpperCase()} tuşlarına bas`,
+              `Press ${modKeyShortcut} + ${action.shortcut.toUpperCase()}`
+            )}
             in:fade={{ duration: 200 }}
           >
             {modKeyShortcut}
@@ -407,7 +414,7 @@
           <div
             class="shortcut"
             style="--tag-color: var(--background-accent)"
-            title="Enter’a bas"
+            title={L('Enter’a bas', 'Press Enter')}
             in:fade={{ duration: 200 }}
           >
             ⏎
@@ -416,7 +423,7 @@
           <div
             class="shortcut"
             style="--tag-color: var(--background-accent)"
-            title="Shift + Enter’a bas"
+            title={L('Shift + Enter’a bas', 'Press Shift + Enter')}
             in:fade={{ duration: 200 }}
           >
             Shift + ⏎
@@ -425,7 +432,7 @@
           <div
             class="shortcut"
             style="--tag-color: var(--background-accent)"
-            title="{modKeyShortcut} + Enter’a bas"
+            title={L(`${modKeyShortcut} + Enter’a bas`, `Press ${modKeyShortcut} + Enter`)}
             in:fade={{ duration: 200 }}
           >
             {modKeyShortcut}

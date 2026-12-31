@@ -24,6 +24,7 @@ import {
 } from './pageMenuPolicy'
 import { showPageMenu } from './pageMenu'
 import { useLogScope } from '@deta/utils'
+import { pickLang } from '@deta/utils/i18n'
 
 const log = useLogScope('ContextMenu')
 
@@ -55,7 +56,9 @@ export function pasteAndGoLabelForClipboard(raw: string): string | undefined {
   const looksLikeUrl =
     /^https?:\/\//i.test(cleaned) ||
     (!/\s/.test(cleaned) && /^[^\s]+\.[a-z]{2,}(?:\/|$)/i.test(cleaned))
-  return looksLikeUrl ? 'Yapıştır ve git' : 'Yapıştır ve ara'
+  return looksLikeUrl
+    ? pickLang('Yapıştır ve git', 'Paste and go')
+    : pickLang('Yapıştır ve ara', 'Paste and search')
 }
 
 const openNitorelProfile = () => ipcSenders.openURL(NITOREL_PROFILE, true)

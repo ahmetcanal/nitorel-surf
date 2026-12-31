@@ -1,3 +1,5 @@
+import { pickLang } from '../shared/lang.mjs'
+
 /** Pure helpers for the Marks web clipper (no Electron imports; tested by scripts/test-nitorel-clip.mjs). */
 
 export type ClipData = {
@@ -74,7 +76,9 @@ export function buildClipMarkdown(clip: ClipData, opts: ClipFormatOptions): stri
   parts.push(`# ${title.replace(/\s+/g, ' ')}\n`)
   const quotes = (clip.highlights ?? []).map((q) => q.replace(/\s+/g, ' ').trim()).filter(Boolean)
   if (quotes.length > 0) {
-    parts.push(`## Vurgular\n\n${quotes.map((q) => `> ${q}`).join('\n\n')}\n`)
+    parts.push(
+      `## ${pickLang('Vurgular', 'Highlights')}\n\n${quotes.map((q) => `> ${q}`).join('\n\n')}\n`
+    )
   }
   const body = clip.content.trim()
   parts.push(body ? `${body}\n` : `[${clip.url}](${clip.url})\n`)
@@ -84,7 +88,10 @@ export function buildClipMarkdown(clip: ClipData, opts: ClipFormatOptions): stri
 const WINDOWS_RESERVED_DEVICE_RE = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i
 
 /** A file name that works on every OS (including Windows NTFS) and in the vault. */
-export function clipFileName(title: string, fallback = 'Web kırpıntısı'): string {
+export function clipFileName(
+  title: string,
+  fallback = pickLang('Web kırpıntısı', 'Web clipping')
+): string {
   const withoutControls = Array.from(title || '', (ch) => {
     const code = ch.charCodeAt(0)
     return code < 32 || code === 127 ? '-' : ch

@@ -1,7 +1,12 @@
 <script lang="ts">
   import { Icon } from '@deta/icons'
   import type { Snippet } from 'svelte'
+  import { fromStore } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import type { BaseTreeNode, TreeNodeAction, TreeConfig } from './tree.types'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   type TreeNodeRowProps<T extends BaseTreeNode = BaseTreeNode> = {
     node: T
@@ -87,7 +92,7 @@
       {@render chevron({ isExpanded, isLoading, hasChildren })}
     {:else if isLoading}
       <!-- Loading spinner -->
-      <div class="tree-node-spinner" aria-label="Yükleniyor...">
+      <div class="tree-node-spinner" aria-label={L('Yükleniyor...', 'Loading...')}>
         <Icon name="loader" size="14" />
       </div>
     {:else if hasChildren}

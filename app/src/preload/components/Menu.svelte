@@ -2,9 +2,10 @@
   import './index.css'
 
   import { createEventDispatcher, tick } from 'svelte'
-  import { derived, writable } from 'svelte/store'
+  import { fromStore, writable } from 'svelte/store'
 
   import { Icon, IconConfirmation } from '@deta/icons'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import type { WebViewEventTransform } from '@deta/types'
 
   import AiPrompts from './AIPrompts.svelte'
@@ -27,15 +28,19 @@
   let markerIcon: IconConfirmation
   let editorFocused = true
   let editor: Editor
-  let menuItems = [
-    { name: 'Kaydet...', icon: 'save' },
-    { name: 'Kopyala', icon: 'copy' }
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
+
+  const getMenuItems = () => [
+    { name: L('Kaydet...', 'Save...'), icon: 'save' },
+    { name: L('Kopyala', 'Copy'), icon: 'copy' }
   ]
 
   let lastPrompt = ''
 
   const view = writable<'initial' | 'ai' | 'comment'>('initial')
   const runningAction = writable<WebViewEventTransform['type'] | null>(null)
+  const runningActionState = fromStore(runningAction)
 
   const dispatch = createEventDispatcher<{
     save: string
@@ -53,20 +58,20 @@
     addToChat: string
   }>()
 
-  const runningText = derived(runningAction, (runningAction) => {
-    switch (runningAction) {
+  const getRunningText = (action: WebViewEventTransform['type'] | null) => {
+    switch (action) {
       case 'summarize':
-        return 'Seçim özetleniyor…'
+        return L('Seçim özetleniyor…', 'Summarizing selection…')
       case 'explain':
-        return 'Seçim açıklanıyor…'
+        return L('Seçim açıklanıyor…', 'Explaining selection…')
       case 'grammar':
-        return 'Seçim iyileştiriliyor…'
+        return L('Seçim iyileştiriliyor…', 'Improving selection…')
       case 'translate':
-        return 'Seçim çevriliyor…'
+        return L('Seçim çevriliyor…', 'Translating selection…')
       default:
         return ''
     }
-  })
+  }
 
   export const handleOutput = (text: string) => {
     running = false
@@ -240,21 +245,31 @@
 <Wrapper bind:elem expanded={$view === 'comment'}>
   {#if $view === 'initial'}
     <div class="btn-row">
-      <Button on:click={() => showAIMenu()} kind="secondary" tooltip="AI’a Sor">
+      <Button on:click={() => showAIMenu()} kind="secondary" tooltip={L('AI’a Sor', 'Ask AI')}>
         <Icon name="sparkles" />
       </Button>
 
       <div class="divider"></div>
 
-      <Button on:click={handleMarker} tooltip="Vurgula ve Kaydet (⌘+Shift+H)">
+      <Button
+        on:click={handleMarker}
+        tooltip={L('Vurgula ve Kaydet (⌘+Shift+H)', 'Highlight & Save (⌘+Shift+H)')}
+      >
         <IconConfirmation bind:this={markerIcon} name="marker" />
       </Button>
 
-      <Button on:click={() => showCommentMenu()} icon="message" tooltip="Yorum Ekle" />
+      <Button
+        on:click={() => showCommentMenu()}
+        icon="message"
+        tooltip={L('Yorum Ekle', 'Add Comment')}
+      />
 
       <div class="divider"></div>
 
-      <Button on:click={handleAddToChat} tooltip="Sohbete Ekle (⌘+Shift+L)">
+      <Button
+        on:click={handleAddToChat}
+        tooltip={L('Sohbete Ekle (⌘+Shift+L)', 'Add to Chat (⌘+Shift+L)')}
+      >
         <Icon name="message-forward" />
       </Button>
 
@@ -281,7 +296,7 @@
 
             {#if output.length > 0 && !running}
               <div class="save-buttons">
-                {#each menuItems as item, index}
+                {#each getMenuItems() as item, index (item.icon)}
                   <button on:click={() => handleAIMessageItemClick(index)}>
                     <Icon name={item.icon} size="14px" className="!text-gray-500" />
                   </button>
@@ -305,7 +320,9 @@
               on:keypress={handleInputKey}
               disabled={running}
               type="text"
-              placeholder={running ? $runningText : 'Bir soru sor...'}
+              placeholder={running
+                ? getRunningText(runningActionState.current)
+                : L('Bir soru sor...', 'Ask a question...')}
             />
             <!-- <Editor
               bind:this={editor}
@@ -333,7 +350,7 @@
           >
             {#if inputValue.length > 0 && !running}
               <!-- <kbd class="text-gray-500">↵</kbd> -->
-              <span>Gönder</span>
+              <span>{L('Gönder', 'Send')}</span>
             {:else if running}
               <div>
                 <span class="ball"></span>
@@ -342,7 +359,7 @@
               </div>
             {:else}
               <!-- <kbd class="text-gray-500 text-xs">ESC</kbd> -->
-              <span>İptal</span>
+              <span>{L('İptal', 'Cancel')}</span>
             {/if}
           </button>
 
@@ -372,7 +389,7 @@
           on:submit={handleComment}
           on:hashtags={handleHashtags}
           parseHashtags
-          placeholder="Düşüncelerini not al…"
+          placeholder={L('Düşüncelerini not al…', 'Jot down your thoughts…')}
           autofocus
           submitOnEnter
         />
@@ -399,7 +416,7 @@
       <Button
         type="submit"
         disabled={running}
-        tooltip={running ? 'Kaydediliyor…' : 'Yorum Ekle (↵)'}
+        tooltip={running ? L('Kaydediliyor…', 'Saving…') : L('Yorum Ekle (↵)', 'Add Comment (↵)')}
         kind="primary"
       >
         {#if running}

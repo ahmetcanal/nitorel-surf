@@ -3,6 +3,7 @@ import { MentionTypes } from '../mention.types'
 import { filterAndSortMentions } from '../mentionUtils'
 import type { TabsService, TabItem } from '../../tabs/tabs.svelte'
 import { useLogScope } from '@deta/utils'
+import { pickLang } from '@deta/utils/i18n'
 
 export class TabsMentionProvider implements MentionProvider {
   readonly name = 'tabs'
@@ -42,9 +43,9 @@ export class TabsMentionProvider implements MentionProvider {
       const activeTabItem: MentionItem = {
         id: 'active_tab',
         type: MentionTypes.ACTIVE_TAB,
-        name: `Etkin Sekme`,
+        name: pickLang('Etkin Sekme', 'Active Tab'),
         icon: 'sparkles',
-        description: `Şu an etkin olan sekme`,
+        description: pickLang('Şu an etkin olan sekme', 'Currently active tab'),
         priority: 200,
         keywords: ['active', 'tab', 'current', 'focused'],
         metadata: {
@@ -56,9 +57,9 @@ export class TabsMentionProvider implements MentionProvider {
       const allTabsItem: MentionItem = {
         id: 'all_tabs',
         type: MentionTypes.ALL_TABS,
-        name: `Tüm Sekmeler (${tabs.length})`,
+        name: pickLang(`Tüm Sekmeler (${tabs.length})`, `All Tabs (${tabs.length})`),
         icon: 'world',
-        description: `Açık ${tabs.length} sekmenin tümü`,
+        description: pickLang(`Açık ${tabs.length} sekmenin tümü`, `All ${tabs.length} open tabs`),
         priority: 200,
         keywords: ['all', 'tabs', 'every', 'everything', 'surf'],
         metadata: {
@@ -67,17 +68,18 @@ export class TabsMentionProvider implements MentionProvider {
         }
       }
 
+      const untitledTab = pickLang('Adsız Sekme', 'Untitled Tab')
       const mentionItems: MentionItem[] = [
         activeTabItem,
         allTabsItem,
         ...tabs
           .filter((tab: TabItem) => {
-            const title = tab.view.titleValue || 'Adsız Sekme'
-            return title !== 'Adsız Sekme'
+            const title = tab.view.titleValue || untitledTab
+            return title !== 'Adsız Sekme' && title !== 'Untitled Tab'
           })
           .map((tab: TabItem) => {
             const isActive = activeTab?.id === tab.id
-            const title = tab.view.titleValue || 'Adsız Sekme'
+            const title = tab.view.titleValue || untitledTab
             const url = tab.view.urlValue || ''
             const favicon = tab.view.faviconURLValue || ''
 

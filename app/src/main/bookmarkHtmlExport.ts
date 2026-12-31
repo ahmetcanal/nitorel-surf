@@ -1,4 +1,5 @@
 import type { SurfCollectionsSnapshot } from './surfCollectionsPolicy'
+import { pickLang } from '../shared/lang.mjs'
 
 const HTML_ESCAPE_MAP: Record<string, string> = {
   '&': '&amp;',
@@ -28,12 +29,13 @@ export function exportBookmarksHtml(
   snapshot: SurfCollectionsSnapshot,
   nowSec = Math.floor(Date.now() / 1000)
 ): string {
+  const bookmarksHeading = pickLang('Nitorel Surf Yer İmleri', 'Nitorel Surf Bookmarks')
   const lines: string[] = [
     '<!DOCTYPE NETSCAPE-Bookmark-file-1>',
     '<!-- This is an automatically generated file exported by Nitorel Surf. -->',
     '<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=UTF-8">',
-    '<TITLE>Nitorel Surf Yer İmleri</TITLE>',
-    '<H1>Nitorel Surf Yer İmleri</H1>',
+    `<TITLE>${bookmarksHeading}</TITLE>`,
+    `<H1>${bookmarksHeading}</H1>`,
     '<DL><p>'
   ]
 

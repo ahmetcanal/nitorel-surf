@@ -1,6 +1,11 @@
 <script lang="ts">
   import { tick } from 'svelte'
   import type { Snippet } from 'svelte'
+  import { fromStore } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   let {
     children,
@@ -133,7 +138,7 @@
   {:else if children}
     {@render children()}
   {:else}
-    <span class="renamable-empty">Düzenlemek için tıkla</span>
+    <span class="renamable-empty">{L('Düzenlemek için tıkla', 'Click to edit')}</span>
   {/if}
 </span>
 

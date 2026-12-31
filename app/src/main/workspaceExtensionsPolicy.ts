@@ -1,3 +1,5 @@
+import { pickLang } from '../shared/lang.mjs'
+
 export const WORKSPACE_EXTENSIONS_FILE = 'nitorel-workspace-extensions.json'
 export const MAX_EXTENSIONS_PER_WORKSPACE = 20
 
@@ -33,12 +35,17 @@ export interface WorkspaceExtensionSummary extends PersistedWorkspaceExtension {
  */
 export function assertSupportedExtensionSourcePath(rawPath: unknown): string {
   if (typeof rawPath !== 'string' || !rawPath.trim()) {
-    throw new Error('Geçerli bir eklenti klasörü seçin.')
+    throw new Error(
+      pickLang('Geçerli bir eklenti klasörü seçin.', 'Select a valid extension folder.')
+    )
   }
   const trimmed = rawPath.trim()
   if (/\.crx$/i.test(trimmed)) {
     throw new Error(
-      '.crx paketleri güvenli CRX3 imza doğrulaması desteklenmediği için engellendi. Doğrulanmış açık (unpacked) eklenti klasörü seçin.'
+      pickLang(
+        '.crx paketleri güvenli CRX3 imza doğrulaması desteklenmediği için engellendi. Doğrulanmış açık (unpacked) eklenti klasörü seçin.',
+        '.crx packages are blocked because verified CRX3 signature validation is not supported here. Select a verified unpacked extension folder.'
+      )
     )
   }
   return trimmed
@@ -174,7 +181,10 @@ export function upsertRegistryExtension(
   const filtered = existing.filter((item) => item.id !== entry.id && item.path !== entry.path)
   if (filtered.length >= MAX_EXTENSIONS_PER_WORKSPACE) {
     throw new Error(
-      `Bir çalışma alanında en çok ${MAX_EXTENSIONS_PER_WORKSPACE} eklenti yüklenebilir.`
+      pickLang(
+        `Bir çalışma alanında en çok ${MAX_EXTENSIONS_PER_WORKSPACE} eklenti yüklenebilir.`,
+        `At most ${MAX_EXTENSIONS_PER_WORKSPACE} extensions can be loaded in a workspace.`
+      )
     )
   }
   return {

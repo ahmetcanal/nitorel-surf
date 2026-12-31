@@ -1,3 +1,5 @@
+import { pickLang } from '../shared/lang.mjs'
+
 export const BROWSER_EXTENSIONS_FILE = 'nitorel-browser-extensions.json'
 export const BROWSER_EXTENSIONS_DIR = 'nitorel-extensions'
 export const MAX_BROWSER_EXTENSIONS = 30
@@ -289,7 +291,7 @@ export function buildChromeWebStoreCrxUrl(
   chromiumVersion = '148.0.7778.280'
 ): string {
   if (!EXTENSION_ID_RE.test(extensionId)) {
-    throw new Error('Geçersiz Chrome eklenti kimliği.')
+    throw new Error(pickLang('Geçersiz Chrome eklenti kimliği.', 'Invalid Chrome extension ID.'))
   }
   const safeVer = /^\d+\.\d+\.\d+\.\d+$/.test(chromiumVersion) ? chromiumVersion : '148.0.7778.280'
   return `https://clients2.google.com/service/update2/crx?response=redirect&prodversion=${encodeURIComponent(safeVer)}&acceptformat=crx3&x=id%3D${extensionId}%26uc`
@@ -385,7 +387,11 @@ export function hardenExtensionManifestForSurf<T extends Record<string, unknown>
     })
   }
 
-  if (clone.background && typeof clone.background === 'object' && !Array.isArray(clone.background)) {
+  if (
+    clone.background &&
+    typeof clone.background === 'object' &&
+    !Array.isArray(clone.background)
+  ) {
     const bg = { ...(clone.background as Record<string, unknown>) }
     if (options?.serviceWorkerShimPath && typeof bg.service_worker === 'string') {
       bg.service_worker = options.serviceWorkerShimPath
@@ -496,7 +502,12 @@ export function upsertBrowserExtension(
 ): BrowserExtensionsRegistry {
   const existing = registry.extensions.filter((e) => e.id !== entry.id)
   if (existing.length >= MAX_BROWSER_EXTENSIONS) {
-    throw new Error(`En çok ${MAX_BROWSER_EXTENSIONS} Chrome eklentisi kurulabilir.`)
+    throw new Error(
+      pickLang(
+        `En çok ${MAX_BROWSER_EXTENSIONS} Chrome eklentisi kurulabilir.`,
+        `At most ${MAX_BROWSER_EXTENSIONS} Chrome extensions can be installed.`
+      )
+    )
   }
   return { version: 1, extensions: [...existing, entry] }
 }

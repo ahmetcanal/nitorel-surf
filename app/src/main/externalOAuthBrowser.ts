@@ -10,6 +10,7 @@
 import { spawn } from 'child_process'
 import { accessSync, constants, existsSync } from 'fs'
 import path from 'path'
+import { pickLang } from '../shared/lang.mjs'
 
 const ALLOWED_OAUTH_AUTHORIZE_ORIGIN = 'https://auth.nitorel.com'
 const ALLOWED_OAUTH_AUTHORIZE_PATH = '/api/auth/oauth2/authorize'
@@ -73,12 +74,12 @@ function defaultPathDirs(env: NodeJS.ProcessEnv): string[] {
   return raw.split(path.delimiter).filter(Boolean)
 }
 
-function windowsBrowserCandidates(env: NodeJS.ProcessEnv): readonly { name: string; file: string }[] {
-  const roots = [
-    env.PROGRAMFILES,
-    env['PROGRAMFILES(X86)'],
-    env.LOCALAPPDATA
-  ].filter((v): v is string => Boolean(v))
+function windowsBrowserCandidates(
+  env: NodeJS.ProcessEnv
+): readonly { name: string; file: string }[] {
+  const roots = [env.PROGRAMFILES, env['PROGRAMFILES(X86)'], env.LOCALAPPDATA].filter(
+    (v): v is string => Boolean(v)
+  )
 
   const rels: readonly { name: string; rel: string }[] = [
     { name: 'Google Chrome', rel: 'Google\\Chrome\\Application\\chrome.exe' },
@@ -153,7 +154,7 @@ export function resolveExternalOAuthTarget(opts: {
   isExecutable?: (p: string) => boolean
 }): ExternalBrowserTarget | null {
   if (!opts.surfIsDefaultBrowser) {
-    return { kind: 'default-browser', label: 'sistem tarayıcısı' }
+    return { kind: 'default-browser', label: pickLang('sistem tarayıcısı', 'system browser') }
   }
   const found = findInstalledExternalBrowser(opts)
   if (!found) return null

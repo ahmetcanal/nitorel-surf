@@ -1,6 +1,7 @@
 import { BrowserWindow, Notification, session } from 'electron'
 import { randomUUID } from 'crypto'
 import { useLogScope } from '@deta/utils'
+import { pickLang } from '@deta/utils/i18n'
 import {
   enqueueOfflineCapture,
   flushOfflineCaptureQueue,
@@ -1325,17 +1326,25 @@ export function notifyResult(
     title = `Nitorel ${target}`
     body =
       result.status === 'duplicate'
-        ? 'Bu bağlantı zaten kayıtlı.'
+        ? pickLang('Bu bağlantı zaten kayıtlı.', 'This link is already saved.')
         : result.status === 'queued'
-          ? 'Çevrimdışı kuyruğa alındı; bağlantı gelince gönderilecek.'
-          : 'Kaydedildi.'
+          ? pickLang(
+              'Çevrimdışı kuyruğa alındı; bağlantı gelince gönderilecek.',
+              'Queued offline; will be sent once back online.'
+            )
+          : pickLang('Kaydedildi.', 'Saved.')
   } else if (result.reason === 'signed-out') {
-    title = 'Nitorel oturumu yok'
-    body = 'nitorel.com/profil açılıyor: giriş yapıp tekrar dene.'
+    title = pickLang('Nitorel oturumu yok', 'Not signed in to Nitorel')
+    body = pickLang(
+      'nitorel.com/profil açılıyor: giriş yapıp tekrar dene.',
+      'Opening nitorel.com/profil: sign in and try again.'
+    )
     openProfile()
   } else {
-    title = `Nitorel ${target}: kaydedilemedi`
-    body = result.detail ? `Hata: ${result.detail}` : 'Bağlantı kurulamadı.'
+    title = pickLang(`Nitorel ${target}: kaydedilemedi`, `Nitorel ${target}: could not save`)
+    body = result.detail
+      ? pickLang(`Hata: ${result.detail}`, `Error: ${result.detail}`)
+      : pickLang('Bağlantı kurulamadı.', 'Could not connect.')
   }
   if (Notification.isSupported()) new Notification({ title, body, silent: true }).show()
   log.log(title, body)

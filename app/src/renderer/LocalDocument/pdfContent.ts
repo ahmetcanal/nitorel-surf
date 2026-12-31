@@ -1,5 +1,6 @@
 import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist'
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
+import { pickLang } from '@deta/utils/i18n'
 
 GlobalWorkerOptions.workerSrc = workerUrl
 
@@ -17,10 +18,10 @@ export async function renderPdf(data: Uint8Array, container: HTMLElement): Promi
     controls.className = 'pdf-controls'
 
     const previous = document.createElement('button')
-    previous.textContent = '← Önceki'
+    previous.textContent = pickLang('← Önceki', '← Previous')
 
     const next = document.createElement('button')
-    next.textContent = 'Sonraki →'
+    next.textContent = pickLang('Sonraki →', 'Next →')
 
     const status = document.createElement('span')
     status.setAttribute('aria-live', 'polite')
@@ -58,11 +59,14 @@ export async function renderPdf(data: Uint8Array, container: HTMLElement): Promi
 
         status.textContent = `${pageNumber} / ${pdf.numPages}`
 
-        canvas.setAttribute('aria-label', `PDF sayfası ${pageNumber}`)
+        canvas.setAttribute(
+          'aria-label',
+          pickLang(`PDF sayfası ${pageNumber}`, `PDF page ${pageNumber}`)
+        )
 
         page.cleanup()
       } catch {
-        status.textContent = 'Sayfa görüntülenemedi.'
+        status.textContent = pickLang('Sayfa görüntülenemedi.', 'Could not render page.')
       } finally {
         busy = false
         previous.disabled = pageNumber <= 1

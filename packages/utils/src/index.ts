@@ -1,6 +1,7 @@
 export * from './browser'
 export * from './data'
 export * from './dom'
+export * from './i18n'
 export * from './io'
 export * from './formatting'
 export * from './system'

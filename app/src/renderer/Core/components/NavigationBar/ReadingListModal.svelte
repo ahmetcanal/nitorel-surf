@@ -2,10 +2,15 @@
 
 <script lang="ts">
   import { onDestroy, tick } from 'svelte'
+  import { fromStore } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import { Icon } from '@deta/icons'
   import { useTabs } from '@deta/services/tabs'
   import { useViewManager } from '@deta/services/views'
   import type { ReadingListEntryMeta, WebHighlightEntry } from '@deta/services/ipc'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   let {
     open = false,
@@ -96,9 +101,15 @@
       const saved = await window.api.saveActivePageOffline()
       if (saved) {
         await refreshAll()
-        statusNote = 'Aktif sayfa çevrimdışı kopyasıyla kaydedildi.'
+        statusNote = L(
+          'Aktif sayfa çevrimdışı kopyasıyla kaydedildi.',
+          'Active page saved with an offline copy.'
+        )
       } else {
-        statusNote = 'Bu sayfa çevrimdışı kaydedilemedi (yalnız web sayfaları desteklenir).'
+        statusNote = L(
+          'Bu sayfa çevrimdışı kaydedilemedi (yalnız web sayfaları desteklenir).',
+          'Could not save this page offline (only web pages are supported).'
+        )
       }
     } finally {
       savingCurrent = false
@@ -126,7 +137,10 @@
     const md = await window.api.exportHighlightsMarkdown(url)
     if (md) {
       window.api.copyToClipboard(md)
-      statusNote = 'Sayfanın vurguları Markdown olarak panoya kopyalandı.'
+      statusNote = L(
+        'Sayfanın vurguları Markdown olarak panoya kopyalandı.',
+        'Page highlights copied to clipboard as Markdown.'
+      )
     }
   }
 
@@ -150,7 +164,7 @@
     class="modal-backdrop"
     role="dialog"
     aria-modal="true"
-    aria-label="Okuma Listesi ve Kalıcı Vurgular"
+    aria-label={L('Okuma Listesi ve Kalıcı Vurgular', 'Reading List and Permanent Highlights')}
     tabindex="-1"
     onclick={(e) => {
       if (e.target === e.currentTarget) onClose()
@@ -168,7 +182,7 @@
             aria-selected={activeSection === 'reading'}
             onclick={() => (activeSection = 'reading')}
           >
-            Çevrimdışı Okuma ({readingItems.length})
+            {L('Çevrimdışı Okuma', 'Offline Reading')} ({readingItems.length})
           </button>
           <button
             type="button"
@@ -178,15 +192,15 @@
             aria-selected={activeSection === 'highlights'}
             onclick={() => (activeSection = 'highlights')}
           >
-            Kalıcı Vurgular ({highlights.length})
+            {L('Kalıcı Vurgular', 'Permanent Highlights')} ({highlights.length})
           </button>
         </div>
 
         <button
           type="button"
           class="close-btn"
-          aria-label="Kapat"
-          title="Kapat (Esc)"
+          aria-label={L('Kapat', 'Close')}
+          title={L('Kapat (Esc)', 'Close (Esc)')}
           onclick={onClose}
         >
           <Icon name="close" size="16" />
@@ -198,7 +212,9 @@
           bind:this={inputEl}
           type="text"
           class="search-input"
-          placeholder={activeSection === 'reading' ? 'Makale ara…' : 'Vurgu veya site ara…'}
+          placeholder={activeSection === 'reading'
+            ? L('Makale ara…', 'Search articles…')
+            : L('Vurgu veya site ara…', 'Search highlights or sites…')}
           bind:value={query}
         />
         {#if activeSection === 'reading'}
@@ -208,7 +224,9 @@
             disabled={savingCurrent}
             onclick={saveCurrentPageOffline}
           >
-            {savingCurrent ? 'Kaydediliyor…' : '+ Bu Sayfayı Kaydet'}
+            {savingCurrent
+              ? L('Kaydediliyor…', 'Saving…')
+              : L('+ Bu Sayfayı Kaydet', '+ Save This Page')}
           </button>
         {/if}
       </div>
@@ -221,8 +239,10 @@
         {#if activeSection === 'reading'}
           {#if filteredReading.length === 0}
             <div class="empty-state">
-              Henüz çevrimdışı makale yok. "+ Bu Sayfayı Kaydet" ile internetsiz okuyabileceğin
-              kopyalar oluşturabilirsin.
+              {L(
+                'Henüz çevrimdışı makale yok. "+ Bu Sayfayı Kaydet" ile internetsiz okuyabileceğin kopyalar oluşturabilirsin.',
+                'No offline articles yet. Use "+ Save This Page" to save copies you can read without internet.'
+              )}
             </div>
           {:else}
             {#each filteredReading as item (item.id)}
@@ -230,24 +250,36 @@
                 <div class="entry-main">
                   <strong class="entry-title">{item.title}</strong>
                   <span class="entry-meta">
-                    {item.site} · {item.readMinutes} dk okuma {item.read ? '· Okundu' : ''}
+                    {item.site} · {L(
+                      `${item.readMinutes} dk okuma`,
+                      `${item.readMinutes} min read`
+                    )}
+                    {item.read ? L('· Okundu', '· Read') : ''}
                   </span>
                   {#if item.excerpt}
                     <p class="entry-excerpt">{item.excerpt}</p>
                   {/if}
                 </div>
                 <div class="entry-actions">
-                  <button type="button" class="row-btn primary" onclick={() => openOffline(item.id)}>
-                    Çevrimdışı Oku
+                  <button
+                    type="button"
+                    class="row-btn primary"
+                    onclick={() => openOffline(item.id)}
+                  >
+                    {L('Çevrimdışı Oku', 'Read Offline')}
                   </button>
                   <button type="button" class="row-btn" onclick={() => openUrl(item.url)}>
-                    Siteyi Aç
+                    {L('Siteyi Aç', 'Open Site')}
                   </button>
                   <button type="button" class="row-btn" onclick={() => toggleRead(item.id)}>
-                    {item.read ? 'Okunmadı' : 'Okundu'}
+                    {item.read ? L('Okunmadı', 'Unread') : L('Okundu', 'Read')}
                   </button>
-                  <button type="button" class="row-btn danger" onclick={() => removeReading(item.id)}>
-                    Sil
+                  <button
+                    type="button"
+                    class="row-btn danger"
+                    onclick={() => removeReading(item.id)}
+                  >
+                    {L('Sil', 'Delete')}
                   </button>
                 </div>
               </div>
@@ -255,8 +287,10 @@
           {/if}
         {:else if filteredHighlights.length === 0}
           <div class="empty-state">
-            Henüz kalıcı vurgu yok. Herhangi bir web sayfasında metin seçip sağ tık → "Sayfada Kalıcı
-            Vurgula" de; sayfaya geri döndüğünde vurguların otomatik görünür.
+            {L(
+              'Henüz kalıcı vurgu yok. Herhangi bir web sayfasında metin seçip sağ tık → "Sayfada Kalıcı Vurgula" de; sayfaya geri döndüğünde vurguların otomatik görünür.',
+              'No permanent highlights yet. Select text on any web page and right-click → "Highlight Permanently on Page"; your highlights reappear automatically when you return.'
+            )}
           </div>
         {:else}
           {#each filteredHighlights as hl (hl.id)}
@@ -267,17 +301,13 @@
               </div>
               <div class="entry-actions">
                 <button type="button" class="row-btn" onclick={() => openUrl(hl.url)}>
-                  Sayfaya Git
+                  {L('Sayfaya Git', 'Go to Page')}
                 </button>
-                <button
-                  type="button"
-                  class="row-btn"
-                  onclick={() => copyUrlHighlightsMd(hl.url)}
-                >
-                  .md Kopyala
+                <button type="button" class="row-btn" onclick={() => copyUrlHighlightsMd(hl.url)}>
+                  {L('.md Kopyala', 'Copy .md')}
                 </button>
                 <button type="button" class="row-btn danger" onclick={() => removeHighlight(hl.id)}>
-                  Sil
+                  {L('Sil', 'Delete')}
                 </button>
               </div>
             </div>
@@ -286,7 +316,12 @@
       </div>
 
       <footer class="modal-foot">
-        <span>Ctrl+Shift+B ile aç/kapat · Tüm veriler cihazında yerel saklanır</span>
+        <span>
+          {L(
+            'Ctrl+Shift+B ile aç/kapat · Tüm veriler cihazında yerel saklanır',
+            'Ctrl+Shift+B to toggle · All data is stored locally on your device'
+          )}
+        </span>
       </footer>
     </div>
   </div>

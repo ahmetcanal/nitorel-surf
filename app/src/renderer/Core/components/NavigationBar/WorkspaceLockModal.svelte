@@ -1,7 +1,12 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte'
+  import { fromStore } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import { useViewManager, ViewManagerEmitterNames } from '@deta/services/views'
   import type { WorkspaceLockRequest } from './workspaceLockRequest'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
   let { request, onClose }: { request: WorkspaceLockRequest; onClose: () => void } = $props()
   const viewManager = useViewManager()
   let status = $state<'locked' | 'unlocked' | 'error' | 'loading'>('loading')
@@ -74,7 +79,10 @@
   async function submit(action: 'open' | 'reset' | 'set' | 'remove') {
     if (busy || status === 'loading' || status === 'error') return
     if (action === 'set' && (newPassword.length < 8 || newPassword !== repeat)) {
-      error = 'En az 8 karakter girin; parolalar aynı olmalı.'
+      error = L(
+        'En az 8 karakter girin; parolalar aynı olmalı.',
+        'Enter at least 8 characters; passwords must match.'
+      )
       return
     }
     busy = true
@@ -90,10 +98,12 @@
       })
       if (ok) onClose()
       else
-        error =
-          'İşlem tamamlanamadı. Parolayı kontrol edin, birkaç saniye bekleyin. Kilit değişikliği için izole pencere kapalı olmalı.'
+        error = L(
+          'İşlem tamamlanamadı. Parolayı kontrol edin, birkaç saniye bekleyin. Kilit değişikliği için izole pencere kapalı olmalı.',
+          'Operation could not be completed. Check your password and wait a few seconds. The isolated window must be closed to change lock settings.'
+        )
     } catch {
-      error = 'İşlem tamamlanamadı.'
+      error = L('İşlem tamamlanamadı.', 'Operation could not be completed.')
     } finally {
       busy = false
       password = ''
@@ -112,15 +122,21 @@
   aria-labelledby="workspace-lock-title"
 >
   <header>
-    <h2 id="workspace-lock-title">{request.name} · Oturum kilidi</h2>
-    <button type="button" onclick={onClose} disabled={busy} aria-label="Kapat">×</button>
+    <h2 id="workspace-lock-title">{request.name} · {L('Oturum kilidi', 'Session lock')}</h2>
+    <button type="button" onclick={onClose} disabled={busy} aria-label={L('Kapat', 'Close')}
+      >×</button
+    >
   </header>
   <p>
-    Yalnız bağımsız profil penceresini korur. Disk şifrelemesi değildir. Unutulan parola için
-    kurtarma mekanizması yoktur.
+    {L(
+      'Yalnız bağımsız profil penceresini korur. Disk şifrelemesi değildir. Unutulan parola için kurtarma mekanizması yoktur.',
+      'Only protects the isolated profile window. This is not disk encryption. There is no recovery mechanism for a forgotten password.'
+    )}
   </p>
-  {#if status === 'loading'}<p role="status">Yükleniyor…</p>
-  {:else if status === 'error'}<p role="alert">Kilit verisi okunamadı; erişim durduruldu.</p>
+  {#if status === 'loading'}<p role="status">{L('Yükleniyor…', 'Loading…')}</p>
+  {:else if status === 'error'}<p role="alert">
+      {L('Kilit verisi okunamadı; erişim durduruldu.', 'Could not read lock data; access blocked.')}
+    </p>
   {:else}
     <form
       onsubmit={(e) => {
@@ -130,7 +146,7 @@
     >
       {#if status === 'locked'}
         <label
-          >Mevcut parola<input
+          >{L('Mevcut parola', 'Current password')}<input
             type="password"
             autocomplete="current-password"
             maxlength="128"
@@ -142,7 +158,7 @@
       {/if}
       {#if request.mode === 'manage'}
         <label
-          >Yeni parola<input
+          >{L('Yeni parola', 'New password')}<input
             type="password"
             autocomplete="new-password"
             minlength="8"
@@ -152,7 +168,7 @@
           /></label
         >
         <label
-          >Yeni parola tekrar<input
+          >{L('Yeni parola tekrar', 'Confirm new password')}<input
             type="password"
             autocomplete="new-password"
             minlength="8"
@@ -167,17 +183,17 @@
         {#if request.mode === 'manage' && status === 'locked'}<button
             type="button"
             disabled={busy || !password}
-            onclick={() => void submit('remove')}>Kilidi kaldır</button
+            onclick={() => void submit('remove')}>{L('Kilidi kaldır', 'Remove lock')}</button
           >{/if}
-        <button type="button" disabled={busy} onclick={onClose}>Vazgeç</button>
+        <button type="button" disabled={busy} onclick={onClose}>{L('Vazgeç', 'Cancel')}</button>
         <button type="submit" disabled={busy || (status === 'locked' && !password)}
           >{busy
-            ? 'İşleniyor…'
+            ? L('İşleniyor…', 'Processing…')
             : request.mode === 'manage'
-              ? 'Parolayı kaydet'
+              ? L('Parolayı kaydet', 'Save password')
               : request.mode === 'reset'
-                ? 'Devam et'
-                : 'Oturumu aç'}</button
+                ? L('Devam et', 'Continue')
+                : L('Oturumu aç', 'Open session')}</button
         >
       </footer>
     </form>

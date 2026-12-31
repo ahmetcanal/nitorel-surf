@@ -13,6 +13,7 @@ import {
 import { dirname, extname, join, resolve, sep } from 'node:path'
 import { tmpdir } from 'node:os'
 import { IPC_EVENTS_MAIN } from '@deta/services/ipc'
+import { pickLang } from '@deta/utils/i18n'
 import { extensionPageUrl, inspectExtensionManifest } from './extensionLabPolicy'
 import { extractExtensionUiPaths } from './workspaceExtensionsPolicy'
 import {
@@ -109,7 +110,9 @@ async function resolveLocalizedName(
   const match = rawName.match(/^__MSG_([A-Za-z0-9_@]+)__$/)
   if (!match) return rawName
   const key = match[1]
-  const locales = [...new Set(['tr', defaultLocale || 'en', 'en', 'en_US'].filter(Boolean))]
+  const locales = [
+    ...new Set([pickLang('tr', 'en'), defaultLocale || 'en', 'en', 'en_US'].filter(Boolean))
+  ]
   for (const locale of locales) {
     try {
       const msgPath = join(extDir, '_locales', locale, 'messages.json')
@@ -138,14 +141,24 @@ async function readManifestFromDir(dirPath: string): Promise<{
   const folder = await realpath(dirPath)
   const manifestPath = await realpath(join(folder, 'manifest.json'))
   if (dirname(manifestPath) !== folder) {
-    throw new Error('manifest.json eklenti klasörünün kökünde olmalıdır.')
+    throw new Error(
+      pickLang(
+        'manifest.json eklenti klasörünün kökünde olmalıdır.',
+        'manifest.json must be at the root of the extension folder.'
+      )
+    )
   }
   const file = await open(manifestPath, 'r')
   let text: string
   try {
     const stat = await file.stat()
     if (!stat.isFile() || stat.size > 512 * 1024) {
-      throw new Error('Geçersiz veya çok büyük manifest.json dosyası.')
+      throw new Error(
+        pickLang(
+          'Geçersiz veya çok büyük manifest.json dosyası.',
+          'Invalid or oversized manifest.json file.'
+        )
+      )
     }
     text = await file.readFile('utf8')
   } finally {
@@ -252,26 +265,40 @@ async function confirmExtensionInstallDialog(
   }
 ): Promise<boolean> {
   const permsText =
-    params.permissions.length > 0 ? params.permissions.join(', ') : 'Özel izin bildirilmedi'
+    params.permissions.length > 0
+      ? params.permissions.join(', ')
+      : pickLang('Özel izin bildirilmedi', 'No special permissions declared')
   const detailLines = [
-    `Kaynak: ${params.sourceLabel}`,
-    `Sürüm: ${params.version} (Manifest v${params.manifestVersion})`,
+    pickLang(`Kaynak: ${params.sourceLabel}`, `Source: ${params.sourceLabel}`),
+    pickLang(
+      `Sürüm: ${params.version} (Manifest v${params.manifestVersion})`,
+      `Version: ${params.version} (Manifest v${params.manifestVersion})`
+    ),
     params.verifiedCrypto
-      ? 'İmza: CRX3 kriptografik yayıncı imzası doğrulandı.'
-      : 'İmza: Yerel açık klasör (paketlenmemiş).',
-    `Bildirilen izinler: ${permsText}`,
+      ? pickLang(
+          'İmza: CRX3 kriptografik yayıncı imzası doğrulandı.',
+          'Signature: CRX3 cryptographic publisher signature verified.'
+        )
+      : pickLang('İmza: Yerel açık klasör (paketlenmemiş).', 'Signature: Local unpacked folder.'),
+    pickLang(`Bildirilen izinler: ${permsText}`, `Declared permissions: ${permsText}`),
     ...(params.compatWarning ? ['', params.compatWarning] : []),
     '',
-    'Koruma: *.nitorel.com ve *.nitorel.surf sayfaları bu eklentiden otomatik olarak hariç tutulur; dosya sistemi (file://) erişimi kapalıdır.'
+    pickLang(
+      'Koruma: *.nitorel.com ve *.nitorel.surf sayfaları bu eklentiden otomatik olarak hariç tutulur; dosya sistemi (file://) erişimi kapalıdır.',
+      'Protection: *.nitorel.com and *.nitorel.surf pages are automatically excluded from this extension; filesystem (file://) access is disabled.'
+    )
   ]
 
   const res = await dialog.showMessageBox(parent, {
     type: 'question',
-    buttons: ['İptal', 'Eklentiyi Kur'],
+    buttons: [pickLang('İptal', 'Cancel'), pickLang('Eklentiyi Kur', 'Install Extension')],
     defaultId: 0,
     cancelId: 0,
-    title: 'Chrome Eklentisi Kur',
-    message: `"${params.displayName}" eklentisini Nitorel Surf’e kurmak istiyor musun?`,
+    title: pickLang('Chrome Eklentisi Kur', 'Install Chrome Extension'),
+    message: pickLang(
+      `"${params.displayName}" eklentisini Nitorel Surf’e kurmak istiyor musun?`,
+      `Install "${params.displayName}" in Nitorel Surf?`
+    ),
     detail: detailLines.join('\n')
   })
   return res.response === 1
@@ -300,19 +327,32 @@ async function fetchCrx3Package(
 
   if (!response.ok) {
     throw new Error(
-      `Chrome Web Mağazası eklentiyi döndürmedi (HTTP ${response.status}). Eklenti kaldırılmış, ücretli veya bölge kısıtlı olabilir.`
+      pickLang(
+        `Chrome Web Mağazası eklentiyi döndürmedi (HTTP ${response.status}). Eklenti kaldırılmış, ücretli veya bölge kısıtlı olabilir.`,
+        `Chrome Web Store did not return the extension (HTTP ${response.status}). It may be removed, paid, or region-restricted.`
+      )
     )
   }
 
   const contentLength = Number(response.headers.get('content-length') || '0')
   if (Number.isFinite(contentLength) && contentLength > MAX_CRX_DOWNLOAD_BYTES) {
-    throw new Error('Eklenti paketi 50 MB boyut sınırını aşıyor.')
+    throw new Error(
+      pickLang(
+        'Eklenti paketi 50 MB boyut sınırını aşıyor.',
+        'Extension package exceeds the 50 MB size limit.'
+      )
+    )
   }
 
   const arrayBuf = await response.arrayBuffer()
   const buf = Buffer.from(arrayBuf)
   if (buf.length > MAX_CRX_DOWNLOAD_BYTES) {
-    throw new Error('Eklenti paketi 50 MB boyut sınırını aşıyor.')
+    throw new Error(
+      pickLang(
+        'Eklenti paketi 50 MB boyut sınırını aşıyor.',
+        'Extension package exceeds the 50 MB size limit.'
+      )
+    )
   }
   return { status: response.status, buf: buf.length > 0 ? buf : null }
 }
@@ -337,11 +377,19 @@ async function downloadCrx3FromWebStore(extensionId: string): Promise<Buffer> {
 
   if (primary.status === 204 || fallback.status === 204) {
     throw new Error(
-      'Chrome Web Mağazası bu eklenti için indirilebilir CRX3 paketi döndürmedi (HTTP 204). Eklenti Manifest v2 nedeniyle mağazadan kaldırılmış, ücretli veya bölge kısıtlı olabilir; istersen .crx veya klasör olarak kurabilirsin.'
+      pickLang(
+        'Chrome Web Mağazası bu eklenti için indirilebilir CRX3 paketi döndürmedi (HTTP 204). Eklenti Manifest v2 nedeniyle mağazadan kaldırılmış, ücretli veya bölge kısıtlı olabilir; istersen .crx veya klasör olarak kurabilirsin.',
+        'Chrome Web Store did not return a downloadable CRX3 package for this extension (HTTP 204). It may be removed due to Manifest v2, paid, or region-restricted; you can install it from a .crx file or unpacked folder instead.'
+      )
     )
   }
 
-  throw new Error('İndirilen CRX3 paketi boş veya geçersiz.')
+  throw new Error(
+    pickLang(
+      'İndirilen CRX3 paketi boş veya geçersiz.',
+      'Downloaded CRX3 package is empty or invalid.'
+    )
+  )
 }
 
 async function installExtensionCompatShims(
@@ -351,7 +399,9 @@ async function installExtensionCompatShims(
   const root = resolve(extDir)
   const shimPath = resolve(root, EXTENSION_COMPAT_SHIM_FILE)
   if (!shimPath.startsWith(root + sep)) {
-    throw new Error('Geçersiz eklenti uyumluluk yolu.')
+    throw new Error(
+      pickLang('Geçersiz eklenti uyumluluk yolu.', 'Invalid extension compatibility path.')
+    )
   }
   await writeFile(shimPath, EXTENSION_COMPAT_SHIM_SOURCE, 'utf8')
 
@@ -392,7 +442,10 @@ async function finalizeStagedExtensionInstall(params: {
   if (registry.extensions.length >= MAX_BROWSER_EXTENSIONS) {
     return {
       ok: false,
-      error: `En çok ${MAX_BROWSER_EXTENSIONS} Chrome eklentisi kurulabilir.`,
+      error: pickLang(
+        `En çok ${MAX_BROWSER_EXTENSIONS} Chrome eklentisi kurulabilir.`,
+        `At most ${MAX_BROWSER_EXTENSIONS} Chrome extensions can be installed.`
+      ),
       extensions: await listBrowserExtensions()
     }
   }
@@ -404,7 +457,10 @@ async function finalizeStagedExtensionInstall(params: {
       ? rawManifest.minimum_chrome_version.trim()
       : ''
   const compatWarning = isMinimumChromeVersionExceeding(rawMinChrome, currentChromeVer)
-    ? `Uyumluluk notu: Bu eklenti Chrome ${rawMinChrome}+ istiyor (Surf Chromium ${currentChromeVer.split('.')[0]}). Uyumluluk modunda kurulacak; çok yeni Chrome API’leri kısıtlı çalışabilir.`
+    ? pickLang(
+        `Uyumluluk notu: Bu eklenti Chrome ${rawMinChrome}+ istiyor (Surf Chromium ${currentChromeVer.split('.')[0]}). Uyumluluk modunda kurulacak; çok yeni Chrome API’leri kısıtlı çalışabilir.`,
+        `Compatibility note: This extension requires Chrome ${rawMinChrome}+ (Surf runs Chromium ${currentChromeVer.split('.')[0]}). It will be installed in compatibility mode; very new Chrome APIs may be limited.`
+      )
     : null
 
   const approved = await confirmExtensionInstallDialog(params.parent, {
@@ -447,7 +503,9 @@ async function finalizeStagedExtensionInstall(params: {
       : `unpacked-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
   const finalDir = resolve(root, folderName)
   if (!finalDir.startsWith(root + sep)) {
-    throw new Error('Geçersiz eklenti hedef dizini.')
+    throw new Error(
+      pickLang('Geçersiz eklenti hedef dizini.', 'Invalid extension target directory.')
+    )
   }
 
   const ses = getHorizonSession()
@@ -566,7 +624,10 @@ export async function installExtensionFromChromeWebStore(
   if (installBusy) {
     return {
       ok: false,
-      error: 'Başka bir eklenti kurulumu zaten devam ediyor.',
+      error: pickLang(
+        'Başka bir eklenti kurulumu zaten devam ediyor.',
+        'Another extension installation is already in progress.'
+      ),
       extensions: await listBrowserExtensions()
     }
   }
@@ -574,8 +635,10 @@ export async function installExtensionFromChromeWebStore(
   if (!extensionId) {
     return {
       ok: false,
-      error:
+      error: pickLang(
         'Geçerli bir Chrome Web Mağazası bağlantısı veya 32 karakterlik eklenti kimliği girin.',
+        'Enter a valid Chrome Web Store link or 32-character extension ID.'
+      ),
       extensions: await listBrowserExtensions()
     }
   }
@@ -590,7 +653,10 @@ export async function installExtensionFromChromeWebStore(
       parent,
       stagedDir: stageDir,
       source: 'webstore',
-      sourceLabel: `Chrome Web Mağazası (${extensionId})`,
+      sourceLabel: pickLang(
+        `Chrome Web Mağazası (${extensionId})`,
+        `Chrome Web Store (${extensionId})`
+      ),
       sourceUrl: `https://chromewebstore.google.com/detail/${extensionId}`,
       verifiedCrypto: true,
       expectedId: verified.extensionId,
@@ -599,7 +665,13 @@ export async function installExtensionFromChromeWebStore(
   } catch (err) {
     return {
       ok: false,
-      error: err instanceof Error ? err.message : 'Chrome Web Mağazası kurulumu başarısız.',
+      error:
+        err instanceof Error
+          ? err.message
+          : pickLang(
+              'Chrome Web Mağazası kurulumu başarısız.',
+              'Chrome Web Store installation failed.'
+            ),
       extensions: await listBrowserExtensions()
     }
   } finally {
@@ -618,7 +690,10 @@ export async function installExtensionFromCrxFile(parent: BrowserWindow): Promis
   if (installBusy) {
     return {
       ok: false,
-      error: 'Başka bir eklenti kurulumu zaten devam ediyor.',
+      error: pickLang(
+        'Başka bir eklenti kurulumu zaten devam ediyor.',
+        'Another extension installation is already in progress.'
+      ),
       extensions: await listBrowserExtensions()
     }
   }
@@ -626,9 +701,14 @@ export async function installExtensionFromCrxFile(parent: BrowserWindow): Promis
   const stageDir = await mkdtemp(join(tmpdir(), 'nitorel-crx-'))
   try {
     const pick = await dialog.showOpenDialog(parent, {
-      title: 'Doğrulanmış Chrome .crx Dosyası Seç',
+      title: pickLang('Doğrulanmış Chrome .crx Dosyası Seç', 'Select Verified Chrome .crx File'),
       properties: ['openFile'],
-      filters: [{ name: 'Chrome Eklentisi (.crx)', extensions: ['crx'] }]
+      filters: [
+        {
+          name: pickLang('Chrome Eklentisi (.crx)', 'Chrome Extension (.crx)'),
+          extensions: ['crx']
+        }
+      ]
     })
     if (pick.canceled || !pick.filePaths[0]) {
       return { ok: false, cancelled: true, extensions: await listBrowserExtensions() }
@@ -636,7 +716,12 @@ export async function installExtensionFromCrxFile(parent: BrowserWindow): Promis
     const crxPath = pick.filePaths[0]
     const crxBytes = await readFile(crxPath)
     if (crxBytes.length > MAX_CRX_DOWNLOAD_BYTES) {
-      throw new Error('CRX dosyası 50 MB boyut sınırını aşıyor.')
+      throw new Error(
+        pickLang(
+          'CRX dosyası 50 MB boyut sınırını aşıyor.',
+          'CRX file exceeds the 50 MB size limit.'
+        )
+      )
     }
     const verified = verifyCrx3Buffer(crxBytes)
     await extractVerifiedCrxZip(verified.zipBytes, stageDir)
@@ -644,7 +729,10 @@ export async function installExtensionFromCrxFile(parent: BrowserWindow): Promis
       parent,
       stagedDir: stageDir,
       source: 'crx',
-      sourceLabel: `Yerel CRX3 paketi (${verified.extensionId})`,
+      sourceLabel: pickLang(
+        `Yerel CRX3 paketi (${verified.extensionId})`,
+        `Local CRX3 package (${verified.extensionId})`
+      ),
       verifiedCrypto: true,
       expectedId: verified.extensionId,
       crxPublicKeyBase64: verified.publicKeyBase64
@@ -652,7 +740,13 @@ export async function installExtensionFromCrxFile(parent: BrowserWindow): Promis
   } catch (err) {
     return {
       ok: false,
-      error: err instanceof Error ? err.message : 'CRX3 eklentisi doğrulanamadı veya kurulamadı.',
+      error:
+        err instanceof Error
+          ? err.message
+          : pickLang(
+              'CRX3 eklentisi doğrulanamadı veya kurulamadı.',
+              'Could not verify or install CRX3 extension.'
+            ),
       extensions: await listBrowserExtensions()
     }
   } finally {
@@ -671,7 +765,10 @@ export async function installExtensionFromUnpackedFolder(parent: BrowserWindow):
   if (installBusy) {
     return {
       ok: false,
-      error: 'Başka bir eklenti kurulumu zaten devam ediyor.',
+      error: pickLang(
+        'Başka bir eklenti kurulumu zaten devam ediyor.',
+        'Another extension installation is already in progress.'
+      ),
       extensions: await listBrowserExtensions()
     }
   }
@@ -679,7 +776,10 @@ export async function installExtensionFromUnpackedFolder(parent: BrowserWindow):
   const stageDir = await mkdtemp(join(tmpdir(), 'nitorel-unpacked-'))
   try {
     const pick = await dialog.showOpenDialog(parent, {
-      title: 'Paketlenmemiş (Unpacked) Chrome Eklenti Klasörü Seç',
+      title: pickLang(
+        'Paketlenmemiş (Unpacked) Chrome Eklenti Klasörü Seç',
+        'Select Unpacked Chrome Extension Folder'
+      ),
       properties: ['openDirectory']
     })
     if (pick.canceled || !pick.filePaths[0]) {
@@ -692,13 +792,16 @@ export async function installExtensionFromUnpackedFolder(parent: BrowserWindow):
       parent,
       stagedDir: stageDir,
       source: 'unpacked',
-      sourceLabel: `Yerel klasör (${sourceDir})`,
+      sourceLabel: pickLang(`Yerel klasör (${sourceDir})`, `Local folder (${sourceDir})`),
       verifiedCrypto: false
     })
   } catch (err) {
     return {
       ok: false,
-      error: err instanceof Error ? err.message : 'Eklenti klasörü yüklenemedi.',
+      error:
+        err instanceof Error
+          ? err.message
+          : pickLang('Eklenti klasörü yüklenemedi.', 'Could not load extension folder.'),
       extensions: await listBrowserExtensions()
     }
   } finally {
@@ -714,14 +817,18 @@ export async function setBrowserExtensionEnabled(
   if (!EXTENSION_ID_RE.test(extensionId)) {
     return {
       ok: false,
-      error: 'Geçersiz eklenti kimliği.',
+      error: pickLang('Geçersiz eklenti kimliği.', 'Invalid extension ID.'),
       extensions: await listBrowserExtensions()
     }
   }
   const registry = await readRegistry()
   const entry = registry.extensions.find((e) => e.id === extensionId)
   if (!entry) {
-    return { ok: false, error: 'Eklenti bulunamadı.', extensions: await listBrowserExtensions() }
+    return {
+      ok: false,
+      error: pickLang('Eklenti bulunamadı.', 'Extension not found.'),
+      extensions: await listBrowserExtensions()
+    }
   }
 
   const ses = getHorizonSession()
@@ -740,7 +847,10 @@ export async function setBrowserExtensionEnabled(
   } catch (err) {
     return {
       ok: false,
-      error: err instanceof Error ? err.message : 'Eklenti durumu değiştirilemedi.',
+      error:
+        err instanceof Error
+          ? err.message
+          : pickLang('Eklenti durumu değiştirilemedi.', 'Could not update extension state.'),
       extensions: await listBrowserExtensions()
     }
   }

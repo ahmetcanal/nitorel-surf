@@ -26,6 +26,8 @@ import { applySiteCustomization } from './siteCustomization'
 import { isSafeResourceId } from './dragPolicy'
 import { getWebRequestManager } from './webRequestManager'
 import { updateTabOrientationMenuItem, refreshShortcutMenu } from './appMenu'
+import { refreshSettingsWindowTitle } from './settingsWindow'
+import { normalizeAppLanguage, pickLang, setAppLanguage } from '@deta/utils/i18n'
 import { sanitizeShortcutOverrides } from '../shared/shortcutPolicy'
 import { normalizeDeskCustomization } from '../shared/deskCustomization'
 import { isDumpSharedId, sanitizeDumpListName } from './nitorelDumpPolicy'
@@ -449,6 +451,18 @@ function setupIpcHandlers(backendRootPath: string) {
   IPC_EVENTS_MAIN.updateUserConfigSettings.on(async (event, settings) => {
     if (!validateIPCSender(event)) return
 
+    if (settings.app_language !== undefined) {
+      settings = {
+        ...settings,
+        app_language: normalizeAppLanguage(settings.app_language)
+      }
+    }
+    if (
+      settings.language_selected !== undefined &&
+      typeof settings.language_selected !== 'boolean'
+    ) {
+      delete settings.language_selected
+    }
     if (settings.shortcut_overrides !== undefined) {
       settings = {
         ...settings,
@@ -497,6 +511,11 @@ function setupIpcHandlers(backendRootPath: string) {
       }
     }
     if (settings.shortcut_overrides !== undefined) refreshShortcutMenu()
+    if (settings.app_language !== undefined) {
+      setAppLanguage(updatedSettings.app_language)
+      refreshShortcutMenu()
+      refreshSettingsWindowTitle()
+    }
 
     // Update menu items if tab orientation changed
     if (settings.tabs_orientation) {
@@ -639,7 +658,10 @@ function setupIpcHandlers(backendRootPath: string) {
   // Only the trusted main renderer may stage user-selected text in the fixed assistant sidebar.
   // The web guest cannot invoke this channel; this does not send data to the network.
   ipcMain.handle('surf-assistant:attach', async (event, raw: unknown) => {
-    const invalid = { ok: false, message: 'Bağlam eklenemedi.' }
+    const invalid = {
+      ok: false,
+      message: pickLang('Bağlam eklenemedi.', 'Could not attach context.')
+    }
     const mainWindow = getMainWindow()
     if (
       !validateIPCSender(event) ||
@@ -709,7 +731,9 @@ function setupIpcHandlers(backendRootPath: string) {
         return {
           ok: false,
           message:
-            kind === 'selection' ? 'Önce sayfada metin seç.' : 'Okunabilir sayfa metni bulunamadı.'
+            kind === 'selection'
+              ? pickLang('Önce sayfada metin seç.', 'Select text on the page first.')
+              : pickLang('Okunabilir sayfa metni bulunamadı.', 'No readable page text found.')
         }
       const payload = JSON.stringify(
         JSON.stringify(
@@ -742,7 +766,13 @@ function setupIpcHandlers(backendRootPath: string) {
       return {
         ok: false,
         title: '',
-        results: [{ target: 'marks' as const, ok: false, text: 'Açık sekme yok' }]
+        results: [
+          {
+            target: 'marks' as const,
+            ok: false,
+            text: pickLang('Açık sekme yok', 'No open tab')
+          }
+        ]
       }
     }
     const outcome = await clipToMarks(contents)
@@ -753,12 +783,16 @@ function setupIpcHandlers(backendRootPath: string) {
   ipcMain.handle('clipper:copy-markdown', async (event) => {
     if (!validateIPCSender(event)) return { ok: false, title: '' }
     const contents = getActiveViewWebContents()
-    if (!contents) return { ok: false, title: '', warning: 'Açık sekme yok' }
+    if (!contents) {
+      return { ok: false, title: '', warning: pickLang('Açık sekme yok', 'No open tab') }
+    }
     return clipPageToClipboard(contents)
   })
 
   ipcMain.handle('update:download-windows', async (event) => {
-    if (!validateIPCSender(event)) return { ok: false, error: 'Yetkisiz istek' }
+    if (!validateIPCSender(event)) {
+      return { ok: false, error: pickLang('Yetkisiz istek', 'Unauthorized request') }
+    }
     return downloadAndVerifyWindowsUpdate()
   })
 
@@ -825,7 +859,7 @@ function setupIpcHandlers(backendRootPath: string) {
     if (!validateIPCSender(event)) throw new Error('invalid_sender')
     const owner = BrowserWindow.fromWebContents(event.sender) ?? getMainWindow()
     const options: Electron.OpenDialogOptions = {
-      title: 'Kırpıntıların kaydedileceği klasör',
+      title: pickLang('Kırpıntıların kaydedileceği klasör', 'Folder to save clippings'),
       defaultPath: getClipperSettings().localFolder,
       properties: ['openDirectory', 'createDirectory']
     }
@@ -943,7 +977,7 @@ function setupIpcHandlers(backendRootPath: string) {
 
   IPC_EVENTS_MAIN.aiSummarizeKeySave.handle(async (event, apiKey) => {
     if (!validateIPCSender(event) || typeof apiKey !== 'string') {
-      return { ok: false, error: 'Geçersiz istek.' }
+      return { ok: false, error: pickLang('Geçersiz istek.', 'Invalid request.') }
     }
     return saveGeminiApiKey(apiKey)
   })
@@ -1026,28 +1060,40 @@ function setupIpcHandlers(backendRootPath: string) {
         accountId
       )
     )
-    if (Buffer.byteLength(body) > MAX_SURF_STATE_BYTES) throw Error('Yedek 2 MB sınırını aşıyor.')
+    if (Buffer.byteLength(body) > MAX_SURF_STATE_BYTES) {
+      throw Error(pickLang('Yedek 2 MB sınırını aşıyor.', 'Backup exceeds the 2 MB limit.'))
+    }
     return body
   }
   const encryptionNote = async (accountId: string) =>
     (await surfE2ee.status(accountId)) === 'on'
-      ? 'Bulut kopyası uçtan uca şifrelenir.'
-      : 'Bulut dosyası uçtan uca şifreli değildir.'
+      ? pickLang('Bulut kopyası uçtan uca şifrelenir.', 'Cloud copy is end-to-end encrypted.')
+      : pickLang(
+          'Bulut dosyası uçtan uca şifreli değildir.',
+          'Cloud file is not end-to-end encrypted.'
+        )
   ipcMain.handle(
     'surf-state:e2ee',
     async (event, action: unknown, passphrase: unknown, raw: unknown) => {
       const fail = (error: string) => ({ ok: false as const, error })
-      if (!canSurfAuto(event)) return fail('Geçersiz istek.')
-      if (surfAutoBusy || activeSurfLayoutLease()) return fail('Bir işlem sürüyor.')
+      if (!canSurfAuto(event)) return fail(pickLang('Geçersiz istek.', 'Invalid request.'))
+      if (surfAutoBusy || activeSurfLayoutLease()) {
+        return fail(pickLang('Bir işlem sürüyor.', 'An operation is already in progress.'))
+      }
       surfAutoBusy = true
       try {
         const account = await surfStateAccountIdentity()
-        if (!account) return fail('Önce Nitorel hesabına giriş yapın.')
+        if (!account) {
+          return fail(
+            pickLang('Önce Nitorel hesabına giriş yapın.', 'Sign in to your Nitorel account first.')
+          )
+        }
         if (action !== 'status') {
           stopSurfAuto()
           if (action === 'forget') await surfE2ee.forget()
-          else if (typeof passphrase !== 'string') return fail('Geçersiz istek.')
-          else if (action === 'unlock') await surfE2ee.unlock(account.id, passphrase)
+          else if (typeof passphrase !== 'string') {
+            return fail(pickLang('Geçersiz istek.', 'Invalid request.'))
+          } else if (action === 'unlock') await surfE2ee.unlock(account.id, passphrase)
           else if (action === 'reset')
             await surfE2ee.reset(
               account.id,
@@ -1059,51 +1105,83 @@ function setupIpcHandlers(backendRootPath: string) {
                 )
               )
             )
-          else return fail('Geçersiz istek.')
+          else return fail(pickLang('Geçersiz istek.', 'Invalid request.'))
         }
         return { ok: true as const, state: await surfE2ee.status(account.id) }
       } catch (err) {
-        return fail(err instanceof Error ? err.message : 'Bilinmeyen hata')
+        return fail(
+          err instanceof Error ? err.message : pickLang('Bilinmeyen hata', 'Unknown error')
+        )
       } finally {
         surfAutoBusy = false
       }
     }
   )
   ipcMain.handle('surf-state:auto-stop', (event) => {
-    if (!canSurfAuto(event)) return { enabled: false, message: 'Geçersiz istek.' }
+    if (!canSurfAuto(event)) {
+      return { enabled: false, message: pickLang('Geçersiz istek.', 'Invalid request.') }
+    }
     stopSurfAuto()
     return surfAutoResult(
       surfAutoBusy
-        ? 'Durduruldu; önceden başlatılan ağ isteği tamamlanabilir.'
-        : 'Otomatik bulut kaydı kapalı.'
+        ? pickLang(
+            'Durduruldu; önceden başlatılan ağ isteği tamamlanabilir.',
+            'Stopped; an already started network request may still complete.'
+          )
+        : pickLang('Otomatik bulut kaydı kapalı.', 'Automatic cloud backup is off.')
     )
   })
   ipcMain.handle('surf-state:auto-enable', async (event, raw: unknown) => {
-    if (!canSurfAuto(event)) return { enabled: false, message: 'Geçersiz istek.' }
-    if (surfAutoBusy || activeSurfLayoutLease()) return surfAutoResult('Bir işlem sürüyor.')
-    if (surfAutoBaseline) return surfAutoResult('Otomatik bulut kaydı açık.')
+    if (!canSurfAuto(event)) {
+      return { enabled: false, message: pickLang('Geçersiz istek.', 'Invalid request.') }
+    }
+    if (surfAutoBusy || activeSurfLayoutLease()) {
+      return surfAutoResult(pickLang('Bir işlem sürüyor.', 'An operation is already in progress.'))
+    }
+    if (surfAutoBaseline) {
+      return surfAutoResult(pickLang('Otomatik bulut kaydı açık.', 'Automatic cloud backup is on.'))
+    }
     const parent = BrowserWindow.fromWebContents(event.sender)
-    if (!parent) return surfAutoResult('Pencere bulunamadı.')
+    if (!parent) return surfAutoResult(pickLang('Pencere bulunamadı.', 'Window not found.'))
     surfAutoBusy = true
     const generation = surfAutoGeneration
     try {
       const account = await surfStateAccountIdentity()
-      if (!account) return surfAutoResult('Önce Nitorel hesabına giriş yapın.')
+      if (!account) {
+        return surfAutoResult(
+          pickLang('Önce Nitorel hesabına giriş yapın.', 'Sign in to your Nitorel account first.')
+        )
+      }
       const body = await getAutoBody(raw, account.id)
       const remote = await surfE2ee.request(account.id, 'GET')
       if (remote.status !== 200 || !remote.etag)
-        return surfAutoResult(`Önce manuel bulut kaydını doğrulayın (${remote.status}).`)
+        return surfAutoResult(
+          pickLang(
+            `Önce manuel bulut kaydını doğrulayın (${remote.status}).`,
+            `Verify manual cloud backup first (${remote.status}).`
+          )
+        )
       if (JSON.stringify(normalizeSurfState(JSON.parse(remote.body))) !== body)
         return surfAutoResult(
-          'Yerel ve bulut düzeni farklı. Önce bulut kopyasını indirin ve farkı çözün; otomatik kayıt açılmadı.'
+          pickLang(
+            'Yerel ve bulut düzeni farklı. Önce bulut kopyasını indirin ve farkı çözün; otomatik kayıt açılmadı.',
+            'Local and cloud layouts differ. Download the cloud copy and resolve differences first; auto-save was not enabled.'
+          )
         )
+      const encNote = await encryptionNote(account.id)
       const consent = await dialog.showMessageBox(parent, {
         type: 'warning',
-        buttons: ['Vazgeç', 'Bu oturum için aç'],
+        buttons: [
+          pickLang('Vazgeç', 'Cancel'),
+          pickLang('Bu oturum için aç', 'Enable for this session')
+        ],
         defaultId: 0,
         cancelId: 0,
-        message: 'Otomatik R2 kaydı açılsın mı?',
-        detail: `Hesap: ${account.email}\nHer 5 dakikada tarayıcı düzeni kontrol edilir. Başlıklar ve URL yolları özel bilgi içerebilir; çerezler ve parolalar gönderilmez. Bulut değişirse kayıt durur. Uygulama yeniden açıldığında varsayılan olarak kapalıdır. ${await encryptionNote(account.id)}`
+        message: pickLang('Otomatik R2 kaydı açılsın mı?', 'Enable automatic R2 backup?'),
+        detail: pickLang(
+          `Hesap: ${account.email}\nHer 5 dakikada tarayıcı düzeni kontrol edilir. Başlıklar ve URL yolları özel bilgi içerebilir; çerezler ve parolalar gönderilmez. Bulut değişirse kayıt durur. Uygulama yeniden açıldığında varsayılan olarak kapalıdır. ${encNote}`,
+          `Account: ${account.email}\nBrowser layout is checked every 5 minutes. Titles and URL paths may contain private info; cookies and passwords are never sent. Auto-save pauses if the cloud copy changes. It resets to off on app restart. ${encNote}`
+        )
       })
       if (
         consent.response !== 1 ||
@@ -1111,11 +1189,20 @@ function setupIpcHandlers(backendRootPath: string) {
         (await surfStateAccountIdentity())?.id !== account.id ||
         generation !== surfAutoGeneration
       )
-        return surfAutoResult('Otomatik kayıt açılmadı.')
+        return surfAutoResult(
+          pickLang('Otomatik kayıt açılmadı.', 'Automatic backup was not enabled.')
+        )
       surfAutoBaseline = { accountId: account.id, etag: remote.etag, body }
-      return surfAutoResult('Otomatik bulut kaydı açık · 5 dk.')
+      return surfAutoResult(
+        pickLang('Otomatik bulut kaydı açık · 5 dk.', 'Automatic cloud backup on · 5 min.')
+      )
     } catch {
-      return surfAutoResult('Bağlantı veya veri doğrulama hatası; otomatik kayıt açılmadı.')
+      return surfAutoResult(
+        pickLang(
+          'Bağlantı veya veri doğrulama hatası; otomatik kayıt açılmadı.',
+          'Connection or data validation error; automatic backup was not enabled.'
+        )
+      )
     } finally {
       surfAutoBusy = false
     }
@@ -1140,22 +1227,41 @@ function setupIpcHandlers(backendRootPath: string) {
     )
   })
   ipcMain.handle('surf-state:auto-tick', async (event, raw: unknown) => {
-    if (!canSurfAuto(event)) return { enabled: false, message: 'Geçersiz istek.' }
+    if (!canSurfAuto(event)) {
+      return { enabled: false, message: pickLang('Geçersiz istek.', 'Invalid request.') }
+    }
     const base = surfAutoBaseline
-    if (!base) return surfAutoResult('Otomatik bulut kaydı kapalı.')
-    if (surfAutoBusy) return surfAutoResult('Bir işlem sürüyor.')
+    if (!base) {
+      return surfAutoResult(
+        pickLang('Otomatik bulut kaydı kapalı.', 'Automatic cloud backup is off.')
+      )
+    }
+    if (surfAutoBusy) {
+      return surfAutoResult(pickLang('Bir işlem sürüyor.', 'An operation is already in progress.'))
+    }
     surfAutoBusy = true
     try {
       const account = await surfStateAccountIdentity()
-      if (surfAutoBaseline !== base) return surfAutoResult('Otomatik kayıt durduruldu.')
+      if (surfAutoBaseline !== base) {
+        return surfAutoResult(pickLang('Otomatik kayıt durduruldu.', 'Automatic backup stopped.'))
+      }
       if (account?.id !== base.accountId) {
         stopSurfAuto()
-        return surfAutoResult('Hesap değişti; otomatik kayıt durdu.')
+        return surfAutoResult(
+          pickLang(
+            'Hesap değişti; otomatik kayıt durdu.',
+            'Account changed; automatic backup paused.'
+          )
+        )
       }
       const body = await getAutoBody(raw, base.accountId)
-      if (surfAutoBaseline !== base) return surfAutoResult('Otomatik kayıt durduruldu.')
+      if (surfAutoBaseline !== base) {
+        return surfAutoResult(pickLang('Otomatik kayıt durduruldu.', 'Automatic backup stopped.'))
+      }
       const remote = await surfE2ee.request(base.accountId, 'GET')
-      if (surfAutoBaseline !== base) return surfAutoResult('Otomatik kayıt durduruldu.')
+      if (surfAutoBaseline !== base) {
+        return surfAutoResult(pickLang('Otomatik kayıt durduruldu.', 'Automatic backup stopped.'))
+      }
       const decision = decideAutoSync(base, account.id, body, remote)
       if (decision === 'pause') {
         // Only a valid, authenticated remote snapshot can rebase the acknowledged revision.
@@ -1171,7 +1277,9 @@ function setupIpcHandlers(backendRootPath: string) {
               surfAutoBaseline !== base
             ) {
               if (surfAutoBaseline === base) stopSurfAuto()
-              return surfAutoResult('Hesap veya kayıt durumu değişti.')
+              return surfAutoResult(
+                pickLang('Hesap veya kayıt durumu değişti.', 'Account or backup state changed.')
+              )
             }
             const localState = normalizeSurfState(JSON.parse(body)),
               remoteState = normalizeSurfState(JSON.parse(remote.body))
@@ -1191,7 +1299,9 @@ function setupIpcHandlers(backendRootPath: string) {
                   expires: Date.now() + 30_000
                 }
                 return {
-                  ...surfAutoResult('R2 GitHub listesi birleştiriliyor.'),
+                  ...surfAutoResult(
+                    pickLang('R2 GitHub listesi birleştiriliyor.', 'Merging R2 GitHub list.')
+                  ),
                   repoPull: { before: localState.githubRepos, after: repoMerge }
                 }
               }
@@ -1200,15 +1310,29 @@ function setupIpcHandlers(backendRootPath: string) {
                 (await surfStateAccountIdentity())?.id !== base.accountId ||
                 surfAutoBaseline !== base
               )
-                return surfAutoResult('Hesap değişti.')
+                return surfAutoResult(pickLang('Hesap değişti.', 'Account changed.'))
               const saved = await surfE2ee.request(base.accountId, 'PUT', body, remote.etag)
-              if (surfAutoBaseline !== base) return surfAutoResult('Otomatik kayıt durduruldu.')
+              if (surfAutoBaseline !== base) {
+                return surfAutoResult(
+                  pickLang('Otomatik kayıt durduruldu.', 'Automatic backup stopped.')
+                )
+              }
               if (saved.status !== 200 || !saved.etag) {
                 stopSurfAuto()
-                return surfAutoResult('R2 birleştirme yazması doğrulanamadı; veriler korunuyor.')
+                return surfAutoResult(
+                  pickLang(
+                    'R2 birleştirme yazması doğrulanamadı; veriler korunuyor.',
+                    'Could not verify R2 merge write; data preserved.'
+                  )
+                )
               }
               surfAutoBaseline = { ...base, body, etag: saved.etag }
-              return surfAutoResult('GitHub depo listesi iki yönde eşitlendi.')
+              return surfAutoResult(
+                pickLang(
+                  'GitHub depo listesi iki yönde eşitlendi.',
+                  'GitHub repository list synced both ways.'
+                )
+              )
             }
             if (plan.kind === 'converged' || plan.kind === 'etag-only') {
               // Neither case writes to R2 or mutates the local browser. A later tick still uses CAS.
@@ -1223,34 +1347,67 @@ function setupIpcHandlers(backendRootPath: string) {
             return surfAutoResult(plan.message)
           } catch {
             if (surfAutoBaseline === base) stopSurfAuto()
-            return surfAutoResult('R2 sürümü doğrulanamadı; otomatik kayıt durdu.')
+            return surfAutoResult(
+              pickLang(
+                'R2 sürümü doğrulanamadı; otomatik kayıt durdu.',
+                'Could not verify R2 version; automatic backup paused.'
+              )
+            )
           }
         }
         stopSurfAuto()
         return surfAutoResult(
-          'Bulut sürümü veya erişim değişti. Otomatik kayıt durdu; veriler korunuyor.'
+          pickLang(
+            'Bulut sürümü veya erişim değişti. Otomatik kayıt durdu; veriler korunuyor.',
+            'Cloud version or access changed. Automatic backup paused; data preserved.'
+          )
         )
       }
       if (decision === 'retry')
         return surfAutoResult(
-          `R2 geçici hata (${remote.status}); sonraki kontrolde yeniden denenecek.`
+          pickLang(
+            `R2 geçici hata (${remote.status}); sonraki kontrolde yeniden denenecek.`,
+            `Temporary R2 error (${remote.status}); will retry on the next check.`
+          )
         )
-      if (decision === 'unchanged') return surfAutoResult('Bulut kaydı güncel.')
+      if (decision === 'unchanged') {
+        return surfAutoResult(pickLang('Bulut kaydı güncel.', 'Cloud backup is up to date.'))
+      }
       // The actual write uses the last acknowledged ETag, never the latest observed unknown version.
-      if ((await surfStateAccountIdentity())?.id !== base.accountId || surfAutoBaseline !== base)
-        return surfAutoResult('Hesap veya kayıt durumu değişti.')
+      if ((await surfStateAccountIdentity())?.id !== base.accountId || surfAutoBaseline !== base) {
+        return surfAutoResult(
+          pickLang('Hesap veya kayıt durumu değişti.', 'Account or backup state changed.')
+        )
+      }
       const saved = await surfE2ee.request(base.accountId, 'PUT', body, base.etag)
-      if (surfAutoBaseline !== base) return surfAutoResult('Otomatik kayıt durduruldu.')
+      if (surfAutoBaseline !== base) {
+        return surfAutoResult(pickLang('Otomatik kayıt durduruldu.', 'Automatic backup stopped.'))
+      }
       if (saved.status === 412 || [401, 402, 403].includes(saved.status)) {
         stopSurfAuto()
-        return surfAutoResult('Bulut çakışması veya erişim değişikliği; otomatik kayıt durdu.')
+        return surfAutoResult(
+          pickLang(
+            'Bulut çakışması veya erişim değişikliği; otomatik kayıt durdu.',
+            'Cloud conflict or access change; automatic backup paused.'
+          )
+        )
       }
       if (saved.status !== 200 || !saved.etag)
-        return surfAutoResult('Yazma doğrulanamadı; sonraki kontrol mevcut ETag ile yapılacak.')
+        return surfAutoResult(
+          pickLang(
+            'Yazma doğrulanamadı; sonraki kontrol mevcut ETag ile yapılacak.',
+            'Write could not be verified; next check will use the current ETag.'
+          )
+        )
       surfAutoBaseline = { ...base, body, etag: saved.etag }
-      return surfAutoResult('Bulut kaydı güncellendi.')
+      return surfAutoResult(pickLang('Bulut kaydı güncellendi.', 'Cloud backup updated.'))
     } catch {
-      return surfAutoResult('Bağlantı veya veri hatası; yerel veri değişmedi.')
+      return surfAutoResult(
+        pickLang(
+          'Bağlantı veya veri hatası; yerel veri değişmedi.',
+          'Connection or data error; local data unchanged.'
+        )
+      )
     } finally {
       surfAutoBusy = false
     }
@@ -1264,31 +1421,53 @@ function setupIpcHandlers(backendRootPath: string) {
     surfAutoBusy = true
     try {
       const account = await surfStateAccountIdentity()
-      if (!account) throw Error('Nitorel hesabına giriş yapın.')
+      if (!account) {
+        throw Error(pickLang('Nitorel hesabına giriş yapın.', 'Sign in to your Nitorel account.'))
+      }
       const state = await canonicalSurfState(
         { ...(raw as Record<string, unknown>), collections: await getSurfCollections() },
         account.id
       )
       const text = JSON.stringify(state)
-      if (Buffer.byteLength(text) > MAX_SURF_STATE_BYTES) throw Error('Yedek 2 MB sınırını aşıyor.')
+      if (Buffer.byteLength(text) > MAX_SURF_STATE_BYTES) {
+        throw Error(pickLang('Yedek 2 MB sınırını aşıyor.', 'Backup exceeds the 2 MB limit.'))
+      }
       const remote = await surfE2ee.request(account.id, 'GET')
-      if (remote.status !== 200 && remote.status !== 404)
-        throw Error(`R2 erişimi başarısız (${remote.status}). 402: Pro gerekli.`)
-      if (remote.status === 200 && !remote.etag) throw Error('Bulut sürümü doğrulanamadı.')
+      if (remote.status !== 200 && remote.status !== 404) {
+        throw Error(
+          pickLang(
+            `R2 erişimi başarısız (${remote.status}). 402: Pro gerekli.`,
+            `R2 access failed (${remote.status}). 402: Pro required.`
+          )
+        )
+      }
+      if (remote.status === 200 && !remote.etag) {
+        throw Error(pickLang('Bulut sürümü doğrulanamadı.', 'Could not verify cloud version.'))
+      }
       const existing = remote.status === 200 ? normalizeSurfState(JSON.parse(remote.body)) : null
       if (existing && JSON.stringify(existing) === text) {
-        await dialog.showMessageBox(parent, { type: 'info', message: 'Bulut kaydı zaten güncel.' })
+        await dialog.showMessageBox(parent, {
+          type: 'info',
+          message: pickLang('Bulut kaydı zaten güncel.', 'Cloud backup is already up to date.')
+        })
         return true
       }
+      const encNote = await encryptionNote(account.id)
       const consent = await dialog.showMessageBox(parent, {
         type: 'warning',
-        buttons: ['Vazgeç', 'R2’ye kaydet'],
+        buttons: [pickLang('Vazgeç', 'Cancel'), pickLang('R2’ye kaydet', 'Save to R2')],
         defaultId: 0,
         cancelId: 0,
         message: existing
-          ? 'Mevcut bulut anlık görüntüsü değiştirilsin mi?'
-          : 'Tarayıcı düzeni R2’ye kaydedilsin mi?',
-        detail: `Hesap: ${account.email}\nYerel: ${state.tabs.length} web sekmesi · ${state.collections.collections.length} koleksiyon · ${state.collections.items.length} bağlantı. ${existing ? `Bulut: ${existing.tabs.length} sekme · ${existing.collections.collections.length} koleksiyon. Mevcut bulut kopyasını önce indirin. ` : ''}Başlıklar ve URL yolları özel bilgi içerebilir. Sorgu ve fragment çıkarılır; çerezler ve parolalar gönderilmez. ${await encryptionNote(account.id)}`
+          ? pickLang(
+              'Mevcut bulut anlık görüntüsü değiştirilsin mi?',
+              'Overwrite existing cloud snapshot?'
+            )
+          : pickLang('Tarayıcı düzeni R2’ye kaydedilsin mi?', 'Save browser layout to R2?'),
+        detail: pickLang(
+          `Hesap: ${account.email}\nYerel: ${state.tabs.length} web sekmesi · ${state.collections.collections.length} koleksiyon · ${state.collections.items.length} bağlantı. ${existing ? `Bulut: ${existing.tabs.length} sekme · ${existing.collections.collections.length} koleksiyon. Mevcut bulut kopyasını önce indirin. ` : ''}Başlıklar ve URL yolları özel bilgi içerebilir. Sorgu ve fragment çıkarılır; çerezler ve parolalar gönderilmez. ${encNote}`,
+          `Account: ${account.email}\nLocal: ${state.tabs.length} web tabs · ${state.collections.collections.length} collections · ${state.collections.items.length} links. ${existing ? `Cloud: ${existing.tabs.length} tabs · ${existing.collections.collections.length} collections. Download the existing cloud copy first. ` : ''}Titles and URL paths may contain private info. Query strings and fragments are stripped; cookies and passwords are never sent. ${encNote}`
+        )
       })
       if (consent.response !== 1) return false
       const result = await surfE2ee.request(
@@ -1297,21 +1476,36 @@ function setupIpcHandlers(backendRootPath: string) {
         text,
         remote.status === 200 ? remote.etag! : undefined
       )
-      if (result.status === 412)
-        throw Error('Başka cihaz bulut kaydını değiştirdi. Veri üzerine yazılmadı.')
-      if (result.status !== 200 || !result.etag)
-        throw Error(`R2 kaydı doğrulanamadı (${result.status}).`)
+      if (result.status === 412) {
+        throw Error(
+          pickLang(
+            'Başka cihaz bulut kaydını değiştirdi. Veri üzerine yazılmadı.',
+            'Another device updated the cloud backup. Data was not overwritten.'
+          )
+        )
+      }
+      if (result.status !== 200 || !result.etag) {
+        throw Error(
+          pickLang(
+            `R2 kaydı doğrulanamadı (${result.status}).`,
+            `Could not verify R2 backup (${result.status}).`
+          )
+        )
+      }
       await dialog.showMessageBox(parent, {
         type: 'info',
-        message: 'R2 anlık görüntüsü kaydedildi',
-        detail: `${state.tabs.length} web sekmesi · ${state.collections.collections.length} koleksiyon · ${state.groups.length} sekme klasörü`
+        message: pickLang('R2 anlık görüntüsü kaydedildi', 'R2 snapshot saved'),
+        detail: pickLang(
+          `${state.tabs.length} web sekmesi · ${state.collections.collections.length} koleksiyon · ${state.groups.length} sekme klasörü`,
+          `${state.tabs.length} web tabs · ${state.collections.collections.length} collections · ${state.groups.length} tab folders`
+        )
       })
       return true
     } catch (err) {
       await dialog.showMessageBox(parent, {
         type: 'error',
-        message: 'Bulut kaydı başarısız',
-        detail: err instanceof Error ? err.message : 'Bilinmeyen hata'
+        message: pickLang('Bulut kaydı başarısız', 'Cloud backup failed'),
+        detail: err instanceof Error ? err.message : pickLang('Bilinmeyen hata', 'Unknown error')
       })
       return false
     } finally {
@@ -1328,18 +1522,32 @@ function setupIpcHandlers(backendRootPath: string) {
     surfAutoBusy = true
     try {
       const account = await surfStateAccountIdentity()
-      if (!account) throw Error('Nitorel hesabına giriş yapın.')
+      if (!account) {
+        throw Error(pickLang('Nitorel hesabına giriş yapın.', 'Sign in to your Nitorel account.'))
+      }
       const result = await surfE2ee.request(account.id, 'GET')
-      if (result.status !== 200 || !result.etag)
-        throw Error(`R2 kaydı alınamadı (${result.status}).`)
+      if (result.status !== 200 || !result.etag) {
+        throw Error(
+          pickLang(
+            `R2 kaydı alınamadı (${result.status}).`,
+            `Could not fetch R2 backup (${result.status}).`
+          )
+        )
+      }
       const state = normalizeSurfState(JSON.parse(result.body))
       const consent = await dialog.showMessageBox(parent, {
         type: 'warning',
-        buttons: ['Vazgeç', 'Düzeni ve ayarları geri yükle'],
+        buttons: [
+          pickLang('Vazgeç', 'Cancel'),
+          pickLang('Düzeni ve ayarları geri yükle', 'Restore layout and settings')
+        ],
         defaultId: 0,
         cancelId: 0,
-        message: 'R2 çalışma düzenini geri yükle?',
-        detail: `Hesap: ${account.email}\n${state.workspaces.length} alan · ${state.tabs.length} web sekmesi · ${state.groups.length} grup. Eksik sekmeler ortak normal tarayıcı oturumunda oluşturulur; siteler ağ isteği yapabilir. Mevcut sekmeler kapanmaz. Koleksiyonlar ayrı geri yüklenir. Bulut genişliği, grid, bölüm görünümü, yönlendirme etkinliği ve otomatik arşiv süresi uygulanır; mevcut yönlendirme kuralları korunur, GitHub listeleri birleştirilir. Arşiv süresi mevcut sekmeleri de etkileyebilir. Otomatik bulut kaydı kapalı kalır.`
+        message: pickLang('R2 çalışma düzenini geri yükle?', 'Restore R2 workspace layout?'),
+        detail: pickLang(
+          `Hesap: ${account.email}\n${state.workspaces.length} alan · ${state.tabs.length} web sekmesi · ${state.groups.length} grup. Eksik sekmeler ortak normal tarayıcı oturumunda oluşturulur; siteler ağ isteği yapabilir. Mevcut sekmeler kapanmaz. Koleksiyonlar ayrı geri yüklenir. Bulut genişliği, grid, bölüm görünümü, yönlendirme etkinliği ve otomatik arşiv süresi uygulanır; mevcut yönlendirme kuralları korunur, GitHub listeleri birleştirilir. Arşiv süresi mevcut sekmeleri de etkileyebilir. Otomatik bulut kaydı kapalı kalır.`,
+          `Account: ${account.email}\n${state.workspaces.length} workspaces · ${state.tabs.length} web tabs · ${state.groups.length} groups. Missing tabs are created in the standard browser session; sites may make network requests. Existing tabs stay open. Collections are restored separately. Cloud width, grid, section layout, routing state, and auto-archive timeout are applied; existing routing rules are kept and GitHub lists are merged. Archive timeout may also affect existing tabs. Automatic cloud backup stays off.`
+        )
       })
       if (
         consent.response !== 1 ||
@@ -1368,8 +1576,8 @@ function setupIpcHandlers(backendRootPath: string) {
     } catch (err) {
       await dialog.showMessageBox(parent, {
         type: 'error',
-        message: 'R2 düzeni alınamadı',
-        detail: err instanceof Error ? err.message : 'Bilinmeyen hata'
+        message: pickLang('R2 düzeni alınamadı', 'Could not load R2 layout'),
+        detail: err instanceof Error ? err.message : pickLang('Bilinmeyen hata', 'Unknown error')
       })
       return null
     } finally {
@@ -1400,7 +1608,12 @@ function setupIpcHandlers(backendRootPath: string) {
             (await surfStateAccountIdentity())?.id !== lease.accountId ||
             activeSurfLayoutLease() !== lease
           )
-            throw Error('Hesap veya geri yükleme izni değişti.')
+            throw Error(
+              pickLang(
+                'Hesap veya geri yükleme izni değişti.',
+                'Account or restore permission changed.'
+              )
+            )
           const next = extendIdentityMap(lease.identities, imported, lease.remote)
           const file = surfIdentityFile(lease.accountId)
           tmp = file + '.' + surfIdentityUUID() + '.tmp'
@@ -1414,13 +1627,20 @@ function setupIpcHandlers(backendRootPath: string) {
             (await surfStateAccountIdentity())?.id !== lease.accountId ||
             activeSurfLayoutLease() !== lease
           )
-            throw Error('Hesap veya geri yükleme izni değişti.')
+            throw Error(
+              pickLang(
+                'Hesap veya geri yükleme izni değişti.',
+                'Account or restore permission changed.'
+              )
+            )
           await fs.rename(tmp, file)
           tmp = undefined
         } catch (err) {
           identityError =
-            ' Kimlik eşlemesi kaydedilemedi; otomatik kayıt açılmamalı. ' +
-            (err instanceof Error ? err.message : '')
+            pickLang(
+              ' Kimlik eşlemesi kaydedilemedi; otomatik kayıt açılmamalı. ',
+              ' Could not save identity mapping; automatic backup should remain off. '
+            ) + (err instanceof Error ? err.message : '')
         } finally {
           if (tmp) await fs.rm(tmp, { force: true }).catch(() => {})
         }
@@ -1430,10 +1650,11 @@ function setupIpcHandlers(backendRootPath: string) {
       if (parent)
         await dialog.showMessageBox(parent, {
           type: identityError ? 'warning' : 'info',
-          message: 'R2 düzeni geri yükleme sonucu',
+          message: pickLang('R2 düzeni geri yükleme sonucu', 'R2 layout restore result'),
           detail:
-            (typeof summary === 'string' ? summary.slice(0, 1000) : 'İşlem sona erdi.') +
-            identityError
+            (typeof summary === 'string'
+              ? summary.slice(0, 1000)
+              : pickLang('İşlem sona erdi.', 'Operation finished.')) + identityError
         })
       return !identityError
     }
@@ -1445,7 +1666,10 @@ function setupIpcHandlers(backendRootPath: string) {
     if (surfAutoBusy || activeSurfLayoutLease()) {
       await dialog.showMessageBox(parent, {
         type: 'info',
-        message: 'R2 işlemi sürüyor; tamamlandığında tekrar deneyin.'
+        message: pickLang(
+          'R2 işlemi sürüyor; tamamlandığında tekrar deneyin.',
+          'An R2 operation is in progress; try again when it finishes.'
+        )
       })
       return false
     }
@@ -1454,18 +1678,32 @@ function setupIpcHandlers(backendRootPath: string) {
     surfAutoBusy = true
     try {
       const account = await surfStateAccountIdentity()
-      if (!account) throw Error('Nitorel hesabına giriş yapın.')
+      if (!account) {
+        throw Error(pickLang('Nitorel hesabına giriş yapın.', 'Sign in to your Nitorel account.'))
+      }
       const result = await surfE2ee.request(account.id, 'GET')
-      if (result.status !== 200 || !result.etag)
-        throw Error(`Bulut kaydı alınamadı (${result.status}).`)
+      if (result.status !== 200 || !result.etag) {
+        throw Error(
+          pickLang(
+            `Bulut kaydı alınamadı (${result.status}).`,
+            `Could not fetch cloud backup (${result.status}).`
+          )
+        )
+      }
       const state = normalizeSurfState(JSON.parse(result.body))
       const consent = await dialog.showMessageBox(parent, {
         type: 'question',
-        buttons: ['Vazgeç', 'Koleksiyonları birleştir'],
+        buttons: [
+          pickLang('Vazgeç', 'Cancel'),
+          pickLang('Koleksiyonları birleştir', 'Merge collections')
+        ],
         defaultId: 0,
         cancelId: 0,
-        message: 'R2 koleksiyonları geri yüklensin mi?',
-        detail: `Hesap: ${account.email}\n${state.collections.collections.length} koleksiyon · ${state.collections.items.length} bağlantı. Yerel koleksiyonlar silinmez. Çakışan kayıtların iki sürümü de korunur. Sekmeler açılmaz ve diğer sidebar ayarları değişmez. Otomatik bulut kaydı kapalı kalır.`
+        message: pickLang('R2 koleksiyonları geri yüklensin mi?', 'Restore R2 collections?'),
+        detail: pickLang(
+          `Hesap: ${account.email}\n${state.collections.collections.length} koleksiyon · ${state.collections.items.length} bağlantı. Yerel koleksiyonlar silinmez. Çakışan kayıtların iki sürümü de korunur. Sekmeler açılmaz ve diğer sidebar ayarları değişmez. Otomatik bulut kaydı kapalı kalır.`,
+          `Account: ${account.email}\n${state.collections.collections.length} collections · ${state.collections.items.length} links. Local collections are not deleted. Both versions of conflicting entries are preserved. No tabs are opened and other sidebar settings stay unchanged. Automatic cloud backup stays off.`
+        )
       })
       if (consent.response !== 1) return false
       const authorized = async () =>
@@ -1478,15 +1716,18 @@ function setupIpcHandlers(backendRootPath: string) {
       )
       await dialog.showMessageBox(parent, {
         type: 'info',
-        message: 'Koleksiyonlar birleştirildi',
-        detail: `${restored.folderCount} yeni klasör · ${restored.linkCount} yeni bağlantı · ${restored.conflicts} kimlik çakışması. Yerel kayıtlar korundu. Buluta yazılmadı.`
+        message: pickLang('Koleksiyonlar birleştirildi', 'Collections merged'),
+        detail: pickLang(
+          `${restored.folderCount} yeni klasör · ${restored.linkCount} yeni bağlantı · ${restored.conflicts} kimlik çakışması. Yerel kayıtlar korundu. Buluta yazılmadı.`,
+          `${restored.folderCount} new folders · ${restored.linkCount} new links · ${restored.conflicts} ID conflicts. Local entries preserved. Nothing was written to the cloud.`
+        )
       })
       return true
     } catch (err) {
       await dialog.showMessageBox(parent, {
         type: 'error',
-        message: 'R2 geri yükleme başarısız',
-        detail: err instanceof Error ? err.message : 'Bilinmeyen hata'
+        message: pickLang('R2 geri yükleme başarısız', 'R2 restore failed'),
+        detail: err instanceof Error ? err.message : pickLang('Bilinmeyen hata', 'Unknown error')
       })
       return false
     } finally {
@@ -1499,17 +1740,28 @@ function setupIpcHandlers(backendRootPath: string) {
     if (!parent) return false
     try {
       const account = await surfStateAccountIdentity()
-      if (!account) throw Error('Nitorel hesabına giriş yapın.')
+      if (!account) {
+        throw Error(pickLang('Nitorel hesabına giriş yapın.', 'Sign in to your Nitorel account.'))
+      }
       const result = await surfE2ee.request(account.id, 'GET')
-      if (result.status !== 200) throw Error(`Bulut kaydı alınamadı (${result.status}).`)
+      if (result.status !== 200) {
+        throw Error(
+          pickLang(
+            `Bulut kaydı alınamadı (${result.status}).`,
+            `Could not fetch cloud backup (${result.status}).`
+          )
+        )
+      }
       const state = normalizeSurfState(JSON.parse(result.body))
       const dest = await dialog.showSaveDialog(parent, {
-        title: 'R2 tarayıcı durumunu indir',
+        title: pickLang('R2 tarayıcı durumunu indir', 'Download R2 browser state'),
         defaultPath: 'nitorel-surf-sidebar-' + new Date().toISOString().slice(0, 10) + '.json',
-        filters: [{ name: 'Tarayıcı durumu', extensions: ['json'] }]
+        filters: [{ name: pickLang('Tarayıcı durumu', 'Browser state'), extensions: ['json'] }]
       })
       if (dest.canceled || !dest.filePath) return false
-      if ((await surfStateAccountIdentity())?.id !== account.id) throw Error('Hesap değişti.')
+      if ((await surfStateAccountIdentity())?.id !== account.id) {
+        throw Error(pickLang('Hesap değişti.', 'Account changed.'))
+      }
       await fs.writeFile(dest.filePath, JSON.stringify(state, null, 2), {
         encoding: 'utf8',
         mode: 0o600,
@@ -1517,16 +1769,18 @@ function setupIpcHandlers(backendRootPath: string) {
       })
       await dialog.showMessageBox(parent, {
         type: 'info',
-        message: 'Bulut durumu indirildi',
-        detail:
-          'Mevcut yerel veriler değiştirilmedi. Bu dosya tam durum şemasını içerir; bağlantı yedeği geri yükleme komutuyla aynı format değildir.'
+        message: pickLang('Bulut durumu indirildi', 'Cloud state downloaded'),
+        detail: pickLang(
+          'Mevcut yerel veriler değiştirilmedi. Bu dosya tam durum şemasını içerir; bağlantı yedeği geri yükleme komutuyla aynı format değildir.',
+          'Existing local data was not modified. This file contains the full state schema; it is not the same format as the link backup restore command.'
+        )
       })
       return true
     } catch (err) {
       await dialog.showMessageBox(parent, {
         type: 'error',
-        message: 'Bulut durumu indirilemedi',
-        detail: err instanceof Error ? err.message : 'Bilinmeyen hata'
+        message: pickLang('Bulut durumu indirilemedi', 'Could not download cloud state'),
+        detail: err instanceof Error ? err.message : pickLang('Bilinmeyen hata', 'Unknown error')
       })
       return false
     }
@@ -1542,34 +1796,41 @@ function setupIpcHandlers(backendRootPath: string) {
       if (Buffer.byteLength(text) > MAX_BACKUP_BYTES) throw new Error('Too large')
       const consent = await dialog.showMessageBox(parent, {
         type: 'warning',
-        buttons: ['Vazgeç', 'Devam et'],
+        buttons: [pickLang('Vazgeç', 'Cancel'), pickLang('Devam et', 'Continue')],
         defaultId: 0,
         cancelId: 0,
-        message: 'Taşınabilir bağlantı yedeği',
-        detail:
-          'Yalnızca açık web sekmeleri ve koleksiyonlar. URL sorgu ve fragment bilgileri çıkarılır; başlıklar ve yollar yine özel bilgi içerebilir. Dosya şifreli değildir. Çerezler, oturum verileri, parolalar ve Nitorel Marks dahil değildir.'
+        message: pickLang('Taşınabilir bağlantı yedeği', 'Portable link backup'),
+        detail: pickLang(
+          'Yalnızca açık web sekmeleri ve koleksiyonlar. URL sorgu ve fragment bilgileri çıkarılır; başlıklar ve yollar yine özel bilgi içerebilir. Dosya şifreli değildir. Çerezler, oturum verileri, parolalar ve Nitorel Marks dahil değildir.',
+          'Only open web tabs and collections. URL query strings and fragments are stripped; titles and paths may still contain private info. The file is unencrypted. Cookies, session data, passwords, and Nitorel Marks are not included.'
+        )
       })
       if (consent.response !== 1) return false
       const dest = await dialog.showSaveDialog(parent, {
-        title: 'Bağlantı yedeğini kaydet',
+        title: pickLang('Bağlantı yedeğini kaydet', 'Save link backup'),
         defaultPath: 'nitorel-surf-' + new Date().toISOString().slice(0, 10) + '.json',
-        filters: [{ name: 'Nitorel yedeği', extensions: ['json'] }]
+        filters: [{ name: pickLang('Nitorel yedeği', 'Nitorel backup'), extensions: ['json'] }]
       })
       if (dest.canceled || !dest.filePath) return false
       // No existing backup is overwritten, even if the save picker allows it.
       await fs.writeFile(dest.filePath, text, { encoding: 'utf8', mode: 0o600, flag: 'wx' })
       await dialog.showMessageBox(parent, {
         type: 'info',
-        message: 'Yedek kaydedildi',
-        detail: `${backup.tabs.length} sekme · ${backup.folders.length} koleksiyon · ${backup.links.length} bağlantı`
+        message: pickLang('Yedek kaydedildi', 'Backup saved'),
+        detail: pickLang(
+          `${backup.tabs.length} sekme · ${backup.folders.length} koleksiyon · ${backup.links.length} bağlantı`,
+          `${backup.tabs.length} tabs · ${backup.folders.length} collections · ${backup.links.length} links`
+        )
       })
       return true
     } catch {
       await dialog.showMessageBox(parent, {
         type: 'error',
-        message: 'Yedek kaydedilemedi',
-        detail:
-          'Yeni bir dosya adı seçin. Mevcut dosya üzerine yazılmaz; boş veya aşırı büyük yedekler desteklenmez.'
+        message: pickLang('Yedek kaydedilemedi', 'Could not save backup'),
+        detail: pickLang(
+          'Yeni bir dosya adı seçin. Mevcut dosya üzerine yazılmaz; boş veya aşırı büyük yedekler desteklenmez.',
+          'Choose a new file name. Existing files are never overwritten; empty or oversized backups are not supported.'
+        )
       })
       return false
     }
@@ -1580,9 +1841,9 @@ function setupIpcHandlers(backendRootPath: string) {
     if (!parent) return false
     try {
       const src = await dialog.showOpenDialog(parent, {
-        title: 'Bağlantı yedeği seç',
+        title: pickLang('Bağlantı yedeği seç', 'Select link backup'),
         properties: ['openFile'],
-        filters: [{ name: 'Nitorel yedeği', extensions: ['json'] }]
+        filters: [{ name: pickLang('Nitorel yedeği', 'Nitorel backup'), extensions: ['json'] }]
       })
       if (src.canceled || !src.filePaths[0]) return false
       const handle = await fs.open(src.filePaths[0], 'r')
@@ -1600,11 +1861,17 @@ function setupIpcHandlers(backendRootPath: string) {
       const backup = parsePortableBackup(JSON.parse(text))
       const consent = await dialog.showMessageBox(parent, {
         type: 'question',
-        buttons: ['Vazgeç', 'Geri yükle'],
+        buttons: [pickLang('Vazgeç', 'Cancel'), pickLang('Geri yükle', 'Restore')],
         defaultId: 0,
         cancelId: 0,
-        message: 'Yeni kurtarma koleksiyonu oluşturulsun mu?',
-        detail: `${backup.tabs.length} sekme · ${backup.folders.length} koleksiyon · ${backup.links.length} bağlantı. Mevcut veriler korunur; hiçbir web sayfası otomatik açılmaz.`
+        message: pickLang(
+          'Yeni kurtarma koleksiyonu oluşturulsun mu?',
+          'Create a new recovery collection?'
+        ),
+        detail: pickLang(
+          `${backup.tabs.length} sekme · ${backup.folders.length} koleksiyon · ${backup.links.length} bağlantı. Mevcut veriler korunur; hiçbir web sayfası otomatik açılmaz.`,
+          `${backup.tabs.length} tabs · ${backup.folders.length} collections · ${backup.links.length} links. Existing data is preserved; no web pages will open automatically.`
+        )
       })
       if (consent.response !== 1) return false
       const result = await restorePortableBackup(backup, (snapshot) =>
@@ -1612,15 +1879,21 @@ function setupIpcHandlers(backendRootPath: string) {
       )
       await dialog.showMessageBox(parent, {
         type: 'info',
-        message: 'Yedek geri yüklendi',
-        detail: `Koleksiyonlar altında Geri yüklenen yedek: ${result.folders} klasör · ${result.links} bağlantı.`
+        message: pickLang('Yedek geri yüklendi', 'Backup restored'),
+        detail: pickLang(
+          `Koleksiyonlar altında Geri yüklenen yedek: ${result.folders} klasör · ${result.links} bağlantı.`,
+          `Under Collections as Restored backup: ${result.folders} folders · ${result.links} links.`
+        )
       })
       return true
     } catch {
       await dialog.showMessageBox(parent, {
         type: 'error',
-        message: 'Yedek geri yüklenemedi',
-        detail: 'Dosya biçimini, boyutunu ve içeriğini kontrol edin.'
+        message: pickLang('Yedek geri yüklenemedi', 'Could not restore backup'),
+        detail: pickLang(
+          'Dosya biçimini, boyutunu ve içeriğini kontrol edin.',
+          'Check the file format, size, and contents.'
+        )
       })
       return false
     }
@@ -2045,7 +2318,11 @@ function setupIpcHandlers(backendRootPath: string) {
 
   ipcMain.handle('workspace-extensions:install', async (event, input: unknown) => {
     if (!validateIPCSender(event) || !isCoreDocument(event.senderFrame?.url ?? '')) {
-      return { ok: false, error: 'Yetkisiz istek.', extensions: [] }
+      return {
+        ok: false,
+        error: pickLang('Yetkisiz istek.', 'Unauthorized request.'),
+        extensions: []
+      }
     }
     const workspace = parseWorkspaceSession(input)
     const parent = BrowserWindow.fromWebContents(event.sender) ?? getMainWindow()
@@ -2056,7 +2333,11 @@ function setupIpcHandlers(backendRootPath: string) {
       isWorkspaceSessionResetting(workspace.id) ||
       workspaceLockBlocks(workspace.id)
     ) {
-      return { ok: false, error: 'Çalışma alanı kullanılamıyor.', extensions: [] }
+      return {
+        ok: false,
+        error: pickLang('Çalışma alanı kullanılamıyor.', 'Workspace is unavailable.'),
+        extensions: []
+      }
     }
     return installWorkspaceExtension(parent, workspace)
   })
@@ -2108,13 +2389,20 @@ function setupIpcHandlers(backendRootPath: string) {
 
   ipcMain.handle('browser-extensions:install-webstore', async (event, rawUrlOrId: unknown) => {
     if (!validateIPCSender(event)) {
-      return { ok: false, error: 'Yetkisiz istek.', extensions: [] }
+      return {
+        ok: false,
+        error: pickLang('Yetkisiz istek.', 'Unauthorized request.'),
+        extensions: []
+      }
     }
     const parent = BrowserWindow.fromWebContents(event.sender) ?? getMainWindow()
     if (!parent || parent.isDestroyed() || typeof rawUrlOrId !== 'string') {
       return {
         ok: false,
-        error: 'Geçersiz Chrome Web Mağazası bağlantısı veya kimliği.',
+        error: pickLang(
+          'Geçersiz Chrome Web Mağazası bağlantısı veya kimliği.',
+          'Invalid Chrome Web Store link or ID.'
+        ),
         extensions: await listBrowserExtensions()
       }
     }
@@ -2123,22 +2411,38 @@ function setupIpcHandlers(backendRootPath: string) {
 
   ipcMain.handle('browser-extensions:install-crx', async (event) => {
     if (!validateIPCSender(event)) {
-      return { ok: false, error: 'Yetkisiz istek.', extensions: [] }
+      return {
+        ok: false,
+        error: pickLang('Yetkisiz istek.', 'Unauthorized request.'),
+        extensions: []
+      }
     }
     const parent = BrowserWindow.fromWebContents(event.sender) ?? getMainWindow()
     if (!parent || parent.isDestroyed()) {
-      return { ok: false, error: 'Pencere bulunamadı.', extensions: await listBrowserExtensions() }
+      return {
+        ok: false,
+        error: pickLang('Pencere bulunamadı.', 'Window not found.'),
+        extensions: await listBrowserExtensions()
+      }
     }
     return installExtensionFromCrxFile(parent)
   })
 
   ipcMain.handle('browser-extensions:install-unpacked', async (event) => {
     if (!validateIPCSender(event)) {
-      return { ok: false, error: 'Yetkisiz istek.', extensions: [] }
+      return {
+        ok: false,
+        error: pickLang('Yetkisiz istek.', 'Unauthorized request.'),
+        extensions: []
+      }
     }
     const parent = BrowserWindow.fromWebContents(event.sender) ?? getMainWindow()
     if (!parent || parent.isDestroyed()) {
-      return { ok: false, error: 'Pencere bulunamadı.', extensions: await listBrowserExtensions() }
+      return {
+        ok: false,
+        error: pickLang('Pencere bulunamadı.', 'Window not found.'),
+        extensions: await listBrowserExtensions()
+      }
     }
     return installExtensionFromUnpackedFolder(parent)
   })

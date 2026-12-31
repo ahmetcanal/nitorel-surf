@@ -2,8 +2,13 @@
 
 <script lang="ts">
   import { onDestroy, tick } from 'svelte'
+  import { fromStore } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import { Icon } from '@deta/icons'
   import { useViewManager } from '@deta/services/views'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   type ActiveEntry = {
     id: string
@@ -64,7 +69,7 @@
       entries = []
       cliMessage = null
       readFailed = true
-      errorMsg = 'Şifre kasası bilgisi okunamadı.'
+      errorMsg = L('Şifre kasası bilgisi okunamadı.', 'Could not read password vault information.')
     } finally {
       if (seq === refreshSeq) loading = false
     }
@@ -97,7 +102,8 @@
     if (res.ok) {
       onClose()
     } else {
-      errorMsg = res.error ?? 'Giriş bilgileri doldurulamadı.'
+      errorMsg =
+        res.error ?? L('Giriş bilgileri doldurulamadı.', 'Could not fill login credentials.')
     }
   }
 
@@ -105,12 +111,15 @@
     errorMsg = ''
     const res = await window.api.passwordVaultFillGenerated({ length: 20, symbols: true })
     if (res.ok) {
-      statusMsg = 'Güçlü şifre forma dolduruldu ve 30 sn için panoya kopyalandı.'
+      statusMsg = L(
+        'Güçlü şifre forma dolduruldu ve 30 sn için panoya kopyalandı.',
+        'Strong password filled into the form and copied to clipboard for 30s.'
+      )
       setTimeout(() => {
         if (open) onClose()
       }, 600)
     } else {
-      errorMsg = res.error ?? 'Güçlü şifre doldurulamadı.'
+      errorMsg = res.error ?? L('Güçlü şifre doldurulamadı.', 'Could not fill generated password.')
     }
   }
 
@@ -120,7 +129,8 @@
     if (res.ok) {
       onClose()
     } else {
-      errorMsg = res.error ?? 'İletişim profili doldurulamadı.'
+      errorMsg =
+        res.error ?? L('İletişim profili doldurulamadı.', 'Could not fill contact profile.')
     }
   }
 
@@ -144,7 +154,7 @@
     class="modal-backdrop"
     role="dialog"
     aria-modal="true"
-    aria-label="Şifre Kasası ve Otomatik Doldurma"
+    aria-label={L('Şifre Kasası ve Otomatik Doldurma', 'Password Vault and Autofill')}
     tabindex="-1"
     onclick={(e) => {
       if (e.target === e.currentTarget) onClose()
@@ -154,7 +164,7 @@
     <div class="modal-card">
       <header class="modal-head">
         <div>
-          <h2>Şifre Kasası ve Otomatik Doldurma</h2>
+          <h2>{L('Şifre Kasası ve Otomatik Doldurma', 'Password Vault and Autofill')}</h2>
           {#if origin}
             <p class="origin-pill">{origin}</p>
           {/if}
@@ -162,8 +172,8 @@
         <button
           type="button"
           class="close-btn"
-          aria-label="Kapat"
-          title="Kapat (Esc)"
+          aria-label={L('Kapat', 'Close')}
+          title={L('Kapat (Esc)', 'Close (Esc)')}
           onclick={onClose}
         >
           <Icon name="close" size="16" />
@@ -173,30 +183,43 @@
       <div class="modal-body">
         {#if !encryptionAvailable}
           <p class="warn-box">
-            Sistem anahtarlığı (libsecret / Windows DPAPI) kullanılamıyor. Yerel şifre kasası
-            şifresiz saklanmadığı için devre dışı.
+            {L(
+              'Sistem anahtarlığı (libsecret / Windows DPAPI) kullanılamıyor. Yerel şifre kasası şifresiz saklanmadığı için devre dışı.',
+              'System keychain (libsecret / Windows DPAPI) is unavailable. Local password vault is disabled because passwords are never stored unencrypted.'
+            )}
           </p>
         {/if}
 
         {#if loading}
-          <p class="muted">Eşleşen kayıtlar kontrol ediliyor…</p>
+          <p class="muted">
+            {L('Eşleşen kayıtlar kontrol ediliyor…', 'Checking matching entries…')}
+          </p>
         {:else if readFailed}
           <!-- The read error below says what happened; the HTTPS note would mislead. -->
         {:else if !origin}
           <p class="muted">
-            Otomatik doldurma güvenlik gereği yalnızca <strong>HTTPS</strong> sayfalarda birebir origin
-            eşleşmesiyle çalışır.
+            {L(
+              'Otomatik doldurma güvenlik gereği yalnızca',
+              'For security, autofill only works on'
+            )}
+            <strong>HTTPS</strong>
+            {L(
+              'sayfalarda birebir origin eşleşmesiyle çalışır.',
+              'pages with an exact origin match.'
+            )}
           </p>
         {:else}
           {#if entries.length > 0}
             <section class="section">
-              <h3>{hostname} için kayıtlı girişler</h3>
+              <h3>{L(`${hostname} için kayıtlı girişler`, `Saved logins for ${hostname}`)}</h3>
               <ul class="entry-list">
                 {#each entries as entry (entry.id)}
                   <li>
                     <button type="button" class="entry-btn" onclick={() => void fillEntry(entry)}>
                       <span class="entry-main">
-                        <strong>{entry.username || '(Kullanıcı adı yok)'}</strong>
+                        <strong
+                          >{entry.username || L('(Kullanıcı adı yok)', '(No username)')}</strong
+                        >
                         <small>{entry.title}</small>
                       </span>
                       <span class="entry-meta">
@@ -205,7 +228,7 @@
                         {:else if entry.source === 'op'}
                           <span class="source-badge">1Password CLI</span>
                         {/if}
-                        <span class="fill-label">Doldur</span>
+                        <span class="fill-label">{L('Doldur', 'Fill')}</span>
                       </span>
                     </button>
                   </li>
@@ -214,8 +237,13 @@
             </section>
           {:else}
             <p class="muted">
-              <strong>{hostname}</strong> için kayıtlı şifre yok. Giriş yaptığında kaydetme önerisi gösterilir
-              veya aşağıdan güçlü şifre üretebilirsin.
+              {#if langState.current === 'en'}
+                No saved passwords for <strong>{hostname}</strong>. You'll be prompted to save when
+                you sign in, or you can generate a strong password below.
+              {:else}
+                <strong>{hostname}</strong> için kayıtlı şifre yok. Giriş yaptığında kaydetme önerisi
+                gösterilir veya aşağıdan güçlü şifre üretebilirsin.
+              {/if}
             </p>
           {/if}
           {#if cliMessage}
@@ -225,20 +253,28 @@
           <section class="quick-actions">
             <button type="button" class="action-btn" onclick={() => void fillGeneratedPassword()}>
               <Icon name="sparkles" size="15" />
-              <span>Güçlü şifre üret ve doldur</span>
+              <span>{L('Güçlü şifre üret ve doldur', 'Generate and fill strong password')}</span>
             </button>
             <button
               type="button"
               class="action-btn"
               disabled={!hasContactProfile}
               title={hasContactProfile
-                ? 'Ad, e-posta ve adres alanlarını doldur'
-                : 'Önce Ayarlar → Şifreler bölümünden iletişim profilini kaydet'}
+                ? L(
+                    'Ad, e-posta ve adres alanlarını doldur',
+                    'Fill name, email, and address fields'
+                  )
+                : L(
+                    'Önce Ayarlar → Şifreler bölümünden iletişim profilini kaydet',
+                    'Save your contact profile in Settings → Passwords first'
+                  )}
               onclick={() => void fillContactProfile()}
             >
               <Icon name="user" size="15" />
               <span>
-                {hasContactProfile ? 'İletişim profilini doldur' : 'İletişim profili ayarlanmadı'}
+                {hasContactProfile
+                  ? L('İletişim profilini doldur', 'Fill contact profile')
+                  : L('İletişim profili ayarlanmadı', 'Contact profile not set')}
               </span>
             </button>
           </section>
@@ -254,9 +290,12 @@
 
       <footer class="modal-foot">
         <button type="button" class="link-btn" onclick={openPasswordSettings}>
-          Şifre kasasını ve göç ayarlarını yönet…
+          {L(
+            'Şifre kasasını ve göç ayarlarını yönet…',
+            'Manage password vault and import settings…'
+          )}
         </button>
-        <span class="hint">Ctrl+Shift+L · Esc ile kapat</span>
+        <span class="hint">{L('Ctrl+Shift+L · Esc ile kapat', 'Ctrl+Shift+L · Esc to close')}</span>
       </footer>
     </div>
   </div>

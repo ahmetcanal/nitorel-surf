@@ -1,5 +1,6 @@
 import { type MentionItem } from '@deta/editor'
 import { generateUUID, useLogScope } from '@deta/utils'
+import { pickLang } from '@deta/utils/i18n'
 
 import { useBrowser } from '../../browser'
 import type { ActionProvider, TeletypeAction } from '../types'
@@ -30,11 +31,11 @@ export class AskProvider implements ActionProvider {
       id: 'ask-action',
       name: `${trimmedQuery}`,
       icon: 'face',
-      section: 'Nitorel Surf’e Sor',
+      section: pickLang('Nitorel Surf’e Sor', 'Ask Nitorel Surf'),
       priority: 95,
       keywords: ['ask', 'question', 'ai', 'chat', 'help'],
       // description: `Create a new Note about "${trimmedQuery}"`,
-      buttonText: 'Nitorel Surf’e Sor',
+      buttonText: pickLang('Nitorel Surf’e Sor', 'Ask Nitorel Surf'),
       handler: async () => {
         await this.triggerAskAction(trimmedQuery, mentions)
       }

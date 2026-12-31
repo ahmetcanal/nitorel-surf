@@ -1,20 +1,92 @@
+import { pickLang } from './lang.mjs'
+
 // Shared by the native menu, WebContents input routing and renderer.
 export const editableShortcuts = {
-  TOGGLE_TAB_ORIENTATION: { combo: 'CmdOrCtrl+Shift+O', label: 'Sekme Düzeni (Dikey / Yatay)' },
-  TOGGLE_READER_MODE: { combo: 'Alt+R', label: 'Okuyucu Modu' },
-  TOGGLE_COMPACT_MODE: { combo: 'CmdOrCtrl+Alt+C', label: 'Kompakt Mod' },
-  TOGGLE_SPLIT_VIEW: { combo: 'CmdOrCtrl+Alt+V', label: 'Bölünmüş Görünüm' },
-  OPEN_COMMAND_PALETTE: { combo: 'CmdOrCtrl+Shift+K', label: 'Komut Paleti' },
-  OPEN_SCREENSHOT: { combo: 'CmdOrCtrl+Shift+1', label: 'Ekran Görüntüsü' },
-  OPEN_READING_LIST: { combo: 'CmdOrCtrl+Shift+B', label: 'Okuma Listesi' },
-  FIND_IN_PAGE: { combo: 'CmdOrCtrl+F', label: 'Sayfada Bul' },
-  PRINT_PAGE: { combo: 'CmdOrCtrl+P', label: 'Yazdır / PDF' },
-  NEW_INCOGNITO_WINDOW: { combo: 'CmdOrCtrl+Shift+P', label: 'Gizli Pencere' },
-  OPEN_HISTORY: { combo: 'CmdOrCtrl+Y', label: 'Geçmiş' },
-  OPEN_DOWNLOADS: { combo: 'CmdOrCtrl+J', label: 'İndirilenler' },
-  OPEN_TAB_SEARCH: { combo: 'CmdOrCtrl+K', label: 'Sekme Arama' },
-  AUTOFILL_PASSWORD: { combo: 'CmdOrCtrl+Shift+L', label: 'Şifre Doldur (Kasa)' }
-} as const
+  TOGGLE_TAB_ORIENTATION: {
+    combo: 'CmdOrCtrl+Shift+O',
+    get label(): string {
+      return pickLang('Sekme Düzeni (Dikey / Yatay)', 'Tab Layout (Vertical / Horizontal)')
+    }
+  },
+  TOGGLE_READER_MODE: {
+    combo: 'Alt+R',
+    get label(): string {
+      return pickLang('Okuyucu Modu', 'Reader Mode')
+    }
+  },
+  TOGGLE_COMPACT_MODE: {
+    combo: 'CmdOrCtrl+Alt+C',
+    get label(): string {
+      return pickLang('Kompakt Mod', 'Compact Mode')
+    }
+  },
+  TOGGLE_SPLIT_VIEW: {
+    combo: 'CmdOrCtrl+Alt+V',
+    get label(): string {
+      return pickLang('Bölünmüş Görünüm', 'Split View')
+    }
+  },
+  OPEN_COMMAND_PALETTE: {
+    combo: 'CmdOrCtrl+Shift+K',
+    get label(): string {
+      return pickLang('Komut Paleti', 'Command Palette')
+    }
+  },
+  OPEN_SCREENSHOT: {
+    combo: 'CmdOrCtrl+Shift+1',
+    get label(): string {
+      return pickLang('Ekran Görüntüsü', 'Screenshot')
+    }
+  },
+  OPEN_READING_LIST: {
+    combo: 'CmdOrCtrl+Shift+B',
+    get label(): string {
+      return pickLang('Okuma Listesi', 'Reading List')
+    }
+  },
+  FIND_IN_PAGE: {
+    combo: 'CmdOrCtrl+F',
+    get label(): string {
+      return pickLang('Sayfada Bul', 'Find in Page')
+    }
+  },
+  PRINT_PAGE: {
+    combo: 'CmdOrCtrl+P',
+    get label(): string {
+      return pickLang('Yazdır / PDF', 'Print / PDF')
+    }
+  },
+  NEW_INCOGNITO_WINDOW: {
+    combo: 'CmdOrCtrl+Shift+P',
+    get label(): string {
+      return pickLang('Gizli Pencere', 'Incognito Window')
+    }
+  },
+  OPEN_HISTORY: {
+    combo: 'CmdOrCtrl+Y',
+    get label(): string {
+      return pickLang('Geçmiş', 'History')
+    }
+  },
+  OPEN_DOWNLOADS: {
+    combo: 'CmdOrCtrl+J',
+    get label(): string {
+      return pickLang('İndirilenler', 'Downloads')
+    }
+  },
+  OPEN_TAB_SEARCH: {
+    combo: 'CmdOrCtrl+K',
+    get label(): string {
+      return pickLang('Sekme Arama', 'Tab Search')
+    }
+  },
+  AUTOFILL_PASSWORD: {
+    combo: 'CmdOrCtrl+Shift+L',
+    get label(): string {
+      return pickLang('Şifre Doldur (Kasa)', 'Autofill Password (Vault)')
+    }
+  }
+}
 
 export type EditableShortcut = keyof typeof editableShortcuts
 export type ShortcutOverrides = Partial<Record<EditableShortcut, string>>

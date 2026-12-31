@@ -1,4 +1,5 @@
 import { session, type WebContents } from 'electron'
+import { pickLang } from '@deta/utils/i18n'
 import {
   buildTranslateRequests,
   formatTranslationHttpError,
@@ -40,7 +41,17 @@ async function showTranslationOverlay(
   }
 ): Promise<void> {
   if (!contents || contents.isDestroyed()) return
-  const dataJson = JSON.stringify(payload)
+  const dataJson = JSON.stringify({
+    ...payload,
+    labels: {
+      fallbackPrefix: pickLang('Çeviri → ', 'Translate → '),
+      titlePrefix: pickLang('Nitorel Çeviri · ', 'Nitorel Translate · '),
+      copy: pickLang('Kopyala', 'Copy'),
+      copied: pickLang('Kopyalandı', 'Copied'),
+      copyFailed: pickLang('Kopyalanamadı', 'Copy failed'),
+      close: pickLang('Kapat (Esc)', 'Close (Esc)')
+    }
+  })
   const script = `(() => {
     const ID = 'nitorel-surf-translate-card';
     const prev = document.getElementById(ID);
@@ -125,8 +136,8 @@ async function showTranslationOverlay(
     const targetLabel = (data.targetLang || 'tr').toUpperCase();
     const langLabel = data.sourceLang
       ? data.sourceLang.toUpperCase() + ' → ' + targetLabel
-      : 'Çeviri → ' + targetLabel;
-    head.textContent = 'Nitorel Çeviri · ' + langLabel;
+      : data.labels.fallbackPrefix + targetLabel;
+    head.textContent = data.labels.titlePrefix + langLabel;
 
     const body = document.createElement('p');
     if (data.error) {
@@ -143,7 +154,7 @@ async function showTranslationOverlay(
     if (!data.error && data.translated) {
       const copyBtn = document.createElement('button');
       copyBtn.type = 'button';
-      copyBtn.textContent = 'Kopyala';
+      copyBtn.textContent = data.labels.copy;
       copyBtn.addEventListener('click', async (e) => {
         e.preventDefault();
         e.stopPropagation();
@@ -166,14 +177,14 @@ async function showTranslationOverlay(
             ta.remove();
           } catch {}
         }
-        copyBtn.textContent = copied ? 'Kopyalandı' : 'Kopyalanamadı';
+        copyBtn.textContent = copied ? data.labels.copied : data.labels.copyFailed;
       });
       actions.appendChild(copyBtn);
     }
 
     const closeBtn = document.createElement('button');
     closeBtn.type = 'button';
-    closeBtn.textContent = 'Kapat (Esc)';
+    closeBtn.textContent = data.labels.close;
     const dismiss = () => {
       host.remove();
       window.removeEventListener('keydown', onKey, true);
@@ -274,8 +285,11 @@ export async function translateSelectionOnWebContents(
     result.kind === 'http'
       ? formatTranslationHttpError(result.status)
       : result.kind === 'parse'
-        ? 'Çeviri sonucu okunamadı.'
-        : 'Çeviri yapılamadı (bağlantı veya zaman aşımı).'
+        ? pickLang('Çeviri sonucu okunamadı.', 'Could not read translation result.')
+        : pickLang(
+            'Çeviri yapılamadı (bağlantı veya zaman aşımı).',
+            'Translation failed (connection or timeout).'
+          )
 
   await showTranslationOverlay(contents, {
     source,

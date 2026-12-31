@@ -1,6 +1,7 @@
 import { app, safeStorage, session, type WebContents } from 'electron'
 import { promises as fs } from 'fs'
 import path from 'path'
+import { pickLang } from '@deta/utils/i18n'
 import defuddleSource from './vendor/defuddle.full.js?raw'
 import { normalizeElectronUserAgent } from './userAgent'
 import {
@@ -62,7 +63,10 @@ export async function getGeminiKeyStatus(): Promise<{ configured: boolean; model
 export async function saveGeminiApiKey(rawKey: string): Promise<{ ok: boolean; error?: string }> {
   const clean = sanitizeGeminiApiKey(rawKey)
   if (!clean) {
-    return { ok: false, error: 'Geçerli bir Gemini API anahtarı girin.' }
+    return {
+      ok: false,
+      error: pickLang('Geçerli bir Gemini API anahtarı girin.', 'Enter a valid Gemini API key.')
+    }
   }
   const payload = JSON.stringify({ geminiApiKey: clean })
   const data = safeStorage.isEncryptionAvailable()
@@ -150,7 +154,18 @@ async function showSummaryOverlay(
   }
 ): Promise<void> {
   if (!contents || contents.isDestroyed()) return
-  const dataJson = JSON.stringify(payload)
+  const dataJson = JSON.stringify({
+    ...payload,
+    labels: {
+      headTitle: pickLang('Nitorel Sayfa Özeti', 'Nitorel Page Summary'),
+      defaultBadge: pickLang('Özet', 'Summary'),
+      loadingText: pickLang('Sayfa okunuyor ve özetleniyor…', 'Reading and summarizing page…'),
+      copy: pickLang('Kopyala', 'Copy'),
+      copied: pickLang('Kopyalandı', 'Copied'),
+      copyFailed: pickLang('Kopyalanamadı', 'Copy failed'),
+      close: pickLang('Kapat (Esc)', 'Close (Esc)')
+    }
+  })
   const script = `(() => {
     const ID = 'nitorel-surf-summary-card';
     const prev = document.getElementById(ID);
@@ -262,10 +277,10 @@ async function showSummaryOverlay(
     const head = document.createElement('div');
     head.className = 'head';
     const headTitle = document.createElement('span');
-    headTitle.textContent = 'Nitorel Sayfa Özeti';
+    headTitle.textContent = data.labels.headTitle;
     const badge = document.createElement('span');
     badge.className = 'badge';
-    badge.textContent = data.badge || 'Özet';
+    badge.textContent = data.badge || data.labels.defaultBadge;
     head.append(headTitle, badge);
 
     card.appendChild(head);
@@ -283,7 +298,7 @@ async function showSummaryOverlay(
       body.textContent = data.error;
     } else {
       body.className = 'body';
-      body.textContent = data.loading ? 'Sayfa okunuyor ve özetleniyor…' : data.summary;
+      body.textContent = data.loading ? data.labels.loadingText : data.summary;
     }
     card.appendChild(body);
 
@@ -300,7 +315,7 @@ async function showSummaryOverlay(
     if (!data.loading && !data.error && data.summary) {
       const copyBtn = document.createElement('button');
       copyBtn.type = 'button';
-      copyBtn.textContent = 'Kopyala';
+      copyBtn.textContent = data.labels.copy;
       copyBtn.addEventListener('click', async (e) => {
         e.preventDefault();
         e.stopPropagation();
@@ -323,14 +338,14 @@ async function showSummaryOverlay(
             ta.remove();
           } catch {}
         }
-        copyBtn.textContent = copied ? 'Kopyalandı' : 'Kopyalanamadı';
+        copyBtn.textContent = copied ? data.labels.copied : data.labels.copyFailed;
       });
       actions.appendChild(copyBtn);
     }
 
     const closeBtn = document.createElement('button');
     closeBtn.type = 'button';
-    closeBtn.textContent = 'Kapat (Esc)';
+    closeBtn.textContent = data.labels.close;
     const dismiss = () => {
       host.remove();
       window.removeEventListener('keydown', onKey, true);
@@ -364,7 +379,10 @@ async function requestGeminiSummary(
 ): Promise<{ ok: true; text: string; model: string } | { ok: false; error: string }> {
   const models = [GEMINI_DEFAULT_MODEL, GEMINI_FALLBACK_MODEL]
   const sess = getSummarizeSession()
-  let lastError = 'Gemini özet servisine bağlanılamadı.'
+  let lastError = pickLang(
+    'Gemini özet servisine bağlanılamadı.',
+    'Could not connect to the Gemini summary service.'
+  )
 
   for (const model of models) {
     const spec = buildGeminiSummarizeRequest(apiKey, model, input)
@@ -388,9 +406,12 @@ async function requestGeminiSummary(
       const json: unknown = await res.json()
       const text = parseGeminiResponse(json)
       if (text) return { ok: true, text, model }
-      lastError = 'Gemini boş bir özet döndürdü.'
+      lastError = pickLang('Gemini boş bir özet döndürdü.', 'Gemini returned an empty summary.')
     } catch {
-      lastError = 'Gemini özet isteği zaman aşımına uğradı veya ağ hatası oluştu.'
+      lastError = pickLang(
+        'Gemini özet isteği zaman aşımına uğradı veya ağ hatası oluştu.',
+        'Gemini summary request timed out or encountered a network error.'
+      )
     } finally {
       clearTimeout(timer)
     }
@@ -414,7 +435,7 @@ export async function summarizeWebContents(
   await showSummaryOverlay(contents, {
     title: pageTitle,
     summary: '',
-    badge: isSelection ? 'Seçim' : 'Sayfa',
+    badge: isSelection ? pickLang('Seçim', 'Selection') : pickLang('Sayfa', 'Page'),
     loading: true
   })
 
@@ -428,8 +449,11 @@ export async function summarizeWebContents(
       await showSummaryOverlay(contents, {
         title: pageTitle,
         summary: '',
-        badge: 'Hata',
-        error: 'Bu sayfadan özetlenecek yeterli metin çıkarılamadı.'
+        badge: pickLang('Hata', 'Error'),
+        error: pickLang(
+          'Bu sayfadan özetlenecek yeterli metin çıkarılamadı.',
+          'Could not extract enough text from this page to summarize.'
+        )
       })
       return false
     }
@@ -446,8 +470,11 @@ export async function summarizeWebContents(
     await showSummaryOverlay(contents, {
       title,
       summary: localSummary,
-      badge: 'Yerel Hızlı Özet',
-      hint: 'Ücretsiz Gemini AI özeti için Ayarlar → Genel → Sayfa Özeti (Gemini) bölümünden Google AI Studio anahtarı ekleyebilirsiniz.'
+      badge: pickLang('Yerel Hızlı Özet', 'Local Quick Summary'),
+      hint: pickLang(
+        'Ücretsiz Gemini AI özeti için Ayarlar → Genel → Sayfa Özeti (Gemini) bölümünden Google AI Studio anahtarı ekleyebilirsiniz.',
+        'For free Gemini AI summaries, add a Google AI Studio key in Settings → General → Page Summary (Gemini).'
+      )
     })
     return true
   }
@@ -473,8 +500,11 @@ export async function summarizeWebContents(
   await showSummaryOverlay(contents, {
     title,
     summary: fallback,
-    badge: 'Yerel Yedek',
-    hint: `${aiResult.error} Aşağıda yerel hızlı özet gösteriliyor.`
+    badge: pickLang('Yerel Yedek', 'Local Fallback'),
+    hint: pickLang(
+      `${aiResult.error} Aşağıda yerel hızlı özet gösteriliyor.`,
+      `${aiResult.error} Showing a local quick summary below.`
+    )
   })
   return false
 }

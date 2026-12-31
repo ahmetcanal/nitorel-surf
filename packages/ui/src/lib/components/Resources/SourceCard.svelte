@@ -4,8 +4,13 @@
   import ReadOnlyRichText from '@deta/editor/src/lib/components/ReadOnlyRichText.svelte'
   import { DynamicIcon, Icon } from '@deta/icons'
   import { onMount } from 'svelte'
+  import { fromStore } from 'svelte/store'
   import { getFileType, getFileKind, truncate } from '@deta/utils'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import { siteFavicon } from '@deta/utils/browser'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   // TODO: Decouple this rendering from the Resource?
   let {
@@ -200,7 +205,9 @@
             {#if showSaved}
               <div class="saved-info">
                 <Icon name="check" size="17px" color="rgb(87, 83, 77)" />
-                <span class="subtitle typo-title-sm">Nitorel Surf’e eklendi</span>
+                <span class="subtitle typo-title-sm">
+                  {L('Nitorel Surf’e eklendi', 'Added to Nitorel Surf')}
+                </span>
               </div>
             {/if}
           </div>

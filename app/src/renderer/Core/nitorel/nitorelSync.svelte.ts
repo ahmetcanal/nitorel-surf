@@ -1,5 +1,6 @@
 import { ResourceTagsBuiltInKeys, ResourceTypes, SpaceEntryOrigin } from '@deta/types'
 import { SearchResourceTags, htmlToMarkdown, markdownToHtml, useLogScope } from '@deta/utils'
+import { pickLang } from '@deta/utils/i18n'
 import type {
   Resource,
   ResourceJSON,
@@ -160,7 +161,10 @@ export class NitorelSync {
     } catch (err) {
       log.error('account check failed', err)
       this.status = 'error'
-      this.lastError = `Hesap kontrolü başarısız: ${String((err as Error)?.message ?? err)}`
+      this.lastError = pickLang(
+        `Hesap kontrolü başarısız: ${String((err as Error)?.message ?? err)}`,
+        `Account check failed: ${String((err as Error)?.message ?? err)}`
+      )
     }
     return this.account
   }
@@ -232,7 +236,7 @@ export class NitorelSync {
     const folderOf = new Map<string, string>()
     const sourceAt = new Map<string, { kind: SourceKind; folder: string; notebook: string }>()
     for (const nb of this.notebooks.sortedNotebooks) {
-      const folder = safeName(nb.nameValue, 'Defter')
+      const folder = safeName(nb.nameValue, pickLang('Defter', 'Notebook'))
       const entries = (await this.notebooks.getNotebookContents(nb.id)) ?? []
       for (const e of entries) {
         if (e.manually_added === SpaceEntryOrigin.Blacklisted) continue
@@ -263,7 +267,7 @@ export class NitorelSync {
       .map((note) => ({
         note,
         folder: folderOf.get(note.id) ?? DRAFTS,
-        title: safeName(note.metadata?.name ?? '', 'Adsız not')
+        title: safeName(note.metadata?.name ?? '', pickLang('Adsız not', 'Untitled note'))
       }))
     return { locals, sources, notebookCount: this.notebooks.sortedNotebooks.length }
   }
@@ -300,21 +304,34 @@ export class NitorelSync {
       const plain = str(data.content_plain) || str(data.text)
       body = r.path?.endsWith('.md') || !html ? plain : await htmlToMarkdown(html)
       if (body.length > MAX_SOURCE_CHARS) {
-        body = body.slice(0, MAX_SOURCE_CHARS) + "\n\n… (metin kısaltıldı, tamamı Surf'te)"
+        body =
+          body.slice(0, MAX_SOURCE_CHARS) +
+          pickLang(
+            "\n\n… (metin kısaltıldı, tamamı Surf'te)",
+            '\n\n… (text truncated, full text in Surf)'
+          )
       }
       if (!body.trim()) {
         const fileName = r.path ? r.path.split(/[\\/]/).pop() : ''
         const fileHint = fileName ? ` (\`${fileName}\`)` : ''
-        body =
+        body = pickLang(
           `> Bu belge${fileHint} ikili dosya olarak Surf içinde yerelde saklanır; ` +
-          `metin içeriği çıkarılamadığı için yalnız kaynak kaydı aktarıldı.`
+            `metin içeriği çıkarılamadığı için yalnız kaynak kaydı aktarıldı.`,
+          `> This document${fileHint} is stored locally as a binary file in Surf; ` +
+            `only the source record was exported because text could not be extracted.`
+        )
       }
     } else {
       const html = str(data.content_html)
       const plain = str(data.content_plain)
       body = r.path?.endsWith('.md') || !html ? plain : await htmlToMarkdown(html)
       if (body.length > MAX_SOURCE_CHARS) {
-        body = body.slice(0, MAX_SOURCE_CHARS) + "\n\n… (metin kısaltıldı, tamamı Surf'te)"
+        body =
+          body.slice(0, MAX_SOURCE_CHARS) +
+          pickLang(
+            "\n\n… (metin kısaltıldı, tamamı Surf'te)",
+            '\n\n… (text truncated, full text in Surf)'
+          )
       }
     }
 
@@ -352,7 +369,10 @@ export class NitorelSync {
   }
 
   private sourceTitle(src: LocalSource): string {
-    return safeName(src.resource.metadata?.name || src.resource.url || '', 'Adsız kaynak')
+    return safeName(
+      src.resource.metadata?.name || src.resource.url || '',
+      pickLang('Adsız kaynak', 'Untitled source')
+    )
   }
 
   private async markdownOf(note: ResourceNote): Promise<string> {
@@ -556,7 +576,10 @@ export class NitorelSync {
         const md = await this.markdownOf(note)
         if (new TextEncoder().encode(md).length > MAX_BYTES) {
           log.warn('note too large for sync, skipped', note.id, title)
-          this.lastError = `"${title}" 2 MB kasa sınırını aştığı için atlandı.`
+          this.lastError = pickLang(
+            `"${title}" 2 MB kasa sınırını aştığı için atlandı.`,
+            `"${title}" was skipped because it exceeds the 2 MB vault limit.`
+          )
           continue
         }
         const hash = await sha(md)

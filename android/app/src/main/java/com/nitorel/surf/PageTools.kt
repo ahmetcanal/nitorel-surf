@@ -124,7 +124,7 @@ object PageTools {
             .replace(Regex("[.\\s-]+$"), "")
             .trim()
         if (clean.isEmpty()) return fallback
-        return if (Regex("^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\\..*)?$", RegexOption.IGNORE_CASE).matches(clean)) "$clean-not" else clean
+        return if (Regex("^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\\..*)?$", RegexOption.IGNORE_CASE).matches(clean)) "$clean-note" else clean
     }
 
     /** Short Marks note for a clipped page. */

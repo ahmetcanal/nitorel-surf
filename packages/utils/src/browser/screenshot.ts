@@ -1,3 +1,5 @@
+import { isEnglish } from '@deta/utils/i18n'
+
 // TODO: electron specific code should be moved to the desktop app itself
 
 export const takePageScreenshot = async () => {
@@ -88,7 +90,7 @@ export const captureScreenshot = async (rect: {
 
 export const getScreenshotFileName = (host: string) => {
   const timestamp = new Date()
-    .toLocaleString('tr-TR', {
+    .toLocaleString(isEnglish() ? 'en-US' : 'tr-TR', {
       year: 'numeric',
       month: '2-digit',
       day: '2-digit',

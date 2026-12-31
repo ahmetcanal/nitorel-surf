@@ -1,6 +1,7 @@
 import { type MentionItem } from '@deta/editor'
 import type { ActionProvider, TeletypeAction } from '../types'
 import { generateUUID, useLogScope } from '@deta/utils'
+import { pickLang } from '@deta/utils/i18n'
 import { useBrowser } from '../../browser'
 
 export class SearchProvider implements ActionProvider {
@@ -44,11 +45,11 @@ export class SearchProvider implements ActionProvider {
       id: generateUUID(),
       name: query,
       icon: 'search',
-      section: 'Arama Önerileri',
+      section: pickLang('Arama Önerileri', 'Search Suggestions'),
       priority,
       keywords,
       description: ``,
-      buttonText: 'Web’de Ara',
+      buttonText: pickLang('Web’de Ara', 'Search the Web'),
       handler: async ({ viewId }) => {
         await this.browser.handleTeletypeNavigateURL(query, 'active_tab', viewId)
       }

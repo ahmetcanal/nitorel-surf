@@ -3,9 +3,11 @@ import '../../app.css'
 import '../assets/nitorel-theme.css'
 import App from './Core.svelte'
 import { mount } from 'svelte'
+import { initRendererAppLanguage } from '@deta/utils/i18n'
 
 // Nitorel look (assets/nitorel-theme.css is keyed on this attribute).
 document.documentElement.dataset.nitorel = ''
+initRendererAppLanguage()
 
 /*
 import * as Sentry from '@sentry/electron/renderer'

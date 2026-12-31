@@ -8,6 +8,7 @@ import { resolveIncognitoAddress } from './incognitoAddress'
 import { assertOrdinarySessionPartition } from './workspaceSessionBoundary'
 import { getMainWindow } from './mainWindow'
 import { IPC_EVENTS_MAIN } from '@deta/services/ipc'
+import { pickLang } from '@deta/utils/i18n'
 
 const NORMAL_TOOLBAR_HEIGHT = 48
 const NORMAL_PARTITION = 'persist:horizon'
@@ -21,12 +22,27 @@ const normalWindows = new Map<number, NormalWindowInstance>()
 
 function buildToolbarHtml(initialUrl: string): string {
   const safeInitial = JSON.stringify(initialUrl)
+  const htmlLang = pickLang('tr', 'en')
+  const winTitle = pickLang('Nitorel Surf — Yeni Pencere', 'Nitorel Surf — New Window')
+  const backTitle = pickLang('Geri', 'Back')
+  const fwdTitle = pickLang('İleri', 'Forward')
+  const reloadTitle = pickLang('Yenile', 'Reload')
+  const addrPlaceholder = pickLang("Adres yaz veya web'de ara…", 'Enter URL or search the web…')
+  const copyTitle = pickLang('Adresi kopyala', 'Copy address')
+  const copyLabel = pickLang('Kopyala', 'Copy')
+  const copiedLabel = pickLang('Kopyalandı', 'Copied')
+  const toMainTitle = pickLang(
+    'Ana Surf penceresinde sekme olarak aç',
+    'Open as a tab in the main Surf window'
+  )
+  const toMainLabel = pickLang('Ana pencerede aç', 'Open in main window')
+  const newWinTitle = pickLang('Yeni pencere (Ctrl+N)', 'New window (Ctrl+N)')
   return `<!doctype html>
-<html lang="tr">
+<html lang="${htmlLang}">
 <head>
   <meta charset="UTF-8" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline';" />
-  <title>Nitorel Surf — Yeni Pencere</title>
+  <title>${winTitle}</title>
   <style>
     :root { color-scheme: light dark; }
     * { box-sizing: border-box; }
@@ -58,13 +74,13 @@ function buildToolbarHtml(initialUrl: string): string {
   </style>
 </head>
 <body>
-  <button id="back" title="Geri">←</button>
-  <button id="fwd" title="İleri">→</button>
-  <button id="reload" title="Yenile">↻</button>
-  <input id="addr" type="text" placeholder="Adres yaz veya web'de ara…" autocomplete="off" spellcheck="false" />
-  <button id="copy" title="Adresi kopyala">Kopyala</button>
-  <button id="toMain" title="Ana Surf penceresinde sekme olarak aç">Ana pencerede aç</button>
-  <button id="newWin" title="Yeni pencere (Ctrl+N)">+</button>
+  <button id="back" title="${backTitle}">←</button>
+  <button id="fwd" title="${fwdTitle}">→</button>
+  <button id="reload" title="${reloadTitle}">↻</button>
+  <input id="addr" type="text" placeholder="${addrPlaceholder}" autocomplete="off" spellcheck="false" />
+  <button id="copy" title="${copyTitle}">${copyLabel}</button>
+  <button id="toMain" title="${toMainTitle}">${toMainLabel}</button>
+  <button id="newWin" title="${newWinTitle}">+</button>
   <script>
     const addr = document.getElementById('addr');
     addr.value = ${safeInitial};
@@ -75,8 +91,8 @@ function buildToolbarHtml(initialUrl: string): string {
     document.getElementById('copy').onclick = () => {
       send('copy', addr.value);
       const b = document.getElementById('copy');
-      b.textContent = 'Kopyalandı';
-      setTimeout(() => { b.textContent = 'Kopyala'; }, 1100);
+      b.textContent = ${JSON.stringify(copiedLabel)};
+      setTimeout(() => { b.textContent = ${JSON.stringify(copyLabel)}; }, 1100);
     };
     document.getElementById('toMain').onclick = () => send('open-in-main', addr.value);
     document.getElementById('newWin').onclick = () => send('new-window');

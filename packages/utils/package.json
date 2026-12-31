@@ -27,6 +27,11 @@
       "types": "./dist/formatting/index.d.ts",
       "import": "./dist/formatting/index.js"
     },
+    "./i18n": {
+      "types": "./dist/i18n/index.d.ts",
+      "import": "./dist/i18n/index.js",
+      "default": "./dist/i18n/index.js"
+    },
     "./io": {
       "types": "./dist/io/index.d.ts",
       "import": "./dist/io/index.js"

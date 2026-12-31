@@ -2,6 +2,7 @@
   import Dialog from './Dialog.svelte'
   import { mount, unmount } from "svelte"
   import { get, writable, type Writable } from 'svelte/store'
+  import { pickLang } from '@deta/utils/i18n'
 
   /**
    * The dialog provides a simple API to open a dialog to prompt the user for an action / input etc.
@@ -33,8 +34,8 @@
     title,
     message,
     actions = [
-      { title: 'İptal', type: 'reset' },
-      { title: 'Tamam', type: 'submit' }
+      { title: pickLang('İptal', 'Cancel'), type: 'reset' },
+      { title: pickLang('Tamam', 'OK'), type: 'submit' }
     ]
   }: {
     icon?: string

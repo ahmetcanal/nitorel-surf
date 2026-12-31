@@ -1,10 +1,15 @@
 <script lang="ts">
+  import { fromStore } from 'svelte/store'
   import { EXAMPLE_PROMPTS, type ExamplePrompt } from '@deta/services/constants'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import { Button } from '@deta/ui'
   import { Icon } from '@deta/icons'
   import { useConfig } from '@deta/services'
 
   import NotebookSidecar from './NotebookSidecar.svelte'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   let {
     onselect
@@ -54,10 +59,10 @@
     {#snippet children()}
       <div class="sidecar-header">
         <Icon name="bolt" size="22px" />
-        <h1>Başlarken</h1>
+        <h1>{L('Başlarken', 'Getting Started')}</h1>
       </div>
 
-      <p>Başlaman için birkaç fikir:</p>
+      <p>{L('Başlaman için birkaç fikir:', 'A few ideas to get you started:')}</p>
 
       <ul>
         {#each EXAMPLE_PROMPTS as item}
@@ -74,7 +79,7 @@
               <p>{item.description}</p>
 
               <Button size="md" onclick={() => handleSelect(item)} class="try-button">
-                Dene
+                {L('Dene', 'Try')}
                 <Icon name="arrow.right" size="15px" />
               </Button>
             </div>

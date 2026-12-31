@@ -8,6 +8,7 @@ import {
   SearchResourceTags,
   isMainRenderer
 } from '@deta/utils'
+import { pickLang } from '@deta/utils/i18n'
 
 import { useKVTable, type BaseKVItem } from '../kv'
 
@@ -442,7 +443,7 @@ export class NotebookManager extends EventEmitterBase<NotebookManagerEventHandle
     this.log.debug('creating notebook', data)
 
     const defaults = {
-      name: 'Yeni Defter',
+      name: pickLang('Yeni Defter', 'New Notebook'),
       description: '',
       index: this.notebooks.size,
       pinned: false,

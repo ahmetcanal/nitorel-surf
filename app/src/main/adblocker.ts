@@ -21,6 +21,7 @@ import {
   sanitizeAllowlistHosts
 } from './adblockAllowlist'
 import { useLogScope } from '@deta/utils'
+import { pickLang } from '@deta/utils/i18n'
 
 const log = useLogScope('Adblocker')
 
@@ -236,7 +237,9 @@ export function setAdblockerState(
       ipcSenders.adBlockChanged(partition, state)
       changeMenuItemLabel(
         'adblocker',
-        state ? 'Reklam Engelleyiciyi Kapat' : 'Reklam Engelleyiciyi Aç'
+        state
+          ? pickLang('Reklam Engelleyiciyi Kapat', 'Disable Adblocker')
+          : pickLang('Reklam Engelleyiciyi Aç', 'Enable Adblocker')
       )
     }
     return
@@ -298,7 +301,9 @@ export function setAdblockerState(
     // Modify menu item status
     changeMenuItemLabel(
       'adblocker',
-      state ? 'Reklam Engelleyiciyi Kapat' : 'Reklam Engelleyiciyi Aç'
+      state
+        ? pickLang('Reklam Engelleyiciyi Kapat', 'Disable Adblocker')
+        : pickLang('Reklam Engelleyiciyi Aç', 'Enable Adblocker')
     )
   }
 }

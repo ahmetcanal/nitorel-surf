@@ -3,7 +3,11 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { fromStore } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import { useBrowser } from '@deta/services/browser'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
   import { useTabs } from '@deta/services/tabs'
   import { matchesCollectionLinkTab } from '@deta/services/views'
   import type {
@@ -88,7 +92,8 @@
     payload: SurfCollectionsMutation
   ): Promise<SurfCollectionsMutationResult> => {
     const fn = api().surfCollectionsMutate
-    if (!fn) return { ok: false, error: 'Yer imi deposu hazır değil.' }
+    if (!fn)
+      return { ok: false, error: L('Yer imi deposu hazır değil.', 'Bookmark store is not ready.') }
     const res = await fn(payload)
     if (res.ok) applySnapshot(res.snapshot)
     return res
@@ -218,7 +223,7 @@
   }
 </script>
 
-<nav class="bookmarks-bar" aria-label="Yer İmi Çubuğu" data-bookmarks-bar>
+<nav class="bookmarks-bar" aria-label={L('Yer İmi Çubuğu', 'Bookmarks Bar')} data-bookmarks-bar>
   <div class="bar-scroll">
     {#each rootLinks as item (item.id)}
       {@const faviconSrc = siteIconSrc(item.url, siteIcons.current)}
@@ -273,7 +278,10 @@
         class:open={openFolderId === node.collection.id}
         data-bar-folder-id={node.collection.id}
         aria-expanded={openFolderId === node.collection.id}
-        title={`${node.collection.name} (${node.totalCount} yer imi)`}
+        title={L(
+          `${node.collection.name} (${node.totalCount} yer imi)`,
+          `${node.collection.name} (${node.totalCount} bookmarks)`
+        )}
         onclick={(e) => toggleFolder(e, node.collection.id)}
       >
         <svg
@@ -297,7 +305,9 @@
     {/each}
 
     {#if rootLinks.length === 0 && tree.length === 0}
-      <span class="bar-empty">Yer imleri ve klasörler burada görünür</span>
+      <span class="bar-empty">
+        {L('Yer imleri ve klasörler burada görünür', 'Bookmarks and folders appear here')}
+      </span>
     {/if}
   </div>
 
@@ -310,12 +320,20 @@
         data-bar-pin-active
         disabled={barBusy}
         title={rootMatch
-          ? 'Bu sayfa yer imi çubuğunda sabitli — kaldırmak için tıkla'
-          : 'Bu sayfayı yer imi çubuğuna sabitle (klasörsüz)'}
-        aria-label={rootMatch ? 'Yer iminden kaldır' : 'Yer imi çubuğuna sabitle'}
+          ? L(
+              'Bu sayfa yer imi çubuğunda sabitli — kaldırmak için tıkla',
+              'This page is pinned on the bookmarks bar — click to remove'
+            )
+          : L(
+              'Bu sayfayı yer imi çubuğuna sabitle (klasörsüz)',
+              'Pin this page to the bookmarks bar (no folder)'
+            )}
+        aria-label={rootMatch
+          ? L('Yer iminden kaldır', 'Remove bookmark')
+          : L('Yer imi çubuğuna sabitle', 'Pin to bookmarks bar')}
         onclick={() => void handleToggleActiveRootBookmark()}
       >
-        {#if rootMatch}✓ Sabit{:else}+ Sabitle{/if}
+        {#if rootMatch}{L('✓ Sabit', '✓ Pinned')}{:else}{L('+ Sabitle', '+ Pin')}{/if}
       </button>
     {/if}
     {#if onChangeMode}
@@ -323,8 +341,10 @@
         type="button"
         class="bar-icon-btn"
         data-bar-hide
-        title={mode === 'always' ? 'Sadece yatay sekmelerde göster' : 'Yer imi çubuğunu gizle'}
-        aria-label="Yer imi çubuğunu gizle"
+        title={mode === 'always'
+          ? L('Sadece yatay sekmelerde göster', 'Show only in horizontal tabs')
+          : L('Yer imi çubuğunu gizle', 'Hide bookmarks bar')}
+        aria-label={L('Yer imi çubuğunu gizle', 'Hide bookmarks bar')}
         onclick={() => onChangeMode?.(mode === 'always' ? 'horizontal' : 'off')}
       >
         ×
@@ -348,26 +368,26 @@
             <button
               type="button"
               class="pop-mini"
-              title="Tümünü yeni sekmelerde aç"
+              title={L('Tümünü yeni sekmelerde aç', 'Open all in new tabs')}
               onclick={() => openAllLinks(openFolderNode)}
             >
-              Tümünü aç ↗
+              {L('Tümünü aç ↗', 'Open all ↗')}
             </button>
           {/if}
           {#if canBookmarkActive}
             <button
               type="button"
               class="pop-mini"
-              title="Etkin sekmeyi bu klasöre ekle"
+              title={L('Etkin sekmeyi bu klasöre ekle', 'Add active tab to this folder')}
               onclick={() => void handleAddActiveToFolder(openFolderNode.collection.id)}
             >
-              + Ekle
+              {L('+ Ekle', '+ Add')}
             </button>
           {/if}
           <button
             type="button"
             class="pop-close"
-            aria-label="Kapat"
+            aria-label={L('Kapat', 'Close')}
             onclick={() => (openFolderId = null)}
           >
             ×
@@ -403,8 +423,8 @@
               <button
                 type="button"
                 class="pop-act"
-                title="Çubuğa çıkar (klasörsüz yap)"
-                aria-label="Klasörsüz yap"
+                title={L('Çubuğa çıkar (klasörsüz yap)', 'Move to bar (no folder)')}
+                aria-label={L('Klasörsüz yap', 'Move out of folder')}
                 onclick={(e) => void handleMoveToRoot(item.id, e)}
               >
                 ↑
@@ -412,8 +432,8 @@
               <button
                 type="button"
                 class="pop-act danger"
-                title="Sil"
-                aria-label="Sil"
+                title={L('Sil', 'Delete')}
+                aria-label={L('Sil', 'Delete')}
                 onclick={(e) => void handleRemoveLink(item.id, e)}
               >
                 ×
@@ -447,8 +467,8 @@
             <button
               type="button"
               class="pop-act"
-              title="Çubuğa çıkar (klasörsüz yap)"
-              aria-label="Klasörsüz yap"
+              title={L('Çubuğa çıkar (klasörsüz yap)', 'Move to bar (no folder)')}
+              aria-label={L('Klasörsüz yap', 'Move out of folder')}
               onclick={(e) => void handleMoveToRoot(item.id, e)}
             >
               ↑
@@ -456,8 +476,8 @@
             <button
               type="button"
               class="pop-act danger"
-              title="Sil"
-              aria-label="Sil"
+              title={L('Sil', 'Delete')}
+              aria-label={L('Sil', 'Delete')}
               onclick={(e) => void handleRemoveLink(item.id, e)}
             >
               ×
@@ -466,7 +486,7 @@
         {/each}
 
         {#if openFolderNode.items.length === 0 && openFolderNode.children.length === 0}
-          <p class="pop-empty">Bu klasör henüz boş.</p>
+          <p class="pop-empty">{L('Bu klasör henüz boş.', 'This folder is empty.')}</p>
         {/if}
       </div>
     </div>

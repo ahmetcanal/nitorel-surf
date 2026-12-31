@@ -148,16 +148,16 @@ test('3. Right-click page summarizer uses header API key, parses Gemini output, 
 
 test('4. Library and Collection UI uses Turkish bookmark terminology', () => {
   const desk = read('../src/renderer/Resource/components/ResearchDeskLibrary.svelte')
-  assert.match(desk, />Yer İmlerin</)
+  assert.match(desk, /Yer İmlerin/)
   assert.match(desk, /YER İMİ KLASÖRLERİ/)
   assert.match(desk, /AÇIK KLASÖR/)
-  assert.match(desk, /YER İMLERİ \(/)
+  assert.match(desk, /YER İMLERİ/)
   assert.doesNotMatch(desk, />Kitaplığın</)
   assert.doesNotMatch(desk, /AÇIK KOLEKSİYON/)
   assert.doesNotMatch(desk, /SEKME KOLEKSİYONLARI/)
 
   const tree = read('../src/renderer/Core/components/Tabs/SidebarCollectionsTree.svelte')
-  assert.match(tree, />Yer İmleri</)
+  assert.match(tree, /Yer İmleri/)
 })
 
 test('5. Workspace customization normalizes toggles, validates custom shortcuts, and wires intro/gear buttons', () => {
@@ -207,7 +207,7 @@ test('5. Workspace customization normalizes toggles, validates custom shortcuts,
   const configSvc = read('../../packages/services/src/lib/config.ts')
   assert.match(configSvc, /JSON\.parse\(\s*JSON\.stringify\(/)
   const indexRoute = read('../src/renderer/Resource/routes/IndexRoute.svelte')
-  assert.match(indexRoute, /JSON\.parse\(JSON\.stringify\(normalizeDeskCustomization\(next\)\)\)/)
+  assert.match(indexRoute, /JSON\.parse\(\s*JSON\.stringify\(normalizeDeskCustomization\(next\)\)\s*\)/)
 
   const strip = read('../src/renderer/Resource/components/NitorelStrip.svelte')
   assert.match(strip, /data-desk-intro-btn/)

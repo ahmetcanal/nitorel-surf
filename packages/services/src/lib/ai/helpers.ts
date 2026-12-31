@@ -10,6 +10,7 @@ import {
   type WebViewSendEvents
 } from '@deta/types'
 import { codeLanguageToMimeType, markdownToHtml, useLogScope } from '@deta/utils'
+import { pickLang } from '@deta/utils/i18n'
 import { WebParser } from '@deta/web-parser'
 import { PromptIDs, getPrompt } from './prompts'
 import type { AIService } from './aiClean'
@@ -260,29 +261,51 @@ export const parseAIError = (e: any) => {
 
   if (e instanceof TooManyRequestsError) {
     error = PageChatMessageSentEventError.TooManyRequests
-    content = 'Çok fazla istek. Lütfen daha sonra tekrar dene.'
+    content = pickLang(
+      'Çok fazla istek. Lütfen daha sonra tekrar dene.',
+      'Too many requests. Please try again later.'
+    )
   } else if (e instanceof APIKeyMissingError) {
     error = PageChatMessageSentEventError.APIKeyMissing
-    content = 'API anahtarı eksik. Devam etmek için Ayarlar’da bir API anahtarı yapılandır.'
+    content = pickLang(
+      'API anahtarı eksik. Devam etmek için Ayarlar’da bir API anahtarı yapılandır.',
+      'API key is missing. Configure an API key in Settings to continue.'
+    )
   } else if (e instanceof BadRequestError) {
     error = PageChatMessageSentEventError.BadRequest
     content =
-      e.message || 'AI sunucusu hatalı istek yanıtı gönderdi, sorgunu değiştirmeyi deneyebilirsin'
+      e.message ||
+      pickLang(
+        'AI sunucusu hatalı istek yanıtı gönderdi, sorgunu değiştirmeyi deneyebilirsin',
+        'The AI server returned a bad request error; try adjusting your query.'
+      )
   } else if (e instanceof UnauthorizedError) {
     error = PageChatMessageSentEventError.Unauthorized
-    content =
-      'Yetkisiz; lütfen API anahtarını ve erişim izinlerini kontrol et.'
+    content = pickLang(
+      'Yetkisiz; lütfen API anahtarını ve erişim izinlerini kontrol et.',
+      'Unauthorized; please check your API key and access permissions.'
+    )
   } else {
-    content = 'Beklenmeyen bir hatayla karşılaşıldı: ' + (e?.message || String(e))
+    content =
+      pickLang('Beklenmeyen bir hatayla karşılaşıldı: ', 'Encountered an unexpected error: ') +
+      (e?.message || String(e))
   }
   if (typeof e === 'string' && e.toLowerCase().includes('Content is too long'.toLowerCase())) {
-    content = 'İçerik işlenemeyecek kadar uzun. Lütfen daha belirli bir soru dene.'
+    content = pickLang(
+      'İçerik işlenemeyecek kadar uzun. Lütfen daha belirli bir soru dene.',
+      'The content is too long to process. Please try a more specific question.'
+    )
   }
 
   if (typeof e === 'string' && e.includes('RAG Empty Context')) {
-    content = `Unfortunately, we failed to find relevant information to answer your query.
+    content = pickLang(
+      `Ne yazık ki sorunu yanıtlamak için ilgili bilgi bulunamadı.
+\nMevcut bağlamından tüm bilgileri çıkarırken bir sorun oluşmuş olabilir.
+\nLütfen farklı bir soru sormayı dene veya sorun devam ederse bize bildir.`,
+      `Unfortunately, we failed to find relevant information to answer your query.
 \nThere might have been an issue with extracting all information from your current context.
 \nPlease try asking a different question or let us know if the issue persists.`
+    )
   }
 
   return {
@@ -609,36 +632,38 @@ export const parseChatOutputToSurfletCode = async (output: AIChatMessageParsed) 
   return surflet.outerHTML
 }
 
-const prepLoadingPhrases = [
-  'Bağlamın analiz ediliyor…',
-  'Özüne iniliyor…',
-  'Verilerde geziniliyor…',
-  'Ayrıntılar açılıyor…',
-  'Güzellikler çağrılıyor…',
-  'Bilgi pili şarj ediliyor…',
-  'Parlak fikirler toplanıyor…',
-  'Sihir hazırlanıyor…',
-  'Bilgelik işleniyor…',
-  'İçgörüler pişiriliyor…',
-  'Zekâ demleniyor…'
+const prepLoadingPhrases: Array<[string, string]> = [
+  ['Bağlamın analiz ediliyor…', 'Analyzing your context…'],
+  ['Özüne iniliyor…', 'Getting to the core…'],
+  ['Verilerde geziniliyor…', 'Surfing through the data…'],
+  ['Ayrıntılar açılıyor…', 'Unpacking the details…'],
+  ['Güzellikler çağrılıyor…', 'Summoning the good stuff…'],
+  ['Bilgi pili şarj ediliyor…', 'Charging the knowledge battery…'],
+  ['Parlak fikirler toplanıyor…', 'Gathering bright ideas…'],
+  ['Sihir hazırlanıyor…', 'Preparing the magic…'],
+  ['Bilgelik işleniyor…', 'Processing wisdom…'],
+  ['İçgörüler pişiriliyor…', 'Cooking up insights…'],
+  ['Zekâ demleniyor…', 'Brewing intelligence…']
 ]
 
-const writingLoadingPhrases = [
-  'Writing…',
-  'Composing…',
-  'Düşünceler toplanıyor…',
-  'Kelimeler işleniyor…',
-  'Bilgelik dokunuyor…',
-  'Hikâye örülüyor…',
-  'Resim çiziliyor…',
-  'Metin şekillendiriliyor…',
-  'Fikirler kâğıda dökülüyor…'
+const writingLoadingPhrases: Array<[string, string]> = [
+  ['Yazılıyor…', 'Writing…'],
+  ['Oluşturuluyor…', 'Composing…'],
+  ['Düşünceler toplanıyor…', 'Gathering thoughts…'],
+  ['Kelimeler işleniyor…', 'Crafting words…'],
+  ['Bilgelik dokunuyor…', 'Weaving wisdom…'],
+  ['Hikâye örülüyor…', 'Spinning the story…'],
+  ['Resim çiziliyor…', 'Painting the picture…'],
+  ['Metin şekillendiriliyor…', 'Shaping the text…'],
+  ['Fikirler kâğıda dökülüyor…', 'Putting ideas on paper…']
 ]
 
 export const getPrepPhrase = () => {
-  return prepLoadingPhrases[Math.floor(Math.random() * prepLoadingPhrases.length)]
+  const [tr, en] = prepLoadingPhrases[Math.floor(Math.random() * prepLoadingPhrases.length)]
+  return pickLang(tr, en)
 }
 
 export const getWritingPhrase = () => {
-  return writingLoadingPhrases[Math.floor(Math.random() * writingLoadingPhrases.length)]
+  const [tr, en] = writingLoadingPhrases[Math.floor(Math.random() * writingLoadingPhrases.length)]
+  return pickLang(tr, en)
 }

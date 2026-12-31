@@ -1,5 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
+  import { fromStore } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
 
   import { isWebResourceType, ResourceTagsBuiltInKeys } from '@deta/types'
   import { mimeTypeToCodeLanguage, useLogScope } from '@deta/utils'
@@ -14,6 +16,9 @@
   export let preview: boolean = false
   export let expanded: boolean = false
   export let isEditable: boolean = true
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   const log = useLogScope('EmbeddedResource')
   const resourceManager = useResourceManager()
@@ -93,12 +98,12 @@
 {:else if loading}
   <div class="loading">
     <Icon name="spinner" />
-    Yükleniyor...
+    {L('Yükleniyor...', 'Loading...')}
   </div>
 {:else}
   <div class="loading">
     <Icon name="alert-triangle" />
-    Gömülü kaynak bulunamadı
+    {L('Gömülü kaynak bulunamadı', 'Embedded resource not found')}
   </div>
 {/if}
 

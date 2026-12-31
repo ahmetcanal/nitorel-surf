@@ -11,7 +11,8 @@
 
   import { onMount, tick } from 'svelte'
   import type { WebviewTag } from 'electron'
-  import { writable } from 'svelte/store'
+  import { fromStore, writable } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import { useResourceManager } from '@deta/services/resources'
   import {
     AddResourceToSpaceEventTrigger,
@@ -45,6 +46,9 @@
       renderHTMLPreview()
     }
   }
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   const log = useLogScope('CollapsableResourceEmbed')
   const resourceManager = useResourceManager()
@@ -120,7 +124,11 @@
 
       if (!silent) {
         saveState.set('saved')
-        toasts.success(spaceId ? 'Deftere kaydedildi!' : 'Kitaplığa kaydedildi!')
+        toasts.success(
+          spaceId
+            ? L('Deftere kaydedildi!', 'Saved to notebook!')
+            : L('Kitaplığa kaydedildi!', 'Saved to library!')
+        )
       }
 
       return resource
@@ -260,7 +268,7 @@
             <button
               tabindex="-1"
               use:tooltip={{
-                text: webviewMuted ? 'Sesi Aç' : 'Sesi Kapat',
+                text: webviewMuted ? L('Sesi Aç', 'Unmute') : L('Sesi Kapat', 'Mute'),
                 position: 'left'
               }}
               class="flex items-center p-1 rounded-md transition-colors"
@@ -286,7 +294,7 @@
 
           <button
             tabindex="-1"
-            use:tooltip={{ text: 'Yenile', position: 'left' }}
+            use:tooltip={{ text: L('Yenile', 'Reload'), position: 'left' }}
             class="flex items-center p-1 rounded-md transition-colors"
             on:click|stopPropagation={() => reloadApp()}
           >
@@ -301,7 +309,10 @@
 
           <button
             tabindex="-1"
-            use:tooltip={{ text: 'Mini Tarayıcıda Aç', position: 'left' }}
+            use:tooltip={{
+              text: L('Mini Tarayıcıda Aç', 'Open in Mini Browser'),
+              position: 'left'
+            }}
             class="flex items-center p-1 rounded-md transition-colors"
             on:click|stopPropagation={() => openMiniBrowser()}
           >
@@ -310,7 +321,7 @@
 
           <button
             tabindex="-1"
-            use:tooltip={{ text: 'Sekme Olarak Aç', position: 'left' }}
+            use:tooltip={{ text: L('Sekme Olarak Aç', 'Open as Tab'), position: 'left' }}
             class="flex items-center p-1 rounded-md transition-colors"
             on:click|stopPropagation={handleOpenAsTab}
           >
@@ -325,7 +336,7 @@
     <div class="image-preview-container">
       <Image
         src={`surf://surf/resource/${resource.id}?raw=true`}
-        alt={resource.metadata?.name || 'Image'}
+        alt={resource.metadata?.name || L('Görsel', 'Image')}
         style="height: 100%; width: 100%; max-width: 100%; object-fit: contain; border-radius: 8px;"
       />
     </div>

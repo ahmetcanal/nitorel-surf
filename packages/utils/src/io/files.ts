@@ -2,6 +2,7 @@ import { isMarkdownResourceType, ResourceTypes, type SFFSRawCompositeResource } 
 import { fromMime } from 'human-filetypes'
 import mime from 'mime-types'
 import { uuidToBase62 } from '../data'
+import { pickLang } from '@deta/utils/i18n'
 
 export const humanFileTypes = {
   'image/png': 'PNG',
@@ -49,26 +50,66 @@ export const humanFileTypes = {
   'application/x-bzip2': 'BZIP2',
   'application/x-xz': 'XZ',
   'application/vnd.rar': 'RAR',
-  'application/vnd.oasis.opendocument.text': 'OpenDocument Metin',
-  'application/vnd.oasis.opendocument.spreadsheet': 'OpenDocument Hesap Tablosu',
-  'application/vnd.oasis.opendocument.presentation': 'OpenDocument Sunum',
-  'application/vnd.oasis.opendocument.graphics': 'OpenDocument Grafik',
-  'application/vnd.oasis.opendocument.chart': 'OpenDocument Grafik Tablosu',
-  'application/vnd.oasis.opendocument.formula': 'OpenDocument Formül',
-  'application/vnd.oasis.opendocument.database': 'OpenDocument Veritabanı',
-  'application/vnd.oasis.opendocument.image': 'OpenDocument Görsel',
-  'application/x-apple-diskimage': 'Apple Disk Görüntüsü',
-  [ResourceTypes.LINK]: 'Bağlantı',
-  [ResourceTypes.ARTICLE]: 'Makale',
-  [ResourceTypes.POST]: 'Gönderi',
-  [ResourceTypes.CHAT_MESSAGE]: 'Yorum',
-  [ResourceTypes.CHAT_THREAD]: 'Sohbet',
-  [ResourceTypes.DOCUMENT_SPACE_NOTE]: 'Belge',
-  [ResourceTypes.DOCUMENT]: 'Belge',
-  [ResourceTypes.TABLE_COLUMN]: 'Tablo Sütunu',
-  [ResourceTypes.TABLE]: 'Tablo',
-  [ResourceTypes.ANNOTATION]: 'Not',
-  [ResourceTypes.HISTORY_ENTRY]: 'Bağlantı'
+  get 'application/vnd.oasis.opendocument.text'(): string {
+    return pickLang('OpenDocument Metin', 'OpenDocument Text')
+  },
+  get 'application/vnd.oasis.opendocument.spreadsheet'(): string {
+    return pickLang('OpenDocument Hesap Tablosu', 'OpenDocument Spreadsheet')
+  },
+  get 'application/vnd.oasis.opendocument.presentation'(): string {
+    return pickLang('OpenDocument Sunum', 'OpenDocument Presentation')
+  },
+  get 'application/vnd.oasis.opendocument.graphics'(): string {
+    return pickLang('OpenDocument Grafik', 'OpenDocument Graphics')
+  },
+  get 'application/vnd.oasis.opendocument.chart'(): string {
+    return pickLang('OpenDocument Grafik Tablosu', 'OpenDocument Chart')
+  },
+  get 'application/vnd.oasis.opendocument.formula'(): string {
+    return pickLang('OpenDocument Formül', 'OpenDocument Formula')
+  },
+  get 'application/vnd.oasis.opendocument.database'(): string {
+    return pickLang('OpenDocument Veritabanı', 'OpenDocument Database')
+  },
+  get 'application/vnd.oasis.opendocument.image'(): string {
+    return pickLang('OpenDocument Görsel', 'OpenDocument Image')
+  },
+  get 'application/x-apple-diskimage'(): string {
+    return pickLang('Apple Disk Görüntüsü', 'Apple Disk Image')
+  },
+  get [ResourceTypes.LINK](): string {
+    return pickLang('Bağlantı', 'Link')
+  },
+  get [ResourceTypes.ARTICLE](): string {
+    return pickLang('Makale', 'Article')
+  },
+  get [ResourceTypes.POST](): string {
+    return pickLang('Gönderi', 'Post')
+  },
+  get [ResourceTypes.CHAT_MESSAGE](): string {
+    return pickLang('Yorum', 'Comment')
+  },
+  get [ResourceTypes.CHAT_THREAD](): string {
+    return pickLang('Sohbet', 'Chat')
+  },
+  get [ResourceTypes.DOCUMENT_SPACE_NOTE](): string {
+    return pickLang('Belge', 'Document')
+  },
+  get [ResourceTypes.DOCUMENT](): string {
+    return pickLang('Belge', 'Document')
+  },
+  get [ResourceTypes.TABLE_COLUMN](): string {
+    return pickLang('Tablo Sütunu', 'Table Column')
+  },
+  get [ResourceTypes.TABLE](): string {
+    return pickLang('Tablo', 'Table')
+  },
+  get [ResourceTypes.ANNOTATION](): string {
+    return pickLang('Not', 'Note')
+  },
+  get [ResourceTypes.HISTORY_ENTRY](): string {
+    return pickLang('Bağlantı', 'Link')
+  }
 }
 
 export const codeFileTypes = [

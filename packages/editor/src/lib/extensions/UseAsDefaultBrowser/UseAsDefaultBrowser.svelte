@@ -2,9 +2,13 @@
   import { Icon } from '@deta/icons'
   import { onMount } from 'svelte'
   import Button from '../Button/Button.svelte'
-  import { writable } from 'svelte/store'
+  import { fromStore, writable } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
 
   export let onClick: () => void = () => {}
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   // Store to track if browser is set as default
   const isDefault = writable(false)
@@ -40,24 +44,38 @@
     <div class="span flex flex-col">
       <span class="headline">
         {#if $isDefault}
-          Nitorel Surf’ü varsayılan tarayıcın yaptığın için teşekkürler!
+          {L(
+            'Nitorel Surf’ü varsayılan tarayıcın yaptığın için teşekkürler!',
+            'Thanks for making Nitorel Surf your default browser!'
+          )}
         {:else}
-          Nitorel Surf’ü kullandıkça daha iyi hale gelir.
+          {L(
+            'Nitorel Surf’ü kullandıkça daha iyi hale gelir.',
+            'Nitorel Surf gets better the more you use it.'
+          )}
         {/if}
       </span>
       <span class="message">
         {#if $isDefault}
-          Yeni özelliklere erken erişim ve yaşayabileceğin sorunlarda yardım için
-          <a href="https://nitorel.com">nitorel.com</a> adresini takip et.
+          {#if langState.current === 'en'}
+            Follow <a href="https://nitorel.com">nitorel.com</a> for early access to new features and
+            help with any issues.
+          {:else}
+            Yeni özelliklere erken erişim ve yaşayabileceğin sorunlarda yardım için
+            <a href="https://nitorel.com">nitorel.com</a> adresini takip et.
+          {/if}
         {:else}
           <div class="flex flex-row gap-2">
             <Icon name="face" />
-            Varsayılan tarayıcın yap.
+            {L('Varsayılan tarayıcın yap.', 'Make it your default browser.')}
           </div>
         {/if}
       </span>
     </div>
-    <Button text={$isDefault ? 'Yaşasın!' : 'Varsayılan Yap'} onClick={handleSetAsDefault} />
+    <Button
+      text={$isDefault ? L('Yaşasın!', 'Hooray!') : L('Varsayılan Yap', 'Set as Default')}
+      onClick={handleSetAsDefault}
+    />
   </div>
 </div>
 

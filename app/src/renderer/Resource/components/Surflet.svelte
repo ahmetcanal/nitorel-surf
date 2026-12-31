@@ -1,5 +1,7 @@
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte'
+  import { fromStore, writable, type Writable } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import type { Resource } from '@deta/services/resources'
   import SurfletRenderer from './SurfletRenderer.svelte'
   import { ResourceTag } from '@deta/utils/formatting'
@@ -9,9 +11,11 @@
   import { useResourceManager } from '@deta/services/resources'
   import { useLogScope, parseUrlIntoCanonical } from '@deta/utils'
   import { useAI } from '@deta/services/ai'
-  import { writable, type Writable } from 'svelte/store'
 
   import { startAIGeneration, endAIGeneration } from '@deta/services/ai'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   // NOTE: created by tiptap but not needed
   export const node: any = undefined
@@ -19,7 +23,7 @@
   export const uuid: string = ''
 
   export let updateAttributes: (attrs: Record<string, any>) => void
-  export let name: string = 'Yeni Surflet'
+  export let name: string = L('Yeni Surflet', 'New Surflet')
   export let prompt: string = ''
   export let resourceId: string = ''
   export let done: string = 'false'
@@ -81,17 +85,35 @@
   const getUserFriendlyErrorMessage = (type: ErrorType): string => {
     switch (type) {
       case 'ai_generation':
-        return 'Uygulaman şu anda oluşturulamıyor. Lütfen birazdan tekrar dene.'
+        return L(
+          'Uygulaman şu anda oluşturulamıyor. Lütfen birazdan tekrar dene.',
+          'Unable to generate your app right now. Please try again in a moment.'
+        )
       case 'resource_loading':
-        return 'İstenen içerik yüklenemedi. Taşınmış ya da silinmiş olabilir.'
+        return L(
+          'İstenen içerik yüklenemedi. Taşınmış ya da silinmiş olabilir.',
+          'Could not load the requested content. It may have been moved or deleted.'
+        )
       case 'resource_saving':
-        return 'Uygulaman oluşturuldu ama kaydedilemedi. Lütfen tekrar dene.'
+        return L(
+          'Uygulaman oluşturuldu ama kaydedilemedi. Lütfen tekrar dene.',
+          'Your app was generated, but could not be saved. Please try again.'
+        )
       case 'initialization':
-        return 'Kurulum sırasında bir sorun oluştu. Lütfen yenileyip tekrar dene.'
+        return L(
+          'Kurulum sırasında bir sorun oluştu. Lütfen yenileyip tekrar dene.',
+          'Something went wrong during setup. Please reload and try again.'
+        )
       case 'network':
-        return 'Bağlantı sorunu algılandı. İnternet bağlantını kontrol edip tekrar dene.'
+        return L(
+          'Bağlantı sorunu algılandı. İnternet bağlantını kontrol edip tekrar dene.',
+          'Connection issue detected. Please check your internet connection and try again.'
+        )
       default:
-        return 'Beklenmedik bir şey oldu. Lütfen tekrar dene.'
+        return L(
+          'Beklenmedik bir şey oldu. Lütfen tekrar dene.',
+          'Something unexpected happened. Please try again.'
+        )
     }
   }
 
@@ -183,7 +205,8 @@
         resource.set(res)
       }
     } catch (error: any) {
-      const errorMessage = error?.message || 'Kaydederken bilinmeyen bir hata oluştu'
+      const errorMessage =
+        error?.message || L('Kaydederken bilinmeyen bir hata oluştu', 'Unknown error while saving')
       throw new Error(`Resource creation failed: ${errorMessage}`)
     }
   }
@@ -210,8 +233,11 @@
     if (!$resource) {
       setError(
         'resource_saving',
-        'Kaydedilecek kaynak yok',
-        'Kaydedilebilmesi için önce uygulamanın oluşturulması gerekiyor.',
+        L('Kaydedilecek kaynak yok', 'No resource to save'),
+        L(
+          'Kaydedilebilmesi için önce uygulamanın oluşturulması gerekiyor.',
+          'The app needs to finish generating before it can be saved.'
+        ),
         false
       )
       return
@@ -226,7 +252,10 @@
       setError(
         'resource_saving',
         `Failed to save to space: ${error?.message}`,
-        'Uygulaman çalışma alanına kaydedilemedi. Lütfen tekrar dene.',
+        L(
+          'Uygulaman çalışma alanına kaydedilemedi. Lütfen tekrar dene.',
+          'Could not save your app to the workspace. Please try again.'
+        ),
         true
       )
     }
@@ -301,11 +330,15 @@
         aiService.cleanupAppStream(appId)
       }
     } catch (error: any) {
-      const errorMessage = error?.message || 'Bilinmeyen bir hata oluştu'
+      const errorMessage =
+        error?.message || L('Bilinmeyen bir hata oluştu', 'An unknown error occurred')
       setError(
         'resource_saving',
         errorMessage,
-        'Uygulaman oluşturuldu ama düzgün kaydedilemedi. Lütfen tekrar dene.',
+        L(
+          'Uygulaman oluşturuldu ama düzgün kaydedilemedi. Lütfen tekrar dene.',
+          'Your app was generated, but could not be saved properly. Please try again.'
+        ),
         true
       )
     } finally {
@@ -433,7 +466,7 @@
       const code = await getResourceCode()
       codeContent.set(code || '')
     } catch (error: any) {
-      const errorMessage = error?.message || 'Kaynak yüklenemedi'
+      const errorMessage = error?.message || L('Kaynak yüklenemedi', 'Failed to load resource')
       setError(
         'resource_loading',
         errorMessage,
@@ -483,7 +516,7 @@
         log.warn('No prompt provided, cannot initialize AI stream')
       }
     } catch (error: any) {
-      const errorMessage = error?.message || 'Başlatma başarısız oldu'
+      const errorMessage = error?.message || L('Başlatma başarısız oldu', 'Initialization failed')
       setError('initialization', errorMessage, getUserFriendlyErrorMessage('initialization'), true)
     }
   })
@@ -499,10 +532,14 @@
   <div class="surflet-error-container">
     <div class="surflet-error-content">
       <div class="surflet-error-icon">⚠️</div>
-      <h3 class="surflet-error-title">Hay aksi! Bir şeyler ters gitti</h3>
+      <h3 class="surflet-error-title">
+        {L('Hay aksi! Bir şeyler ters gitti', 'Oops! Something went wrong')}
+      </h3>
       <p class="surflet-error-message">{$error.userMessage}</p>
       {#if $error.canRetry}
-        <button class="surflet-retry-button" on:click={retryOperation}> Tekrar Dene </button>
+        <button class="surflet-retry-button" on:click={retryOperation}>
+          {L('Tekrar Dene', 'Try Again')}
+        </button>
       {/if}
     </div>
   </div>

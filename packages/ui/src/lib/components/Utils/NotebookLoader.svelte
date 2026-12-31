@@ -1,5 +1,10 @@
 <script lang="ts">
   import { onMount, type Snippet } from 'svelte'
+  import { fromStore } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
   import { useNotebookManager, type Notebook, NotebookManagerEvents } from '@deta/services/notebooks'
   import { ResourceTagsBuiltInKeys, type Option, type SFFSResourceTag, type SFFSSearchParameters } from '@deta/types'
   import { type ResourceSearchResult, useResourceManager } from '@deta/services/resources'
@@ -176,7 +181,7 @@
 {/if}
 
 {#snippet failed(error, reset)}
-        <b>çöktü!?</b>
+        <b>{L('çöktü!?', 'crashed!?')}</b>
         <p>{error}</p>
-        <button onclick={reset}>yeniden yükle</button>
+        <button onclick={reset}>{L('yeniden yükle', 'reload')}</button>
 {/snippet}

@@ -1,11 +1,16 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte'
+  import { fromStore } from 'svelte/store'
 
   import { useClipboard } from '@deta/utils/browser'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import { Icon, IconConfirmation } from '@deta/icons'
   import Button from './Button.svelte'
 
   export let output = ''
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   let bookmarkingIcon: IconConfirmation
   let insertingIcon: IconConfirmation
@@ -30,11 +35,14 @@
 </div>
 
 <div class="actions">
-  <Button on:click={handleBookmark} tooltip="Kitaplığıma yorum olarak kaydet">
+  <Button
+    on:click={handleBookmark}
+    tooltip={L('Kitaplığıma yorum olarak kaydet', 'Save as a comment to my Library')}
+  >
     <IconConfirmation bind:this={bookmarkingIcon} name="save" />
   </Button>
 
-  <Button on:click={() => copy(output)} tooltip="Panoya Kopyala">
+  <Button on:click={() => copy(output)} tooltip={L('Panoya Kopyala', 'Copy to Clipboard')}>
     {#if $copied}
       <Icon name="check" />
     {:else}
@@ -42,7 +50,10 @@
     {/if}
   </Button>
 
-  <Button on:click={handleInsert} tooltip="Seçimi Metinle Değiştir">
+  <Button
+    on:click={handleInsert}
+    tooltip={L('Seçimi Metinle Değiştir', 'Replace Selection with Text')}
+  >
     <IconConfirmation bind:this={insertingIcon} name="textInsert" />
   </Button>
 </div>

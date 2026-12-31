@@ -10,6 +10,10 @@
   import { endSplitDrag, startSplitDrag } from '../../stores/splitDrag'
   import { pipViewIdStore } from '../../stores/pip'
   import { fromStore } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   let {
     tab,
@@ -42,7 +46,7 @@
   }
 
   const hostname = $derived(getCleanHostname($url))
-  const displayTitle = $derived(tab.customTitle || $title || hostname || 'Sekme')
+  const displayTitle = $derived(tab.customTitle || $title || hostname || L('Sekme', 'Tab'))
   const tooltipText = $derived(
     hostname && displayTitle.toLowerCase() !== hostname.toLowerCase()
       ? `${displayTitle}\n${hostname}`
@@ -106,19 +110,19 @@
       {
         type: 'action',
         icon: 'edit',
-        text: 'Adını Düzenle',
+        text: L('Adını Düzenle', 'Edit Name'),
         action: () => onRequestRename?.(tab)
       },
       {
         type: 'action',
         icon: 'reload',
-        text: 'Sekmeyi Yenile',
+        text: L('Sekmeyi Yenile', 'Reload Tab'),
         action: () => tab.view.webContents?.reload()
       },
       {
         type: 'action',
         icon: 'copy',
-        text: 'Adresi Kopyala',
+        text: L('Adresi Kopyala', 'Copy URL'),
         action: () => tab.copyURL()
       }
     ]
@@ -126,7 +130,9 @@
       list.push({
         type: 'action',
         icon: $isAudioMuted ? 'unmute' : 'mute',
-        text: $isAudioMuted ? 'Sekmenin Sesini Aç' : 'Sekmeyi Sessize Al',
+        text: $isAudioMuted
+          ? L('Sekmenin Sesini Aç', 'Unmute Tab')
+          : L('Sekmeyi Sessize Al', 'Mute Tab'),
         action: () => void tab.view.toggleAudioMuted()
       })
     }
@@ -134,7 +140,9 @@
       list.push({
         type: 'action',
         icon: 'sidebar.right',
-        text: isInPip ? 'Küçük Pencereden Geri Al (PiP)' : 'Küçük Pencerede Oynat (PiP)',
+        text: isInPip
+          ? L('Küçük Pencereden Geri Al (PiP)', 'Exit Picture-in-Picture (PiP)')
+          : L('Küçük Pencerede Oynat (PiP)', 'Play in Picture-in-Picture (PiP)'),
         action: () => void window.api.togglePictureInPicture({ viewId: tab.view.id })
       })
     }
@@ -142,7 +150,7 @@
       list.push({
         type: 'action',
         icon: 'sidebar.right',
-        text: 'Yan Yana Böl (Bölmeye Ekle)',
+        text: L('Yan Yana Böl (Bölmeye Ekle)', 'Split Side by Side (Add Pane)'),
         action: () => {
           window.dispatchEvent(
             new CustomEvent('surf:add-split-pane', {
@@ -156,7 +164,7 @@
       {
         type: 'action',
         icon: 'pinned-off',
-        text: 'Sabitlemeyi Kaldır',
+        text: L('Sabitlemeyi Kaldır', 'Unpin Tab'),
         action: async () => {
           await tab.unpin()
           const pinnedCount = tabsService.tabs.filter((t) => t.pinned).length
@@ -166,7 +174,7 @@
       {
         type: 'action',
         icon: 'close',
-        text: 'Sekmeyi Kapat',
+        text: L('Sekmeyi Kapat', 'Close Tab'),
         action: () => tabsService.delete(tab.id, true)
       }
     )
@@ -223,10 +231,12 @@
       role="button"
       tabindex="0"
       data-pinned-audio-toggle={tab.id}
-      title={$isAudioMuted ? 'Sekmenin sesini aç' : 'Sekmeyi sessize al'}
+      title={$isAudioMuted
+        ? L('Sekmenin sesini aç', 'Unmute tab')
+        : L('Sekmeyi sessize al', 'Mute tab')}
       aria-label={$isAudioMuted
-        ? `${displayTitle} sekmesinin sesini aç`
-        : `${displayTitle} sekmesini sessize al`}
+        ? L(`${displayTitle} sekmesinin sesini aç`, `Unmute ${displayTitle} tab`)
+        : L(`${displayTitle} sekmesini sessize al`, `Mute ${displayTitle} tab`)}
       onclick={handleToggleMute}
       onkeydown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') handleToggleMute(e)

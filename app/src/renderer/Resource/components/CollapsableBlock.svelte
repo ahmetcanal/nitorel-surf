@@ -3,6 +3,8 @@
   import { generateID, useDebounce, useLogScope, optimisticParseJSON } from '@deta/utils'
 
   import { createEventDispatcher, onMount } from 'svelte'
+  import { fromStore } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import { useResourceManager } from '@deta/services/resources'
   import { ResourceTagsBuiltInKeys } from '@deta/types'
   import type { Resource } from '@deta/services/resources'
@@ -37,6 +39,9 @@
   export let loadingMessage: string | undefined = undefined
   export let additionalWrapperStyles = ''
   export let fitContent = false
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   const log = useLogScope('CodeBlock')
   const resourceManager = useResourceManager()
@@ -366,7 +371,7 @@
                     on:click|stopPropagation
                     disabled={!isEditable}
                     value={title}
-                    placeholder="Ad"
+                    placeholder={L('Ad', 'Name')}
                     class="text-base font-medium bg-gray-800 w-full rounded-md p-1 bg-transparent focus:outline-none opacity-60 focus:opacity-100"
                   />
                 {/if}
@@ -469,7 +474,7 @@
                   on:click|stopPropagation
                   disabled={!isEditable}
                   value={title}
-                  placeholder="Ad"
+                  placeholder={L('Ad', 'Name')}
                   class="text-base font-medium bg-gray-800 w-full rounded-md p-1 bg-transparent focus:outline-none opacity-60 focus:opacity-100"
                 />
               {/if}

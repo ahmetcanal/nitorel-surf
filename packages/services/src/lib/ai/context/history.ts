@@ -1,6 +1,7 @@
-import { writable } from 'svelte/store'
+import { derived } from 'svelte/store'
 
 import { optimisticParseJSON } from '@deta/utils'
+import { appLanguage, pickLang } from '@deta/utils/i18n'
 import { ModelTiers } from '@deta/types/src/ai.types'
 
 import { ContextItemBase } from './base'
@@ -31,7 +32,9 @@ export class ContextItemBrowsingHistory extends ContextItemBase {
       data: 'history'
     })
 
-    this.label = writable('Gezinme Geçmişi')
+    this.label = derived(appLanguage, (lang) =>
+      pickLang('Gezinme Geçmişi', 'Browsing History', lang)
+    )
 
     this.resourceManager = service.resourceManager
   }

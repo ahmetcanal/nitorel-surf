@@ -6,7 +6,12 @@
   import { HTMLDragItem, DragData, Dragcula } from '@deta/dragcula'
   import { DragTypeNames } from '@deta/types'
   import { onMount, onDestroy } from 'svelte'
+  import { fromStore } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import { endSplitDrag, startSplitDrag } from '../../../stores/splitDrag'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   let {
     tab,
@@ -60,7 +65,10 @@
     event.dataTransfer?.setData('application/x-nitorel-tab-id', tab.id)
     event.dataTransfer?.setData('text/plain', tab.view.urlValue || tab.id)
     isDragging = true
-    startSplitDrag({ tabId: tab.id, title: tab.customTitle || tab.view.titleValue || 'Sekme' })
+    startSplitDrag({
+      tabId: tab.id,
+      title: tab.customTitle || tab.view.titleValue || L('Sekme', 'Tab')
+    })
   }
 
   function handleDragEnd() {

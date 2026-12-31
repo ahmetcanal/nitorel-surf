@@ -1,6 +1,7 @@
 // End-to-end encryption of the browser state (surf-state). Pure: the transport and the key store are
 // passed in. Android's SurfStateCrypto.kt writes the same format; change both together.
 import { createCipheriv, createDecipheriv, pbkdf2, randomBytes } from 'node:crypto'
+import { pickLang } from '../shared/lang.mjs'
 
 export const SURF_ENCRYPTED_FORMAT = 'nitorel-surf-encrypted'
 export const MIN_SYNC_PASSPHRASE = 12
@@ -59,7 +60,12 @@ export function parseSurfEnvelope(body: string): SurfEnvelope | null {
     typeof x.iv !== 'string' ||
     typeof x.data !== 'string'
   )
-    throw Error('Desteklenmeyen şifreli kayıt. Surf’ü güncelleyin.')
+    throw Error(
+      pickLang(
+        'Desteklenmeyen şifreli kayıt. Surf’ü güncelleyin.',
+        'Unsupported encrypted record. Please update Surf.'
+      )
+    )
   return x as SurfEnvelope
 }
 
@@ -94,7 +100,9 @@ export function sealSurfState(plain: string, k: SurfKey, iv = randomBytes(12)): 
     iv: iv.toString('base64'),
     data: data.toString('base64')
   })
-  if (Buffer.byteLength(out) > MAX_WIRE_BYTES) throw Error('Yedek 2 MB sınırını aşıyor.')
+  if (Buffer.byteLength(out) > MAX_WIRE_BYTES) {
+    throw Error(pickLang('Yedek 2 MB sınırını aşıyor.', 'Backup exceeds the 2 MB limit.'))
+  }
   return out
 }
 
@@ -113,7 +121,12 @@ export function openSurfState(envelope: SurfEnvelope, k: SurfKey): string {
       'utf8'
     )
   } catch {
-    throw Error('Şifreli kayıt açılamadı: parola yanlış ya da kayıt bozuk.')
+    throw Error(
+      pickLang(
+        'Şifreli kayıt açılamadı: parola yanlış ya da kayıt bozuk.',
+        'Could not unlock encrypted record: wrong passphrase or corrupted data.'
+      )
+    )
   }
 }
 
@@ -143,22 +156,48 @@ export function createSurfE2ee(deps: SurfE2eeDeps): SurfE2ee {
     key: (await deriveSurfKey(passphrase, salt, iterations)).toString('base64')
   })
   const checkPassphrase = (passphrase: string, creating: boolean) => {
-    if (passphrase.length > MAX_SYNC_PASSPHRASE) throw Error('Parola çok uzun.')
-    if (creating && passphrase.length < MIN_SYNC_PASSPHRASE)
-      throw Error(`Senkron parolası en az ${MIN_SYNC_PASSPHRASE} karakter olmalı.`)
+    if (passphrase.length > MAX_SYNC_PASSPHRASE) {
+      throw Error(pickLang('Parola çok uzun.', 'Passphrase is too long.'))
+    }
+    if (creating && passphrase.length < MIN_SYNC_PASSPHRASE) {
+      throw Error(
+        pickLang(
+          `Senkron parolası en az ${MIN_SYNC_PASSPHRASE} karakter olmalı.`,
+          `Sync passphrase must be at least ${MIN_SYNC_PASSPHRASE} characters.`
+        )
+      )
+    }
   }
   const read = async (accountId: string) => {
     const res = await deps.request(accountId, 'GET')
-    if (res.status !== 200 && res.status !== 404)
-      throw Error(`Bulut erişimi başarısız (${res.status}).`)
-    if (res.status === 200 && !res.etag) throw Error('Bulut sürümü doğrulanamadı.')
+    if (res.status !== 200 && res.status !== 404) {
+      throw Error(
+        pickLang(`Bulut erişimi başarısız (${res.status}).`, `Cloud access failed (${res.status}).`)
+      )
+    }
+    if (res.status === 200 && !res.etag) {
+      throw Error(pickLang('Bulut sürümü doğrulanamadı.', 'Could not verify cloud version.'))
+    }
     return res
   }
   const upload = async (plain: string, k: SurfKey, etag: string) => {
     const res = await deps.request(k.accountId, 'PUT', sealSurfState(plain, k), etag)
-    if (res.status === 412) throw Error('Başka cihaz bulut kaydını değiştirdi. Tekrar deneyin.')
-    if (res.status !== 200)
-      throw Error(`Sunucu şifreli kaydı kabul etmedi (${res.status}). Hiçbir şey değişmedi.`)
+    if (res.status === 412) {
+      throw Error(
+        pickLang(
+          'Başka cihaz bulut kaydını değiştirdi. Tekrar deneyin.',
+          'Another device updated the cloud record. Please try again.'
+        )
+      )
+    }
+    if (res.status !== 200) {
+      throw Error(
+        pickLang(
+          `Sunucu şifreli kaydı kabul etmedi (${res.status}). Hiçbir şey değişmedi.`,
+          `Server rejected the encrypted record (${res.status}). Nothing changed.`
+        )
+      )
+    }
   }
 
   return {
@@ -177,12 +216,24 @@ export function createSurfE2ee(deps: SurfE2eeDeps): SurfE2ee {
       if (res.status !== 200) return res
       const envelope = parseSurfEnvelope(res.body)
       if (!envelope) {
-        if (k?.sealed)
-          throw Error('Bulutta beklenmeyen şifresiz bir kopya var; kullanılmadı ve değiştirilmedi.')
+        if (k?.sealed) {
+          throw Error(
+            pickLang(
+              'Bulutta beklenmeyen şifresiz bir kopya var; kullanılmadı ve değiştirilmedi.',
+              'An unexpected unencrypted copy exists in the cloud; it was neither used nor overwritten.'
+            )
+          )
+        }
         return res
       }
-      if (!k || k.salt !== envelope.salt || k.iterations !== envelope.iterations)
-        throw Error('Bulut kaydı şifreli. “Senkron Şifrelemesi” komutuyla parolanızı girin.')
+      if (!k || k.salt !== envelope.salt || k.iterations !== envelope.iterations) {
+        throw Error(
+          pickLang(
+            'Bulut kaydı şifreli. “Senkron Şifrelemesi” komutuyla parolanızı girin.',
+            'Cloud record is encrypted. Enter your passphrase via the "Sync Encryption" command.'
+          )
+        )
+      }
       const plain = openSurfState(envelope, k)
       if (!k.sealed) await deps.save({ ...k, sealed: true })
       return { ...res, body: plain }
@@ -214,7 +265,9 @@ export function createSurfE2ee(deps: SurfE2eeDeps): SurfE2ee {
     async reset(accountId: string, passphrase: string, localState: string): Promise<void> {
       checkPassphrase(passphrase, true)
       const res = await read(accountId)
-      if (res.status !== 200) throw Error('Bulutta sıfırlanacak kayıt yok.')
+      if (res.status !== 200) {
+        throw Error(pickLang('Bulutta sıfırlanacak kayıt yok.', 'No cloud record to reset.'))
+      }
       const k = await newKey(accountId, passphrase)
       await upload(localState, k, res.etag!)
       await deps.save({ ...k, sealed: true })

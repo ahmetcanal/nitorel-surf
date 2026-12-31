@@ -198,11 +198,116 @@
       const lockEl = document.getElementById('lock')
       const emptyState = document.getElementById('emptyState')
       const tabStrip = document.getElementById('workspaceTabs')
+      const badgeEl = document.querySelector('.badge')
+      const emptyHeading = document.querySelector('.empty-card h1')
+      const emptyParagraph = document.querySelector('.empty-card p')
+      const emptyList = document.querySelector('.empty-card ul')
       let workspaceMode = false
       let tabSignature = ''
+      let lastState = null
+
+      const normalizeLang = (value) => {
+        if (typeof value !== 'string') return null
+        const lower = value.trim().toLowerCase()
+        if (lower === 'en' || lower.startsWith('en-') || lower.startsWith('en_')) return 'en'
+        if (lower === 'tr' || lower.startsWith('tr-') || lower.startsWith('tr_')) return 'tr'
+        return null
+      }
+
+      const detectInitialLang = () => {
+        const param = normalizeLang(new URLSearchParams(window.location.search).get('lang'))
+        if (param) return param
+        const fromApi = normalizeLang(window.api?.getUserConfig?.()?.settings?.app_language)
+        if (fromApi) return fromApi
+        const fromData = normalizeLang(document.documentElement.dataset.appLang)
+        if (fromData) return fromData
+        const nav = (navigator.language || '').trim().toLowerCase()
+        return nav && !nav.startsWith('tr') ? 'en' : 'tr'
+      }
+
+      let currentLang = detectInitialLang()
+      const L = (tr, en) => (currentLang === 'en' ? en : tr)
+
+      function applyStaticLanguage() {
+        document.documentElement.lang = currentLang
+        document.documentElement.dataset.appLang = currentLang
+        backBtn.title = L('Geri', 'Back')
+        forwardBtn.title = L('İleri', 'Forward')
+        reloadBtn.title = L('Yenile', 'Reload')
+        urlInput.placeholder = L(
+          'Adres yaz veya arama yap (Ctrl+L)…',
+          'Enter address or search (Ctrl+L)…'
+        )
+        tabStrip.setAttribute(
+          'aria-label',
+          L('İzole oturum sekmeleri', 'Isolated session tabs')
+        )
+
+        if (!workspaceMode) {
+          document.title = L('Gizli Pencere — Nitorel Surf', 'Private Window — Nitorel Surf')
+          badgeEl.textContent = L('Gizli Mod', 'Private Mode')
+          badgeEl.title = L(
+            'Geçmiş, çerez ve site verileri bu pencere kapanınca silinir',
+            'History, cookies, and site data are cleared when this window closes'
+          )
+          newWinBtn.title = L(
+            'Yeni Gizli Pencere (Ctrl+Shift+P)',
+            'New Private Window (Ctrl+Shift+P)'
+          )
+          newWinBtn.setAttribute('aria-label', newWinBtn.title)
+          emptyHeading.textContent = L('Gizli Penceredesin', 'You’re in a Private Window')
+          emptyParagraph.textContent = L(
+            'Bu pencere bellek içi geçici bir oturum kullanır. Pencereyi kapattığında tüm oturum verileri silinir.',
+            'This window uses a temporary in-memory session. All session data is cleared when you close it.'
+          )
+          const items = [
+            L(
+              'Tarama geçmişin, çerezlerin ve site önbelleğin diske yazılmaz.',
+              'Your browsing history, cookies, and site cache are not written to disk.'
+            ),
+            L(
+              'Reklam engelleyici bu pencerede de çalışır.',
+              'The ad blocker also works in this window.'
+            ),
+            L(
+              'İndirdiğin dosyalar ve ziyaret ettiğin sunucuların kendi kayıtları saklanabilir.',
+              'Downloaded files and logs kept by sites you visit may still be saved.'
+            )
+          ]
+          emptyList.replaceChildren(
+            ...items.map((text) => {
+              const li = document.createElement('li')
+              li.textContent = text
+              return li
+            })
+          )
+        }
+        if (!lastState?.url) {
+          lockEl.title = L('Bağlantı durumu', 'Connection status')
+        }
+      }
+
+      applyStaticLanguage()
+
+      if (typeof window.api?.onUserConfigSettingsChange === 'function') {
+        try {
+          window.api.onUserConfigSettingsChange((settings) => {
+            const next = normalizeLang(settings?.app_language)
+            if (next && next !== currentLang) {
+              currentLang = next
+              tabSignature = ''
+              applyStaticLanguage()
+              if (lastState) applyState(lastState)
+            }
+          })
+        } catch {
+          // Ignore if unavailable
+        }
+      }
+
       function renderWorkspaceTabs(state) {
         const tabs = state.workspaceTabs || []
-        const signature = JSON.stringify([state.activeWorkspaceTabId, tabs])
+        const signature = JSON.stringify([currentLang, state.activeWorkspaceTabId, tabs])
         newWinBtn.disabled = tabs.length >= (state.workspaceTabLimit || 16)
         if (signature === tabSignature) return
         tabSignature = signature
@@ -224,7 +329,10 @@
           close.className = 'tab-close'
           close.textContent = '×'
           close.dataset.tabKey = 'close-' + tab.id
-          close.setAttribute('aria-label', tab.title + ' sekmesini kapat')
+          close.setAttribute(
+            'aria-label',
+            L(tab.title + ' sekmesini kapat', 'Close ' + tab.title + ' tab')
+          )
           close.addEventListener('click', () => api.closeWorkspaceTab(tab.id))
           wrapper.append(label, close)
           tabStrip.append(wrapper)
@@ -245,21 +353,40 @@
         urlInput.blur()
       })
 
-      api.onState((state) => {
+      function applyState(state) {
+        lastState = state
+        const stateLang = normalizeLang(state.appLanguage ?? state.language)
+        if (stateLang && stateLang !== currentLang) {
+          currentLang = stateLang
+          tabSignature = ''
+          applyStaticLanguage()
+        }
         if (state.workspaceName) {
-          const badge = document.querySelector('.badge')
-          badge.textContent = state.workspaceName + ' · İzole'
-          badge.title = 'Kalıcı, çalışma alanına özel site oturumu; gizli mod değildir.'
-          document.querySelector('.empty-card h1').textContent = 'Bağımsız çalışma alanı oturumu'
-          document.querySelector('.empty-card p').textContent = 'Bu pencerenin çerezleri ve site depolaması ana tarayıcıdan ve diğer çalışma alanı oturumlarından ayrıdır. Kapatınca silinmez.'
-          const list = document.querySelector('.empty-card ul')
-          list.textContent = 'Bu penceredeki sekmeler aynı bağımsız oturumu kullanır. Ana pencerenin sekmeleri ve sağ paneli ortak oturumda kalır.'
+          document.title =
+            state.workspaceName + ' · ' + L('İzole', 'Isolated') + ' — Nitorel Surf'
+          badgeEl.textContent = state.workspaceName + ' · ' + L('İzole', 'Isolated')
+          badgeEl.title = L(
+            'Kalıcı, çalışma alanına özel site oturumu; gizli mod değildir.',
+            'Persistent, workspace-specific site session; not private mode.'
+          )
+          emptyHeading.textContent = L(
+            'Bağımsız çalışma alanı oturumu',
+            'Isolated workspace session'
+          )
+          emptyParagraph.textContent = L(
+            'Bu pencerenin çerezleri ve site depolaması ana tarayıcıdan ve diğer çalışma alanı oturumlarından ayrıdır. Kapatınca silinmez.',
+            'Cookies and site storage in this window are separate from the main browser and other workspace sessions. They are not cleared when closed.'
+          )
+          emptyList.textContent = L(
+            'Bu penceredeki sekmeler aynı bağımsız oturumu kullanır. Ana pencerenin sekmeleri ve sağ paneli ortak oturumda kalır.',
+            'Tabs in this window share the same isolated session. The main window’s tabs and right panel remain in the shared session.'
+          )
           workspaceMode = true
           document.body.classList.add('workspace-mode')
           tabStrip.hidden = false
           newWinBtn.hidden = false
           newWinBtn.style.display = ''
-          newWinBtn.title = 'Yeni izole sekme (Ctrl+T)'
+          newWinBtn.title = L('Yeni izole sekme (Ctrl+T)', 'New isolated tab (Ctrl+T)')
           newWinBtn.setAttribute('aria-label', newWinBtn.title)
           renderWorkspaceTabs(state)
         }
@@ -273,13 +400,18 @@
           emptyState.style.display = 'none'
           lockEl.textContent = state.isSecure ? '🔒' : '⚠'
           lockEl.className = state.isSecure ? 'lock secure' : 'lock'
-          lockEl.title = state.isSecure ? 'Güvenli HTTPS bağlantısı' : 'Şifrelenmemiş bağlantı'
+          lockEl.title = state.isSecure
+            ? L('Güvenli HTTPS bağlantısı', 'Secure HTTPS connection')
+            : L('Şifrelenmemiş bağlantı', 'Unencrypted connection')
         } else {
           emptyState.style.display = 'flex'
           lockEl.textContent = '•'
           lockEl.className = 'lock'
+          lockEl.title = L('Bağlantı durumu', 'Connection status')
         }
-      })
+      }
+
+      api.onState(applyState)
 
       api.onFocusAddress(() => {
         urlInput.focus()

@@ -1,6 +1,7 @@
 import { BrowserWindow, Menu, clipboard, dialog, session, type Session } from 'electron'
 import { realpath, open } from 'node:fs/promises'
 import { join, dirname } from 'node:path'
+import { pickLang } from '@deta/utils/i18n'
 import {
   EXTENSION_LAB_PARTITION,
   labWebUrl,
@@ -58,7 +59,7 @@ export function openExtensionLab(raw = 'https://example.com/'): void {
   const win = new BrowserWindow({
     width: 1100,
     height: 760,
-    title: 'Nitorel Surf · Eklenti Laboratuvarı',
+    title: pickLang('Nitorel Surf · Eklenti Laboratuvarı', 'Nitorel Surf · Extension Lab'),
     autoHideMenuBar: false,
     webPreferences: windowPrefs()
   })
@@ -69,7 +70,15 @@ export function openExtensionLab(raw = 'https://example.com/'): void {
     if (browser === win) browser = undefined
   })
   refreshLabMenu()
-  void win.loadURL(url).catch(() => notice(win, 'Sayfa yüklenemedi', 'Bağlantıyı kontrol et.'))
+  void win
+    .loadURL(url)
+    .catch(() =>
+      notice(
+        win,
+        pickLang('Sayfa yüklenemedi', 'Page failed to load'),
+        pickLang('Bağlantıyı kontrol et.', 'Check the link.')
+      )
+    )
 }
 
 function openExtensionPage(parent: BrowserWindow, id: string, path: unknown) {
@@ -79,7 +88,7 @@ function openExtensionPage(parent: BrowserWindow, id: string, path: unknown) {
     parent,
     width: 480,
     height: 650,
-    title: 'Eklenti · Deneysel',
+    title: pickLang('Eklenti · Deneysel', 'Extension · Experimental'),
     webPreferences: windowPrefs()
   })
   win.removeMenu()
@@ -101,7 +110,15 @@ function openExtensionPage(parent: BrowserWindow, id: string, path: unknown) {
     set?.delete(win)
     if (!set?.size) popups.delete(id)
   })
-  void win.loadURL(url).catch(() => notice(parent, 'Eklenti', 'Eklenti sayfası açılamadı.'))
+  void win
+    .loadURL(url)
+    .catch(() =>
+      notice(
+        parent,
+        pickLang('Eklenti', 'Extension'),
+        pickLang('Eklenti sayfası açılamadı.', 'Could not open extension page.')
+      )
+    )
 }
 
 function refreshLabMenu() {
@@ -111,54 +128,72 @@ function refreshLabMenu() {
   win.setMenu(
     Menu.buildFromTemplate([
       {
-        label: 'Gezinme',
+        label: pickLang('Gezinme', 'Navigate'),
         submenu: [
           {
-            label: 'Geri',
+            label: pickLang('Geri', 'Back'),
             click: () => {
               if (win.webContents.navigationHistory.canGoBack())
                 win.webContents.navigationHistory.goBack()
             }
           },
           {
-            label: 'İleri',
+            label: pickLang('İleri', 'Forward'),
             click: () => {
               if (win.webContents.navigationHistory.canGoForward())
                 win.webContents.navigationHistory.goForward()
             }
           },
-          { label: 'Yenile', accelerator: 'CmdOrCtrl+R', click: () => win.webContents.reload() },
           {
-            label: 'Panodaki web adresini aç',
+            label: pickLang('Yenile', 'Reload'),
+            accelerator: 'CmdOrCtrl+R',
+            click: () => win.webContents.reload()
+          },
+          {
+            label: pickLang('Panodaki web adresini aç', 'Open web URL from clipboard'),
             click: () => {
               const url = labWebUrl(clipboard.readText().trim())
               if (url)
                 void win
                   .loadURL(url)
-                  .catch(() => notice(win, 'Sayfa yüklenemedi', 'Bağlantıyı kontrol et.'))
-              else notice(win, 'Geçersiz adres', 'Panoya HTTP veya HTTPS adresi kopyala.')
+                  .catch(() =>
+                    notice(
+                      win,
+                      pickLang('Sayfa yüklenemedi', 'Page failed to load'),
+                      pickLang('Bağlantıyı kontrol et.', 'Check the link.')
+                    )
+                  )
+              else
+                notice(
+                  win,
+                  pickLang('Geçersiz adres', 'Invalid URL'),
+                  pickLang(
+                    'Panoya HTTP veya HTTPS adresi kopyala.',
+                    'Copy an HTTP or HTTPS URL to the clipboard.'
+                  )
+                )
             }
           },
           {
-            label: 'Test sayfası',
+            label: pickLang('Test sayfası', 'Test page'),
             click: () => {
               void win.loadURL('https://example.com/').catch(() => {})
             }
           },
-          { label: 'Kapat', role: 'close' }
+          { label: pickLang('Kapat', 'Close'), role: 'close' }
         ]
       },
       {
-        label: 'Eklentiler',
+        label: pickLang('Eklentiler', 'Extensions'),
         submenu: [
           {
-            label: 'Klasörden yükle…',
+            label: pickLang('Klasörden yükle…', 'Load from folder…'),
             click: () => {
               void installLabExtension(win)
             }
           },
           {
-            label: 'Yüklü eklentiler / kaldır…',
+            label: pickLang('Yüklü eklentiler / kaldır…', 'Installed extensions / remove…'),
             click: () => {
               void manageLabExtensions(win)
             }
@@ -181,12 +216,12 @@ function refreshLabMenu() {
               label: ext.name,
               submenu: [
                 {
-                  label: 'Eklenti sayfası',
+                  label: pickLang('Eklenti sayfası', 'Extension page'),
                   enabled: Boolean(extensionPageUrl(ext.id, popup)),
                   click: () => openExtensionPage(win, ext.id, popup)
                 },
                 {
-                  label: 'Ayarlar',
+                  label: pickLang('Ayarlar', 'Settings'),
                   enabled: Boolean(extensionPageUrl(ext.id, options)),
                   click: () => openExtensionPage(win, ext.id, options)
                 }
@@ -205,35 +240,59 @@ export async function installLabExtension(parent: BrowserWindow): Promise<void> 
   busy = true
   try {
     const picked = await dialog.showOpenDialog(parent, {
-      title: 'manifest.json içeren güvenilir eklenti klasörünü seç',
+      title: pickLang(
+        'manifest.json içeren güvenilir eklenti klasörünü seç',
+        'Select a trusted extension folder containing manifest.json'
+      ),
       properties: ['openDirectory']
     })
     if (picked.canceled || !picked.filePaths[0] || parent.isDestroyed()) return
     const folder = await realpath(picked.filePaths[0])
     const manifestPath = await realpath(join(folder, 'manifest.json'))
-    if (dirname(manifestPath) !== folder) throw new Error('Manifest seçili klasörün içinde olmalı.')
+    if (dirname(manifestPath) !== folder) {
+      throw new Error(
+        pickLang(
+          'Manifest seçili klasörün içinde olmalı.',
+          'Manifest must be inside the selected folder.'
+        )
+      )
+    }
     const file = await open(manifestPath, 'r')
     let text: string
     try {
       const stat = await file.stat()
-      if (!stat.isFile() || stat.size > 256 * 1024) throw new Error('Geçersiz manifest dosyası.')
+      if (!stat.isFile() || stat.size > 256 * 1024) {
+        throw new Error(pickLang('Geçersiz manifest dosyası.', 'Invalid manifest file.'))
+      }
       text = await file.readFile('utf8')
-      if (Buffer.byteLength(text) > 256 * 1024) throw new Error('Manifest çok büyük.')
+      if (Buffer.byteLength(text) > 256 * 1024) {
+        throw new Error(pickLang('Manifest çok büyük.', 'Manifest is too large.'))
+      }
     } finally {
       await file.close()
     }
     const info = inspectExtensionManifest(JSON.parse(text))
     const ses = getLabSession()
     if (ses.extensions.getAllExtensions().some((ext) => ext.path === folder)) {
-      notice(parent, 'Eklenti', 'Bu klasör zaten yüklü. Güncellemek için önce kaldır.')
+      notice(
+        parent,
+        pickLang('Eklenti', 'Extension'),
+        pickLang(
+          'Bu klasör zaten yüklü. Güncellemek için önce kaldır.',
+          'This folder is already loaded. Remove it first to update.'
+        )
+      )
       return
     }
     const confirm = await dialog.showMessageBox(parent, {
       type: 'warning',
-      title: 'Eklenti yükleme onayı',
+      title: pickLang('Eklenti yükleme onayı', 'Confirm extension installation'),
       message: `${info.name} ${info.version} (MV${info.manifestVersion})`,
-      detail: `Bildirilen izinler ve site eşleşmeleri:\n${info.permissions.join('\n').slice(0, 5000) || 'Yok'}\n\nEklenti bu ayrı oturumdaki web sayfalarını okuyabilir ve değiştirebilir. Yalnızca kaynağına güvendiğin klasörleri yükle. Chrome API uyumluluğu garanti edilmez. Her açılışta yeniden onay gerekir.`,
-      buttons: ['Vazgeç', 'Yükle'],
+      detail: pickLang(
+        `Bildirilen izinler ve site eşleşmeleri:\n${info.permissions.join('\n').slice(0, 5000) || 'Yok'}\n\nEklenti bu ayrı oturumdaki web sayfalarını okuyabilir ve değiştirebilir. Yalnızca kaynağına güvendiğin klasörleri yükle. Chrome API uyumluluğu garanti edilmez. Her açılışta yeniden onay gerekir.`,
+        `Declared permissions and host matches:\n${info.permissions.join('\n').slice(0, 5000) || 'None'}\n\nThis extension can read and modify web pages in this isolated session. Only load folders from sources you trust. Chrome API compatibility is not guaranteed. Re-approval is required on each launch.`
+      ),
+      buttons: [pickLang('Vazgeç', 'Cancel'), pickLang('Yükle', 'Load')],
       defaultId: 0,
       cancelId: 0
     })
@@ -242,11 +301,18 @@ export async function installLabExtension(parent: BrowserWindow): Promise<void> 
     refreshLabMenu()
     notice(
       parent,
-      'Eklenti yüklendi',
-      `${ext.name} · ${ext.version}\nYalnızca eklenti laboratuvarında etkin. Test etmek için sayfayı yenile.`
+      pickLang('Eklenti yüklendi', 'Extension loaded'),
+      pickLang(
+        `${ext.name} · ${ext.version}\nYalnızca eklenti laboratuvarında etkin. Test etmek için sayfayı yenile.`,
+        `${ext.name} · ${ext.version}\nActive only in Extension Lab. Reload the page to test.`
+      )
     )
   } catch (error) {
-    notice(parent, 'Eklenti yüklenemedi', error instanceof Error ? error.message : String(error))
+    notice(
+      parent,
+      pickLang('Eklenti yüklenemedi', 'Could not load extension'),
+      error instanceof Error ? error.message : String(error)
+    )
   } finally {
     busy = false
   }
@@ -259,16 +325,25 @@ export async function manageLabExtensions(parent: BrowserWindow): Promise<void> 
     const ses = getLabSession()
     const entries = ses.extensions.getAllExtensions()
     if (!entries.length) {
-      notice(parent, 'Eklentiler', 'Bu oturumda etkin eklenti yok.')
+      notice(
+        parent,
+        pickLang('Eklentiler', 'Extensions'),
+        pickLang('Bu oturumda etkin eklenti yok.', 'No active extensions in this session.')
+      )
       return
     }
     const selected = await dialog.showMessageBox(parent, {
       type: 'info',
-      title: 'Yüklü eklentiler',
-      message: 'Kaldırmak istediğin eklentiyi seç.',
-      detail:
+      title: pickLang('Yüklü eklentiler', 'Loaded extensions'),
+      message: pickLang('Kaldırmak istediğin eklentiyi seç.', 'Select the extension to remove.'),
+      detail: pickLang(
         'Kaldırma eklenti klasörünü veya tarayıcı verilerini silmez. Sayfaya enjekte edilmiş içerik yenileme ile temizlenir.',
-      buttons: ['Vazgeç', ...entries.map((ext) => `${ext.name} (${ext.version})`)],
+        'Removing does not delete the extension folder or browser data. Injected content is cleared on page reload.'
+      ),
+      buttons: [
+        pickLang('Vazgeç', 'Cancel'),
+        ...entries.map((ext) => `${ext.name} (${ext.version})`)
+      ],
       defaultId: 0,
       cancelId: 0
     })
@@ -278,9 +353,9 @@ export async function manageLabExtensions(parent: BrowserWindow): Promise<void> 
     ses.extensions.removeExtension(ext.id)
     refreshLabMenu()
     if (browser && !browser.isDestroyed()) browser.webContents.reload()
-    notice(parent, 'Eklenti kaldırıldı', ext.name)
+    notice(parent, pickLang('Eklenti kaldırıldı', 'Extension removed'), ext.name)
   } catch (error) {
-    notice(parent, 'Eklenti kaldırılamadı', String(error))
+    notice(parent, pickLang('Eklenti kaldırılamadı', 'Could not remove extension'), String(error))
   } finally {
     busy = false
   }

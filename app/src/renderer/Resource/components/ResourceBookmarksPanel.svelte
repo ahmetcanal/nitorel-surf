@@ -2,8 +2,10 @@
 
 <script lang="ts">
   import { onMount } from 'svelte'
+  import { fromStore } from 'svelte/store'
   import { SvelteSet } from 'svelte/reactivity'
   import { useMessagePortClient } from '@deta/services/messagePort'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import type {
     SurfCollection,
     SurfCollectionColor,
@@ -36,6 +38,9 @@
     ink: '#5a5248'
   }
 
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
+
   const messagePort = useMessagePortClient()
   const api = () => window.api as unknown as BookmarksApi
 
@@ -63,7 +68,8 @@
     payload: SurfCollectionsMutation
   ): Promise<SurfCollectionsMutationResult> => {
     const fn = api().surfCollectionsMutate
-    if (!fn) return { ok: false, error: 'Yer imi deposu hazır değil.' }
+    if (!fn)
+      return { ok: false, error: L('Yer imi deposu hazır değil.', 'Bookmark store is not ready.') }
     const res = await fn(payload)
     if (res.ok) applySnapshot(res.snapshot)
     return res
@@ -142,7 +148,7 @@
       if (formMode === 'folder') {
         const clean = formTitle.trim()
         if (!clean) {
-          formError = 'Klasör adı boş olamaz.'
+          formError = L('Klasör adı boş olamaz.', 'Folder name cannot be empty.')
           return
         }
         const res = await mutate({ type: 'create-collection', name: clean, parentId: null })
@@ -159,7 +165,7 @@
       } else if (formMode === 'link') {
         const cleanUrl = formUrl.trim()
         if (!cleanUrl) {
-          formError = 'Web adresi girin.'
+          formError = L('Web adresi girin.', 'Enter a web address.')
           return
         }
         const res = await mutate({
@@ -218,8 +224,11 @@
         <button
           type="button"
           class="bm-mini-btn"
-          title="Bu klasöre bağlantı ekle"
-          aria-label={`${node.collection.name} klasörüne bağlantı ekle`}
+          title={L('Bu klasöre bağlantı ekle', 'Add link to this folder')}
+          aria-label={L(
+            `${node.collection.name} klasörüne bağlantı ekle`,
+            `Add link to ${node.collection.name} folder`
+          )}
           onclick={(e) => {
             e.stopPropagation()
             openForm('link', node.collection.id)
@@ -230,8 +239,11 @@
         <button
           type="button"
           class="bm-mini-btn danger"
-          title="Klasörü sil"
-          aria-label={`${node.collection.name} klasörünü sil`}
+          title={L('Klasörü sil', 'Delete folder')}
+          aria-label={L(
+            `${node.collection.name} klasörünü sil`,
+            `Delete ${node.collection.name} folder`
+          )}
           onclick={(e) => void deleteFolder(node.collection.id, e)}
         >
           ×
@@ -264,8 +276,8 @@
             <button
               type="button"
               class="bm-mini-btn danger bm-link-remove"
-              title="Yer imini kaldır"
-              aria-label={`${item.title} yer imini kaldır`}
+              title={L('Yer imini kaldır', 'Remove bookmark')}
+              aria-label={L(`${item.title} yer imini kaldır`, `Remove ${item.title} bookmark`)}
               onclick={(e) => void removeLink(item.id, e)}
             >
               ×
@@ -278,7 +290,7 @@
             class="bm-empty-add"
             onclick={() => openForm('link', node.collection.id)}
           >
-            + Bağlantı ekle
+            {L('+ Bağlantı ekle', '+ Add link')}
           </button>
         {/if}
       </div>
@@ -286,16 +298,20 @@
   </div>
 {/snippet}
 
-<div class="resource-bookmarks-panel" aria-label="Yer İmleri" data-resource-bookmarks-panel>
+<div
+  class="resource-bookmarks-panel"
+  aria-label={L('Yer İmleri', 'Bookmarks')}
+  data-resource-bookmarks-panel
+>
   <header class="bm-head">
-    <span class="bm-title">Yer İmleri</span>
+    <span class="bm-title">{L('Yer İmleri', 'Bookmarks')}</span>
     <div class="bm-head-acts">
       <button
         type="button"
         class="bm-head-btn"
         data-panel-add-link
-        title="Klasörsüz bağlantı ekle"
-        aria-label="Bağlantı ekle"
+        title={L('Klasörsüz bağlantı ekle', 'Add unfiled link')}
+        aria-label={L('Bağlantı ekle', 'Add link')}
         onclick={() => openForm('link', '')}
       >
         + Link
@@ -304,11 +320,11 @@
         type="button"
         class="bm-head-btn"
         data-panel-add-folder
-        title="Yeni yer imi klasörü"
-        aria-label="Yeni klasör oluştur"
+        title={L('Yeni yer imi klasörü', 'New bookmark folder')}
+        aria-label={L('Yeni klasör oluştur', 'Create new folder')}
         onclick={() => openForm('folder')}
       >
-        + Klasör
+        {L('+ Klasör', '+ Folder')}
       </button>
     </div>
   </header>
@@ -317,8 +333,8 @@
     <input
       type="search"
       bind:value={query}
-      placeholder="Yer imlerinde ara…"
-      aria-label="Yer imlerinde ara"
+      placeholder={L('Yer imlerinde ara…', 'Search bookmarks…')}
+      aria-label={L('Yer imlerinde ara', 'Search bookmarks')}
       spellcheck="false"
     />
   </div>
@@ -329,18 +345,18 @@
         <input
           type="text"
           bind:value={formUrl}
-          placeholder="x.com veya https://…"
-          aria-label="Web adresi"
+          placeholder={L('x.com veya https://…', 'x.com or https://…')}
+          aria-label={L('Web adresi', 'Web address')}
         />
         <input
           type="text"
           bind:value={formTitle}
-          placeholder="Başlık (isteğe bağlı)"
+          placeholder={L('Başlık (isteğe bağlı)', 'Title (optional)')}
           maxlength="200"
-          aria-label="Başlık"
+          aria-label={L('Başlık', 'Title')}
         />
-        <select bind:value={formTargetFolder} aria-label="Klasör seç">
-          <option value="">Klasörsüz (kök dizin)</option>
+        <select bind:value={formTargetFolder} aria-label={L('Klasör seç', 'Select folder')}>
+          <option value="">{L('Klasörsüz (kök dizin)', 'Unfiled (root)')}</option>
           {#each collections as col (col.id)}
             <option value={col.id}>{col.name}</option>
           {/each}
@@ -349,33 +365,38 @@
         <input
           type="text"
           bind:value={formTitle}
-          placeholder="Klasör adı…"
+          placeholder={L('Klasör adı…', 'Folder name…')}
           maxlength="80"
-          aria-label="Klasör adı"
+          aria-label={L('Klasör adı', 'Folder name')}
         />
       {/if}
       {#if formError}
         <p class="bm-err" role="alert">{formError}</p>
       {/if}
       <div class="bm-form-acts">
-        <button type="submit" class="bm-save" disabled={formBusy}>Kaydet</button>
-        <button type="button" class="bm-cancel" onclick={() => (formMode = 'none')}>İptal</button>
+        <button type="submit" class="bm-save" disabled={formBusy}>{L('Kaydet', 'Save')}</button>
+        <button type="button" class="bm-cancel" onclick={() => (formMode = 'none')}>
+          {L('İptal', 'Cancel')}
+        </button>
       </div>
     </form>
   {/if}
 
   <div class="bm-scroll">
     {#if !loaded}
-      <p class="bm-note">Yer imleri yükleniyor…</p>
+      <p class="bm-note">{L('Yer imleri yükleniyor…', 'Loading bookmarks…')}</p>
     {:else if rootLinks.length === 0 && tree.length === 0}
       <p class="bm-note">
         {query.trim()
-          ? 'Eşleşen yer imi bulunamadı.'
-          : 'Henüz yer imi yok. Klasörsüz bağlantı veya klasör ekleyebilirsin.'}
+          ? L('Eşleşen yer imi bulunamadı.', 'No matching bookmarks found.')
+          : L(
+              'Henüz yer imi yok. Klasörsüz bağlantı veya klasör ekleyebilirsin.',
+              'No bookmarks yet. You can add an unfiled link or a folder.'
+            )}
       </p>
     {:else}
       {#if rootLinks.length > 0}
-        <div class="bm-section-label">BAĞLANTILAR</div>
+        <div class="bm-section-label">{L('BAĞLANTILAR', 'LINKS')}</div>
         <div class="bm-root-links">
           {#each rootLinks as item (item.id)}
             <div class="bm-link-row">
@@ -397,8 +418,8 @@
               <button
                 type="button"
                 class="bm-mini-btn danger bm-link-remove"
-                title="Yer imini kaldır"
-                aria-label={`${item.title} yer imini kaldır`}
+                title={L('Yer imini kaldır', 'Remove bookmark')}
+                aria-label={L(`${item.title} yer imini kaldır`, `Remove ${item.title} bookmark`)}
                 onclick={(e) => void removeLink(item.id, e)}
               >
                 ×
@@ -409,7 +430,7 @@
       {/if}
 
       {#if tree.length > 0}
-        <div class="bm-section-label">KLASÖRLER</div>
+        <div class="bm-section-label">{L('KLASÖRLER', 'FOLDERS')}</div>
         {#each tree as node (node.collection.id)}
           {@render renderFolder(node)}
         {/each}

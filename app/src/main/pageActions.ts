@@ -4,6 +4,7 @@ import fs from 'node:fs/promises'
 import { join } from 'node:path'
 import { IPC_EVENTS_MAIN } from '@deta/services/ipc'
 import { useLogScope } from '@deta/utils'
+import { pickLang } from '@deta/utils/i18n'
 import { getActiveViewWebContents, getMainWindow } from './mainWindow'
 
 const log = useLogScope('PageActions')
@@ -21,8 +22,11 @@ function warnNoPage(): void {
   const window = getMainWindow()
   const options = {
     type: 'info' as const,
-    message: 'Bu işlem yalnızca bir web sayfasında çalışır.',
-    detail: 'Bir sitenin sekmesini açıp tekrar dene.'
+    message: pickLang(
+      'Bu işlem yalnızca bir web sayfasında çalışır.',
+      'This action only works on a web page.'
+    ),
+    detail: pickLang('Bir sitenin sekmesini açıp tekrar dene.', 'Open a website tab and try again.')
   }
   if (window && !window.isDestroyed()) void dialog.showMessageBox(window, options)
   else void dialog.showMessageBox(options)
@@ -127,7 +131,7 @@ export async function createShortcutForActivePage(): Promise<void> {
         iconIndex: 0
       })
       if (!ok) throw new Error('shortcut was not written')
-      where = 'Masaüstüne eklendi'
+      where = pickLang('Masaüstüne eklendi', 'Added to Desktop')
     } else if (process.platform === 'linux') {
       const dir = join(app.getPath('home'), '.local', 'share', 'applications')
       await fs.mkdir(dir, { recursive: true })
@@ -138,7 +142,7 @@ export async function createShortcutForActivePage(): Promise<void> {
           .replace(/^-|-$/g, '') || 'sayfa'
       const file = join(dir, `nitorel-surf-${slug}-${Date.now().toString(36)}.desktop`)
       await fs.writeFile(file, desktopEntry(page.title, page.url, linuxLauncher()), { mode: 0o755 })
-      where = 'Uygulama menüsüne eklendi'
+      where = pickLang('Uygulama menüsüne eklendi', 'Added to Application Menu')
     } else {
       return
     }
@@ -147,6 +151,9 @@ export async function createShortcutForActivePage(): Promise<void> {
     if (window && !window.isDestroyed()) void dialog.showMessageBox(window, options)
   } catch (error) {
     log.error('Failed to create a page shortcut:', error)
-    dialog.showErrorBox('Kısayol oluşturulamadı', String(error))
+    dialog.showErrorBox(
+      pickLang('Kısayol oluşturulamadı', 'Could not create shortcut'),
+      String(error)
+    )
   }
 }

@@ -1,7 +1,12 @@
 <script lang="ts">
   import { onDestroy, tick } from 'svelte'
+  import { fromStore } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import { useConfig } from '@deta/services'
   import { useViewManager } from '@deta/services/views'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
   import {
     customizationOrigin,
     emptySiteCustomization,
@@ -67,7 +72,7 @@
     }
     const clean = sanitizeSiteCustomizations(next)
     if (Object.keys(clean).length !== Object.keys(next).length) {
-      error = 'Kural veya toplam kod sınırı aşıldı.'
+      error = L('Kural veya toplam kod sınırı aşıldı.', 'Rule or total code limit exceeded.')
       return
     }
     try {
@@ -76,9 +81,12 @@
         site_customizations_enabled: enabled
       })
       if (reset) draft = emptySiteCustomization()
-      message = 'Ayar gönderildi. Değişiklikleri uygulamak için ilgili sayfayı yenileyin.'
+      message = L(
+        'Ayar gönderildi. Değişiklikleri uygulamak için ilgili sayfayı yenileyin.',
+        'Settings saved. Reload the relevant page to apply changes.'
+      )
     } catch {
-      error = 'Ayar kaydedilemedi.'
+      error = L('Ayar kaydedilemedi.', 'Could not save setting.')
     }
   }
 </script>
@@ -94,53 +102,66 @@
     }}
   >
     <header>
-      <h2 id="site-code-title">Site özelleştirmeleri</h2>
-      <button type="button" onclick={onClose} aria-label="Kapat">×</button>
+      <h2 id="site-code-title">{L('Site özelleştirmeleri', 'Site customizations')}</h2>
+      <button type="button" onclick={onClose} aria-label={L('Kapat', 'Close')}>×</button>
     </header>
     <label class="toggle"
-      ><input type="checkbox" bind:checked={enabled} /> Tüm kayıtlı özelleştirmelere izin ver</label
+      ><input type="checkbox" bind:checked={enabled} />
+      {L('Tüm kayıtlı özelleştirmelere izin ver', 'Allow all saved customizations')}</label
     >
     <p>
-      Yalnız normal tarama oturumu; tam protokol, alan adı ve port eşleşmesi. Gizli pencerelerde
-      çalışmaz.
+      {L(
+        'Yalnız normal tarama oturumu; tam protokol, alan adı ve port eşleşmesi. Gizli pencerelerde çalışmaz.',
+        'Normal browsing session only; exact protocol, domain, and port match. Disabled in private windows.'
+      )}
     </p>
     {#if options.length}
       <label
-        >Site <select value={origin} onchange={(e) => selectOrigin(e.currentTarget.value)}
+        >{L('Site', 'Site')}
+        <select value={origin} onchange={(e) => selectOrigin(e.currentTarget.value)}
           >{#each options as option (option)}<option value={option}>{option}</option>{/each}</select
         ></label
       >
       <label class="toggle"
-        ><input type="checkbox" bind:checked={draft.cssEnabled} /> Bu site için CSS etkin</label
+        ><input type="checkbox" bind:checked={draft.cssEnabled} />
+        {L('Bu site için CSS etkin', 'Enable CSS for this site')}</label
       >
       <textarea
-        aria-label="Site CSS kodu"
+        aria-label={L('Site CSS kodu', 'Site CSS code')}
         bind:value={draft.css}
         maxlength={SITE_CODE_MAX}
         placeholder={'body { font-size: 18px !important; }'}
         spellcheck={false}
       ></textarea>
       <label class="toggle"
-        ><input type="checkbox" checked={false} disabled /> Bu sürümde JavaScript devre dışı</label
+        ><input type="checkbox" checked={false} disabled />
+        {L('Bu sürümde JavaScript devre dışı', 'JavaScript is disabled in this version')}</label
       >
       <textarea
-        aria-label="Site JavaScript kodu"
+        aria-label={L('Site JavaScript kodu', 'Site JavaScript code')}
         bind:value={draft.js}
         maxlength={SITE_CODE_MAX}
         placeholder="document.documentElement.dataset.customized = 'true'"
         spellcheck={false}
       ></textarea>
       <p class="warning">
-        JavaScript metni saklanır ancak güvenlik incelemesi tamamlanana kadar çalıştırılmaz. CSS
-        etkin kalır; sayfa güvenlik politikası uygulanmasını engelleyebilir.
+        {L(
+          'JavaScript metni saklanır ancak güvenlik incelemesi tamamlanana kadar çalıştırılmaz. CSS etkin kalır; sayfa güvenlik politikası uygulanmasını engelleyebilir.',
+          'JavaScript text is stored but will not run until security review is complete. CSS remains active; page Content Security Policy may block it.'
+        )}
       </p>
-    {:else}<p>Bir web sitesi açın veya kayıtlı kurallarınızı yönetin.</p>{/if}
+    {:else}<p>
+        {L(
+          'Bir web sitesi açın veya kayıtlı kurallarınızı yönetin.',
+          'Open a website or manage your saved rules.'
+        )}
+      </p>{/if}
     {#if error}<p role="alert" class="warning">{error}</p>{/if}
     {#if message}<p role="status">{message}</p>{/if}
     <footer>
       <button type="button" onclick={() => void save(true)} disabled={!origin}
-        >Siteyi sıfırla</button
-      ><button type="button" onclick={() => void save()}>Kaydet</button>
+        >{L('Siteyi sıfırla', 'Reset site')}</button
+      ><button type="button" onclick={() => void save()}>{L('Kaydet', 'Save')}</button>
     </footer>
   </dialog>
 {/if}

@@ -5,7 +5,9 @@
   import { contextMenu, openDialog, type CtxItem} from "@deta/ui"
   import { SpaceEntryOrigin, type Fn } from '@deta/types';
   import { clickOutside, truncate } from '@deta/utils'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import { onMount } from 'svelte'
+  import { fromStore } from 'svelte/store'
 
   let {
     resource,
@@ -38,6 +40,8 @@
 
     const resourceManager = useResourceManager()
     const notebookManager = useNotebookManager()
+    const langState = fromStore(appLanguage)
+    const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
 
   let editorEl: HTMLSpanElement = $state()
@@ -61,11 +65,11 @@
 
   const handleDeleteResource = async () => {
     const { closeType: confirmed } = await openDialog({
-      title: `Sil: <i>${truncate('Note', 26)}</i>`, // note.metadata.name
-      message: `Bu işlem geri alınamaz.`,
+      title: `${L('Sil', 'Delete')}: <i>${truncate(L('Not', 'Note'), 26)}</i>`, // note.metadata.name
+      message: L('Bu işlem geri alınamaz.', 'This action cannot be undone.'),
       actions: [
-        { title: 'İptal', type: 'reset' },
-        { title: 'Sil', type: 'submit', kind: 'danger' }
+        { title: L('İptal', 'Cancel'), type: 'reset' },
+        { title: L('Sil', 'Delete'), type: 'submit', kind: 'danger' }
       ]
     })
     if (!confirmed) return
@@ -89,7 +93,7 @@
     [
         {
           type: 'action',
-          text: 'Yeniden Adlandır',
+          text: L('Yeniden Adlandır', 'Rename'),
           icon: 'edit',
           action: () => onrename?.()
         },

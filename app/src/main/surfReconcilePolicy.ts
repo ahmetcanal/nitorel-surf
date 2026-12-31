@@ -1,13 +1,23 @@
 import type { normalizeSurfState } from './surfStatePolicy'
+import { pickLang } from '../shared/lang.mjs'
 export type State = ReturnType<typeof normalizeSurfState>
 // Keep referentially related data in one unit; never mix foreign tab/workspace IDs.
 const units = ['layout', 'collections', 'sidebar', 'github'] as const
 type Unit = (typeof units)[number]
-const labels: Record<Unit, string> = {
-  layout: 'Sekmeler/alanlar/gruplar/arşiv/rotalar',
-  collections: 'Koleksiyonlar',
-  sidebar: 'Sidebar görünümü',
-  github: 'GitHub tercihleri'
+const unitLabel = (u: Unit): string => {
+  switch (u) {
+    case 'layout':
+      return pickLang(
+        'Sekmeler/alanlar/gruplar/arşiv/rotalar',
+        'Tabs/workspaces/groups/archive/routes'
+      )
+    case 'collections':
+      return pickLang('Koleksiyonlar', 'Collections')
+    case 'sidebar':
+      return pickLang('Sidebar görünümü', 'Sidebar layout')
+    case 'github':
+      return pickLang('GitHub tercihleri', 'GitHub preferences')
+  }
 }
 const equal = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 const pick = (s: State, u: Unit): unknown => {
@@ -58,12 +68,18 @@ export function planSurfReconcile(base: State, local: State, remote: State): Rec
     }
   }
   const kind = equal(local, remote) ? 'converged' : equal(base, remote) ? 'etag-only' : 'review'
-  const names = (v: Unit[]) => v.map((x) => labels[x]).join(', ') || 'yok'
+  const names = (v: Unit[]) => v.map(unitLabel).join(', ') || pickLang('yok', 'none')
   const message =
     kind === 'converged'
-      ? 'Yerel ve R2 düzeni eşit.'
+      ? pickLang('Yerel ve R2 düzeni eşit.', 'Local and R2 layouts are in sync.')
       : kind === 'etag-only'
-        ? 'R2 içeriği değişmemiş; sürüm doğrulandı.'
-        : `R2 ayrışması — yerel: ${names(localOnly)}; bulut: ${names(remoteOnly)}; çakışma: ${names(conflicts)}. Otomatik kayıt durdu; iki kopya korundu.`
+        ? pickLang(
+            'R2 içeriği değişmemiş; sürüm doğrulandı.',
+            'R2 content is unchanged; version verified.'
+          )
+        : pickLang(
+            `R2 ayrışması — yerel: ${names(localOnly)}; bulut: ${names(remoteOnly)}; çakışma: ${names(conflicts)}. Otomatik kayıt durdu; iki kopya korundu.`,
+            `R2 divergence — local: ${names(localOnly)}; cloud: ${names(remoteOnly)}; conflicts: ${names(conflicts)}. Auto-save paused; both copies preserved.`
+          )
   return { kind, localOnly, remoteOnly, conflicts, common, message }
 }

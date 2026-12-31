@@ -32,7 +32,11 @@
     type SplitGroup
   } from '../../stores/splitView'
   import { fromStore } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import { ARCHIVE_MINUTES, normalizeArchiveMinutes } from '../../stores/tabArchiveModel'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
   import { isMac, useDebounce } from '@deta/utils'
   import {
     calculateVerticalTabLayout,
@@ -74,11 +78,21 @@
   let localFooterElement: HTMLDivElement | undefined = $state()
   let filterInputElement: HTMLInputElement | undefined = $state()
   const footerTools = [
-    { name: 'Yer İmleri', icon: 'M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z' },
-    { name: 'Profiller', icon: 'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M4 21a8 7 0 0 1 16 0' },
-    { name: 'Arşiv', icon: 'M3 4h18v5H3z M5 9v11h14V9 M10 13h4' }
+    { id: 'bookmarks', icon: 'M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z' },
+    { id: 'profiles', icon: 'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M4 21a8 7 0 0 1 16 0' },
+    { id: 'archive', icon: 'M3 4h18v5H3z M5 9v11h14V9 M10 13h4' }
   ] as const
-  let panel = $state<(typeof footerTools)[number]['name'] | null>(null)
+  const footerToolLabel = (id: (typeof footerTools)[number]['id']) => {
+    switch (id) {
+      case 'bookmarks':
+        return L('Yer İmleri', 'Bookmarks')
+      case 'profiles':
+        return L('Profiller', 'Profiles')
+      case 'archive':
+        return L('Arşiv', 'Archive')
+    }
+  }
+  let panel = $state<(typeof footerTools)[number]['id'] | null>(null)
   let footerCollections = $state<SurfCollection[]>([])
   let footerBookmarkItems = $state<SurfCollectionItem[]>([])
   let footerExpandedFolderId = $state<string | null>(null)
@@ -142,15 +156,18 @@
 
     savingTabsToCollection = true
     try {
-      const stamp = new Date().toLocaleString('tr-TR', {
+      const stamp = new Date().toLocaleString(langState.current === 'en' ? 'en-US' : 'tr-TR', {
         day: '2-digit',
         month: 'short',
         hour: '2-digit',
         minute: '2-digit'
       })
-      const res = await window.api.saveTabsToCollection(`Açık Sekmeler (${stamp})`, webTabs)
+      const res = await window.api.saveTabsToCollection(
+        L(`Açık Sekmeler (${stamp})`, `Open Tabs (${stamp})`),
+        webTabs
+      )
       if (res?.linksAdded > 0) {
-        savedTabsBanner = `${res.linksAdded} sekme kaydedildi`
+        savedTabsBanner = L(`${res.linksAdded} sekme kaydedildi`, `${res.linksAdded} tabs saved`)
         setTimeout(() => {
           savedTabsBanner = ''
         }, 2800)
@@ -217,7 +234,7 @@
   let archiveError = $state('')
   function restoreTab(tab: TabItem) {
     if (!restoreArchivedTabs([tab.id])) {
-      archiveError = 'Arşiv kaydı güncellenemedi.'
+      archiveError = L('Arşiv kaydı güncellenemedi.', 'Could not update archive.')
       return
     }
     archiveError = ''
@@ -293,7 +310,7 @@
         ? createTabGroup($workspacesStore.activeWorkspaceId, groupName)
         : !!editingGroup && renameTabGroup(editingGroup, groupName)
     if (ok) editingGroup = null
-    else groupError = 'Klasör kaydedilemedi.'
+    else groupError = L('Klasör kaydedilemedi.', 'Could not save folder.')
   }
 
   function groupDragOver(e: DragEvent, target: string) {
@@ -677,8 +694,14 @@
         bind:this={filterInputElement}
         type="search"
         bind:value={sidebarFilter}
-        placeholder="Sekme, koleksiyon veya yer imi ara…"
-        aria-label="Sekme, koleksiyon veya yer imi ara"
+        placeholder={L(
+          'Sekme, koleksiyon veya yer imi ara…',
+          'Search tabs, collections, or bookmarks…'
+        )}
+        aria-label={L(
+          'Sekme, koleksiyon veya yer imi ara',
+          'Search tabs, collections, or bookmarks'
+        )}
         spellcheck="false"
         onkeydown={(e) => {
           if (e.key === 'Escape') {
@@ -691,7 +714,7 @@
         <button
           type="button"
           class="filter-clear"
-          aria-label="Aramayı temizle"
+          aria-label={L('Aramayı temizle', 'Clear search')}
           onclick={() => (sidebarFilter = '')}
         >
           ×
@@ -705,7 +728,7 @@
     <section
       class="pinned-section"
       class:drag-over={pinZoneNativeDragOver}
-      aria-label="Sabit sekmeler"
+      aria-label={L('Sabit sekmeler', 'Pinned tabs')}
       use:HTMLDragZone.action={{
         id: 'vertical-tabs-pin-zone',
         accepts: dnd.acceptUnpinnedTabDrag
@@ -732,7 +755,7 @@
             <path d="M15 4.5l-4 4L7 10l-1.5 1.5 7 7L14 17l1.5-4 4-4L15 4.5z" />
             <path d="M9 15l-4.5 4.5" />
           </svg>
-          <span class="section-label">Sabit Sekmeler</span>
+          <span class="section-label">{L('Sabit Sekmeler', 'Pinned Tabs')}</span>
           {#if allPinnedTabs.length > 0}
             <span class="section-count" data-pinned-count>{allPinnedTabs.length}</span>
           {/if}
@@ -740,8 +763,8 @@
 
         <select
           class="grid-density"
-          aria-label="Sabit sekme sütun sayısı"
-          title="Sabit sekme sütun sayısı"
+          aria-label={L('Sabit sekme sütun sayısı', 'Pinned tabs column count')}
+          title={L('Sabit sekme sütun sayısı', 'Pinned tabs column count')}
           value={uiState.pinnedGridColumns}
           onchange={(e) => {
             const cols = PINNED_COLUMN_OPTIONS.find(
@@ -769,8 +792,12 @@
         <button
           type="button"
           class="pin-add-tile"
-          title={canPinActiveTab ? 'Etkin sekmeyi sabitle' : 'Yeni sekme aç'}
-          aria-label={canPinActiveTab ? 'Etkin sekmeyi sabitle' : 'Yeni sekme aç'}
+          title={canPinActiveTab
+            ? L('Etkin sekmeyi sabitle', 'Pin active tab')
+            : L('Yeni sekme aç', 'Open new tab')}
+          aria-label={canPinActiveTab
+            ? L('Etkin sekmeyi sabitle', 'Pin active tab')
+            : L('Yeni sekme aç', 'Open new tab')}
           onclick={handlePinActiveTab}
         >
           +
@@ -783,15 +810,20 @@
             type="text"
             use:focusOnMount
             bind:value={renamingPinnedTitle}
-            placeholder="Sabit sekme adı…"
+            placeholder={L('Sabit sekme adı…', 'Pinned tab name…')}
             maxlength="80"
-            aria-label="Sabit sekme adını düzenle"
+            aria-label={L('Sabit sekme adını düzenle', 'Edit pinned tab name')}
             onkeydown={(e) => {
               if (e.key === 'Escape') cancelRenamePinnedTab()
             }}
           />
-          <button type="submit" class="mini-save" title="Kaydet">✓</button>
-          <button type="button" class="mini-cancel" title="İptal" onclick={cancelRenamePinnedTab}>
+          <button type="submit" class="mini-save" title={L('Kaydet', 'Save')}>✓</button>
+          <button
+            type="button"
+            class="mini-cancel"
+            title={L('İptal', 'Cancel')}
+            onclick={cancelRenamePinnedTab}
+          >
             ×
           </button>
         </form>
@@ -831,7 +863,7 @@
     <div class="sidebar-divider"></div>
 
     <!-- 3. Open Unpinned Tabs (strictly unpinned count & unpinned-only reorder zone) -->
-    <section class="tabs-section" aria-label="Açık sekmeler">
+    <section class="tabs-section" aria-label={L('Açık sekmeler', 'Open tabs')}>
       <header class="section-head">
         <span class="section-title">
           <svg
@@ -849,15 +881,15 @@
             <rect x="4" y="6" width="13" height="12" rx="2" />
             <path d="M8 6V4a1 1 0 0 1 1-1h10a2 2 0 0 1 2 2v10a1 1 0 0 1-1 1h-3" />
           </svg>
-          <span class="section-label">Açık Sekmeler</span>
+          <span class="section-label">{L('Açık Sekmeler', 'Open Tabs')}</span>
           <span class="section-dot" aria-hidden="true">·</span>
           <span class="open-count" data-unpinned-count>{allUnpinnedTabs.length}</span>
         </span>
         <button
           type="button"
           class="group-mini header-action"
-          title="Yeni sekme klasörü"
-          aria-label="Yeni sekme klasörü"
+          title={L('Yeni sekme klasörü', 'New tab folder')}
+          aria-label={L('Yeni sekme klasörü', 'New tab folder')}
           onclick={() => startGroupEdit()}
         >
           <svg
@@ -879,11 +911,14 @@
           <button
             type="button"
             class="save-tabs-btn header-action"
-            aria-label="Açık sekmeleri koleksiyona kaydet"
+            aria-label={L('Açık sekmeleri koleksiyona kaydet', 'Save open tabs to collection')}
             aria-busy={savingTabsToCollection}
             data-save-tabs-collection
             disabled={savingTabsToCollection}
-            title="Tüm açık web sekmelerini yeni bir koleksiyon klasörüne kaydet"
+            title={L(
+              'Tüm açık web sekmelerini yeni bir koleksiyon klasörüne kaydet',
+              'Save all open web tabs to a new collection folder'
+            )}
             onclick={handleSaveAllOpenTabsToCollection}
           >
             <svg
@@ -904,26 +939,31 @@
           <button
             type="button"
             class="save-tabs-btn clear-tabs-btn"
-            aria-label="Sabitlenmemiş sekmeleri kapat"
+            aria-label={L('Sabitlenmemiş sekmeleri kapat', 'Close unpinned tabs')}
             data-clear-open-tabs
-            title="Bu çalışma alanındaki sabitlenmemiş sekmelerin hepsini kapat (geri alınabilir)"
+            title={L(
+              'Bu çalışma alanındaki sabitlenmemiş sekmelerin hepsini kapat (geri alınabilir)',
+              'Close all unpinned tabs in this workspace (can be undone)'
+            )}
             onclick={handleClearOpenTabs}
           >
-            Temizle
+            {L('Temizle', 'Clear')}
           </button>
         {/if}
       </header>
 
       {#if clearedTabCount > 0}
         <small class="save-feedback clear-feedback" role="status">
-          {clearedTabCount} sekme kapatıldı
-          <button type="button" class="undo-clear" onclick={handleUndoClear}>Geri al</button>
+          {L(`${clearedTabCount} sekme kapatıldı`, `${clearedTabCount} tabs closed`)}
+          <button type="button" class="undo-clear" onclick={handleUndoClear}>
+            {L('Geri al', 'Undo')}
+          </button>
         </small>
       {/if}
 
       {#if savedTabsBanner || savingTabsToCollection}
         <small class="save-feedback" role="status">
-          {savedTabsBanner || 'Kaydediliyor…'}
+          {savedTabsBanner || L('Kaydediliyor…', 'Saving…')}
         </small>
       {/if}
 
@@ -934,8 +974,8 @@
             use:focusOnMount
             bind:value={groupName}
             maxlength="48"
-            placeholder="Klasör adı"
-            aria-label="Sekme klasörü adı"
+            placeholder={L('Klasör adı', 'Folder name')}
+            aria-label={L('Sekme klasörü adı', 'Tab folder name')}
             onkeydown={(e) => {
               if (e.key === 'Escape') editingGroup = null
             }}
@@ -944,7 +984,7 @@
           <button
             type="button"
             class="group-mini"
-            aria-label="İptal"
+            aria-label={L('İptal', 'Cancel')}
             onclick={() => (editingGroup = null)}>×</button
           >
         </form>
@@ -987,8 +1027,8 @@
             <button
               type="button"
               class="group-mini"
-              title="Etkin sekmeyi bu klasöre taşı"
-              aria-label="Etkin sekmeyi bu klasöre taşı"
+              title={L('Etkin sekmeyi bu klasöre taşı', 'Move active tab to this folder')}
+              aria-label={L('Etkin sekmeyi bu klasöre taşı', 'Move active tab to this folder')}
               disabled={!allUnpinnedTabs.some((t) => t.id === tabsService.activeTab?.id)}
               onclick={() => {
                 const id = tabsService.activeTab?.id
@@ -998,15 +1038,15 @@
             <button
               type="button"
               class="group-mini"
-              title="Klasörü yeniden adlandır"
-              aria-label="Klasörü yeniden adlandır"
+              title={L('Klasörü yeniden adlandır', 'Rename folder')}
+              aria-label={L('Klasörü yeniden adlandır', 'Rename folder')}
               onclick={() => startGroupEdit(group)}>✎</button
             >
             <button
               type="button"
               class="group-mini"
-              title="Klasörü kaldır (sekmeler açık kalır)"
-              aria-label="Klasörü kaldır, sekmeleri açık tut"
+              title={L('Klasörü kaldır (sekmeler açık kalır)', 'Remove folder (tabs stay open)')}
+              aria-label={L('Klasörü kaldır, sekmeleri açık tut', 'Remove folder, keep tabs open')}
               onclick={() => deleteTabGroup(group.id)}>×</button
             >
           </div>
@@ -1026,15 +1066,17 @@
                   <button
                     type="button"
                     class="group-mini group-remove"
-                    title="Klasörden çıkar"
-                    aria-label="Sekmeyi klasörden çıkar"
+                    title={L('Klasörden çıkar', 'Remove from folder')}
+                    aria-label={L('Sekmeyi klasörden çıkar', 'Remove tab from folder')}
                     onclick={() => moveTabToGroup(tab.id, null, $workspacesStore.activeWorkspaceId)}
                     >↗</button
                   >
                 </div>
               {:else}
                 <span class="group-empty"
-                  >{normalizedSidebarFilter ? 'Eşleşme yok' : 'Sekmeleri buraya sürükle'}</span
+                  >{normalizedSidebarFilter
+                    ? L('Eşleşme yok', 'No matches')
+                    : L('Sekmeleri buraya sürükle', 'Drag tabs here')}</span
                 >
               {/each}
             </div>
@@ -1050,7 +1092,7 @@
           ondragleave={() => (dragGroup = null)}
           ondrop={(e) => groupDrop(e, null)}
         >
-          Klasör dışına taşı
+          {L('Klasör dışına taşı', 'Move out of folder')}
         </div>
       {/if}
       {#each workspaceSplitGroups as entry (entry.group.id)}
@@ -1086,16 +1128,19 @@
                   <line x1="12" y1="12" x2="21" y2="12" />
                 {/if}
               </svg>
-              <span>Bölünmüş · {entry.tabs.length}</span>
+              <span>{L('Bölünmüş', 'Split')} · {entry.tabs.length}</span>
             </span>
             <button
               type="button"
               class="split-group-unsplit"
-              title="Bölünmüş grubu ayır (sekmeler açık kalır)"
-              aria-label="Bölünmüş grubu ayır"
+              title={L(
+                'Bölünmüş grubu ayır (sekmeler açık kalır)',
+                'Dissolve split group (tabs stay open)'
+              )}
+              aria-label={L('Bölünmüş grubu ayır', 'Dissolve split group')}
               onclick={() => dissolveSplitGroup(entry.group.id)}
             >
-              Ayır
+              {L('Ayır', 'Unsplit')}
             </button>
           </div>
           <div class="split-group-items">
@@ -1147,7 +1192,7 @@
               <path d="M8 3.25v9.5M3.25 8h9.5" />
             </svg>
           </span>
-          <span class="new-tab-label">Yeni Sekme</span>
+          <span class="new-tab-label">{L('Yeni Sekme', 'New Tab')}</span>
           <span class="kbd-hint" aria-hidden="true">{isMac() ? '⌘T' : 'Ctrl + T'}</span>
         </button>
       </div>
@@ -1162,13 +1207,13 @@
         panel = null
     }}
   >
-    {#each footerTools as tool (tool.name)}
+    {#each footerTools as tool (tool.id)}
       <button
         type="button"
         class="local-toggle"
-        class:open={panel === tool.name}
-        aria-expanded={panel === tool.name}
-        onclick={() => (panel = panel === tool.name ? null : tool.name)}
+        class:open={panel === tool.id}
+        aria-expanded={panel === tool.id}
+        onclick={() => (panel = panel === tool.id ? null : tool.id)}
       >
         <svg
           width="17"
@@ -1181,13 +1226,18 @@
           stroke-linecap="round"
           aria-hidden="true"><path d={tool.icon} /></svg
         >
-        <span class="local-toggle-label">{tool.name}</span>
+        <span class="local-toggle-label">{footerToolLabel(tool.id)}</span>
       </button>
     {/each}
-    {#if panel === 'Yer İmleri'}
-      <div class="local-popover" role="region" aria-label="Yer İmleri" data-local-bookmarks-popover>
+    {#if panel === 'bookmarks'}
+      <div
+        class="local-popover"
+        role="region"
+        aria-label={L('Yer İmleri', 'Bookmarks')}
+        data-local-bookmarks-popover
+      >
         <div class="local-popover-head">
-          <span>Yer İmleri</span>
+          <span>{L('Yer İmleri', 'Bookmarks')}</span>
           <span class="local-count">{footerBookmarkItems.length}</span>
         </div>
         <div class="local-popover-list">
@@ -1198,7 +1248,9 @@
               onclick={() => void handlePinActiveToRootBookmark()}
             >
               <span class="local-item-dot" aria-hidden="true"></span>
-              <span class="local-item-name">+ Bu sayfayı yer imine sabitle</span>
+              <span class="local-item-name">
+                {L('+ Bu sayfayı yer imine sabitle', '+ Pin this page to bookmarks')}
+              </span>
             </button>
           {/if}
           {#each footerRootLinks as item (item.id)}
@@ -1250,41 +1302,47 @@
             {/if}
           {/each}
           {#if footerRootLinks.length === 0 && footerTopFolders.length === 0}
-            <small class="archive-note">Henüz yer imi yok.</small>
+            <small class="archive-note">{L('Henüz yer imi yok.', 'No bookmarks yet.')}</small>
           {/if}
         </div>
       </div>
-    {:else if panel === 'Profiller'}
-      <div class="local-popover" role="region" aria-label="Profiller">
-        <div class="local-popover-head">Profiller</div>
+    {:else if panel === 'profiles'}
+      <div class="local-popover" role="region" aria-label={L('Profiller', 'Profiles')}>
+        <div class="local-popover-head">{L('Profiller', 'Profiles')}</div>
         <div class="local-popover-list"><WorkspaceSwitcher /></div>
       </div>
-    {:else if panel === 'Arşiv'}
-      <div class="local-popover" role="region" aria-label="Arşiv">
+    {:else if panel === 'archive'}
+      <div class="local-popover" role="region" aria-label={L('Arşiv', 'Archive')}>
         <div class="local-popover-head">
-          Arşiv <span class="local-count">{archivedTabs.length}</span>
+          {L('Arşiv', 'Archive')} <span class="local-count">{archivedTabs.length}</span>
         </div>
         <div class="local-popover-list">
           <label class="archive-head"
-            >Otomatik arşivleme
+            >{L('Otomatik arşivleme', 'Auto-archive')}
             <select
-              aria-label="Otomatik sekme arşivleme süresi (tüm çalışma alanları)"
-              title="Tüm çalışma alanları için otomatik arşivleme"
+              aria-label={L(
+                'Otomatik sekme arşivleme süresi (tüm çalışma alanları)',
+                'Auto-archive tab delay (all workspaces)'
+              )}
+              title={L(
+                'Tüm çalışma alanları için otomatik arşivleme',
+                'Auto-archive for all workspaces'
+              )}
               value={$tabArchiveStore.minutes}
               onchange={(e) => {
                 const ok = setArchiveMinutes(normalizeArchiveMinutes(Number(e.currentTarget.value)))
-                archiveError = ok ? '' : 'Ayar kaydedilemedi.'
+                archiveError = ok ? '' : L('Ayar kaydedilemedi.', 'Could not save setting.')
               }}
             >
               {#each ARCHIVE_MINUTES as minutes (minutes)}
                 <option value={minutes}
                   >{minutes === 0
-                    ? 'Kapalı'
+                    ? L('Kapalı', 'Off')
                     : minutes === 1440
-                      ? '24 saat'
+                      ? L('24 saat', '24 hours')
                       : minutes === 10080
-                        ? '7 gün'
-                        : `${minutes} dk`}</option
+                        ? L('7 gün', '7 days')
+                        : L(`${minutes} dk`, `${minutes} min`)}</option
                 >
               {/each}
             </select>
@@ -1294,14 +1352,17 @@
             <button
               type="button"
               class="archive-restore"
-              title="Sekmeyi geri getir ve aç"
+              title={L('Sekmeyi geri getir ve aç', 'Restore and open tab')}
               onclick={() => restoreTab(tab)}
             >
-              <span>{tab.customTitle || tab.view?.titleValue || tab.view?.urlValue || 'Sekme'}</span
-              ><span aria-hidden="true">↗</span>
+              <span>
+                {tab.customTitle || tab.view?.titleValue || tab.view?.urlValue || L('Sekme', 'Tab')}
+              </span><span aria-hidden="true">↗</span>
             </button>
           {:else}
-            <small class="archive-note">Arşivde eşleşen sekme yok.</small>
+            <small class="archive-note">
+              {L('Arşivde eşleşen sekme yok.', 'No matching tabs in archive.')}
+            </small>
           {/each}
           {#if archivedTabs.length > 0}
             <button
@@ -1310,13 +1371,16 @@
               onclick={() => {
                 archiveError = restoreArchivedTabs(archivedTabs.map((t) => t.id))
                   ? ''
-                  : 'Arşiv kaydı güncellenemedi.'
-              }}>Bu alandaki tümünü geri getir</button
+                  : L('Arşiv kaydı güncellenemedi.', 'Could not update archive.')
+              }}>{L('Bu alandaki tümünü geri getir', 'Restore all in this workspace')}</button
             >
           {/if}
-          <small class="archive-note"
-            >Arşiv sekmeleri kapatmaz; açık sekme listesinden ayırır.</small
-          >
+          <small class="archive-note">
+            {L(
+              'Arşiv sekmeleri kapatmaz; açık sekme listesinden ayırır.',
+              'Archiving does not close tabs; it moves them out of the open tabs list.'
+            )}
+          </small>
         </div>
       </div>
     {/if}

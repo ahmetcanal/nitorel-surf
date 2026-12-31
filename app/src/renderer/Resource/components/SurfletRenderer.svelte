@@ -19,7 +19,8 @@
   import type { WebviewTag } from 'electron'
   import { all, createLowlight } from 'lowlight'
   import { toHtml } from 'hast-util-to-html'
-  import { writable, readable, type Readable } from 'svelte/store'
+  import { fromStore, writable, readable, type Readable } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import { useResourceManager } from '@deta/services/resources'
   import { ResourceTagsBuiltInKeys } from '@deta/types'
   import type { Resource } from '@deta/services/resources'
@@ -58,6 +59,9 @@
   let startY = 0
   let startHeight = 0
   let localTitle = $title
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   const log = useLogScope('SurfletRenderer')
   const resourceManager = useResourceManager()
@@ -348,7 +352,10 @@
         'image/png',
         blob,
         {
-          name: `Ekran Görüntüsü ${getFormattedDate(Date.now())}`
+          name: L(
+            `Ekran Görüntüsü ${getFormattedDate(Date.now())}`,
+            `Screenshot ${getFormattedDate(Date.now())}`
+          )
         },
         [ResourceTag.screenshot(), ResourceTag.silent()]
       )
@@ -629,7 +636,12 @@
             class="text-sm flex items-center gap-2 p-1 rounded-md hover:bg-gray-500/30 transition-colors opacity-40"
             on:click|stopPropagation={() => (collapsed = !collapsed)}
           >
-            <div use:tooltip={{ text: collapsed ? 'Expand' : 'Collapse', position: 'right' }}>
+            <div
+              use:tooltip={{
+                text: collapsed ? L('Genişlet', 'Expand') : L('Daralt', 'Collapse'),
+                position: 'right'
+              }}
+            >
               <Icon
                 name="chevron.right"
                 className="{!collapsed && expandable
@@ -649,7 +661,7 @@
             on:keydown={handleInputKeydown}
             on:click|stopPropagation
             disabled={true}
-            placeholder="Ad"
+            placeholder={L('Ad', 'Name')}
             class="text-base font-medium bg-gray-800 w-full rounded-md p-1 bg-transparent focus:outline-none opacity-60 focus:opacity-100 cursor-text"
           />
         </div>
@@ -663,14 +675,14 @@
               on:click|stopPropagation={() => showPreviewView()}
               class:active={shouldShowPreview}
             >
-              <div class="flex items-center gap-2">Uygulama</div>
+              <div class="flex items-center gap-2">{L('Uygulama', 'App')}</div>
             </button>
             <button
               class="no-custom px-3 py-1 text-sm"
               on:click|stopPropagation={() => showCodeView()}
               class:active={!shouldShowPreview}
             >
-              <div class="flex items-center gap-2">Kod</div>
+              <div class="flex items-center gap-2">{L('Kod', 'Code')}</div>
             </button>
           </div>
         {/if}
@@ -680,7 +692,7 @@
             <div
               class="p-1 opacity-60"
               use:tooltip={{
-                text: 'Uygulama oluşturuluyor...',
+                text: L('Uygulama oluşturuluyor...', 'Generating app...'),
                 position: 'left'
               }}
             >
@@ -698,7 +710,10 @@
               {#if showUnLink && $resource}
                 <button
                   on:click|stopPropagation={handleUnLink}
-                  use:tooltip={{ text: 'Sayfayla bağlantıyı kaldır', position: 'left' }}
+                  use:tooltip={{
+                    text: L('Sayfayla bağlantıyı kaldır', 'Unlink from page'),
+                    position: 'left'
+                  }}
                   class="flex items-center p-1 rounded-md transition-colors"
                 >
                   <Icon name="close" />
@@ -719,7 +734,7 @@
 
               {#if shouldShowPreview}
                 <button
-                  use:tooltip={{ text: 'Yenile', position: 'left' }}
+                  use:tooltip={{ text: L('Yenile', 'Reload'), position: 'left' }}
                   class="flex items-center p-1 rounded-md transition-colors"
                   on:click|stopPropagation={() => reloadApp()}
                 >
@@ -733,7 +748,7 @@
                 </button>
               {:else}
                 <button
-                  use:tooltip={{ text: 'Kodu Kopyala', position: 'left' }}
+                  use:tooltip={{ text: L('Kodu Kopyala', 'Copy Code'), position: 'left' }}
                   class="flex items-center p-1 rounded-md transition-colors"
                   on:click|stopPropagation={handleCopyCode}
                 >

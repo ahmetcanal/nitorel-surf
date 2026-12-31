@@ -1,3 +1,5 @@
+import { pickLang } from '../shared/lang.mjs'
+
 export interface WebAuthnAccountLike {
   credentialId?: string | null
   displayName?: string | null
@@ -51,7 +53,7 @@ export function formatWebAuthnAccountLabel(account: WebAuthnAccountLike, index: 
   }
   if (displayName) return displayName
   if (name) return name
-  return `Geçiş anahtarı #${index + 1}`
+  return pickLang(`Geçiş anahtarı #${index + 1}`, `Passkey #${index + 1}`)
 }
 
 export function buildWebAuthnAccountDialogPlan(
@@ -75,25 +77,34 @@ export function buildWebAuthnAccountDialogPlan(
 
   const visible = uniqueAccounts.slice(0, MAX_WEBAUTHN_ACCOUNTS)
   const truncatedCount = Math.max(0, uniqueAccounts.length - visible.length)
-  const rpId = sanitizeWebAuthnText(details?.relyingPartyId, 96) || 'Bu site'
+  const rpId = sanitizeWebAuthnText(details?.relyingPartyId, 96) || pickLang('Bu site', 'This site')
   const labels = visible.map((entry, idx) => formatWebAuthnAccountLabel(entry.account, idx))
 
   const detailLines = [
-    `${rpId} için güvenlik anahtarınızda birden fazla kayıtlı geçiş anahtarı (passkey) bulundu.`,
-    'Devam etmek istediğiniz hesabı seçin veya isteği iptal etmek için Vazgeç düğmesine basın.'
+    pickLang(
+      `${rpId} için güvenlik anahtarınızda birden fazla kayıtlı geçiş anahtarı (passkey) bulundu.`,
+      `Multiple saved passkeys were found on your security key for ${rpId}.`
+    ),
+    pickLang(
+      'Devam etmek istediğiniz hesabı seçin veya isteği iptal etmek için Vazgeç düğmesine basın.',
+      'Select the account you want to continue with, or press Cancel to abort the request.'
+    )
   ]
   if (truncatedCount > 0) {
     detailLines.push(
-      `Not: İlk ${visible.length} hesap gösteriliyor (${truncatedCount} ek kayıt gizlendi).`
+      pickLang(
+        `Not: İlk ${visible.length} hesap gösteriliyor (${truncatedCount} ek kayıt gizlendi).`,
+        `Note: Showing the first ${visible.length} accounts (${truncatedCount} additional entries hidden).`
+      )
     )
   }
 
   return {
     kind: 'prompt',
-    title: 'Geçiş anahtarı seç',
-    message: `${rpId} için giriş hesabını seçin`,
+    title: pickLang('Geçiş anahtarı seç', 'Choose a passkey'),
+    message: pickLang(`${rpId} için giriş hesabını seçin`, `Choose a sign-in account for ${rpId}`),
     detail: detailLines.join('\n'),
-    buttons: ['Vazgeç', ...labels],
+    buttons: [pickLang('Vazgeç', 'Cancel'), ...labels],
     cancelId: 0,
     defaultId: 1,
     credentialIds: visible.map((entry) => entry.credentialId),

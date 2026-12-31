@@ -1,6 +1,8 @@
 <script lang="ts">
   import { Notebook, type NotebookCoverColor } from '@deta/services/notebooks'
   import { clickOutside, generateID } from '@deta/utils'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
+  import { fromStore } from 'svelte/store'
   import { type Fn } from '@deta/types'
   import NotebookCoverSticker from './NotebookCoverSticker.svelte'
   import { toNitorelCover } from './nitorelCovers'
@@ -14,7 +16,7 @@
     scribble,
 
     title,
-    placeholder = 'Adsız Defter',
+    placeholder,
     color,
     textured = true,
 
@@ -51,6 +53,9 @@
     onpin?: Fn
     onunpin?: Fn
   } = $props()
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   const scribbleValue = $derived(scribble ?? notebook?.data?.customization?.coverScribble)
 
@@ -184,7 +189,7 @@
         class="text"
         spellcheck="false"
         role="none"
-        {placeholder}
+        placeholder={placeholder ?? L('Adsız Defter', 'Untitled Notebook')}
         onkeydown={(e) => {
           if (e.key === 'Escape') {
             e.preventDefault()

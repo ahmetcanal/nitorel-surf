@@ -1,6 +1,7 @@
 import { type MentionItem } from '@deta/editor'
 import type { ActionProvider, TeletypeAction } from '../types'
 import { generateUUID, useLogScope, prependProtocol, getFileKind, normalizeURL } from '@deta/utils'
+import { pickLang } from '@deta/utils/i18n'
 import { useResourceManager } from '../../resources'
 import { type HistoryEntry } from '@deta/types'
 import { useBrowser } from '../../browser'
@@ -50,13 +51,13 @@ export class HostnameProvider implements ActionProvider {
     const url = entry.url ? prependProtocol(entry.url) : null
     return {
       id: `hostname-${generateUUID()}`,
-      name: `${normalizeURL(url!)} adresine git`,
+      name: pickLang(`${normalizeURL(url!)} adresine git`, `Go to ${normalizeURL(url!)}`),
       icon: url ? `favicon;;${url}` : `file;;${getFileKind(entry.type)}`,
-      section: 'Gezinti',
+      section: pickLang('Gezinti', 'Navigation'),
       priority,
       keywords,
       // description: `Navigate to ${normalizeURL(url!)}`,
-      buttonText: 'Git',
+      buttonText: pickLang('Git', 'Go'),
       handler: async ({ viewId }) => {
         await this.browser.handleTeletypeNavigateURL(entry.url!, 'active_tab', viewId)
       }

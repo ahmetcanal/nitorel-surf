@@ -1,3 +1,5 @@
+import { pickLang } from '../shared/lang.mjs'
+
 export const MAX_BACKUP_BYTES = 8 * 1024 * 1024
 export type BackupFolder = { id: string; name: string; parentId: string | null }
 export type BackupLink = { folderId: string | null; url: string; title: string }
@@ -93,7 +95,7 @@ export function parsePortableBackup(raw: unknown): PortableBackup {
   for (const t of tabs) {
     if (!object(t)) throw new Error('Invalid tab')
     const url = portableUrl(t.url),
-      workspace = label(t.workspace, 80) || 'Genel'
+      workspace = label(t.workspace, 80) || pickLang('Genel', 'General')
     if (!url) throw new Error('Invalid tab URL')
     const key = JSON.stringify([workspace, url])
     if (tabKeys.has(key)) continue
@@ -152,7 +154,9 @@ export function recoveryTree(
   const folders: BackupFolder[] = [
     {
       id: rootId,
-      name: 'Geri yüklenen yedek · ' + new Date().toISOString().slice(0, 10),
+      name:
+        pickLang('Geri yüklenen yedek · ', 'Restored backup · ') +
+        new Date().toISOString().slice(0, 10),
       parentId: null
     }
   ]
@@ -169,7 +173,7 @@ export function recoveryTree(
   }))
   if (backup.tabs.length) {
     const tabsRoot = id()
-    folders.push({ id: tabsRoot, name: 'Açık sekmeler', parentId: rootId })
+    folders.push({ id: tabsRoot, name: pickLang('Açık sekmeler', 'Open tabs'), parentId: rootId })
     const ws = new Map<string, string>()
     for (const tab of backup.tabs) {
       let folderId = ws.get(tab.workspace)

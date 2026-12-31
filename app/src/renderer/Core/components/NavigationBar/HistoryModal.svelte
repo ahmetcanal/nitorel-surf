@@ -2,12 +2,17 @@
 
 <script lang="ts">
   import { onDestroy, tick } from 'svelte'
+  import { fromStore } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import { Icon } from '@deta/icons'
   import { useTabs } from '@deta/services/tabs'
   import { useViewManager } from '@deta/services/views'
   import { getCleanHostname } from '@deta/utils'
   import { siteIconsStore, siteIconSrc, requestSiteIcon } from '../../stores/siteIcons'
   import type { HistoryEntry } from '@deta/types'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   let {
     open = false,
@@ -76,7 +81,7 @@
     if (!raw) return ''
     const date = new Date(raw)
     if (Number.isNaN(date.getTime())) return ''
-    return date.toLocaleString('tr-TR', {
+    return date.toLocaleString(langState.current === 'en' ? 'en-US' : 'tr-TR', {
       day: '2-digit',
       month: 'short',
       hour: '2-digit',
@@ -110,7 +115,7 @@
     class="history-backdrop"
     role="dialog"
     aria-modal="true"
-    aria-label="Tarama Geçmişi"
+    aria-label={L('Tarama Geçmişi', 'Browsing History')}
     tabindex="-1"
     onclick={(e) => {
       if (e.target === e.currentTarget) onClose()
@@ -121,14 +126,14 @@
       <header class="history-head">
         <div class="history-title">
           <Icon name="history" size="18px" />
-          <h2>Tarama Geçmişi</h2>
+          <h2>{L('Tarama Geçmişi', 'Browsing History')}</h2>
           <span class="count">{filteredEntries.length}</span>
         </div>
         <button
           type="button"
           class="close-btn"
-          aria-label="Geçmişi kapat"
-          title="Kapat (Esc)"
+          aria-label={L('Geçmişi kapat', 'Close history')}
+          title={L('Kapat (Esc)', 'Close (Esc)')}
           onclick={onClose}
         >
           ×
@@ -140,15 +145,17 @@
           bind:this={inputEl}
           type="search"
           bind:value={query}
-          placeholder="Geçmişte başlık veya adres ara…"
-          aria-label="Tarama geçmişinde ara"
+          placeholder={L('Geçmişte başlık veya adres ara…', 'Search history by title or URL…')}
+          aria-label={L('Tarama geçmişinde ara', 'Search browsing history')}
         />
       </div>
 
       <div class="history-list">
         {#if filteredEntries.length === 0}
           <p class="empty">
-            {query.trim() ? 'Eşleşen geçmiş kaydı bulunamadı.' : 'Henüz tarama geçmişi yok.'}
+            {query.trim()
+              ? L('Eşleşen geçmiş kaydı bulunamadı.', 'No matching history entries found.')
+              : L('Henüz tarama geçmişi yok.', 'No browsing history yet.')}
           </p>
         {:else}
           {#each filteredEntries as entry (entry.id)}
@@ -185,8 +192,11 @@
               <button
                 type="button"
                 class="del-btn"
-                title="Geçmişten sil"
-                aria-label={`${entry.title || host} kaydını geçmişten sil`}
+                title={L('Geçmişten sil', 'Delete from history')}
+                aria-label={L(
+                  `${entry.title || host} kaydını geçmişten sil`,
+                  `Delete ${entry.title || host} from history`
+                )}
                 onclick={(e) => removeEntry(entry, e)}
               >
                 ×

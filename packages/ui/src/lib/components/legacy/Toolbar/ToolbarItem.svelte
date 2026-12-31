@@ -1,9 +1,13 @@
 <script lang="ts">
   import { afterUpdate } from 'svelte'
-  import { writable } from 'svelte/store'
+  import { fromStore, writable } from 'svelte/store'
   import { generateRootDomain } from '@deta/utils'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
 
   import { Icon } from '@deta/icons'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   export let active: boolean
   export let name: string
@@ -92,7 +96,7 @@
         </div>
       </div>
       <div class="right">
-        <div class="service">Doğrudan Aç</div>
+        <div class="service">{L('Doğrudan Aç', 'Open Directly')}</div>
         <div class="icon-wrapper">
           <Icon name="arrow" color={active ? '#FFFFFF' : '#d2838a'} />
         </div>

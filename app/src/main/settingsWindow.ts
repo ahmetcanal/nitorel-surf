@@ -5,6 +5,7 @@ import { join } from 'path'
 import { is } from '@electron-toolkit/utils'
 import { applyCSPToSession } from './csp'
 import { isMac } from '@deta/utils/system'
+import { pickLang } from '@deta/utils/i18n'
 import { SettingsWindowTab } from '@deta/types/src/window.types'
 import { SettingsWindowEntrypoint } from './utils'
 import { getUserConfig } from './config'
@@ -35,7 +36,7 @@ export function createSettingsWindow(tab?: SettingsWindowTab) {
     show: false,
     resizable: true,
     autoHideMenuBar: true,
-    title: 'Ayarlar',
+    title: pickLang('Ayarlar', 'Settings'),
     frame: !isMac(),
     trafficLightPosition: { x: 24, y: 24 },
     titleBarStyle: isMac() ? 'hidden' : 'default',
@@ -103,4 +104,10 @@ function loadSettingsPage(win: BrowserWindow, tab?: SettingsWindowTab) {
 
 export function getSettingsWindow(): BrowserWindow | undefined {
   return settingsWindow
+}
+
+export function refreshSettingsWindowTitle(): void {
+  if (settingsWindow && !settingsWindow.isDestroyed()) {
+    settingsWindow.setTitle(pickLang('Ayarlar', 'Settings'))
+  }
 }

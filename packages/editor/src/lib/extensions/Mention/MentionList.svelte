@@ -1,7 +1,12 @@
 <script lang="ts">
+  import { fromStore } from 'svelte/store'
   import { DynamicIcon } from '@deta/icons'
   import { Favicon } from '@deta/ui'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import { MentionItemType, type MentionItem } from '../../types'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   let {
     items = [],
@@ -67,15 +72,15 @@
   const getSectionTitle = (type: MentionItemType) => {
     switch (type) {
       case MentionItemType.BUILT_IN:
-        return 'Yerleşik'
+        return L('Yerleşik', 'Built-in')
       case MentionItemType.MODEL:
-        return 'Modeller'
+        return L('Modeller', 'Models')
       case MentionItemType.CONTEXT:
-        return 'Defterler'
+        return L('Defterler', 'Notebooks')
       case MentionItemType.RESOURCE:
-        return 'Kitaplığım'
+        return L('Kitaplığım', 'My Library')
       default:
-        return 'Diğer'
+        return L('Diğer', 'Other')
     }
   }
 </script>
@@ -135,10 +140,10 @@
   {:else if loading}
     <div class="item">
       <DynamicIcon name="spinner" size="16px" />
-      <div class="item-text">Aranıyor…</div>
+      <div class="item-text">{L('Aranıyor…', 'Searching…')}</div>
     </div>
   {:else if !hideEmpty}
-    <div class="item">Hiçbir şey bulunamadı</div>
+    <div class="item">{L('Hiçbir şey bulunamadı', 'Nothing found')}</div>
   {/if}
 </div>
 

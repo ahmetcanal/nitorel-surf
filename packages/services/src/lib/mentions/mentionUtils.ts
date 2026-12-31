@@ -45,7 +45,7 @@ export function filterAndSortMentions(
   const results = fuse.search(query)
   const filtered = results
     .map((result) => result.item)
-    .filter((item) => item.name !== 'Adsız Sekme')
+    .filter((item) => item.name !== 'Adsız Sekme' && item.name !== 'Untitled Tab')
 
   return maxResults ? filtered.slice(0, maxResults) : filtered
 }

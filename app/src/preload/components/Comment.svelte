@@ -2,7 +2,9 @@
   import './index.css'
 
   import { createEventDispatcher } from 'svelte'
+  import { fromStore } from 'svelte/store'
   import { Icon, IconConfirmation } from '@deta/icons'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
 
   import Wrapper from './Wrapper.svelte'
   import Button from './Button.svelte'
@@ -13,6 +15,9 @@
   import { slide } from 'svelte/transition'
 
   export let text = ''
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   let openIcon: IconConfirmation
   let removeIcon: IconConfirmation
@@ -87,13 +92,17 @@
       parseHashtags
       submitOnEnter
       autofocus={false}
-      placeholder="Düşüncelerini not al…"
+      placeholder={L('Düşüncelerini not al…', 'Jot down your thoughts…')}
     />
   </div>
 
   <div class="footer">
     {#if didSave}
-      <div data-tooltip="Kaydedildi!" class="success" transition:slide={{ axis: 'x' }}>
+      <div
+        data-tooltip={L('Kaydedildi!', 'Saved!')}
+        class="success"
+        transition:slide={{ axis: 'x' }}
+      >
         <Icon name="check" />
         <!-- <p>Saved!</p> -->
       </div>
@@ -105,11 +114,11 @@
 
     <CopyButton {text} />
 
-    <Button on:click={handleRemove} tooltip="Yorumu Kaldır">
+    <Button on:click={handleRemove} tooltip={L('Yorumu Kaldır', 'Remove Comment')}>
       <IconConfirmation bind:this={removeIcon} name="trash" confirmationIcon="spinner" />
     </Button>
 
-    <Button on:click={handleClose} tooltip="Yorumu Kapat" icon="close" />
+    <Button on:click={handleClose} tooltip={L('Yorumu Kapat', 'Close Comment')} icon="close" />
   </div>
 </Wrapper>
 

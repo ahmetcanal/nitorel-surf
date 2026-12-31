@@ -1,3 +1,5 @@
+import { pickLang } from '@deta/utils/i18n'
+
 export const DEFAULT_SEARCH_ENGINE = 'google'
 export const SEARCH_ENGINES: {
   key: string
@@ -8,7 +10,9 @@ export const SEARCH_ENGINES: {
 }[] = [
   {
     key: 'google',
-    title: 'Google ile Ara',
+    get title(): string {
+      return pickLang('Google ile Ara', 'Search with Google')
+    },
     shortcuts: ['gg', 'google'],
     getUrl: (query: string) => `https://www.google.com/search?q=${query}`,
     getCompletions: async (query: string) => {
@@ -37,38 +41,50 @@ export const SEARCH_ENGINES: {
   },
   {
     key: 'perplexity',
-    title: 'Perplexity Kullan',
+    get title(): string {
+      return pickLang('Perplexity Kullan', 'Use Perplexity')
+    },
     shortcuts: ['ppx', 'perplexity'],
     getUrl: (query: string) => `https://www.perplexity.ai/?q=${query}`
   },
   {
     key: 'bing',
-    title: 'Bing ile Ara',
+    get title(): string {
+      return pickLang('Bing ile Ara', 'Search with Bing')
+    },
     shortcuts: ['bing'],
     getUrl: (query: string) => `https://www.bing.com/search?q=${query}`
   },
   {
     key: 'copilot',
-    title: 'Bing Copilot Kullan',
+    get title(): string {
+      return pickLang('Bing Copilot Kullan', 'Use Bing Copilot')
+    },
     shortcuts: ['bing', 'copilot'],
     getUrl: (query: string) =>
       `https://www.bing.com/search?q=${query}&qs=SYC&showconv=1&sendquery=1&FORM=ASCHT2&sp=2&lq=0`
   },
   {
     key: 'duckduckgo',
-    title: 'DuckDuckGo ile Ara',
+    get title(): string {
+      return pickLang('DuckDuckGo ile Ara', 'Search with DuckDuckGo')
+    },
     shortcuts: ['ddgo', 'duckduckgo'],
     getUrl: (query: string) => `https://duckduckgo.com/?q=${query}`
   },
   {
     key: 'ecosia',
-    title: 'Ecosia ile Ara',
+    get title(): string {
+      return pickLang('Ecosia ile Ara', 'Search with Ecosia')
+    },
     shortcuts: ['ecosia'],
     getUrl: (query: string) => `https://www.ecosia.org/search?method=index&q=${query}`
   },
   {
     key: 'brave',
-    title: 'Brave ile Ara',
+    get title(): string {
+      return pickLang('Brave ile Ara', 'Search with Brave')
+    },
     shortcuts: ['brave'],
     getUrl: (query: string) => `https://search.brave.com/search?source=web&q=${query}`
   },
@@ -80,49 +96,65 @@ export const SEARCH_ENGINES: {
       },*/
   {
     key: 'wolframalpha',
-    title: 'WolframAlpha’da Ara',
+    get title(): string {
+      return pickLang('WolframAlpha’da Ara', 'Search WolframAlpha')
+    },
     shortcuts: ['wolframalpha'],
     getUrl: (query: string) => `https://www.wolframalpha.com/input?i=${query}`
   },
   {
     key: 'twitter',
-    title: 'X’te (Twitter) Ara',
+    get title(): string {
+      return pickLang('X’te (Twitter) Ara', 'Search on X (Twitter)')
+    },
     shortcuts: ['tw', 'x.com', 'twitter'],
     getUrl: (query: string) => `https://twitter.com/search?q=${query}&src=typed_query`
   },
   {
     key: 'reddit',
-    title: 'Reddit’te Ara',
+    get title(): string {
+      return pickLang('Reddit’te Ara', 'Search on Reddit')
+    },
     shortcuts: ['reddit'],
     getUrl: (query: string) => `https://www.reddit.com/search/?q=${query}`
   },
   {
     key: 'unsplash',
-    title: 'Unsplash’te Ara',
+    get title(): string {
+      return pickLang('Unsplash’te Ara', 'Search on Unsplash')
+    },
     shortcuts: ['unsplash'],
     getUrl: (query: string) => `https://unsplash.com/s/photos/${query}`
   },
   {
     key: 'pinterest',
-    title: 'Pinterest’te Ara',
+    get title(): string {
+      return pickLang('Pinterest’te Ara', 'Search on Pinterest')
+    },
     shortcuts: ['pinterest'],
     getUrl: (query: string) => `https://www.pinterest.com/search/pins/?q=${query}&rs=typed`
   },
   {
     key: 'youtube',
-    title: 'YouTube’da Ara',
+    get title(): string {
+      return pickLang('YouTube’da Ara', 'Search on YouTube')
+    },
     shortcuts: ['yt', 'youtube'],
     getUrl: (query: string) => `https://www.youtube.com/results?search_query=${query}`
   },
   {
     key: 'gmail',
-    title: 'Gmail’de Ara',
+    get title(): string {
+      return pickLang('Gmail’de Ara', 'Search in Gmail')
+    },
     shortcuts: ['gmail', 'googlemail', 'mail'],
     getUrl: (query: string) => `https://mail.google.com/mail/u/0/#search/${query}`
   },
   {
     key: 'kagi',
-    title: 'Kagi ile Ara',
+    get title(): string {
+      return pickLang('Kagi ile Ara', 'Search with Kagi')
+    },
     shortcuts: ['kagi'],
     getUrl: (query: string) => `https://kagi.com/search?q=${query}`
   }
@@ -144,12 +176,30 @@ export interface SearchBang {
 export const BUILT_IN_SEARCH_BANGS: readonly SearchBang[] = [
   { shortcut: 'gh', name: 'GitHub', template: 'https://github.com/search?q=%s' },
   { shortcut: 'yt', name: 'YouTube', template: 'https://www.youtube.com/results?search_query=%s' },
-  { shortcut: 'mdn', name: 'MDN Web Docs', template: 'https://developer.mozilla.org/en-US/search?q=%s' },
-  { shortcut: 'w', name: 'Vikipedi (TR)', template: 'https://tr.wikipedia.org/w/index.php?search=%s' },
-  { shortcut: 'wen', name: 'Wikipedia (EN)', template: 'https://en.wikipedia.org/w/index.php?search=%s' },
+  {
+    shortcut: 'mdn',
+    name: 'MDN Web Docs',
+    template: 'https://developer.mozilla.org/en-US/search?q=%s'
+  },
+  {
+    shortcut: 'w',
+    get name(): string {
+      return pickLang('Vikipedi (TR)', 'Wikipedia (TR)')
+    },
+    template: 'https://tr.wikipedia.org/w/index.php?search=%s'
+  },
+  {
+    shortcut: 'wen',
+    name: 'Wikipedia (EN)',
+    template: 'https://en.wikipedia.org/w/index.php?search=%s'
+  },
   { shortcut: 'npm', name: 'npm', template: 'https://www.npmjs.com/search?q=%s' },
   { shortcut: 'so', name: 'Stack Overflow', template: 'https://stackoverflow.com/search?q=%s' },
-  { shortcut: 'arch', name: 'Arch Wiki', template: 'https://wiki.archlinux.org/index.php?search=%s' },
+  {
+    shortcut: 'arch',
+    name: 'Arch Wiki',
+    template: 'https://wiki.archlinux.org/index.php?search=%s'
+  },
   { shortcut: 'r', name: 'Reddit', template: 'https://www.reddit.com/search/?q=%s' },
   { shortcut: 'x', name: 'X', template: 'https://x.com/search?q=%s' },
   { shortcut: 'g', name: 'Google', template: 'https://www.google.com/search?q=%s' },

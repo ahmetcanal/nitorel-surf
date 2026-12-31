@@ -1,9 +1,10 @@
 <script lang="ts">
   import { createEventDispatcher, onMount, tick } from 'svelte'
-  import { derived, writable, type Readable } from 'svelte/store'
+  import { derived, fromStore, writable, type Readable } from 'svelte/store'
   import { DropdownMenu, type CustomEventHandler } from 'bits-ui'
 
   import { flyAndScaleDirectional, focus, wait } from '@deta/utils'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import type { SelectItem } from '.'
   import SelectDropdownItem from './SelectDropdownItem.svelte'
   import { Icon } from '@deta/icons'
@@ -13,10 +14,13 @@
   export let footerItem: SelectItem | null | boolean = null
   export let search: 'auto' | 'manual' | 'disabled' = 'disabled'
   export let searchValue = writable<string>('')
-  export let inputPlaceholder = 'Filter...'
-  export let emptyPlaceholder = 'Öğe bulunamadı'
-  export let loadingPlaceholder = 'Loading...'
+  export let inputPlaceholder: string | undefined = undefined
+  export let emptyPlaceholder: string | undefined = undefined
+  export let loadingPlaceholder: string | undefined = undefined
   export let open = writable(false)
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
   export let openOnHover: boolean | number = false
   export let closeOnMouseLeave = true
   export let keepHeightWhileSearching = false
@@ -191,7 +195,7 @@
             <input
               bind:this={inputElem}
               bind:value={$searchValue}
-              placeholder={inputPlaceholder}
+              placeholder={inputPlaceholder ?? L('Filtrele...', 'Filter...')}
               class="search-input"
               use:focus={inputFocused}
             />
@@ -228,10 +232,14 @@
               {/if}
             {/each}
           {:else if loading}
-            <div class="placeholder-text">{loadingPlaceholder}</div>
+            <div class="placeholder-text">
+              {loadingPlaceholder ?? L('Yükleniyor...', 'Loading...')}
+            </div>
           {:else}
             <slot name="empty">
-              <div class="placeholder-text">{emptyPlaceholder}</div>
+              <div class="placeholder-text">
+                {emptyPlaceholder ?? L('Öğe bulunamadı', 'No items found')}
+              </div>
             </slot>
           {/if}
         </div>

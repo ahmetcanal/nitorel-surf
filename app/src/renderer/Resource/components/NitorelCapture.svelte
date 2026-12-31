@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
+  import { fromStore } from 'svelte/store'
   import { useConfig } from '@deta/services'
   import { resolveNewTabSubmitTarget, resolveNavigationInput } from '@deta/services/browser'
   import { useMessagePortClient } from '@deta/services/messagePort'
@@ -9,6 +10,7 @@
     SEARCH_ENGINES,
     parseStringIntoBrowserLocation
   } from '@deta/utils'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
 
   /*
    * Araştırma Masası capture & search box:
@@ -30,16 +32,39 @@
     onCaptured?: (target: Target) => void
   } = $props()
 
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
+
   const DRAFT_KEY = 'nitorel-capture-draft'
   const DUMP_LIST_KEY = 'nitorel-dump-list'
   const NEW_LIST_VALUE = '__new__'
   const PROFILE = 'https://nitorel.com/profil'
 
-  const TARGETS: { id: Target; label: string; done: string; key: string; tint: string }[] = [
-    { id: 'dump', label: "Dump'a at", done: "Dump'a eklendi", key: '1', tint: '#fdeee0' },
-    { id: 'marks', label: "Marks'a kaydet", done: "Marks'a kaydedildi", key: '2', tint: '#fde8ea' },
-    { id: 'day', label: "Day'e yaz", done: 'Bugünün kaydına eklendi', key: '3', tint: '#e8eefb' }
-  ]
+  const TARGETS = $derived<
+    { id: Target; label: string; done: string; key: string; tint: string }[]
+  >([
+    {
+      id: 'dump',
+      label: L("Dump'a at", 'Send to Dump'),
+      done: L("Dump'a eklendi", 'Added to Dump'),
+      key: '1',
+      tint: '#fdeee0'
+    },
+    {
+      id: 'marks',
+      label: L("Marks'a kaydet", 'Save to Marks'),
+      done: L("Marks'a kaydedildi", 'Saved to Marks'),
+      key: '2',
+      tint: '#fde8ea'
+    },
+    {
+      id: 'day',
+      label: L("Day'e yaz", 'Write to Day'),
+      done: L('Bugünün kaydına eklendi', 'Added to today’s log'),
+      key: '3',
+      tint: '#e8eefb'
+    }
+  ])
 
   const config = useConfig()
   const messagePort = useMessagePortClient()
@@ -216,7 +241,13 @@
       payload = parseStringIntoBrowserLocation(trimmed) ?? trimmed
     }
     if (target === 'marks' && !/https?:\/\/\S+/i.test(payload)) {
-      show({ tone: 'warn', text: 'Marks için bir link yapıştır. Düz metin Dump ya da Day için.' })
+      show({
+        tone: 'warn',
+        text: L(
+          'Marks için bir link yapıştır. Düz metin Dump ya da Day için.',
+          'Paste a link for Marks. Plain text goes to Dump or Day.'
+        )
+      })
       return
     }
 
@@ -242,24 +273,40 @@
           tone: 'ok',
           text:
             result.status === 'duplicate'
-              ? 'Bu link Marks’ta zaten var'
+              ? L('Bu link Marks’ta zaten var', 'This link is already in Marks')
               : result.status === 'queued'
-                ? 'Çevrimdışı kuyruğa alındı; bağlantı gelince gönderilecek'
+                ? L(
+                    'Çevrimdışı kuyruğa alındı; bağlantı gelince gönderilecek',
+                    'Queued offline; will be sent when back online'
+                  )
                 : meta.done,
           open: result.status === 'queued' ? undefined : target
         })
         onCaptured?.(target)
         field?.focus()
       } else if (result.reason === 'signed-out') {
-        show({ tone: 'warn', text: 'Nitorel oturumu yok. Metnin duruyor.', signIn: true })
+        show({
+          tone: 'warn',
+          text: L(
+            'Nitorel oturumu yok. Metnin duruyor.',
+            'Not signed in to Nitorel. Your text is still here.'
+          ),
+          signIn: true
+        })
       } else {
         show({
           tone: 'warn',
-          text: `Kaydedilemedi${result.detail ? ` (${result.detail})` : ''}. Metnin duruyor.`
+          text: L(
+            `Kaydedilemedi${result.detail ? ` (${result.detail})` : ''}. Metnin duruyor.`,
+            `Could not save${result.detail ? ` (${result.detail})` : ''}. Your text is still here.`
+          )
         })
       }
     } catch {
-      show({ tone: 'warn', text: 'Kaydedilemedi. Metnin duruyor.' })
+      show({
+        tone: 'warn',
+        text: L('Kaydedilemedi. Metnin duruyor.', 'Could not save. Your text is still here.')
+      })
     } finally {
       busy = null
     }
@@ -311,15 +358,18 @@
     onkeydown={onKeydown}
     rows="2"
     spellcheck="false"
-    placeholder="Aklından geçeni yaz, link yapıştır ya da ara…"
-    aria-label="Yaz, kaydet ya da ara"
+    placeholder={L(
+      'Aklından geçeni yaz, link yapıştır ya da ara…',
+      'Jot down a thought, paste a link, or search…'
+    )}
+    aria-label={L('Yaz, kaydet ya da ara', 'Write, save, or search')}
   ></textarea>
 
   {#if suggestions.length > 0}
     <div
       class="capture-suggestions"
       role="listbox"
-      aria-label="Arama önerileri"
+      aria-label={L('Arama önerileri', 'Search suggestions')}
       data-capture-suggestions
     >
       {#each suggestions as item, idx (item)}
@@ -354,7 +404,7 @@
           title={`${t.label} (Alt+${t.key})`}
           onclick={() => save(t.id)}
         >
-          <span>{busy === t.id ? 'Kaydediliyor…' : t.label}</span>
+          <span>{busy === t.id ? L('Kaydediliyor…', 'Saving…') : t.label}</span>
           <kbd>Alt {t.key}</kbd>
         </button>
       {/each}
@@ -367,8 +417,8 @@
             type="text"
             class="dump-list-input"
             maxlength="80"
-            placeholder="Liste adı…"
-            aria-label="Yeni Dump liste adı"
+            placeholder={L('Liste adı…', 'List name…')}
+            aria-label={L('Yeni Dump liste adı', 'New Dump list name')}
             bind:value={newDumpListName}
             onkeydown={(e) => {
               if (e.key === 'Escape') {
@@ -381,8 +431,8 @@
           <button
             type="button"
             class="dump-list-cancel"
-            title="Listeden vazgeç"
-            aria-label="Listeden vazgeç"
+            title={L('Listeden vazgeç', 'Cancel list')}
+            aria-label={L('Listeden vazgeç', 'Cancel list')}
             onclick={() => {
               creatingDumpList = false
               newDumpListName = ''
@@ -393,20 +443,20 @@
         {:else}
           <select
             class="dump-list-select"
-            aria-label="Dump listesi"
-            title="Dump için hedef liste"
+            aria-label={L('Dump listesi', 'Dump list')}
+            title={L('Dump için hedef liste', 'Target list for Dump')}
             value={selectedDumpList}
             onchange={onDumpListChange}
             onfocus={() => void loadDumpLists()}
           >
-            <option value="">Dump: Gelen kutusu</option>
+            <option value="">{L('Dump: Gelen kutusu', 'Dump: Inbox')}</option>
             {#each dumpLists as listName (listName)}
               <option value={listName}>Dump: {listName}</option>
             {/each}
             {#if selectedDumpList && selectedDumpList !== NEW_LIST_VALUE && !dumpLists.some((l) => l.toLocaleLowerCase('tr') === selectedDumpList.toLocaleLowerCase('tr'))}
               <option value={selectedDumpList}>Dump: {selectedDumpList}</option>
             {/if}
-            <option value={NEW_LIST_VALUE}>+ Yeni liste…</option>
+            <option value={NEW_LIST_VALUE}>{L('+ Yeni liste…', '+ New list…')}</option>
           </select>
         {/if}
       </div>
@@ -416,9 +466,12 @@
         class="search"
         disabled={!trimmed}
         onclick={(e) => go(e.ctrlKey || e.metaKey)}
-        title="Aynı sekmede aç ya da web’de ara (Ctrl+Tık: yeni sekme)"
+        title={L(
+          'Aynı sekmede aç ya da web’de ara (Ctrl+Tık: yeni sekme)',
+          'Open in current tab or search the web (Ctrl+Click: new tab)'
+        )}
       >
-        <span>{isOnlyLocation ? 'Aç' : 'Ara'}</span>
+        <span>{isOnlyLocation ? L('Aç', 'Open') : L('Ara', 'Search')}</span>
         <kbd>↵</kbd>
       </button>
     </div>
@@ -430,21 +483,32 @@
         <span>{notice.tone === 'ok' ? '✓' : '!'}</span>
         <span>{notice.text}</span>
         {#if notice.open}
-          <button type="button" class="link" onclick={() => openApp(notice!.open!)}>Aç</button>
+          <button type="button" class="link" onclick={() => openApp(notice!.open!)}>
+            {L('Aç', 'Open')}
+          </button>
         {/if}
         {#if notice.signIn}
           <button type="button" class="link" onclick={() => api().openURL(PROFILE, true)}>
-            nitorel.com'da giriş yap
+            {L("nitorel.com'da giriş yap", 'Sign in on nitorel.com')}
           </button>
         {/if}
       </p>
     {:else if trimmed}
       <p class="hint">
         <kbd>Ctrl ↵</kbd>
-        {smart === 'marks' ? "Marks'a kaydeder" : "Dump'a atar"} · <kbd>⇧ ↵</kbd> yeni satır
+        {smart === 'marks'
+          ? L("Marks'a kaydeder", 'saves to Marks')
+          : L("Dump'a atar", 'sends to Dump')}
+        · <kbd>⇧ ↵</kbd>
+        {L('yeni satır', 'new line')}
       </p>
     {:else}
-      <p class="hint">Yaz ve bırak: Dump, Marks ya da Day. Enter ile ara.</p>
+      <p class="hint">
+        {L(
+          'Yaz ve bırak: Dump, Marks ya da Day. Enter ile ara.',
+          'Write and drop: Dump, Marks, or Day. Press Enter to search.'
+        )}
+      </p>
     {/if}
   </div>
 </section>

@@ -1,7 +1,12 @@
 <svelte:options runes={true} />
 
 <script lang="ts">
+  import { fromStore } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import { HTMLDragZone, type DragculaDragEvent } from '@deta/dragcula'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
   import { DragTypeNames, type DragTypes } from '@deta/types'
   import type { TabItem } from '@deta/services/tabs'
   import { matchesCollectionLinkTab } from '@deta/services/views'
@@ -210,21 +215,21 @@
       list.push({
         type: 'action',
         icon: 'add',
-        text: 'Etkin Sekmeyi Ekle',
+        text: L('Etkin Sekmeyi Ekle', 'Add Active Tab'),
         action: () => onSaveActiveTab(node.collection.id)
       })
     }
     list.push({
       type: 'action',
       icon: 'link',
-      text: 'Bağlantı (URL) Ekle',
+      text: L('Bağlantı (URL) Ekle', 'Add Link (URL)'),
       action: () => onStartAddLink(node.collection.id)
     })
     if (node.depth < 5) {
       list.push({
         type: 'action',
         icon: 'folder',
-        text: 'Alt Klasör Oluştur',
+        text: L('Alt Klasör Oluştur', 'Create Subfolder'),
         action: () => onStartCreateSubfolder(node.collection.id)
       })
     }
@@ -232,21 +237,21 @@
       list.push({
         type: 'action',
         icon: 'external-link',
-        text: 'Tümünü Sekme Olarak Aç',
+        text: L('Tümünü Sekme Olarak Aç', 'Open All in Tabs'),
         action: () => onOpenAllLinks(collectSubtreeLinks(node))
       })
     }
     list.push({
       type: 'action',
       icon: 'edit',
-      text: 'Klasörü Yeniden Adlandır',
+      text: L('Klasörü Yeniden Adlandır', 'Rename Folder'),
       action: () => onStartRename(node.collection)
     })
     list.push({
       type: 'action',
       icon: 'trash',
       kind: 'danger',
-      text: 'Koleksiyonu Sil',
+      text: L('Koleksiyonu Sil', 'Delete Collection'),
       action: () => onDeleteCollection(node.collection.id)
     })
     return list
@@ -257,13 +262,13 @@
       {
         type: 'action',
         icon: 'edit',
-        text: 'Adını Düzenle',
+        text: L('Adını Düzenle', 'Edit Name'),
         action: () => onStartRenameLink(item)
       },
       {
         type: 'action',
         icon: 'external-link',
-        text: 'Yeni Sekmede Aç',
+        text: L('Yeni Sekmede Aç', 'Open in New Tab'),
         action: () => onOpenLink(item, true)
       }
     ]
@@ -271,7 +276,7 @@
       list.push({
         type: 'action',
         icon: 'pin',
-        text: 'Sabit Sekme Olarak Aç',
+        text: L('Sabit Sekme Olarak Aç', 'Open as Pinned Tab'),
         action: () => onPinLink(item)
       })
     }
@@ -279,7 +284,7 @@
       list.push({
         type: 'action',
         icon: 'arrow.up',
-        text: 'Klasörden Çıkar (Kök Dizine)',
+        text: L('Klasörden Çıkar (Kök Dizine)', 'Move Out of Folder (to Root)'),
         action: () => onMoveLinkToRoot(item.id)
       })
     }
@@ -287,7 +292,7 @@
       type: 'action',
       icon: 'trash',
       kind: 'danger',
-      text: 'Yer İminden Çıkar',
+      text: L('Yer İminden Çıkar', 'Remove Bookmark'),
       action: () => onRemoveLink(item.id)
     })
     return list
@@ -323,9 +328,9 @@
         onkeydown={(e) => {
           if (e.key === 'Escape') onCancelInline()
         }}
-        placeholder="Koleksiyon adı…"
+        placeholder={L('Koleksiyon adı…', 'Collection name…')}
         maxlength="80"
-        aria-label="Koleksiyonu yeniden adlandır"
+        aria-label={L('Koleksiyonu yeniden adlandır', 'Rename collection')}
       />
       <button type="submit" class="mini-save" disabled={inlineBusy || !inlineName.trim()}>✓</button>
       <button type="button" class="mini-cancel" onclick={onCancelInline}>×</button>
@@ -402,10 +407,18 @@
           type="button"
           class="row-act"
           data-col-quick-add={node.collection.id}
-          title={canSaveActiveTab ? 'Etkin sekmeyi bu koleksiyona ekle' : 'Bağlantı ekle'}
+          title={canSaveActiveTab
+            ? L('Etkin sekmeyi bu koleksiyona ekle', 'Add active tab to this collection')
+            : L('Bağlantı ekle', 'Add link')}
           aria-label={canSaveActiveTab
-            ? `Etkin sekmeyi ${node.collection.name} koleksiyonuna ekle`
-            : `${node.collection.name} koleksiyonuna bağlantı ekle`}
+            ? L(
+                `Etkin sekmeyi ${node.collection.name} koleksiyonuna ekle`,
+                `Add active tab to ${node.collection.name} collection`
+              )
+            : L(
+                `${node.collection.name} koleksiyonuna bağlantı ekle`,
+                `Add link to ${node.collection.name} collection`
+              )}
           onclick={(e) => {
             e.stopPropagation()
             if (canSaveActiveTab) onSaveActiveTab(node.collection.id)
@@ -418,8 +431,8 @@
           type="button"
           class="row-act ignore-click-outside"
           data-col-menu={node.collection.id}
-          title="Koleksiyon seçenekleri"
-          aria-label={`${node.collection.name} seçenekleri`}
+          title={L('Koleksiyon seçenekleri', 'Collection options')}
+          aria-label={L(`${node.collection.name} seçenekleri`, `${node.collection.name} options`)}
           onclick={(e) => openMenuAtButton(e, folderMenuItems, `col-${node.collection.id}`)}
         >
           ⋯
@@ -438,9 +451,9 @@
         onkeydown={(e) => {
           if (e.key === 'Escape') onCancelInline()
         }}
-        placeholder="Alt klasör adı…"
+        placeholder={L('Alt klasör adı…', 'Subfolder name…')}
         maxlength="80"
-        aria-label="Yeni alt klasör adı"
+        aria-label={L('Yeni alt klasör adı', 'New subfolder name')}
       />
       <button type="submit" class="mini-save" disabled={inlineBusy || !inlineName.trim()}>✓</button>
       <button type="button" class="mini-cancel" onclick={onCancelInline}>×</button>
@@ -458,9 +471,9 @@
         onkeydown={(e) => {
           if (e.key === 'Escape') onCancelInline()
         }}
-        placeholder="x.com veya https://…"
+        placeholder={L('x.com veya https://…', 'x.com or https://…')}
         maxlength="1000"
-        aria-label="Koleksiyona eklenecek web adresi"
+        aria-label={L('Koleksiyona eklenecek web adresi', 'Web address to add to collection')}
       />
       <button type="submit" class="mini-save" disabled={inlineBusy || !inlineName.trim()}>✓</button>
       <button type="button" class="mini-cancel" onclick={onCancelInline}>×</button>
@@ -518,9 +531,9 @@
               onkeydown={(e) => {
                 if (e.key === 'Escape') onCancelInline()
               }}
-              placeholder="Site adı…"
+              placeholder={L('Site adı…', 'Site name…')}
               maxlength="200"
-              aria-label="Site adını düzenle"
+              aria-label={L('Site adını düzenle', 'Edit site name')}
             />
             <button type="submit" class="mini-save" disabled={inlineBusy || !inlineName.trim()}>
               ✓
@@ -597,8 +610,11 @@
                   type="button"
                   class="link-act"
                   data-col-link-pin={item.id}
-                  title="Sabit sekme olarak aç"
-                  aria-label={`${item.title} sabit sekme olarak aç`}
+                  title={L('Sabit sekme olarak aç', 'Open as pinned tab')}
+                  aria-label={L(
+                    `${item.title} sabit sekme olarak aç`,
+                    `Open ${item.title} as pinned tab`
+                  )}
                   onclick={(e) => {
                     e.stopPropagation()
                     onPinLink(item)
@@ -624,8 +640,8 @@
                 type="button"
                 class="link-act ignore-click-outside"
                 data-col-link-menu={item.id}
-                title="Bağlantı seçenekleri"
-                aria-label={`${item.title} seçenekleri`}
+                title={L('Bağlantı seçenekleri', 'Link options')}
+                aria-label={L(`${item.title} seçenekleri`, `${item.title} options`)}
                 onclick={(e) => openMenuAtButton(e, itemMenu, `lnk-${item.id}`)}
               >
                 ⋯
@@ -641,7 +657,7 @@
           class="empty-add-btn"
           onclick={() => onStartAddLink(node.collection.id)}
         >
-          Sekme sürükle veya + bağlantı ekle
+          {L('Sekme sürükle veya + bağlantı ekle', 'Drag a tab or + add link')}
         </button>
       {/if}
     </div>

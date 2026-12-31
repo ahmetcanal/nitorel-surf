@@ -2,6 +2,11 @@
 <script lang="ts">
   import { Icon } from '@deta/icons'
   import { createEventDispatcher } from 'svelte'
+  import { fromStore } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   export let visible: boolean = false
   export let position: 'row' | 'column' = 'row'
@@ -52,14 +57,16 @@
   >
     <button
       on:click|stopPropagation|preventDefault={handleAdd}
-      title={position === 'row' ? 'Satır ekle' : 'Sütun ekle'}
+      title={position === 'row' ? L('Satır ekle', 'Add row') : L('Sütun ekle', 'Add column')}
     >
       <Icon name="add" size="12px" style="pointer-events: none;" />
     </button>
 
     <button
       on:click|stopPropagation|preventDefault={handleRemove}
-      title={position === 'row' ? 'Satırı kaldır' : 'Sütunu kaldır'}
+      title={position === 'row'
+        ? L('Satırı kaldır', 'Remove row')
+        : L('Sütunu kaldır', 'Remove column')}
     >
       <Icon name="minus" size="12px" style="pointer-events: none;" />
     </button>

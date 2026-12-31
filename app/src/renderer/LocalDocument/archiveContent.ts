@@ -1,19 +1,21 @@
+import { pickLang } from '@deta/utils/i18n'
+
 type Archive = Map<string, Uint8Array>
 
 function xml(archive: Archive, path: string): Document {
   const data = archive.get(path)
-  if (!data) throw new Error(`Missing entry: ${path}`)
+  if (!data) throw new Error(pickLang(`Eksik arşiv girdisi: ${path}`, `Missing entry: ${path}`))
 
   const source = new TextDecoder().decode(data)
 
   if (/<!DOCTYPE|<!ENTITY/i.test(source)) {
-    throw new Error('Unsafe XML declaration')
+    throw new Error(pickLang('Güvensiz XML bildirimi', 'Unsafe XML declaration'))
   }
 
   const document = new DOMParser().parseFromString(source, 'application/xml')
 
   if (document.getElementsByTagName('parsererror').length) {
-    throw new Error('Invalid document XML')
+    throw new Error(pickLang('Geçersiz belge XML’i', 'Invalid document XML'))
   }
 
   return document
@@ -86,7 +88,7 @@ export function readOds(archive: Archive): DocumentSheet[] {
     }
 
     return {
-      name: table.getAttributeNS(ns, 'name') || 'Sheet',
+      name: table.getAttributeNS(ns, 'name') || pickLang('Sayfa', 'Sheet'),
       rows
     }
   })
@@ -146,7 +148,7 @@ export function readEpub(archive: Archive): Array<{ path: string; html: string }
   const container = xml(archive, 'META-INF/container.xml')
   const packagePath = elements(container, 'rootfile')[0]?.getAttribute('full-path')
 
-  if (!packagePath) throw new Error('Invalid EPUB package')
+  if (!packagePath) throw new Error(pickLang('Geçersiz EPUB paketi', 'Invalid EPUB package'))
 
   const packageDoc = xml(archive, packagePath)
   const manifest = new Map(
@@ -158,18 +160,20 @@ export function readEpub(archive: Archive): Array<{ path: string; html: string }
   return elements(packageDoc, 'itemref').map((item) => {
     const href = manifest.get(item.getAttribute('idref'))
 
-    if (!href) throw new Error('Missing EPUB chapter')
+    if (!href) throw new Error(pickLang('Eksik EPUB bölümü', 'Missing EPUB chapter'))
 
     const url = new URL(href, base)
 
     if (url.origin !== base.origin) {
-      throw new Error('External EPUB chapter blocked')
+      throw new Error(pickLang('Harici EPUB bölümü engellendi', 'External EPUB chapter blocked'))
     }
 
     const path = decodeURIComponent(url.pathname.slice(1))
     const data = archive.get(path)
 
-    if (!data) throw new Error('Missing EPUB chapter content')
+    if (!data) {
+      throw new Error(pickLang('Eksik EPUB bölüm içeriği', 'Missing EPUB chapter content'))
+    }
 
     return {
       path,

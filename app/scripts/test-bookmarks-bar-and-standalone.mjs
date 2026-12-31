@@ -159,7 +159,7 @@ test('Bookmarks bar visibility policy defaults to horizontal tabs and honors ove
 test('Defter UI replaced with Yer İmleri across sidebar, resource panel, SaveState, and BookmarksBar', () => {
   const vertical = read('../src/renderer/Core/components/Tabs/VerticalTabsList.svelte')
   assert.doesNotMatch(vertical, /name:\s*'Yerel Defter'/)
-  assert.match(vertical, /name:\s*'Yer İmleri'/)
+  assert.match(vertical, /Yer İmleri/)
   assert.match(vertical, /data-local-bookmarks-popover/)
 
   const resource = read('../src/renderer/Resource/Resource.svelte')

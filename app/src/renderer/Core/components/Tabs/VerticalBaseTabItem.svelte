@@ -26,7 +26,11 @@
   } from '../../stores/splitView'
   import { pipViewIdStore } from '../../stores/pip'
   import { fromStore, get } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import { workspacesStore, isTabInActiveWorkspace } from '../../stores/workspaces'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   let {
     tab,
@@ -58,9 +62,14 @@
   const stateIndicator = $derived(tab?.stateIndicator)
 
   const hostname = $derived(getCleanHostname($url))
-  const displayTitle = $derived(tab.customTitle || $title || hostname || 'Yeni Sekme')
+  const displayTitle = $derived(tab.customTitle || $title || hostname || L('Yeni Sekme', 'New Tab'))
   const tabTooltip = $derived(
-    tab.sleeping ? `${displayTitle} — Uyuyor (tıklayınca uyanır)` : displayTitle
+    tab.sleeping
+      ? L(
+          `${displayTitle} — Uyuyor (tıklayınca uyanır)`,
+          `${displayTitle} — Sleeping (click to wake)`
+        )
+      : displayTitle
   )
   const pipViewId = fromStore(pipViewIdStore)
   const splitView = fromStore(splitViewStore)
@@ -142,7 +151,7 @@
       {
         type: 'action',
         icon: 'reload',
-        text: 'Sekmeyi Yenile',
+        text: L('Sekmeyi Yenile', 'Reload Tab'),
         action: () => {
           if (tab.sleeping) {
             void tabsService.setActiveTab(tab.id, true)
@@ -154,19 +163,19 @@
       {
         type: 'action',
         icon: 'add',
-        text: 'Sekmeyi Çoğalt',
+        text: L('Sekmeyi Çoğalt', 'Duplicate Tab'),
         action: () => duplicateTab()
       },
       {
         type: 'action',
         icon: 'copy',
-        text: 'Adresi Kopyala',
+        text: L('Adresi Kopyala', 'Copy URL'),
         action: () => tab.copyURL()
       },
       {
         type: 'action',
         icon: 'link',
-        text: 'Markdown Bağlantısı Kopyala',
+        text: L('Markdown Bağlantısı Kopyala', 'Copy Markdown Link'),
         action: () => {
           const md = formatMarkdownLink(displayTitle, tab.view.urlValue || '')
           if (md) void copyToClipboard(md)
@@ -175,19 +184,19 @@
       {
         type: 'action',
         icon: 'add',
-        text: 'Yeni Pencerede Aç',
+        text: L('Yeni Pencerede Aç', 'Open in New Window'),
         action: () => void window.api?.openNormalWindow?.(tab.view.urlValue || undefined)
       },
       {
         type: 'action',
         icon: 'sidebar.right',
-        text: 'Kenar Çubuğunda Aç',
+        text: L('Kenar Çubuğunda Aç', 'Open in Sidebar'),
         action: () => browser.moveTabToSidebar(tab)
       },
       {
         type: 'action',
         icon: tab.pinned ? 'pinned-off' : 'pin',
-        text: tab.pinned ? 'Sabitlemeyi Kaldır' : 'Sekmeyi Sabitle',
+        text: tab.pinned ? L('Sabitlemeyi Kaldır', 'Unpin Tab') : L('Sekmeyi Sabitle', 'Pin Tab'),
         action: async () => {
           if (tab.pinned) {
             await tab.unpin()
@@ -206,7 +215,7 @@
       list.push({
         type: 'action',
         icon: 'moon',
-        text: 'Sekmeyi Uyut',
+        text: L('Sekmeyi Uyut', 'Put Tab to Sleep'),
         action: () => tabsService.sleepTab(tab.id, { manual: true })
       })
     }
@@ -218,7 +227,9 @@
       list.push({
         type: 'action',
         icon: 'moon',
-        text: exempt ? 'Bu Site Uyutulabilsin' : 'Bu Siteyi Hiç Uyutma',
+        text: exempt
+          ? L('Bu Site Uyutulabilsin', 'Allow This Site to Sleep')
+          : L('Bu Siteyi Hiç Uyutma', 'Never Sleep This Site'),
         action: () => {
           const { list: nextList } = toggleTabSleepAllowlist(currentAllowlist, sleepHost)
           void window.api?.updateUserConfigSettings?.({ tab_sleep_allowlist: nextList })
@@ -230,7 +241,9 @@
       list.push({
         type: 'action',
         icon: $isAudioMuted ? 'unmute' : 'mute',
-        text: $isAudioMuted ? 'Sekmenin Sesini Aç' : 'Sekmeyi Sessize Al',
+        text: $isAudioMuted
+          ? L('Sekmenin Sesini Aç', 'Unmute Tab')
+          : L('Sekmeyi Sessize Al', 'Mute Tab'),
         action: () => void tab.view.toggleAudioMuted()
       })
     }
@@ -239,7 +252,9 @@
       list.push({
         type: 'action',
         icon: 'sidebar.right',
-        text: isInPip ? 'Küçük Pencereden Geri Al (PiP)' : 'Küçük Pencerede Oynat (PiP)',
+        text: isInPip
+          ? L('Küçük Pencereden Geri Al (PiP)', 'Exit Picture-in-Picture (PiP)')
+          : L('Küçük Pencerede Oynat (PiP)', 'Play in Picture-in-Picture (PiP)'),
         action: () => {
           void window.api.togglePictureInPicture({ viewId: tab.view.id })
         }
@@ -251,13 +266,13 @@
         {
           type: 'action',
           icon: 'sidebar.right',
-          text: 'Bölünmüş Gruptan Çıkar',
+          text: L('Bölünmüş Gruptan Çıkar', 'Remove from Split Group'),
           action: () => removeSplitTab(tab.id)
         },
         {
           type: 'action',
           icon: 'sidebar.right',
-          text: 'Bölünmüş Grubu Ayır',
+          text: L('Bölünmüş Grubu Ayır', 'Dissolve Split Group'),
           action: () => dissolveSplitGroup(tabSplitGroup.id)
         }
       )
@@ -265,7 +280,7 @@
       list.push({
         type: 'action',
         icon: 'sidebar.right',
-        text: 'Yan Yana Böl (Bölmeye Ekle)',
+        text: L('Yan Yana Böl (Bölmeye Ekle)', 'Split Side by Side (Add Pane)'),
         action: () => {
           window.dispatchEvent(
             new CustomEvent('surf:add-split-pane', {
@@ -280,19 +295,19 @@
       {
         type: 'action',
         icon: 'close',
-        text: 'Diğer Sekmeleri Kapat',
+        text: L('Diğer Sekmeleri Kapat', 'Close Other Tabs'),
         action: () => closeOtherTabs()
       },
       {
         type: 'action',
         icon: 'close',
-        text: 'Alttaki Sekmeleri Kapat',
+        text: L('Alttaki Sekmeleri Kapat', 'Close Tabs Below'),
         action: () => closeTabsBelow()
       },
       {
         type: 'action',
         icon: 'close',
-        text: 'Sekmeyi Kapat',
+        text: L('Sekmeyi Kapat', 'Close Tab'),
         action: () => closeTab(true)
       }
     )
@@ -349,8 +364,11 @@
         <button
           type="button"
           class="pip-badge-btn"
-          title="Küçük Pencerede (PiP) açık — öne getirmek için tıkla"
-          aria-label="PiP penceresini öne getir"
+          title={L(
+            'Küçük Pencerede (PiP) açık — öne getirmek için tıkla',
+            'Open in Picture-in-Picture (PiP) — click to focus'
+          )}
+          aria-label={L('PiP penceresini öne getir', 'Focus PiP window')}
           onclick={(e) => {
             e.stopPropagation()
             void window.api.togglePictureInPicture({ viewId: tab.view.id, action: 'focus' })
@@ -366,10 +384,12 @@
           class="audio-button"
           class:muted={$isAudioMuted}
           data-tab-audio-toggle={tab.id}
-          title={$isAudioMuted ? 'Sekmenin sesini aç' : 'Sekmeyi sessize al'}
+          title={$isAudioMuted
+            ? L('Sekmenin sesini aç', 'Unmute tab')
+            : L('Sekmeyi sessize al', 'Mute tab')}
           aria-label={$isAudioMuted
-            ? `${displayTitle} sekmesinin sesini aç`
-            : `${displayTitle} sekmesini sessize al`}
+            ? L(`${displayTitle} sekmesinin sesini aç`, `Unmute ${displayTitle} tab`)
+            : L(`${displayTitle} sekmesini sessize al`, `Mute ${displayTitle} tab`)}
           onclick={handleToggleMute}
         >
           <Icon name={$isAudioMuted ? 'mute' : 'unmute'} size="13px" />
@@ -390,8 +410,8 @@
         <button
           type="button"
           class="close-button"
-          title="Sekmeyi kapat"
-          aria-label={`${displayTitle} sekmesini kapat`}
+          title={L('Sekmeyi kapat', 'Close tab')}
+          aria-label={L(`${displayTitle} sekmesini kapat`, `Close ${displayTitle} tab`)}
           onclick={handleClose}
         >
           ×

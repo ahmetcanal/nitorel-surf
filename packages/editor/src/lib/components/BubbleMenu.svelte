@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { writable, type Readable } from 'svelte/store'
+  import { fromStore, writable, type Readable } from 'svelte/store'
   import { BubbleMenu, type Editor } from 'svelte-tiptap'
   import { NodeSelection } from '@tiptap/pm/state'
 
@@ -12,6 +12,7 @@
     tooltip,
     useDebounce
   } from '@deta/utils'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import type {
     EditorRewriteEvent,
     EditorSimilaritiesSearchEvent,
@@ -36,6 +37,9 @@
     rewrite: EditorRewriteEvent
     'similarity-search': EditorSimilaritiesSearchEvent
   }>()
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   $: isActive = (name: string, attrs = {}) => $editor.isActive(name, attrs)
 
@@ -238,7 +242,7 @@
       <div class="bubble-menu">
         <div class="loading">
           <Icon name="spinner" size="16px" />
-          <div>Düşünüyor…</div>
+          <div>{L('Düşünüyor…', 'Thinking…')}</div>
         </div>
       </div>
     {:else if $inputShown}
@@ -249,7 +253,10 @@
             <input
               bind:this={inputElem}
               bind:value={inputValue}
-              placeholder="Adres gir ya da kitaplığında ara"
+              placeholder={L(
+                'Adres gir ya da kitaplığında ara',
+                'Enter URL or search your library'
+              )}
               on:keydown={handleKeydown}
             />
 
@@ -274,7 +281,7 @@
             bind:this={editorElem}
             bind:content={inputValue}
             {mentionItemsFetcher}
-            placeholder="Nasıl yeniden yazılsın?"
+            placeholder={L('Nasıl yeniden yazılsın?', 'How should it be rewritten?')}
             autofocus={true}
             parseMentions
           />
@@ -325,7 +332,7 @@
           <button
             class:active={isActive('code')}
             on:click={() => $editor.chain().focus().toggleCode().run()}
-            use:tooltip={{ text: `Kod`, position: 'bottom' }}
+            use:tooltip={{ text: L('Kod', 'Code'), position: 'bottom' }}
           >
             <Icon name="code" />
           </button>
@@ -347,7 +354,7 @@
               <button
                 on:click={handleShowRewrite}
                 id="editor-bubble-rewrite-btn"
-                use:tooltip={{ text: `Yeniden Yaz`, position: 'bottom' }}
+                use:tooltip={{ text: L('Yeniden Yaz', 'Rewrite'), position: 'bottom' }}
               >
                 <Icon name="wand" size="17px" />
               </button>
@@ -357,7 +364,10 @@
               <button
                 on:click={() => handleFindSimilar()}
                 id="editor-bubble-similarity-btn"
-                use:tooltip={{ text: `Benzer Kaynakları Bul`, position: 'bottom' }}
+                use:tooltip={{
+                  text: L('Benzer Kaynakları Bul', 'Find Similar Sources'),
+                  position: 'bottom'
+                }}
               >
                 <Icon name="file-text-ai" size="17px" />
               </button>

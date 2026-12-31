@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte'
+  import { fromStore } from 'svelte/store'
   import { useMessagePortClient } from '@deta/services/messagePort'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import {
     addCustomShortcut,
     DEFAULT_DESK_CUSTOMIZATION,
@@ -25,29 +27,32 @@
     onUpdateCustomization?: (next: NormalizedDeskCustomization) => void
   } = $props()
 
-  const APPS = [
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
+
+  const APPS = $derived([
     {
       id: 'dump',
       name: 'Dump',
-      hint: 'Aklındakini boşalt',
+      hint: L('Aklındakini boşalt', 'Empty your head'),
       url: 'https://dump.nitorel.com',
       tint: '#fdeee0'
     },
     {
       id: 'marks',
       name: 'Marks',
-      hint: 'Okuma listesi, projeler',
+      hint: L('Okuma listesi, projeler', 'Reading list, projects'),
       url: 'https://marks.nitorel.com/app',
       tint: '#fde8ea'
     },
     {
       id: 'day',
       name: 'Day',
-      hint: 'Bugünün kaydı',
+      hint: L('Bugünün kaydı', 'Today’s log'),
       url: 'https://day.nitorel.com/today',
       tint: '#e8eefb'
     }
-  ] as const
+  ] as const)
 
   let account = $state<Account>({ signedIn: false })
   const messagePort = useMessagePortClient()
@@ -59,7 +64,13 @@
 
   const greeting = () => {
     const h = new Date().getHours()
-    return h < 5 ? 'İyi geceler' : h < 12 ? 'Günaydın' : h < 18 ? 'İyi günler' : 'İyi akşamlar'
+    return h < 5
+      ? L('İyi geceler', 'Good night')
+      : h < 12
+        ? L('Günaydın', 'Good morning')
+        : h < 18
+          ? L('İyi günler', 'Good afternoon')
+          : L('İyi akşamlar', 'Good evening')
   }
 
   const firstName = $derived(
@@ -139,7 +150,10 @@
   }
 </script>
 
-<section class="nitorel-strip" aria-label="Nitorel çalışma alanı ve kısayollar">
+<section
+  class="nitorel-strip"
+  aria-label={L('Nitorel çalışma alanı ve kısayollar', 'Nitorel workspace and shortcuts')}
+>
   <div class="strip-head">
     {#if customization.show_greeting}
       <h1 class="hello">
@@ -172,7 +186,7 @@
     {/if}
 
     {#if visibleApps.length > 0}
-      <div class="apps" aria-label="Nitorel uygulamaları" role="group">
+      <div class="apps" aria-label={L('Nitorel uygulamaları', 'Nitorel apps')} role="group">
         {#each visibleApps as app (app.id)}
           <div class="app-card" style="--tint: {app.tint}">
             <button
@@ -190,8 +204,11 @@
               type="button"
               class="app-new-tab"
               data-nitorel-open-tab={app.id}
-              title={`${app.name} uygulamasını yeni sekmede aç`}
-              aria-label={`${app.name} uygulamasını yeni sekmede aç`}
+              title={L(`${app.name} uygulamasını yeni sekmede aç`, `Open ${app.name} in a new tab`)}
+              aria-label={L(
+                `${app.name} uygulamasını yeni sekmede aç`,
+                `Open ${app.name} in a new tab`
+              )}
               onclick={(e) => {
                 e.stopPropagation()
                 openApp(app.id, app.url, 'tab')
@@ -221,8 +238,8 @@
         class="strip-icon-btn"
         class:active={activePanel === 'intro'}
         data-desk-intro-btn
-        title="Ana sayfa tanıtımı ve ipuçları"
-        aria-label="Ana sayfa tanıtımı ve ipuçları"
+        title={L('Ana sayfa tanıtımı ve ipuçları', 'Home page guide and tips')}
+        aria-label={L('Ana sayfa tanıtımı ve ipuçları', 'Home page guide and tips')}
         aria-expanded={activePanel === 'intro'}
         onclick={() => (activePanel = activePanel === 'intro' ? 'none' : 'intro')}
       >
@@ -248,8 +265,11 @@
         class="strip-icon-btn"
         class:active={activePanel === 'customize'}
         data-desk-customize-btn
-        title="Çalışma alanını ve üst çubuğu özelleştir"
-        aria-label="Çalışma alanını ve üst çubuğu özelleştir"
+        title={L('Çalışma alanını ve üst çubuğu özelleştir', 'Customize workspace and top bar')}
+        aria-label={L(
+          'Çalışma alanını ve üst çubuğu özelleştir',
+          'Customize workspace and top bar'
+        )}
         aria-expanded={activePanel === 'customize'}
         onclick={() => (activePanel = activePanel === 'customize' ? 'none' : 'customize')}
       >
@@ -277,45 +297,73 @@
     <div
       class="desk-panel intro-panel"
       role="region"
-      aria-label="Nitorel Surf Ana Sayfa Tanıtımı"
+      aria-label={L('Nitorel Surf Ana Sayfa Tanıtımı', 'Nitorel Surf Home Page Guide')}
       data-desk-intro-panel
     >
       <div class="panel-head">
         <div>
-          <strong>Nitorel Surf Çalışma Alanına Hoş Geldin</strong>
-          <p class="panel-sub">Okuyan, yakalayan ve düzenli tutan kişisel bilgi tarayıcın.</p>
+          <strong>
+            {L('Nitorel Surf Çalışma Alanına Hoş Geldin', 'Welcome to the Nitorel Surf Workspace')}
+          </strong>
+          <p class="panel-sub">
+            {L(
+              'Okuyan, yakalayan ve düzenli tutan kişisel bilgi tarayıcın.',
+              'Your personal knowledge browser for reading, capturing, and staying organized.'
+            )}
+          </p>
         </div>
         <button type="button" class="panel-close" onclick={() => (activePanel = 'none')}>
-          Kapat
+          {L('Kapat', 'Close')}
         </button>
       </div>
       <div class="intro-grid">
         <div class="intro-item">
           <b>Dump · Marks · Day</b>
           <p>
-            Kartlara tıklayınca sağ panelde açılır; kartın sağ üstündeki <code>↗</code> düğmesiyle doğrudan
-            yeni sekmede açabilirsin.
+            {L(
+              'Kartlara tıklayınca sağ panelde açılır; kartın sağ üstündeki',
+              'Click a card to open it in the right panel; use the'
+            )}
+            <code>↗</code>
+            {L(
+              'düğmesiyle doğrudan yeni sekmede açabilirsin.',
+              'button in the corner to open it directly in a new tab.'
+            )}
           </p>
         </div>
         <div class="intro-item">
-          <b>Hızlı Yakalama & Arama</b>
+          <b>{L('Hızlı Yakalama & Arama', 'Quick Capture & Search')}</b>
           <p>
-            <code>Enter</code> ile web’de ara veya adrese git, <code>Ctrl+Enter</code> ile metni
-            Dump’a / linki Marks’a gönder, <code>Alt+1/2/3</code> ile hedef seç.
+            <code>Enter</code>
+            {L('ile web’de ara veya adrese git,', 'to search the web or go to a URL,')}
+            <code>Ctrl+Enter</code>
+            {L(
+              'ile metni Dump’a / linki Marks’a gönder,',
+              'to send text to Dump or links to Marks, and'
+            )}
+            <code>Alt+1/2/3</code>
+            {L('ile hedef seç.', 'to pick a destination.')}
           </p>
         </div>
         <div class="intro-item">
-          <b>Yer İmlerin & Klasörler</b>
+          <b>{L('Yer İmlerin & Klasörler', 'Your Bookmarks & Folders')}</b>
           <p>
-            Sık kullandığın siteleri renkli klasörlerde topla; tek tıkla kaldığın yerden aç ya da
-            tüm klasörü sekmelere yay.
+            {L(
+              'Sık kullandığın siteleri renkli klasörlerde topla; tek tıkla kaldığın yerden aç ya da tüm klasörü sekmelere yay.',
+              'Group your frequent sites into colorful folders; resume with one click or open an entire folder across tabs.'
+            )}
           </p>
         </div>
         <div class="intro-item">
-          <b>Sağ Tık Süper Güçleri</b>
+          <b>{L('Sağ Tık Süper Güçleri', 'Right-Click Superpowers')}</b>
           <p>
-            Herhangi bir sayfada sağ tıklayıp <b>Sayfayı Özetle (AI)</b>, <b>Türkçe’ye Çevir</b>,
-            <b>Kalıcı Vurgula</b> veya <b>Marks’a Ekle (.md)</b> kullan.
+            {L('Herhangi bir sayfada sağ tıklayıp', 'Right-click any page to use')}
+            <b>{L('Sayfayı Özetle (AI)', 'Summarize Page (AI)')}</b>,
+            <b>{L('Türkçe’ye Çevir', 'Translate')}</b>,
+            <b>{L('Kalıcı Vurgula', 'Permanent Highlight')}</b>
+            {L('veya', 'or')}
+            <b>{L('Marks’a Ekle (.md)', 'Add to Marks (.md)')}</b>
+            {L('kullan.', '.')}
           </p>
         </div>
       </div>
@@ -326,34 +374,39 @@
     <div
       class="desk-panel customize-panel"
       role="region"
-      aria-label="Çalışma Alanını Özelleştir"
+      aria-label={L('Çalışma Alanını Özelleştir', 'Customize Workspace')}
       data-desk-customize-panel
     >
       <div class="panel-head">
         <div>
-          <strong>Çalışma Alanını Özelleştir</strong>
+          <strong>{L('Çalışma Alanını Özelleştir', 'Customize Workspace')}</strong>
           <p class="panel-sub">
-            Ana sayfa bileşenlerini, üst çubuk araçlarını ve kendi kısayollarını yönet.
+            {L(
+              'Ana sayfa bileşenlerini, üst çubuk araçlarını ve kendi kısayollarını yönet.',
+              'Manage home page sections, top bar tools, and your custom shortcuts.'
+            )}
           </p>
         </div>
         <div class="panel-head-actions">
-          <button type="button" class="panel-ghost" onclick={handleReset}>Varsayılanlar</button>
+          <button type="button" class="panel-ghost" onclick={handleReset}>
+            {L('Varsayılanlar', 'Defaults')}
+          </button>
           <button type="button" class="panel-close" onclick={() => (activePanel = 'none')}>
-            Bitti
+            {L('Bitti', 'Done')}
           </button>
         </div>
       </div>
 
       <div class="cust-grid">
         <div class="cust-group">
-          <span class="cust-kicker">ANA SAYFA BÖLÜMLERİ</span>
+          <span class="cust-kicker">{L('ANA SAYFA BÖLÜMLERİ', 'HOME PAGE SECTIONS')}</span>
           <label class="cust-check">
             <input
               type="checkbox"
               checked={customization.show_greeting}
               onchange={(e) => patch((p) => ({ ...p, show_greeting: e.currentTarget.checked }))}
             />
-            <span>Karşılama başlığı</span>
+            <span>{L('Karşılama başlığı', 'Greeting header')}</span>
           </label>
           <label class="cust-check">
             <input
@@ -361,7 +414,12 @@
               checked={customization.show_nitorel_apps}
               onchange={(e) => patch((p) => ({ ...p, show_nitorel_apps: e.currentTarget.checked }))}
             />
-            <span>Nitorel uygulamaları (Dump / Marks / Day)</span>
+            <span
+              >{L(
+                'Nitorel uygulamaları (Dump / Marks / Day)',
+                'Nitorel apps (Dump / Marks / Day)'
+              )}</span
+            >
           </label>
           {#if customization.show_nitorel_apps}
             <div class="cust-subrow">
@@ -390,7 +448,7 @@
               checked={customization.show_capture}
               onchange={(e) => patch((p) => ({ ...p, show_capture: e.currentTarget.checked }))}
             />
-            <span>Hızlı yakalama ve arama kutusu</span>
+            <span>{L('Hızlı yakalama ve arama kutusu', 'Quick capture and search box')}</span>
           </label>
           <label class="cust-check">
             <input
@@ -398,7 +456,7 @@
               checked={customization.show_bookmarks}
               onchange={(e) => patch((p) => ({ ...p, show_bookmarks: e.currentTarget.checked }))}
             />
-            <span>Yer İmlerin ve klasörler</span>
+            <span>{L('Yer İmlerin ve klasörler', 'Your Bookmarks and folders')}</span>
           </label>
           <label class="cust-check">
             <input
@@ -406,13 +464,13 @@
               checked={customization.show_media}
               onchange={(e) => patch((p) => ({ ...p, show_media: e.currentTarget.checked }))}
             />
-            <span>Kayıtlı dosyalar bölümü</span>
+            <span>{L('Kayıtlı dosyalar bölümü', 'Saved files section')}</span>
           </label>
           <label class="cust-check cust-select-row">
-            <span>Yer imi çubuğu</span>
+            <span>{L('Yer imi çubuğu', 'Bookmarks bar')}</span>
             <select
               data-cust-bookmarks-bar-mode
-              aria-label="Yer imi çubuğu görünümü"
+              aria-label={L('Yer imi çubuğu görünümü', 'Bookmarks bar visibility')}
               value={customization.bookmarks_bar_mode}
               onchange={(e) =>
                 patch((p) => ({
@@ -420,15 +478,17 @@
                   bookmarks_bar_mode: e.currentTarget.value as 'horizontal' | 'always' | 'off'
                 }))}
             >
-              <option value="horizontal">Yatay sekmelerde</option>
-              <option value="always">Her zaman göster</option>
-              <option value="off">Gizle</option>
+              <option value="horizontal">{L('Yatay sekmelerde', 'With horizontal tabs')}</option>
+              <option value="always">{L('Her zaman göster', 'Always show')}</option>
+              <option value="off">{L('Gizle', 'Hide')}</option>
             </select>
           </label>
         </div>
 
         <div class="cust-group">
-          <span class="cust-kicker">ÜST ÇUBUK & SAĞ PANEL ARAÇLARI</span>
+          <span class="cust-kicker">
+            {L('ÜST ÇUBUK & SAĞ PANEL ARAÇLARI', 'TOP BAR & RIGHT PANEL TOOLS')}
+          </span>
           <label class="cust-check">
             <input
               type="checkbox"
@@ -436,7 +496,7 @@
               checked={customization.toolbar_nito}
               onchange={(e) => patch((p) => ({ ...p, toolbar_nito: e.currentTarget.checked }))}
             />
-            <span>Surf’e sor düğmesi</span>
+            <span>{L('Surf’e sor düğmesi', 'Ask Surf button')}</span>
           </label>
           <label class="cust-check">
             <input
@@ -445,7 +505,7 @@
               checked={customization.toolbar_github}
               onchange={(e) => patch((p) => ({ ...p, toolbar_github: e.currentTarget.checked }))}
             />
-            <span>GitHub panel düğmesi</span>
+            <span>{L('GitHub panel düğmesi', 'GitHub panel button')}</span>
           </label>
           <label class="cust-check">
             <input
@@ -454,7 +514,7 @@
               checked={customization.toolbar_feedcrumb}
               onchange={(e) => patch((p) => ({ ...p, toolbar_feedcrumb: e.currentTarget.checked }))}
             />
-            <span>Feedcrumb okuyucu düğmesi</span>
+            <span>{L('Feedcrumb okuyucu düğmesi', 'Feedcrumb reader button')}</span>
           </label>
           <label class="cust-check">
             <input
@@ -464,7 +524,7 @@
               onchange={(e) =>
                 patch((p) => ({ ...p, toolbar_marks_writings: e.currentTarget.checked }))}
             />
-            <span>Marks Yeni Yazı düğmesi</span>
+            <span>{L('Marks Yeni Yazı düğmesi', 'Marks New Post button')}</span>
           </label>
           <label class="cust-check">
             <input
@@ -473,26 +533,28 @@
               checked={customization.toolbar_agenda}
               onchange={(e) => patch((p) => ({ ...p, toolbar_agenda: e.currentTarget.checked }))}
             />
-            <span>Haftalık Ajanda düğmesi</span>
+            <span>{L('Haftalık Ajanda düğmesi', 'Weekly Agenda button')}</span>
           </label>
         </div>
       </div>
 
       <div class="cust-shortcuts">
-        <span class="cust-kicker">ÖZEL KISAYOLLAR (ANA SAYFA + ÜST ÇUBUK)</span>
+        <span class="cust-kicker">
+          {L('ÖZEL KISAYOLLAR (ANA SAYFA + ÜST ÇUBUK)', 'CUSTOM SHORTCUTS (HOME + TOP BAR)')}
+        </span>
         <form class="shortcut-form" onsubmit={handleAddShortcut}>
           <input
             type="text"
-            placeholder="Ad (ör. Linear, Gmail)"
+            placeholder={L('Ad (ör. Linear, Gmail)', 'Name (e.g. Linear, Gmail)')}
             maxlength="32"
             bind:value={shortcutName}
           />
           <input type="text" placeholder="https://linear.app" bind:value={shortcutUrl} />
-          <select bind:value={shortcutTarget} aria-label="Açılış hedefi">
-            <option value="sidebar">Sağ panel</option>
-            <option value="tab">Yeni sekme</option>
+          <select bind:value={shortcutTarget} aria-label={L('Açılış hedefi', 'Open target')}>
+            <option value="sidebar">{L('Sağ panel', 'Right panel')}</option>
+            <option value="tab">{L('Yeni sekme', 'New tab')}</option>
           </select>
-          <button type="submit" class="shortcut-add-btn">Ekle</button>
+          <button type="submit" class="shortcut-add-btn">{L('Ekle', 'Add')}</button>
         </form>
         {#if shortcutError}
           <p class="shortcut-err" role="alert">{shortcutError}</p>
@@ -502,11 +564,11 @@
             {#each customization.custom_shortcuts as sc (sc.id)}
               <span class="shortcut-chip">
                 <span>{sc.name}</span>
-                <small>{sc.target === 'sidebar' ? 'Panel' : 'Sekme'}</small>
+                <small>{sc.target === 'sidebar' ? L('Panel', 'Panel') : L('Sekme', 'Tab')}</small>
                 <button
                   type="button"
-                  title={`${sc.name} kısayolunu kaldır`}
-                  aria-label={`${sc.name} kısayolunu kaldır`}
+                  title={L(`${sc.name} kısayolunu kaldır`, `Remove ${sc.name} shortcut`)}
+                  aria-label={L(`${sc.name} kısayolunu kaldır`, `Remove ${sc.name} shortcut`)}
                   onclick={() => handleRemoveShortcut(sc.id)}
                 >
                   ×
@@ -520,7 +582,7 @@
   {/if}
 
   {#if customization.custom_shortcuts.length > 0}
-    <div class="custom-row" aria-label="Özel kısayollar">
+    <div class="custom-row" aria-label={L('Özel kısayollar', 'Custom shortcuts')}>
       {#each customization.custom_shortcuts as sc (sc.id)}
         <button
           type="button"

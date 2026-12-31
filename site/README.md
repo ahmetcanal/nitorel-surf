@@ -6,6 +6,7 @@ Statik, bağımlılıksız tanıtım sitesi ve yasal/güvenlik/keşif sayfaları
 - Fontlar nitorel `public/fonts` kopyası, Google Fonts yok.
 - Header (yüzen cam kapsül + menü) ve footer Nitorel uygulama standardı: Dump `SiteHeader` ve paylaşılan `NitorelFooter`. Aradaki gövde standart dışı, hareketli bir tanıtım: "Günlük taramayı değiştiriyoruz" hero'su (eski tarayıcı → Surf sürüklenebilir karşılaştırma), kaydırmayla deftere akan sekmeler, sabit boyutlu ve kutusuna ölçeklenen `.fit` sahneleri (Dump, .md kırpıcı, yan panel, kasa senkronu, sekme yönetimi ve koleksiyonlar, Araştırma Masası). `public/nitorel-footer.css` brain-dump `src/nitorel-footer.css` ile birebir aynı; orada değişirse buraya da kopyala.
 - "Yolda" listesi plan; bir madde yayına girince "Bugün çalışan" tablosuna taşı ve `docs/NITOREL.md` ile eş tut.
+- **Zorunlu çift dil kuralı (TR + EN):** `public/index.html` (`/`) ve `public/en.html` (`/en`) birebir görsel, yapısal ve içerik eşliğinde tutulur. Ana sayfaya eklenen her yeni bölüm, kart, sürüm, SSS veya stil değişikliği aynı PR içinde hem `index.html` hem `en.html` dosyasına eklenmelidir (`site/tests/landing.test.mjs` bunu otomatik doğrular).
 
 Önizleme: `npx serve site/public` veya dosyayı tarayıcıda aç.
 

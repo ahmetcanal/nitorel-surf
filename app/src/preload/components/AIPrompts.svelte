@@ -1,9 +1,14 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte'
+  import { fromStore } from 'svelte/store'
 
   import { Icon } from '@deta/icons'
   import { tooltip } from '@deta/utils/dom'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import type { WebViewEventTransform } from '@deta/types'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   const dispatch = createEventDispatcher<{ click: WebViewEventTransform['type'] }>()
 
@@ -16,7 +21,7 @@
   <button
     on:click|preventDefault|stopPropagation={() => runAIAction('summarize')}
     use:tooltip={{
-      text: 'Özetle',
+      text: L('Özetle', 'Summarize'),
       position: 'top'
     }}
   >
@@ -27,18 +32,18 @@
   <!-- <button
     on:click|preventDefault|stopPropagation={() => runAIAction('explain')}
     use:tooltip={{
-      text: 'Açıkla',
+      text: L('Açıkla', 'Explain'),
       position: 'top'
     }}
   >
-    <div>Açıkla</div>
+    <div>{L('Açıkla', 'Explain')}</div>
     <Icon name="search" />
   </button> -->
 
   <button
     on:click|preventDefault|stopPropagation={() => runAIAction('grammar')}
     use:tooltip={{
-      text: 'Yazımı İyileştir',
+      text: L('Yazımı İyileştir', 'Improve Writing'),
       position: 'top'
     }}
   >
@@ -49,7 +54,7 @@
   <button
     on:click|preventDefault|stopPropagation={() => runAIAction('translate')}
     use:tooltip={{
-      text: 'Çevir',
+      text: L('Çevir', 'Translate'),
       position: 'top'
     }}
   >

@@ -1,3 +1,5 @@
+import { pickLang } from '../shared/lang.mjs'
+
 export type ExternalPasswordCliProvider = 'off' | 'bw' | 'op'
 
 function normalizeVaultOrigin(raw: unknown): string | null {
@@ -245,16 +247,31 @@ export function externalCliStateMessage(
   const name = provider === 'bw' ? 'Bitwarden CLI' : '1Password CLI'
   switch (state) {
     case 'missing':
-      return `${name} (${provider}) bulunamadı.`
+      return pickLang(`${name} (${provider}) bulunamadı.`, `${name} (${provider}) was not found.`)
     case 'locked':
       return provider === 'bw'
-        ? `${name} kilitli: terminalde "bw unlock" çalıştırıp BW_SESSION değişkenini ayarla, sonra Surf'ü yeniden aç.`
-        : `${name} kilitli: 1Password uygulamasının kilidini aç.`
+        ? pickLang(
+            `${name} kilitli: terminalde "bw unlock" çalıştırıp BW_SESSION değişkenini ayarla, sonra Surf'ü yeniden aç.`,
+            `${name} is locked: run "bw unlock" in a terminal, set BW_SESSION, and restart Surf.`
+          )
+        : pickLang(
+            `${name} kilitli: 1Password uygulamasının kilidini aç.`,
+            `${name} is locked: unlock the 1Password app.`
+          )
     case 'signed-out':
       return provider === 'bw'
-        ? `${name} oturumu yok: terminalde "bw login" çalıştır.`
-        : `${name} oturumu yok: terminalde "op signin" çalıştır veya 1Password uygulamasında CLI entegrasyonunu aç.`
+        ? pickLang(
+            `${name} oturumu yok: terminalde "bw login" çalıştır.`,
+            `${name} is signed out: run "bw login" in a terminal.`
+          )
+        : pickLang(
+            `${name} oturumu yok: terminalde "op signin" çalıştır veya 1Password uygulamasında CLI entegrasyonunu aç.`,
+            `${name} is signed out: run "op signin" in a terminal or enable CLI integration in the 1Password app.`
+          )
     default:
-      return `${name} yanıt vermedi; kayıtlar okunamadı.`
+      return pickLang(
+        `${name} yanıt vermedi; kayıtlar okunamadı.`,
+        `${name} did not respond; could not read entries.`
+      )
   }
 }

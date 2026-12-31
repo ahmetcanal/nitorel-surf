@@ -1,4 +1,5 @@
 import { Extension } from '@tiptap/core'
+import { pickLang } from '@deta/utils/i18n'
 import Suggestion from '../../utilities/Suggestion'
 
 export default Extension.create({
@@ -11,7 +12,9 @@ export default Extension.create({
         allowSpaces: true,
         preventReTrigger: true,
         dismissOnSpace: true,
-        placeholder: 'Ekle…'
+        get placeholder(): string {
+          return pickLang('Ekle…', 'Insert…')
+        }
       }
     }
   },

@@ -1,4 +1,5 @@
 import type { PageMenuEntry, PageMenuIcon } from '@deta/services/ipc'
+import { pickLang } from '../shared/lang.mjs'
 
 /** Everything the page menu needs to know about the right-clicked spot. */
 export type PageMenuContext = {
@@ -92,56 +93,123 @@ export function buildPageMenu(ctx: PageMenuContext): PageMenuEntry[] {
     if (ctx.suggestions.length) {
       entries.push(...ctx.suggestions.map((word, i) => item(`suggestion:${i}`, word, 'check')))
     } else {
-      entries.push(item('no-suggestion', 'Yazım önerisi yok', undefined, { disabled: true }))
+      entries.push(
+        item('no-suggestion', pickLang('Yazım önerisi yok', 'No spelling suggestions'), undefined, {
+          disabled: true
+        })
+      )
     }
-    entries.push(item('learn-spelling', 'Sözlüğe ekle', 'add'), separator)
+    entries.push(
+      item('learn-spelling', pickLang('Sözlüğe ekle', 'Add to dictionary'), 'add'),
+      separator
+    )
   }
 
   if (ctx.isEditable) {
     entries.push(
-      item('cut', 'Kes', 'edit', { hint: 'Ctrl X', disabled: !ctx.canCut || !hasSelection }),
-      item('copy', 'Kopyala', 'copy', { hint: 'Ctrl C', disabled: !ctx.canCopy || !hasSelection }),
-      item('paste', 'Yapıştır', 'save', { hint: 'Ctrl V', disabled: !ctx.canPaste }),
-      item('select-all', 'Tümünü seç', 'line-height', { hint: 'Ctrl A' }),
+      item('cut', pickLang('Kes', 'Cut'), 'edit', {
+        hint: 'Ctrl X',
+        disabled: !ctx.canCut || !hasSelection
+      }),
+      item('copy', pickLang('Kopyala', 'Copy'), 'copy', {
+        hint: 'Ctrl C',
+        disabled: !ctx.canCopy || !hasSelection
+      }),
+      item('paste', pickLang('Yapıştır', 'Paste'), 'save', {
+        hint: 'Ctrl V',
+        disabled: !ctx.canPaste
+      }),
+      item('select-all', pickLang('Tümünü seç', 'Select all'), 'line-height', { hint: 'Ctrl A' }),
       separator
     )
   } else if (hasSelection) {
     entries.push(
-      item('copy', 'Kopyala', 'copy', { hint: 'Ctrl C', disabled: !ctx.canCopy }),
+      item('copy', pickLang('Kopyala', 'Copy'), 'copy', { hint: 'Ctrl C', disabled: !ctx.canCopy }),
       separator
     )
   }
 
   if (hasSelection) {
-    entries.push(item('selection-to-dump', "Seçimi Dump'a gönder", 'message-forward'))
-    if (ctx.isWebPage) entries.push(item('highlight', 'Kalıcı vurgula', 'marker'))
-    entries.push(item('translate', "Türkçe'ye çevir", 'language'))
+    entries.push(
+      item(
+        'selection-to-dump',
+        pickLang("Seçimi Dump'a gönder", 'Send selection to Dump'),
+        'message-forward'
+      )
+    )
+    if (ctx.isWebPage) {
+      entries.push(item('highlight', pickLang('Kalıcı vurgula', 'Highlight permanently'), 'marker'))
+    }
+    entries.push(item('translate', pickLang("Türkçe'ye çevir", 'Translate to Turkish'), 'language'))
     if (ctx.isWebPage && selection.length >= SUMMARY_MIN_SELECTION) {
-      entries.push(item('summarize-selection', 'Seçimi Özetle (AI)', 'sparkles'))
+      entries.push(
+        item(
+          'summarize-selection',
+          pickLang('Seçimi Özetle (AI)', 'Summarize Selection (AI)'),
+          'sparkles'
+        )
+      )
     }
     const short = shortenSelection(selection)
     entries.push(
-      item('search-google', `Google’da ara: “${short}”`, 'search'),
-      item('search-perplexity', `Perplexity’de ara: “${short}”`, 'search'),
-      item('selection-to-research', `Akademik kaynak ara (Marks): “${short}”`, 'search')
+      item(
+        'search-google',
+        pickLang(`Google’da ara: “${short}”`, `Search Google for “${short}”`),
+        'search'
+      ),
+      item(
+        'search-perplexity',
+        pickLang(`Perplexity’de ara: “${short}”`, `Search Perplexity for “${short}”`),
+        'search'
+      ),
+      item(
+        'selection-to-research',
+        pickLang(
+          `Akademik kaynak ara (Marks): “${short}”`,
+          `Search academic papers (Marks): “${short}”`
+        ),
+        'search'
+      )
     )
-    if (ctx.canLookUp && !hasLink) entries.push(item('look-up', `Sözlükte bul: “${short}”`, 'book'))
+    if (ctx.canLookUp && !hasLink) {
+      entries.push(
+        item('look-up', pickLang(`Sözlükte bul: “${short}”`, `Look up “${short}”`), 'book')
+      )
+    }
     entries.push(separator)
   }
 
   if (hasLink) {
-    entries.push(item('open-link', 'Yeni sekmede aç', 'add'))
-    entries.push(item('open-link-sidebar', 'Kenar çubuğunda aç', 'sidebar.right'))
-    if (hasWebLink) entries.push(item('glance', 'Önizle', 'eye', { hint: 'Alt Tık' }))
-    if (ctx.mediaType === 'none') entries.push(item('copy-link', 'Bağlantıyı kopyala', 'link'))
+    entries.push(item('open-link', pickLang('Yeni sekmede aç', 'Open in new tab'), 'add'))
+    entries.push(
+      item('open-link-sidebar', pickLang('Kenar çubuğunda aç', 'Open in sidebar'), 'sidebar.right')
+    )
+    if (hasWebLink) {
+      entries.push(
+        item('glance', pickLang('Önizle', 'Quick preview'), 'eye', {
+          hint: pickLang('Alt Tık', 'Alt Click')
+        })
+      )
+    }
+    if (ctx.mediaType === 'none') {
+      entries.push(item('copy-link', pickLang('Bağlantıyı kopyala', 'Copy link'), 'link'))
+    }
     entries.push(separator)
-    if (hasWebLink) entries.push(item('link-to-marks', "Bağlantıyı Marks'a kaydet", 'bookmark'))
-    entries.push(item('save-link', 'Bağlantıyı kaydet', 'save'))
+    if (hasWebLink) {
+      entries.push(
+        item(
+          'link-to-marks',
+          pickLang("Bağlantıyı Marks'a kaydet", 'Save link to Marks'),
+          'bookmark'
+        )
+      )
+    }
+    entries.push(item('save-link', pickLang('Bağlantıyı kaydet', 'Save link'), 'save'))
     const notebooks = notebookEntries(ctx.spaces)
     if (notebooks.length) {
       entries.push({
         type: 'submenu',
-        label: 'Deftere kaydet',
+        label: pickLang('Deftere kaydet', 'Save to notebook'),
         icon: 'book',
         items: notebooks
       })
@@ -151,47 +219,60 @@ export function buildPageMenu(ctx: PageMenuContext): PageMenuEntry[] {
 
   if (isImage) {
     entries.push(
-      item('copy-image', 'Görseli kopyala', 'copy'),
-      item('copy-media-address', 'Görsel adresini kopyala', 'link'),
-      item('save-media', 'Görseli kaydet', 'download'),
+      item('copy-image', pickLang('Görseli kopyala', 'Copy image'), 'copy'),
+      item('copy-media-address', pickLang('Görsel adresini kopyala', 'Copy image address'), 'link'),
+      item('save-media', pickLang('Görseli kaydet', 'Save image'), 'download'),
       separator
     )
   }
   if (isVideo) {
     entries.push(
-      item('copy-media-address', 'Video adresini kopyala', 'link'),
-      item('save-media', 'Videoyu kaydet', 'download'),
+      item('copy-media-address', pickLang('Video adresini kopyala', 'Copy video address'), 'link'),
+      item('save-media', pickLang('Videoyu kaydet', 'Save video'), 'download'),
       separator
     )
   }
 
   const pageActions: PageMenuEntry[] = ctx.isWebPage
     ? [
-        item('page-to-marks', "Sayfayı Marks'a ekle (.md)", 'bookmark'),
-        item('reading-list', 'Okuma listesine ekle', 'list-add'),
-        item('summarize-page', 'Sayfayı Özetle (AI)', 'sparkles')
+        item(
+          'page-to-marks',
+          pickLang("Sayfayı Marks'a ekle (.md)", 'Save page to Marks (.md)'),
+          'bookmark'
+        ),
+        item('reading-list', pickLang('Okuma listesine ekle', 'Add to reading list'), 'list-add'),
+        item('summarize-page', pickLang('Sayfayı Özetle (AI)', 'Summarize Page (AI)'), 'sparkles')
       ]
     : []
   const isSpecific = ctx.isEditable || hasSelection || hasLink || isImage || isVideo
 
   if (isSpecific) {
     if (pageActions.length) {
-      entries.push({ type: 'submenu', label: 'Sayfa', icon: 'file', items: pageActions })
+      entries.push({
+        type: 'submenu',
+        label: pickLang('Sayfa', 'Page'),
+        icon: 'file',
+        items: pageActions
+      })
     }
   } else {
     if (ctx.isWebPage) {
       entries.push(
-        item('back', 'Geri', 'arrow.left', { disabled: !ctx.canGoBack }),
-        item('forward', 'İleri', 'arrow.right', { disabled: !ctx.canGoForward }),
-        item('reload', 'Yenile', 'reload', { hint: 'Ctrl R' }),
+        item('back', pickLang('Geri', 'Back'), 'arrow.left', { disabled: !ctx.canGoBack }),
+        item('forward', pickLang('İleri', 'Forward'), 'arrow.right', {
+          disabled: !ctx.canGoForward
+        }),
+        item('reload', pickLang('Yenile', 'Reload'), 'reload', { hint: 'Ctrl R' }),
         separator
       )
     }
     entries.push(...pageActions, separator)
-    entries.push(item('select-all', 'Tümünü seç', 'line-height', { hint: 'Ctrl A' }))
+    entries.push(
+      item('select-all', pickLang('Tümünü seç', 'Select all'), 'line-height', { hint: 'Ctrl A' })
+    )
   }
 
-  entries.push(separator, item('inspect', 'Öğeyi incele', 'code'))
+  entries.push(separator, item('inspect', pickLang('Öğeyi incele', 'Inspect element'), 'code'))
   return tidySeparators(entries)
 }
 
@@ -230,40 +311,67 @@ export function buildChromeEditMenu(ctx: ChromeEditMenuContext): PageMenuEntry[]
 
   if (!ctx.isEditable) {
     if (!hasSelection) return []
-    return [item('copy', 'Kopyala', 'copy', { hint: 'Ctrl C', disabled: !ctx.canCopy })]
+    return [
+      item('copy', pickLang('Kopyala', 'Copy'), 'copy', { hint: 'Ctrl C', disabled: !ctx.canCopy })
+    ]
   }
 
   if (ctx.misspelledWord) {
     if (ctx.suggestions.length) {
       entries.push(...ctx.suggestions.map((word, i) => item(`suggestion:${i}`, word, 'check')))
     } else {
-      entries.push(item('no-suggestion', 'Yazım önerisi yok', undefined, { disabled: true }))
+      entries.push(
+        item('no-suggestion', pickLang('Yazım önerisi yok', 'No spelling suggestions'), undefined, {
+          disabled: true
+        })
+      )
     }
-    entries.push(item('learn-spelling', 'Sözlüğe ekle', 'add'), separator)
+    entries.push(
+      item('learn-spelling', pickLang('Sözlüğe ekle', 'Add to dictionary'), 'add'),
+      separator
+    )
   }
 
   if (ctx.canUndo || ctx.canRedo) {
     entries.push(
-      item('undo', 'Geri al', 'arrow.left', { hint: 'Ctrl Z', disabled: !ctx.canUndo }),
-      item('redo', 'Yinele', 'arrow.right', { hint: 'Ctrl Y', disabled: !ctx.canRedo }),
+      item('undo', pickLang('Geri al', 'Undo'), 'arrow.left', {
+        hint: 'Ctrl Z',
+        disabled: !ctx.canUndo
+      }),
+      item('redo', pickLang('Yinele', 'Redo'), 'arrow.right', {
+        hint: 'Ctrl Y',
+        disabled: !ctx.canRedo
+      }),
       separator
     )
   }
 
   entries.push(
-    item('cut', 'Kes', 'edit', { hint: 'Ctrl X', disabled: !ctx.canCut || !hasSelection }),
-    item('copy', 'Kopyala', 'copy', { hint: 'Ctrl C', disabled: !ctx.canCopy || !hasSelection }),
-    item('paste', 'Yapıştır', 'save', { hint: 'Ctrl V', disabled: !ctx.canPaste })
+    item('cut', pickLang('Kes', 'Cut'), 'edit', {
+      hint: 'Ctrl X',
+      disabled: !ctx.canCut || !hasSelection
+    }),
+    item('copy', pickLang('Kopyala', 'Copy'), 'copy', {
+      hint: 'Ctrl C',
+      disabled: !ctx.canCopy || !hasSelection
+    }),
+    item('paste', pickLang('Yapıştır', 'Paste'), 'save', {
+      hint: 'Ctrl V',
+      disabled: !ctx.canPaste
+    })
   )
   if (ctx.pasteAndGoLabel) {
     entries.push(item('paste-and-go', ctx.pasteAndGoLabel, 'arrow.right'))
   }
   if (hasSelection && ctx.canDelete) {
-    entries.push(item('delete', 'Sil'))
+    entries.push(item('delete', pickLang('Sil', 'Delete')))
   }
   entries.push(
     separator,
-    item('select-all', 'Tümünü seç', 'line-height', { hint: 'Ctrl A', disabled: !ctx.canSelectAll })
+    item('select-all', pickLang('Tümünü seç', 'Select all'), 'line-height', {
+      hint: 'Ctrl A',
+      disabled: !ctx.canSelectAll
+    })
   )
 
   return tidySeparators(entries)
@@ -304,44 +412,49 @@ export function buildIsolatedPageMenu(ctx: IsolatedPageMenuContext): PageMenuEnt
     entries.push(...buildChromeEditMenu(ctx), separator)
   } else if (hasSelection) {
     entries.push(
-      item('copy', 'Kopyala', 'copy', { hint: 'Ctrl C', disabled: !ctx.canCopy }),
+      item('copy', pickLang('Kopyala', 'Copy'), 'copy', { hint: 'Ctrl C', disabled: !ctx.canCopy }),
       separator
     )
   }
 
   if (hasLink) {
     if (ctx.canOpenLink && isWebUrl(ctx.linkURL)) {
-      entries.push(item('open-link', 'Bağlantıyı aç', 'add'))
+      entries.push(item('open-link', pickLang('Bağlantıyı aç', 'Open link'), 'add'))
     }
     if (ctx.mediaType === 'none') {
-      entries.push(item('copy-link', 'Bağlantıyı kopyala', 'link'))
+      entries.push(item('copy-link', pickLang('Bağlantıyı kopyala', 'Copy link'), 'link'))
     }
     entries.push(separator)
   }
 
   if (isImage) {
     entries.push(
-      item('copy-image', 'Görseli kopyala', 'copy'),
-      item('copy-media-address', 'Görsel adresini kopyala', 'link'),
+      item('copy-image', pickLang('Görseli kopyala', 'Copy image'), 'copy'),
+      item('copy-media-address', pickLang('Görsel adresini kopyala', 'Copy image address'), 'link'),
       separator
     )
   }
   if (isVideo) {
-    entries.push(item('copy-media-address', 'Video adresini kopyala', 'link'), separator)
+    entries.push(
+      item('copy-media-address', pickLang('Video adresini kopyala', 'Copy video address'), 'link'),
+      separator
+    )
   }
 
   const isSpecific = ctx.isEditable || hasSelection || hasLink || isImage || isVideo
   if (!isSpecific && ctx.isWebPage) {
     entries.push(
-      item('back', 'Geri', 'arrow.left', { disabled: !ctx.canGoBack }),
-      item('forward', 'İleri', 'arrow.right', { disabled: !ctx.canGoForward }),
-      item('reload', 'Yenile', 'reload', { hint: 'Ctrl R' }),
+      item('back', pickLang('Geri', 'Back'), 'arrow.left', { disabled: !ctx.canGoBack }),
+      item('forward', pickLang('İleri', 'Forward'), 'arrow.right', {
+        disabled: !ctx.canGoForward
+      }),
+      item('reload', pickLang('Yenile', 'Reload'), 'reload', { hint: 'Ctrl R' }),
       separator,
-      item('select-all', 'Tümünü seç', 'line-height', { hint: 'Ctrl A' })
+      item('select-all', pickLang('Tümünü seç', 'Select all'), 'line-height', { hint: 'Ctrl A' })
     )
   }
 
-  entries.push(separator, item('inspect', 'Öğeyi incele', 'code'))
+  entries.push(separator, item('inspect', pickLang('Öğeyi incele', 'Inspect element'), 'code'))
   return tidySeparators(entries)
 }
 
@@ -356,8 +469,12 @@ export function buildLocalDocumentMenu(ctx: {
   const hasSelection = ctx.selection.trim().length > 0
   const entries: PageMenuEntry[] = []
   if (hasSelection) {
-    entries.push(item('copy', 'Kopyala', 'copy', { hint: 'Ctrl C', disabled: !ctx.canCopy }))
+    entries.push(
+      item('copy', pickLang('Kopyala', 'Copy'), 'copy', { hint: 'Ctrl C', disabled: !ctx.canCopy })
+    )
   }
-  entries.push(item('select-all', 'Tümünü seç', 'line-height', { hint: 'Ctrl A' }))
+  entries.push(
+    item('select-all', pickLang('Tümünü seç', 'Select all'), 'line-height', { hint: 'Ctrl A' })
+  )
   return tidySeparators(entries)
 }

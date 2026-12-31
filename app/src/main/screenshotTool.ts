@@ -1,4 +1,5 @@
 import { clipboard, dialog, nativeImage, Notification, type WebContents } from 'electron'
+import { pickLang } from '@deta/utils/i18n'
 import fs from 'node:fs/promises'
 import { getMainWindow } from './mainWindow'
 import { captureFullPagePng, restorePageAfterCapture } from './fullPageCapture'
@@ -37,7 +38,7 @@ async function capturePngBuffer(contents: WebContents, mode: ScreenshotMode): Pr
       return await withTimeout(
         captureFullPagePng(contents),
         CAPTURE_TIMEOUT_MS,
-        'Tüm sayfa yakalaması zaman aşımına uğradı.'
+        pickLang('Tüm sayfa yakalaması zaman aşımına uğradı.', 'Full-page capture timed out.')
       )
     } catch (error) {
       console.warn('[screenshot] full-page capture failed, using visible area', error)
@@ -57,7 +58,7 @@ async function capturePngBuffer(contents: WebContents, mode: ScreenshotMode): Pr
   const img = await withTimeout(
     contents.capturePage(),
     CAPTURE_TIMEOUT_MS,
-    'Ekran görüntüsü zaman aşımına uğradı.'
+    pickLang('Ekran görüntüsü zaman aşımına uğradı.', 'Screenshot capture timed out.')
   )
   return img.toPNG()
 }
@@ -79,7 +80,12 @@ export async function captureScreenshotFromWebContents(
   }
 ): Promise<ScreenshotResult> {
   if (!contents || contents.isDestroyed()) {
-    return { ok: false, mode: opts.mode, action: opts.action, error: 'Aktif sayfa bulunamadı.' }
+    return {
+      ok: false,
+      mode: opts.mode,
+      action: opts.action,
+      error: pickLang('Aktif sayfa bulunamadı.', 'No active page found.')
+    }
   }
 
   try {
@@ -88,11 +94,15 @@ export async function captureScreenshotFromWebContents(
       // Crop the exact preview that the user selected, not a later page state.
       const snapshot = decodeScreenshotPng(opts.previewPng)
       const image = nativeImage.createFromBuffer(snapshot)
-      if (image.isEmpty()) throw new Error('Ekran görüntüsü okunamadı.')
+      if (image.isEmpty()) {
+        throw new Error(pickLang('Ekran görüntüsü okunamadı.', 'Could not read screenshot.'))
+      }
       const size = image.getSize()
       const rect = cropRegionToPixels(opts.region, size.width, size.height)
       const cropped = image.crop(rect)
-      if (cropped.isEmpty()) throw new Error('Seçilen alan boş.')
+      if (cropped.isEmpty()) {
+        throw new Error(pickLang('Seçilen alan boş.', 'Selected area is empty.'))
+      }
       png = cropped.toPNG()
     } else {
       png = await capturePngBuffer(contents, opts.mode)
@@ -100,13 +110,19 @@ export async function captureScreenshotFromWebContents(
     if (opts.action === 'clipboard') {
       clipboard.writeImage(nativeImage.createFromBuffer(png))
       new Notification({
-        title: 'Nitorel Surf Ekran Görüntüsü',
+        title: pickLang('Nitorel Surf Ekran Görüntüsü', 'Nitorel Surf Screenshot'),
         body:
           opts.mode === 'region'
-            ? 'Seçilen alan panoya kopyalandı.'
+            ? pickLang('Seçilen alan panoya kopyalandı.', 'Selected area copied to clipboard.')
             : opts.mode === 'full'
-              ? 'Tüm sayfa ekran görüntüsü panoya kopyalandı.'
-              : 'Görünür alan ekran görüntüsü panoya kopyalandı.',
+              ? pickLang(
+                  'Tüm sayfa ekran görüntüsü panoya kopyalandı.',
+                  'Full-page screenshot copied to clipboard.'
+                )
+              : pickLang(
+                  'Görünür alan ekran görüntüsü panoya kopyalandı.',
+                  'Visible area screenshot copied to clipboard.'
+                ),
         silent: true
       }).show()
       return { ok: true, mode: opts.mode, action: opts.action }
@@ -114,9 +130,9 @@ export async function captureScreenshotFromWebContents(
 
     const win = getMainWindow()
     const options = {
-      title: 'Ekran Görüntüsünü Kaydet',
+      title: pickLang('Ekran Görüntüsünü Kaydet', 'Save Screenshot'),
       defaultPath: buildDefaultFilename(opts.mode),
-      filters: [{ name: 'PNG Görseli', extensions: ['png'] }]
+      filters: [{ name: pickLang('PNG Görseli', 'PNG Image'), extensions: ['png'] }]
     }
     const picked = win
       ? await dialog.showSaveDialog(win, options)
@@ -126,8 +142,8 @@ export async function captureScreenshotFromWebContents(
     }
     await fs.writeFile(picked.filePath, png)
     new Notification({
-      title: 'Nitorel Surf Ekran Görüntüsü',
-      body: 'Ekran görüntüsü PNG olarak kaydedildi.',
+      title: pickLang('Nitorel Surf Ekran Görüntüsü', 'Nitorel Surf Screenshot'),
+      body: pickLang('Ekran görüntüsü PNG olarak kaydedildi.', 'Screenshot saved as PNG.'),
       silent: true
     }).show()
     return { ok: true, mode: opts.mode, action: opts.action, filePath: picked.filePath }

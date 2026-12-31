@@ -8,9 +8,11 @@ import '@deta/ui/src/app.css'
 import '../assets/nitorel-theme.css'
 import Settings from './Settings.svelte'
 import { mount } from 'svelte'
+import { initRendererAppLanguage } from '@deta/utils/i18n'
 
 // Nitorel look (paper, ink, peach); see assets/nitorel-theme.css.
 document.documentElement.dataset.nitorel = ''
+initRendererAppLanguage()
 
 const app = mount(Settings, {
   target: document.getElementById('app')

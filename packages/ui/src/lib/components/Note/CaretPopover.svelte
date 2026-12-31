@@ -1,9 +1,13 @@
 <script lang="ts">
   import { onMount, onDestroy, createEventDispatcher } from 'svelte'
+  import { fromStore } from 'svelte/store'
   import { Icon } from '@deta/icons'
   import { isMac } from '@deta/utils/system'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
 
   const dispatch = createEventDispatcher()
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   export let visible: boolean = false
   export let position: {
@@ -159,7 +163,7 @@
           </div>
 
           <div bind:this={pillElement} class="pill" class:visible={isHovering}>
-            <span>Nitorel Surf’e Sor {isMac() ? '⌘' : 'ctrl'} ↵</span>
+            <span>{L('Nitorel Surf’e Sor', 'Ask Nitorel Surf')} {isMac() ? '⌘' : 'ctrl'} ↵</span>
           </div>
         </div>
       </div>

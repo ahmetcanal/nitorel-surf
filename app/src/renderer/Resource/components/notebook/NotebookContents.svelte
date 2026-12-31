@@ -27,7 +27,9 @@
 </script>
 
 <script lang="ts">
+  import { fromStore } from 'svelte/store'
   import { Icon } from '@deta/icons'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import { Notebook, useNotebookManager } from '@deta/services/notebooks'
   import {
     Button,
@@ -60,6 +62,9 @@
   import { promptForFilesAndTurnIntoResources } from '@deta/services'
 
   let { notebookId }: { notebookId?: string } = $props()
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   // Ana sayfada defter tıklanınca yeni sekme yerine pop-up açılır.
   // Ctrl/Cmd, Shift ya da orta tık eski davranışı (sekme / kenar çubuğu) korur.
@@ -114,7 +119,7 @@
     (() => {
       const draftsNotebook = {
         id: 'drafts',
-        nameValue: 'Taslaklar',
+        nameValue: L('Taslaklar', 'Drafts'),
         colorValue: [
           ['#5d5d62', '5d5d62'],
           ['#2e2f34', '#2e2f34'],
@@ -148,7 +153,7 @@
     try {
       const notebook = await notebookManager.createNotebook(
         {
-          name: 'Adsız Defter'
+          name: L('Adsız Defter', 'Untitled Notebook')
         },
         true
       )
@@ -167,11 +172,17 @@
 
   const handleDeleteNotebook = async (notebook: Notebook) => {
     const { closeType: confirmed } = await openDialog({
-      title: `Sil: <i>${truncate(notebook.nameValue, 26)}</i>`,
-      message: `Bu işlem geri alınamaz. <br>Kaynakların silinmeyecek.`,
+      title: L(
+        `Sil: <i>${truncate(notebook.nameValue, 26)}</i>`,
+        `Delete: <i>${truncate(notebook.nameValue, 26)}</i>`
+      ),
+      message: L(
+        'Bu işlem geri alınamaz. <br>Kaynakların silinmeyecek.',
+        'This action cannot be undone. <br>Your resources will not be deleted.'
+      ),
       actions: [
-        { title: 'İptal', type: 'reset' },
-        { title: 'Sil', type: 'submit', kind: 'danger' }
+        { title: L('İptal', 'Cancel'), type: 'reset' },
+        { title: L('Sil', 'Delete'), type: 'submit', kind: 'danger' }
       ]
     })
     if (!confirmed) return
@@ -184,11 +195,14 @@
 
   const onDeleteResource = async (resource: Resource) => {
     const { closeType: confirmed } = await openDialog({
-      title: `Sil: <i>${truncate(resource.metadata.name, 26)}</i>`,
-      message: `Bu işlem geri alınamaz.`,
+      title: L(
+        `Sil: <i>${truncate(resource.metadata.name, 26)}</i>`,
+        `Delete: <i>${truncate(resource.metadata.name, 26)}</i>`
+      ),
+      message: L('Bu işlem geri alınamaz.', 'This action cannot be undone.'),
       actions: [
-        { title: 'İptal', type: 'reset' },
-        { title: 'Sil', type: 'submit', kind: 'danger' }
+        { title: L('İptal', 'Cancel'), type: 'reset' },
+        { title: L('Sil', 'Delete'), type: 'submit', kind: 'danger' }
       ]
     })
     if (!confirmed) return
@@ -241,7 +255,7 @@
   const categories = $derived([
     ...conditionalArrayItem(notebookId === undefined, {
       id: 'notebooks',
-      label: 'Defterler',
+      label: L('Defterler', 'Notebooks'),
       icon: {
         main: 'notebook',
         add: 'add'
@@ -250,7 +264,7 @@
     // Ana sayfada Notlar yok: kısa notlar Dump’a, okumalar Marks’a gidiyor.
     ...conditionalArrayItem(notebookId !== undefined, {
       id: 'notes',
-      label: 'Notlar',
+      label: L('Notlar', 'Notes'),
       icon: {
         main: 'note',
         add: 'add'
@@ -258,7 +272,7 @@
     }),
     {
       id: 'sources',
-      label: 'Medya',
+      label: L('Medya', 'Media'),
       icon: {
         main: 'link',
         add: 'folder.open'
@@ -273,9 +287,9 @@
   }
 
   const getAddButtonTooltip = (categoryId: string) => {
-    if (categoryId === 'notebooks') return 'Defter Oluştur'
-    if (categoryId === 'notes') return 'Not Oluştur'
-    if (categoryId === 'sources') return 'Medya İçe Aktar'
+    if (categoryId === 'notebooks') return L('Defter Oluştur', 'Create Notebook')
+    if (categoryId === 'notes') return L('Not Oluştur', 'Create Note')
+    if (categoryId === 'sources') return L('Medya İçe Aktar', 'Import Media')
   }
 
   const toggleCategoryCollapse = (categoryId: string) => {
@@ -312,26 +326,39 @@
 
 {#snippet noResultsSnippet(categoryLabel: string)}
   <section class="empty">
-    <p>"{searchQuery}" için {categoryLabel} bulunamadı</p>
+    <p>
+      {L(
+        `"${searchQuery}" için ${categoryLabel} bulunamadı`,
+        `No ${categoryLabel} found for "${searchQuery}"`
+      )}
+    </p>
   </section>
 {/snippet}
 
 {#snippet notesList({ resources, searchResults, pagination, loadMore })}
   {#if searchQuery && searchResults?.length === 0}
-    {@render noResultsSnippet('not')}
+    {@render noResultsSnippet(L('not', 'notes'))}
   {:else if resources.length <= 0}
     {#if searchQuery.length > 0}
-      {@render noResultsSnippet('not')}
+      {@render noResultsSnippet(L('not', 'notes'))}
     {:else}
       <div class="px py">
         <section class="empty">
-          <h1>Nitorel Surf Notları nedir?</h1>
+          <h1>{L('Nitorel Surf Notları nedir?', 'What are Nitorel Surf Notes?')}</h1>
 
           <p style="max-width: 50ch;">
-            Nitorel Surf notları, bu deftere yazdığın zengin metin belgeleridir.
+            {L(
+              'Nitorel Surf notları, bu deftere yazdığın zengin metin belgeleridir.',
+              'Nitorel Surf notes are rich-text documents you write in this notebook.'
+            )}
           </p>
 
-          <p style="max-width: 48ch;">Yeni bir not için yukarıdaki + düğmesini kullan.</p>
+          <p style="max-width: 48ch;">
+            {L(
+              'Yeni bir not için yukarıdaki + düğmesini kullan.',
+              'Use the + button above to create a new note.'
+            )}
+          </p>
         </section>
       </div>
     {/if}
@@ -363,20 +390,24 @@
 
 {#snippet sourcesList({ resources, searchResults, pagination, loadMore })}
   {#if searchQuery && searchResults?.length === 0}
-    {@render noResultsSnippet('medya')}
+    {@render noResultsSnippet(L('medya', 'media'))}
   {:else if resources.length === 0}
     <div class="px py">
       <div class="empty">
-        <h1>Nitorel Surf Medyası</h1>
+        <h1>{L('Nitorel Surf Medyası', 'Nitorel Surf Media')}</h1>
 
         <p style="max-width: 55ch;">
-          Web’den ya da bilgisayarından defterine medya ekle ve Nitorel Surf Notlarıyla birlikte
-          kullanarak harika bir şeye dönüştür.
+          {L(
+            'Web’den ya da bilgisayarından defterine medya ekle ve Nitorel Surf Notlarıyla birlikte kullanarak harika bir şeye dönüştür.',
+            'Add media from the web or your computer to your notebook and pair it with Nitorel Surf Notes to turn it into something great.'
+          )}
         </p>
 
         <p style="max-width: 57ch;">
-          Gezinirken "Kaydet" düğmesiyle web sayfalarını kaydet, yerel dosyaları içe aktar ya da
-          diğer defterlerdeki medyaya sağ tıklayarak ekle.
+          {L(
+            'Gezinirken "Kaydet" düğmesiyle web sayfalarını kaydet, yerel dosyaları içe aktar ya da diğer defterlerdeki medyaya sağ tıklayarak ekle.',
+            'Save web pages with the "Save" button while browsing, import local files, or right-click media in other notebooks to add it.'
+          )}
         </p>
       </div>
     </div>
@@ -457,8 +488,12 @@
       <header class="notebook-popup-head">
         <h2>{popupNotebook.name}</h2>
         <div class="notebook-popup-actions">
-          <button onclick={openPopupInTab}>Sekmede aç</button>
-          <button class="close" aria-label="Kapat" onclick={() => (popupNotebook = null)}>
+          <button onclick={openPopupInTab}>{L('Sekmede aç', 'Open in tab')}</button>
+          <button
+            class="close"
+            aria-label={L('Kapat', 'Close')}
+            onclick={() => (popupNotebook = null)}
+          >
             <Icon name="close" size="1rem" />
           </button>
         </div>
@@ -475,7 +510,7 @@
 <div class="library-container">
   <header class="library-header">
     <h3 class="library-title">
-      {notebookId ? 'Defterin' : 'Kitaplığın'}
+      {notebookId ? L('Defterin', 'Your Notebook') : L('Kitaplığın', 'Your Library')}
     </h3>
     <SearchInput bind:value={searchQuery} />
   </header>
@@ -508,7 +543,7 @@
             <div class={'category-content'}>
               {#if category.id === 'notebooks'}
                 {#if notebooksList.length <= 0 && searchQuery.length > 0}
-                  {@render noResultsSnippet('defter')}
+                  {@render noResultsSnippet(L('defter', 'notebooks'))}
                 {/if}
                 <div class="notebook-grid">
                   {#each notebooksList as notebook, i (notebook.id + i)}
@@ -527,26 +562,26 @@
                             !notebook.data?.pinned
                               ? {
                                   type: 'action',
-                                  text: 'Favorilere Ekle',
+                                  text: L('Favorilere Ekle', 'Add to Favorites'),
                                   icon: 'heart',
                                   action: () => handlePinNotebook(notebook.id)
                                 }
                               : {
                                   type: 'action',
-                                  text: 'Favorilerden Çıkar',
+                                  text: L('Favorilerden Çıkar', 'Remove from Favorites'),
                                   icon: 'heart.off',
                                   action: () => handleUnPinNotebook(notebook.id)
                                 },
                             {
                               type: 'action',
-                              text: 'Özelleştir',
+                              text: L('Özelleştir', 'Customize'),
                               icon: 'edit',
                               action: () => (isCustomizingNotebook = notebook)
                             },
                             {
                               type: 'action',
                               kind: 'danger',
-                              text: 'Sil',
+                              text: L('Sil', 'Delete'),
                               icon: 'trash',
                               action: () => handleDeleteNotebook(notebook)
                             }

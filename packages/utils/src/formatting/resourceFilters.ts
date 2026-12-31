@@ -1,5 +1,6 @@
 import { ResourceTypes, type SFFSResourceTag } from '@deta/types'
 import { SearchResourceTags } from '@deta/utils'
+import { pickLang } from '@deta/utils/i18n'
 
 export type FilterItem = {
   id: string
@@ -36,12 +37,16 @@ export const filterGeneratedArtifactsTags = () => [SearchResourceTags.SavedWithA
 export const RESOURCE_FILTERS: FilterItem[] = [
   {
     id: 'links',
-    label: 'Bağlantılar',
+    get label(): string {
+      return pickLang('Bağlantılar', 'Links')
+    },
     tags: [...filterSpaceResourcesTags('prefix')]
   },
   {
     id: 'media',
-    label: 'Medya',
+    get label(): string {
+      return pickLang('Medya', 'Media')
+    },
     tags: [
       ...filterSpaceResourcesTags('neprefix'),
       ...filterApplicationFileTags('neprefix'),
@@ -50,7 +55,9 @@ export const RESOURCE_FILTERS: FilterItem[] = [
   },
   {
     id: 'notes',
-    label: 'Notlar',
+    get label(): string {
+      return pickLang('Notlar', 'Notes')
+    },
     tags: [SearchResourceTags.ResourceType(ResourceTypes.DOCUMENT_SPACE_NOTE, 'eq')]
   },
   // {
@@ -70,7 +77,9 @@ export const RESOURCE_FILTERS: FilterItem[] = [
   // },
   {
     id: 'files',
-    label: 'Dosyalar',
+    get label(): string {
+      return pickLang('Dosyalar', 'Files')
+    },
     tags: [...filterMediaTags('neprefix'), ...filterSpaceResourcesTags('neprefix')]
   }
 ]
@@ -78,7 +87,9 @@ export const RESOURCE_FILTERS: FilterItem[] = [
 export const CONTEXT_FILTERS: FilterItem[] = [
   {
     id: 'contexts',
-    label: 'Defterler',
+    get label(): string {
+      return pickLang('Defterler', 'Notebooks')
+    },
     tags: []
   }
 ]

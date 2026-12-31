@@ -1,8 +1,13 @@
 <script lang="ts">
   import { closeContextMenu, CONTEXT_MENU_KEY, openContextMenu, type CtxItem } from '@deta/ui'
   import type { NitorelSync } from './nitorelSync.svelte'
+  import { fromStore } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
 
   let { sync }: { sync: NitorelSync } = $props()
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   const MENU_KEY = '_nitorel-account'
   const PROFILE = 'https://nitorel.com/profil'
@@ -30,7 +35,7 @@
     if (clipState === 'busy') return
     clearTimeout(clipReset)
     clipState = 'busy'
-    clipNote = 'Sayfa okunuyor…'
+    clipNote = L('Sayfa okunuyor…', 'Reading page…')
     try {
       const outcome = await clipApi().nitorelClip()
       clipState = outcome.ok ? 'ok' : 'fail'
@@ -59,29 +64,46 @@
       .trim()
       .split(/[\s._-]+/)
       .filter(Boolean)
-    return ((parts[0]?.[0] ?? '') + (parts[1]?.[0] ?? '')).toLocaleUpperCase('tr')
+    return ((parts[0]?.[0] ?? '') + (parts[1]?.[0] ?? '')).toLocaleUpperCase(
+      langState.current === 'en' ? 'en' : 'tr'
+    )
   })
 
   const ago = (at: number | null) => {
     if (!at) return ''
     const min = Math.max(0, Math.round((tick - at) / 60_000))
-    return min < 1 ? 'az önce' : min < 60 ? `${min} dk önce` : `${Math.round(min / 60)} sa önce`
+    return min < 1
+      ? L('az önce', 'just now')
+      : min < 60
+        ? L(`${min} dk önce`, `${min}m ago`)
+        : L(`${Math.round(min / 60)} sa önce`, `${Math.round(min / 60)}h ago`)
   }
 
   const badge = $derived.by(() => {
     switch (sync.status) {
       case 'syncing':
-        return { tone: 'busy', text: 'Senkronlanıyor', compact: true }
+        return { tone: 'busy', text: L('Senkronlanıyor', 'Syncing'), compact: true }
       case 'ok':
-        return { tone: 'ok', text: `Senkron · ${ago(sync.lastSyncAt)}`, compact: true }
+        return {
+          tone: 'ok',
+          text: L(`Senkron · ${ago(sync.lastSyncAt)}`, `Synced · ${ago(sync.lastSyncAt)}`),
+          compact: true
+        }
       case 'conflict':
-        return { tone: 'warn', text: `${sync.conflicts} çakışma kopyası`, compact: false }
+        return {
+          tone: 'warn',
+          text: L(
+            `${sync.conflicts} çakışma kopyası`,
+            `${sync.conflicts} ${sync.conflicts === 1 ? 'conflict copy' : 'conflict copies'}`
+          ),
+          compact: false
+        }
       case 'pro-required':
-        return { tone: 'muted', text: 'Senkron kapalı', compact: false }
+        return { tone: 'muted', text: L('Senkron kapalı', 'Sync off'), compact: false }
       case 'offline':
-        return { tone: 'muted', text: 'Çevrimdışı', compact: false }
+        return { tone: 'muted', text: L('Çevrimdışı', 'Offline'), compact: false }
       case 'error':
-        return { tone: 'warn', text: 'Senkron hatası', compact: false }
+        return { tone: 'warn', text: L('Senkron hatası', 'Sync error'), compact: false }
       default:
         return null
     }
@@ -102,21 +124,21 @@
     const items: CtxItem[] = [
       {
         type: 'action',
-        text: account.email || account.name || 'Nitorel hesabı',
+        text: account.email || account.name || L('Nitorel hesabı', 'Nitorel account'),
         icon: 'user',
         action: () => window.api.openURL(PROFILE, true)
       },
       { type: 'separator' },
       {
         type: 'action',
-        text: "Sayfayı Marks'a ekle (.md)",
+        text: L("Sayfayı Marks'a ekle (.md)", 'Save page to Marks (.md)'),
         icon: 'bookmark',
         disabled: clipState === 'busy',
         action: () => clip()
       },
       {
         type: 'action',
-        text: 'Notları şimdi senkronla',
+        text: L('Notları şimdi senkronla', 'Sync notes now'),
         icon: 'reload',
         disabled: sync.status === 'syncing',
         action: () => sync.sync()
@@ -125,18 +147,23 @@
     items.push(
       {
         type: 'action',
-        text: "Nitorel Profil'i aç",
+        text: L("Nitorel Profil'i aç", 'Open Nitorel Profile'),
         icon: 'arrow.up.right',
         action: () => window.api.openURL(PROFILE, true)
       },
       {
         type: 'action',
-        text: 'Nitorel ayarları',
+        text: L('Nitorel ayarları', 'Nitorel settings'),
         icon: 'settings',
         action: () => clipApi().openSettings('nitorel')
       },
       { type: 'separator' },
-      { type: 'action', kind: 'danger', text: 'Çıkış yap', action: () => sync.signOut() }
+      {
+        type: 'action',
+        kind: 'danger',
+        text: L('Çıkış yap', 'Sign out'),
+        action: () => sync.signOut()
+      }
     )
     return items
   }
@@ -162,9 +189,12 @@
     data-state={clipState}
     disabled={clipState === 'busy'}
     title={clipState === 'idle'
-      ? "Sayfayı Marks'a ekle: ana içerik Markdown (.md) olarak kaydedilir (Ctrl+Shift+M)"
+      ? L(
+          "Sayfayı Marks'a ekle: ana içerik Markdown (.md) olarak kaydedilir (Ctrl+Shift+M)",
+          'Save page to Marks: saves main content as Markdown (.md) (Ctrl+Shift+M)'
+        )
       : clipNote}
-    aria-label="Sayfayı Marks'a ekle"
+    aria-label={L("Sayfayı Marks'a ekle", 'Save page to Marks')}
     onclick={clip}
   >
     <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
@@ -189,12 +219,12 @@
     </svg>
     <span>
       {clipState === 'busy'
-        ? 'Kırpılıyor…'
+        ? L('Kırpılıyor…', 'Clipping…')
         : clipState === 'ok'
-          ? 'Eklendi'
+          ? L('Eklendi', 'Saved')
           : clipState === 'fail'
-            ? 'Eklenemedi'
-            : "Marks'a ekle"}
+            ? L('Eklenemedi', 'Failed')
+            : L("Marks'a ekle", 'Add to Marks')}
     </span>
   </button>
   {#if account.signedIn}
@@ -203,7 +233,8 @@
         class="sync-badge"
         data-tone={badge.tone}
         class:compact={badge.compact}
-        title={sync.lastError ?? `${badge.text}. Şimdi senkronlamak için tıkla.`}
+        title={sync.lastError ??
+          L(`${badge.text}. Şimdi senkronlamak için tıkla.`, `${badge.text}. Click to sync now.`)}
         aria-label={badge.text}
         onclick={() => sync.sync()}
       >
@@ -214,8 +245,8 @@
       bind:this={avatar}
       class="avatar ignore-click-outside"
       class:open={$CONTEXT_MENU_KEY === MENU_KEY}
-      title={account.name || account.email || 'Nitorel hesabı'}
-      aria-label="Nitorel hesabı"
+      title={account.name || account.email || L('Nitorel hesabı', 'Nitorel account')}
+      aria-label={L('Nitorel hesabı', 'Nitorel account')}
       onclick={toggleMenu}
     >
       {#if picture && picture !== failedPicture}
@@ -247,12 +278,16 @@
       class="sign-in"
       data-error={sync.lastError ? 'true' : undefined}
       disabled={busy}
-      title={sync.lastError ? `Giriş yapılamadı: ${sync.lastError}` : 'Nitorel hesabınla giriş yap'}
+      title={sync.lastError
+        ? L(`Giriş yapılamadı: ${sync.lastError}`, `Sign-in failed: ${sync.lastError}`)
+        : L('Nitorel hesabınla giriş yap', 'Sign in with your Nitorel account')}
       onclick={handleSignIn}
     >
-      {#if busy}Giriş bekleniyor…{:else}<span class="long"
-          >{sync.lastError ? 'Tekrar giriş dene' : 'Nitorel ile giriş'}</span
-        ><span class="short">Giriş</span>{/if}
+      {#if busy}{L('Giriş bekleniyor…', 'Signing in…')}{:else}<span class="long"
+          >{sync.lastError
+            ? L('Tekrar giriş dene', 'Try signing in again')
+            : L('Nitorel ile giriş', 'Sign in with Nitorel')}</span
+        ><span class="short">{L('Giriş', 'Sign in')}</span>{/if}
     </button>
   {/if}
 </div>

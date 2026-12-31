@@ -1,6 +1,7 @@
 import { mergeAttributes, Node } from '@tiptap/core'
 import type { ComponentType, SvelteComponent } from 'svelte'
 import { createClassComponent } from 'svelte/legacy'
+import { pickLang } from '@deta/utils/i18n'
 import type { LinkClickHandler } from '@deta/editor/src/lib/extensions/Link/helpers/clickHandler'
 
 export interface WebSearchOptions {
@@ -67,7 +68,9 @@ export const WebSearch = Node.create<WebSearchOptions>({
         }
       },
       name: {
-        default: 'Web Araması',
+        get default(): string {
+          return pickLang('Web Araması', 'Web Search')
+        },
         parseHTML: (element) => {
           return element.getAttribute('data-name')
         },

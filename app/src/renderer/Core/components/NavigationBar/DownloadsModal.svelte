@@ -2,9 +2,14 @@
 
 <script lang="ts">
   import { onDestroy, tick } from 'svelte'
+  import { fromStore } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import { Icon } from '@deta/icons'
   import { useViewManager } from '@deta/services/views'
   import type { TrackedDownloadEntry } from '@deta/services/ipc'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   let {
     open = false,
@@ -98,17 +103,25 @@
           item.totalBytes > 0
             ? Math.min(100, Math.round((item.receivedBytes / item.totalBytes) * 100))
             : 0
-        const statusPrefix = item.isPaused ? 'Duraklatıldı' : 'İndiriliyor'
+        const statusPrefix = item.isPaused
+          ? L('Duraklatıldı', 'Paused')
+          : L('İndiriliyor', 'Downloading')
         return item.totalBytes > 0
-          ? `${statusPrefix} · %${pct} (${formatBytes(item.receivedBytes)} / ${formatBytes(item.totalBytes)})`
+          ? L(
+              `${statusPrefix} · %${pct} (${formatBytes(item.receivedBytes)} / ${formatBytes(item.totalBytes)})`,
+              `${statusPrefix} · ${pct}% (${formatBytes(item.receivedBytes)} / ${formatBytes(item.totalBytes)})`
+            )
           : `${statusPrefix} · ${formatBytes(item.receivedBytes)}`
       }
       case 'completed':
-        return `Tamamlandı · ${formatBytes(item.totalBytes || item.receivedBytes)}`
+        return L(
+          `Tamamlandı · ${formatBytes(item.totalBytes || item.receivedBytes)}`,
+          `Completed · ${formatBytes(item.totalBytes || item.receivedBytes)}`
+        )
       case 'cancelled':
-        return 'İptal edildi'
+        return L('İptal edildi', 'Cancelled')
       case 'interrupted':
-        return 'Kesintiye uğradı'
+        return L('Kesintiye uğradı', 'Interrupted')
     }
   }
 
@@ -171,7 +184,7 @@
     class="modal-backdrop"
     role="dialog"
     aria-modal="true"
-    aria-label="İndirilenler"
+    aria-label={L('İndirilenler', 'Downloads')}
     tabindex="-1"
     onclick={(e) => {
       if (e.target === e.currentTarget) onClose()
@@ -182,20 +195,20 @@
       <header class="modal-head">
         <div class="modal-title">
           <Icon name="download" size="18" />
-          <h2>İndirilenler</h2>
+          <h2>{L('İndirilenler', 'Downloads')}</h2>
           <span class="modal-count">{filtered.length}</span>
         </div>
         <div class="head-actions">
           {#if hasFinished}
             <button type="button" class="text-btn" onclick={handleClearFinished}>
-              Tamamlananları Temizle
+              {L('Tamamlananları Temizle', 'Clear Completed')}
             </button>
           {/if}
           <button
             type="button"
             class="close-btn"
-            aria-label="Kapat"
-            title="Kapat (Esc)"
+            aria-label={L('Kapat', 'Close')}
+            title={L('Kapat (Esc)', 'Close (Esc)')}
             onclick={onClose}
           >
             <Icon name="close" size="16" />
@@ -208,8 +221,8 @@
           bind:this={inputEl}
           type="text"
           class="search-input"
-          placeholder="Dosya adı veya kaynak ara…"
-          aria-label="İndirilenlerde ara"
+          placeholder={L('Dosya adı veya kaynak ara…', 'Search file name or source…')}
+          aria-label={L('İndirilenlerde ara', 'Search downloads')}
           bind:value={query}
         />
       </div>
@@ -217,7 +230,9 @@
       <div class="modal-list">
         {#if filtered.length === 0}
           <div class="empty-state">
-            {query.trim() ? 'Eşleşen indirme bulunamadı.' : 'Bu oturumda henüz indirme yok.'}
+            {query.trim()
+              ? L('Eşleşen indirme bulunamadı.', 'No matching downloads found.')
+              : L('Bu oturumda henüz indirme yok.', 'No downloads yet in this session.')}
           </div>
         {:else}
           {#each filtered as item (item.id)}
@@ -227,7 +242,7 @@
               draggable={item.state === 'completed' && Boolean(item.savePath)}
               ondragstart={(e) => handleDragStart(e, item)}
               title={item.state === 'completed' && item.savePath
-                ? 'Başka uygulamaya sürükleyebilirsiniz'
+                ? L('Başka uygulamaya sürükleyebilirsiniz', 'You can drag this into another app')
                 : undefined}
             >
               <div class="dl-main">
@@ -244,11 +259,11 @@
                 {#if item.state === 'progressing'}
                   {#if item.isPaused && item.canResume}
                     <button type="button" class="row-btn" onclick={() => handleResume(item.id)}>
-                      Devam Et
+                      {L('Devam Et', 'Resume')}
                     </button>
                   {:else if !item.isPaused}
                     <button type="button" class="row-btn" onclick={() => handlePause(item.id)}>
-                      Duraklat
+                      {L('Duraklat', 'Pause')}
                     </button>
                   {/if}
                   <button
@@ -256,24 +271,24 @@
                     class="row-btn danger"
                     onclick={() => handleCancel(item.id)}
                   >
-                    İptal
+                    {L('İptal', 'Cancel')}
                   </button>
                 {:else if item.state === 'completed' && item.savePath}
                   <button type="button" class="row-btn" onclick={() => handleOpen(item.id)}>
-                    Aç
+                    {L('Aç', 'Open')}
                   </button>
                   <button
                     type="button"
                     class="row-btn"
-                    title="Klasörde Göster"
+                    title={L('Klasörde Göster', 'Show in Folder')}
                     onclick={() => handleShowInFolder(item.id)}
                   >
                     <Icon name="folder.open" size="14" />
-                    Klasör
+                    {L('Klasör', 'Folder')}
                   </button>
                 {:else if (item.state === 'cancelled' || item.state === 'interrupted') && /^https?:\/\//i.test(item.url)}
                   <button type="button" class="row-btn" onclick={() => handleRetry(item.id)}>
-                    Tekrar Dene
+                    {L('Tekrar Dene', 'Retry')}
                   </button>
                 {/if}
               </div>
@@ -283,7 +298,7 @@
       </div>
 
       <footer class="modal-foot">
-        <span>Ctrl+J ile aç/kapat · Esc ile kapat</span>
+        <span>{L('Ctrl+J ile aç/kapat · Esc ile kapat', 'Ctrl+J to toggle · Esc to close')}</span>
       </footer>
     </div>
   </div>

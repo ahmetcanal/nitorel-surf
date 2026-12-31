@@ -3,7 +3,8 @@
 </script>
 
 <script lang="ts">
-  import { get, derived, type Writable, writable, type Readable } from 'svelte/store'
+  import { fromStore, get, derived, type Writable, writable, type Readable } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import Input from './Input.svelte'
   import { Icon } from '@deta/icons'
   import PromptPills, { type PromptPillItem } from './PromptPills.svelte'
@@ -18,6 +19,9 @@
   import type { MentionItemsFetcher } from '@deta/editor/src/lib/extensions/Mention/suggestion'
   import { AddToContextMenu, Dropdown, ModelPicker } from '@deta/ui'
   import type { AIChatStatusMessage, AITool } from '@deta/types'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   const log = useLogScope('ChatInput')
   const dispatch = createEventDispatcher<{
@@ -127,13 +131,13 @@
   })
 
   const suggestedPrompts: Readable<PromptPillItem[]> = derived(
-    [generatingPrompts, filteredBuiltInPrompts, filteredExamplePrompts, usedPrompts],
-    ([$generatingPrompts, $filteredBuiltInPrompts, $filteredExamplePrompts, $usedPrompts]) => {
+    [generatingPrompts, filteredBuiltInPrompts, filteredExamplePrompts, usedPrompts, appLanguage],
+    ([$generatingPrompts, $filteredBuiltInPrompts, $filteredExamplePrompts, , $lang]) => {
       return (
         [
           ...$filteredBuiltInPrompts,
           ...conditionalArrayItem($generatingPrompts, {
-            label: 'Sayfa Analiz Ediliyor',
+            label: pickLang('Sayfa Analiz Ediliyor', 'Analyzing Page', $lang),
             prompt: '',
             loading: true
           }),
@@ -153,30 +157,32 @@
     }
   )
 
-  const toolsDropdownItems = derived(tools, ($tools) => {
-    if (!$tools) return []
+  const toolsDropdownItemsState = fromStore(
+    derived([tools, appLanguage], ([$tools, $lang]) => {
+      if (!$tools) return []
 
-    return $tools.map((tool) => ({
-      id: tool.id,
-      label: tool.name,
-      icon: tool.icon,
-      disabled: tool.disabled,
-      disabledLabel: tool.disabled ? 'coming soon!' : undefined,
-      checked: tool.active,
-      type: 'checkbox',
-      action: () => {
-        log.debug('Toggling tool:', tool.id)
-        tool.active = !tool.active
-        tools.update((all) => {
-          const index = all.findIndex((t) => t.id === tool.id)
-          if (index !== -1) {
-            all[index] = tool
-          }
-          return all
-        })
-      }
-    }))
-  })
+      return $tools.map((tool) => ({
+        id: tool.id,
+        label: tool.name,
+        icon: tool.icon,
+        disabled: tool.disabled,
+        disabledLabel: tool.disabled ? pickLang('yakında!', 'coming soon!', $lang) : undefined,
+        checked: tool.active,
+        type: 'checkbox',
+        action: () => {
+          log.debug('Toggling tool:', tool.id)
+          tool.active = !tool.active
+          tools.update((all) => {
+            const index = all.findIndex((t) => t.id === tool.id)
+            if (index !== -1) {
+              all[index] = tool
+            }
+            return all
+          })
+        }
+      }))
+    })
+  )
 
   const handleClickPrompt = (e: CustomEvent<PromptPillItem>) => {
     if ($isLoading) return // Prevent prompt clicks while loading
@@ -256,7 +262,7 @@
           {/if}
         </div>
         {#if $statusMessage.type === 'error'}
-          <button class="dismiss-button" on:click={dismissStatus} aria-label="Kapat">
+          <button class="dismiss-button" on:click={dismissStatus} aria-label={L('Kapat', 'Close')}>
             <Icon name="close" size="0.75rem" />
           </button>
         {/if}
@@ -278,7 +284,11 @@
       bind:editor
       value={inputValue}
       active={$contextManagementDialogOpen}
-      placeholder={writable($isLoading ? 'Yanıtlanıyor...' : 'Bana her şeyi sorabilirsin…')}
+      placeholder={writable(
+        $isLoading
+          ? L('Yanıtlanıyor...', 'Answering...')
+          : L('Bana her şeyi sorabilirsin…', 'Ask me anything…')
+      )}
       bind:focusInput
       submitOnEnter
       parseMentions
@@ -296,8 +306,8 @@
         <div>
           <AddToContextMenu {onFileSelect} {onMentionSelect} align="end" disabled={$isLoading} />
           <Dropdown
-            items={$toolsDropdownItems}
-            triggerText="Tools"
+            items={toolsDropdownItemsState.current}
+            triggerText={L('Araçlar', 'Tools')}
             triggerIcon="bolt"
             align="end"
             disabled={$isLoading}
@@ -318,7 +328,7 @@
                 </span>
               {:else}
                 <Icon name="cursor" size="14" />
-                <span>Sor</span>
+                <span>{L('Sor', 'Ask')}</span>
               {/if}
             </button>
           </div>

@@ -26,6 +26,7 @@ import {
   clearAllPermissions
 } from './config'
 import { attachWebAuthnAccountSelector } from './webAuthnAccountSelector'
+import { pickLang } from '@deta/utils/i18n'
 
 interface PermissionRequest {
   type: string
@@ -42,73 +43,132 @@ const handlers: Partial<Record<string, PermissionHandler>> = {
   media: {
     getName: (req) => {
       const types = req.details.mediaTypes || []
-      if (types.includes('audio') && types.includes('video')) return 'Kamera ve Mikrofon'
-      if (types.includes('audio')) return 'Mikrofon'
-      if (types.includes('video')) return 'Kamera'
-      return 'Medya'
+      if (types.includes('audio') && types.includes('video')) {
+        return pickLang('Kamera ve Mikrofon', 'Camera and Microphone')
+      }
+      if (types.includes('audio')) return pickLang('Mikrofon', 'Microphone')
+      if (types.includes('video')) return pickLang('Kamera', 'Camera')
+      return pickLang('Medya', 'Media')
     },
     getMessage: (req) => {
       const types = req.details.mediaTypes || []
-      if (types.includes('audio') && types.includes('video'))
-        return 'Bu web sitesi kameranı ve mikrofonunu kullanmak istiyor.'
-      if (types.includes('audio')) return 'Bu web sitesi mikrofonunu kullanmak istiyor.'
-      if (types.includes('video')) return 'Bu web sitesi kameranı kullanmak istiyor.'
-      return 'Bu web sitesi medya cihazlarına erişmek istiyor.'
+      if (types.includes('audio') && types.includes('video')) {
+        return pickLang(
+          'Bu web sitesi kameranı ve mikrofonunu kullanmak istiyor.',
+          'This website wants to use your camera and microphone.'
+        )
+      }
+      if (types.includes('audio')) {
+        return pickLang(
+          'Bu web sitesi mikrofonunu kullanmak istiyor.',
+          'This website wants to use your microphone.'
+        )
+      }
+      if (types.includes('video')) {
+        return pickLang(
+          'Bu web sitesi kameranı kullanmak istiyor.',
+          'This website wants to use your camera.'
+        )
+      }
+      return pickLang(
+        'Bu web sitesi medya cihazlarına erişmek istiyor.',
+        'This website wants to access your media devices.'
+      )
     },
     getDialogBoxType: () => 'info'
   },
   geolocation: {
-    getName: () => 'Konum',
-    getMessage: () => 'Bu web sitesi konumunu öğrenmek istiyor.',
+    getName: () => pickLang('Konum', 'Location'),
+    getMessage: () =>
+      pickLang(
+        'Bu web sitesi konumunu öğrenmek istiyor.',
+        'This website wants to know your location.'
+      ),
     getDialogBoxType: () => 'info'
   },
   notifications: {
-    getName: () => 'Bildirimler',
-    getMessage: () => 'Bu web sitesi sana bildirim göndermek istiyor.',
+    getName: () => pickLang('Bildirimler', 'Notifications'),
+    getMessage: () =>
+      pickLang(
+        'Bu web sitesi sana bildirim göndermek istiyor.',
+        'This website wants to send you notifications.'
+      ),
     getDialogBoxType: () => 'info'
   },
   openExternal: {
-    getName: () => 'Harici Uygulama',
-    getMessage: () => 'Bu web sitesi harici bir uygulama açmak istiyor.',
+    getName: () => pickLang('Harici Uygulama', 'External Application'),
+    getMessage: () =>
+      pickLang(
+        'Bu web sitesi harici bir uygulama açmak istiyor.',
+        'This website wants to open an external application.'
+      ),
     getDialogBoxType: () => 'warning'
   },
   'clipboard-read': {
-    getName: () => 'Pano',
-    getMessage: () => 'Bu web sitesi panonu okumak istiyor.',
+    getName: () => pickLang('Pano', 'Clipboard'),
+    getMessage: () =>
+      pickLang(
+        'Bu web sitesi panonu okumak istiyor.',
+        'This website wants to read your clipboard.'
+      ),
     getDialogBoxType: () => 'info'
   },
   'window-management': {
-    getName: () => 'Pencere Yönetimi',
-    getMessage: () => 'Bu web sitesi tarayıcı pencerelerini yönetmek istiyor.',
+    getName: () => pickLang('Pencere Yönetimi', 'Window Management'),
+    getMessage: () =>
+      pickLang(
+        'Bu web sitesi tarayıcı pencerelerini yönetmek istiyor.',
+        'This website wants to manage browser windows.'
+      ),
     getDialogBoxType: () => 'info'
   },
   'persistent-storage': {
-    getName: () => 'Kalıcı Depolama',
-    getMessage: () => 'Bu web sitesi verilerini yerel olarak kalıcı saklamak istiyor.',
+    getName: () => pickLang('Kalıcı Depolama', 'Persistent Storage'),
+    getMessage: () =>
+      pickLang(
+        'Bu web sitesi verilerini yerel olarak kalıcı saklamak istiyor.',
+        'This website wants to store data permanently on your device.'
+      ),
     getDialogBoxType: () => 'info'
   },
   'display-capture': {
-    getName: () => 'Ekran Paylaşımı',
-    getMessage: () => 'Bu web sitesi ekranını veya bir pencereyi paylaşmak istiyor.',
+    getName: () => pickLang('Ekran Paylaşımı', 'Screen Sharing'),
+    getMessage: () =>
+      pickLang(
+        'Bu web sitesi ekranını veya bir pencereyi paylaşmak istiyor.',
+        'This website wants to share your screen or a window.'
+      ),
     getDialogBoxType: () => 'warning'
   },
   'storage-access': {
-    getName: () => 'Gömülü Oturum Erişimi',
+    getName: () => pickLang('Gömülü Oturum Erişimi', 'Embedded Session Access'),
     getMessage: () =>
-      'Bu sayfadaki gömülü doğrulama veya oturum bileşeni kendi çerezlerine erişmek istiyor.',
+      pickLang(
+        'Bu sayfadaki gömülü doğrulama veya oturum bileşeni kendi çerezlerine erişmek istiyor.',
+        'An embedded sign-in or session widget on this page wants to access its cookies.'
+      ),
     getDialogBoxType: () => 'info'
   },
   'top-level-storage-access': {
-    getName: () => 'Oturum Erişimi',
+    getName: () => pickLang('Oturum Erişimi', 'Session Access'),
     getMessage: () =>
-      'Bu sayfadaki gömülü doğrulama veya oturum bileşeni kendi çerezlerine erişmek istiyor.',
+      pickLang(
+        'Bu sayfadaki gömülü doğrulama veya oturum bileşeni kendi çerezlerine erişmek istiyor.',
+        'An embedded sign-in or session widget on this page wants to access its cookies.'
+      ),
     getDialogBoxType: () => 'info'
   }
 }
 
 const defaultHandler: PermissionHandler = {
   getName: (req) => prettifyPermissionType(req.type),
-  getMessage: (req) => `Bu web sitesi ${prettifyPermissionType(req.type)} izni istiyor.`,
+  getMessage: (req) => {
+    const label = prettifyPermissionType(req.type)
+    return pickLang(
+      `Bu web sitesi ${label} izni istiyor.`,
+      `This website is requesting ${label} permission.`
+    )
+  },
   getDialogBoxType: () => 'info'
 }
 
@@ -157,13 +217,16 @@ async function askExternalProtocolConsent(
 
   const options: Electron.MessageBoxOptions = {
     type: 'warning',
-    buttons: ['İzin Ver', 'Reddet'],
+    buttons: [pickLang('İzin Ver', 'Allow'), pickLang('Reddet', 'Deny')],
     defaultId: 1,
     cancelId: 1,
-    title: 'Harici Uygulama İzni',
-    message: `${appLabel} uygulamasını açmak istiyor musun?`,
-    detail: `${websiteInfo} sitesi ${protocol}// bağlantısı ile harici bir uygulama açmak istiyor.`,
-    checkboxLabel: 'Bu kararı hatırla',
+    title: pickLang('Harici Uygulama İzni', 'External Application Permission'),
+    message: pickLang(`${appLabel} uygulamasını açmak istiyor musun?`, `Open ${appLabel}?`),
+    detail: pickLang(
+      `${websiteInfo} sitesi ${protocol}// bağlantısı ile harici bir uygulama açmak istiyor.`,
+      `${websiteInfo} wants to open an external application via a ${protocol}// link.`
+    ),
+    checkboxLabel: pickLang('Bu kararı hatırla', 'Remember this decision'),
     checkboxChecked: false
   }
 
@@ -282,13 +345,13 @@ export function setupPermissionHandlers(session: Electron.Session) {
       _contents && !_contents.isDestroyed() ? BrowserWindow.fromWebContents(_contents) : null
     const dialogOptions: Electron.MessageBoxOptions = {
       type: handler.getDialogBoxType(),
-      buttons: ['İzin Ver', 'Reddet'],
+      buttons: [pickLang('İzin Ver', 'Allow'), pickLang('Reddet', 'Deny')],
       defaultId: 1,
       cancelId: 1,
-      title: `${handler.getName(request)} İzni`,
+      title: pickLang(`${handler.getName(request)} İzni`, `${handler.getName(request)} Permission`),
       message: handler.getMessage(request),
       detail: `${websiteInfo}`,
-      checkboxLabel: 'Bu kararı hatırla',
+      checkboxLabel: pickLang('Bu kararı hatırla', 'Remember this decision'),
       checkboxChecked: false
     }
     const response = await (parent
@@ -323,18 +386,26 @@ export function setupPermissionHandlers(session: Electron.Session) {
 
       const visibleSources = sources.slice(0, 6)
       const labels = visibleSources.map((src) => {
-        const prefix = src.id.startsWith('screen:') ? 'Ekran' : 'Pencere'
+        const prefix = src.id.startsWith('screen:')
+          ? pickLang('Ekran', 'Screen')
+          : pickLang('Pencere', 'Window')
         const name = src.name.length > 48 ? `${src.name.slice(0, 45)}…` : src.name
         return `${prefix}: ${name}`
       })
       const cancelIndex = labels.length
-      labels.push('İptal')
+      labels.push(pickLang('İptal', 'Cancel'))
 
       const picked = await dialog.showMessageBox({
         type: 'warning',
-        title: 'Ekran Paylaşımı İzni',
-        message: `${formatWebsiteInfo(origin)} ekranını veya bir pencereyi paylaşmak istiyor.`,
-        detail: 'Paylaşmak istediğin ekranı veya pencereyi seç. İstemiyorsan İptal’e bas.',
+        title: pickLang('Ekran Paylaşımı İzni', 'Screen Sharing Permission'),
+        message: pickLang(
+          `${formatWebsiteInfo(origin)} ekranını veya bir pencereyi paylaşmak istiyor.`,
+          `${formatWebsiteInfo(origin)} wants to share your screen or a window.`
+        ),
+        detail: pickLang(
+          'Paylaşmak istediğin ekranı veya pencereyi seç. İstemiyorsan İptal’e bas.',
+          'Choose the screen or window you want to share, or press Cancel to decline.'
+        ),
         buttons: labels,
         defaultId: cancelIndex,
         cancelId: cancelIndex

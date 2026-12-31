@@ -1,4 +1,5 @@
 import { BrowserWindow, screen } from 'electron'
+import { pickLang } from '@deta/utils/i18n'
 import { appIcon } from './appIcon'
 import { getMainWindow } from './mainWindow'
 import type { WCView } from './viewManager'
@@ -138,9 +139,22 @@ const DETECT_VIDEO_SCRIPT = `(() => {
 })()`
 
 function buildPipToolbarHtml(initialTitle: string): string {
-  const safeTitle = JSON.stringify(initialTitle || 'Küçük Pencere (PiP)')
+  const safeTitle = JSON.stringify(
+    initialTitle || pickLang('Küçük Pencere (PiP)', 'Picture-in-Picture (PiP)')
+  )
+  const htmlLang = pickLang('tr', 'en')
+  const videoTitle = pickLang('Yalnızca videoya odaklan', 'Focus video only')
+  const muteTitle = pickLang('Sesi aç/kapat', 'Mute/unmute audio')
+  const soundLabel = pickLang('Ses', 'Sound')
+  const mutedLabel = pickLang('Sessiz', 'Muted')
+  const pinTitle = pickLang('Her zaman üstte tut', 'Keep always on top')
+  const pinLabel = pickLang('Üstte', 'On Top')
+  const reloadTitle = pickLang('Yenile', 'Reload')
+  const restoreTitle = pickLang('Sekmeye geri döndür', 'Return to tab')
+  const restoreLabel = pickLang('Sekmeye Dön ↗', 'Back to Tab ↗')
+  const closeTitle = pickLang('Kapat ve sekmeye dön', 'Close and return to tab')
   return `<!doctype html>
-<html lang="tr">
+<html lang="${htmlLang}">
 <head>
   <meta charset="UTF-8" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline';" />
@@ -222,12 +236,12 @@ function buildPipToolbarHtml(initialTitle: string): string {
   <span class="pill">PiP</span>
   <span id="title" class="title"></span>
   <div class="actions">
-    <button id="video" class="hidden" title="Yalnızca videoya odaklan">Video</button>
-    <button id="mute" title="Sesi aç/kapat">Ses</button>
-    <button id="pin" class="active" title="Her zaman üstte tut">Üstte</button>
-    <button id="reload" title="Yenile">↻</button>
-    <button id="restore" title="Sekmeye geri döndür">Sekmeye Dön ↗</button>
-    <button id="close" title="Kapat ve sekmeye dön">×</button>
+    <button id="video" class="hidden" title="${videoTitle}">Video</button>
+    <button id="mute" title="${muteTitle}">${soundLabel}</button>
+    <button id="pin" class="active" title="${pinTitle}">${pinLabel}</button>
+    <button id="reload" title="${reloadTitle}">↻</button>
+    <button id="restore" title="${restoreTitle}">${restoreLabel}</button>
+    <button id="close" title="${closeTitle}">×</button>
   </div>
   <script>
     const titleEl = document.getElementById('title');
@@ -249,7 +263,7 @@ function buildPipToolbarHtml(initialTitle: string): string {
       }
       if (typeof state.muted === 'boolean') {
         muteBtn.classList.toggle('active', state.muted);
-        muteBtn.textContent = state.muted ? 'Sessiz' : 'Ses';
+        muteBtn.textContent = state.muted ? ${JSON.stringify(mutedLabel)} : ${JSON.stringify(soundLabel)};
       }
       if (typeof state.hasVideo === 'boolean') {
         videoBtn.classList.toggle('hidden', !state.hasVideo);
@@ -407,7 +421,8 @@ export async function togglePipForView(
       ? screen.getDisplayMatching(mainWin.getBounds())
       : screen.getPrimaryDisplay()
   const initialBounds = clampPipWindowBounds(lastPipBounds, display.workArea)
-  const initialTitle = wc.getTitle() || wc.getURL() || 'Küçük Pencere (PiP)'
+  const initialTitle =
+    wc.getTitle() || wc.getURL() || pickLang('Küçük Pencere (PiP)', 'Picture-in-Picture (PiP)')
 
   view.manager.detachForPip(view)
 

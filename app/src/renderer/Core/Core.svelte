@@ -75,6 +75,15 @@
   import type { PaletteCommand } from './components/NavigationBar/commandPalette'
   import SyncEncryptionModal from './components/NavigationBar/SyncEncryptionModal.svelte'
   import WorkspaceLockModal from './components/NavigationBar/WorkspaceLockModal.svelte'
+  import LanguageSetupModal from './components/NavigationBar/LanguageSetupModal.svelte'
+  import {
+    appLanguage,
+    detectSystemLanguage,
+    normalizeAppLanguage,
+    pickLang,
+    setAppLanguage,
+    type AppLanguage
+  } from '@deta/utils/i18n'
   import {
     resolveWorkspaceOpen,
     type WorkspaceLockRequest
@@ -285,6 +294,26 @@
     }
     prevActiveTabId = nextId
   })
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
+
+  let languageSetupOpen = $state(config.settingsValue?.language_selected === false)
+  let languageSetupInitial = $state<AppLanguage>(
+    normalizeAppLanguage(config.settingsValue?.app_language, detectSystemLanguage())
+  )
+
+  const handleConfirmLanguageSetup = async (lang: AppLanguage) => {
+    setAppLanguage(lang)
+    languageSetupOpen = false
+    await config.updateSettings({ app_language: lang, language_selected: true })
+  }
+
+  const toggleAppLanguage = async () => {
+    const next: AppLanguage = langState.current === 'en' ? 'tr' : 'en'
+    setAppLanguage(next)
+    await config.updateSettings({ app_language: next, language_selected: true })
+  }
 
   let unsubs: Fn[] = []
   let activeTabNavigationBar: NavigationBar | undefined
@@ -903,8 +932,14 @@
         window.api.focusMainRenderer()
         window.alert(
           outcome === 'status-error'
-            ? 'Oturum kilidi doğrulanamadı; güvenlik nedeniyle oturum açılmadı.'
-            : 'İzole oturum açılamadı. Sekme sınırına ulaşıldıysa bir sekmeyi kapatıp tekrar deneyin.'
+            ? L(
+                'Oturum kilidi doğrulanamadı; güvenlik nedeniyle oturum açılmadı.',
+                'Session lock could not be verified; the session was not opened for security reasons.'
+              )
+            : L(
+                'İzole oturum açılamadı. Sekme sınırına ulaşıldıysa bir sekmeyi kapatıp tekrar deneyin.',
+                'Could not open isolated session. If the tab limit was reached, close a tab and try again.'
+              )
         )
         return
       }
@@ -963,7 +998,7 @@
       githubRepos: loadGitHubRepos(localStorage)
     }
   }
-  let surfAutoState = $state({ enabled: false, message: 'Otomatik bulut kaydı kapalı.' })
+  let surfAutoState = $state({ enabled: false, message: '' })
   let surfAutoPending = $state(false)
   const setSurfAutoState = async (action: 'enable' | 'tick' | 'stop') => {
     if (surfAutoPending) return
@@ -989,7 +1024,10 @@
             window.dispatchEvent(new Event(SURF_PREFS_RESTORED))
             surfAutoState = {
               enabled: true,
-              message: 'GitHub depoları birleştirildi; sonraki kontrol R2 sürümünü doğrulayacak.'
+              message: L(
+                'GitHub depoları birleştirildi; sonraki kontrol R2 sürümünü doğrulayacak.',
+                'GitHub repositories merged; the next check will verify the R2 revision.'
+              )
             }
           }
         }
@@ -997,7 +1035,7 @@
     } catch {
       surfAutoState = {
         enabled: surfAutoState.enabled,
-        message: 'Otomatik kayıt işlemi başarısız.'
+        message: L('Otomatik kayıt işlemi başarısız.', 'Automatic save failed.')
       }
     } finally {
       surfAutoPending = false
@@ -1034,7 +1072,9 @@
       started = true
       const check = async () => {
         if (!(await window.api.checkSurfLayoutRestore()))
-          throw Error('Hesap veya geri yükleme izni değişti.')
+          throw Error(
+            L('Hesap veya geri yükleme izni değişti.', 'Account or restore permission changed.')
+          )
       }
       const ws = readStore(workspacesStore),
         gs = readStore(tabGroupsStore),
@@ -1064,7 +1104,10 @@
       }
       await check()
       const current = readStore(workspacesStore)
-      if (current !== ws) throw Error('Çalışma alanları değişti; tekrar deneyin.')
+      if (current !== ws)
+        throw Error(
+          L('Çalışma alanları değişti; tekrar deneyin.', 'Workspaces changed; please try again.')
+        )
       if (plan.workspaces.length) {
         const next = { ...current, workspaces: [...current.workspaces, ...plan.workspaces] }
         localStorage.setItem(WORKSPACES_STORAGE_KEY, JSON.stringify(next))
@@ -1072,7 +1115,10 @@
         addedWorkspaces = plan.workspaces.length
       }
       const currentGroups = readStore(tabGroupsStore)
-      if (currentGroups !== gs) throw Error('Sekme grupları değişti; tekrar deneyin.')
+      if (currentGroups !== gs)
+        throw Error(
+          L('Sekme grupları değişti; tekrar deneyin.', 'Tab groups changed; please try again.')
+        )
       if (plan.groups.length) {
         const next = { groups: [...currentGroups.groups, ...plan.groups] }
         localStorage.setItem(TAB_GROUPS_KEY, JSON.stringify(next))
@@ -1087,15 +1133,16 @@
         }
         await check()
         if (!readStore(workspacesStore).workspaces.some((w) => w.id === t.workspaceId))
-          throw Error('Hedef çalışma alanı kaldırıldı.')
+          throw Error(L('Hedef çalışma alanı kaldırıldı.', 'Target workspace was removed.'))
         if (
           t.groupId &&
           !readStore(tabGroupsStore).groups.some(
             (g) => g.id === t.groupId && g.workspaceId === t.workspaceId
           )
         )
-          throw Error('Hedef grup kaldırıldı.')
-        if (tabsService.tabs.length >= 500) throw Error('Sekme sınırı aşıldı.')
+          throw Error(L('Hedef grup kaldırıldı.', 'Target group was removed.'))
+        if (tabsService.tabs.length >= 500)
+          throw Error(L('Sekme sınırı aşıldı.', 'Tab limit exceeded.'))
         const tab = await tabsService.create(t.url, {
           active: false,
           activate: false,
@@ -1107,7 +1154,7 @@
         await check()
         const now = readStore(workspacesStore)
         if (!now.workspaces.some((w) => w.id === t.workspaceId))
-          throw Error('Hedef çalışma alanı kaldırıldı.')
+          throw Error(L('Hedef çalışma alanı kaldırıldı.', 'Target workspace was removed.'))
         const next = {
           ...now,
           tabWorkspaceMap: { ...now.tabWorkspaceMap, [tab.id]: t.workspaceId }
@@ -1117,7 +1164,7 @@
         if (t.groupId) {
           const state = readStore(tabGroupsStore)
           if (!state.groups.some((g) => g.id === t.groupId && g.workspaceId === t.workspaceId))
-            throw Error('Hedef grup kaldırıldı.')
+            throw Error(L('Hedef grup kaldırıldı.', 'Target group was removed.'))
           const next = {
             groups: state.groups.map((g) =>
               g.id === t.groupId ? { ...g, tabIds: [...g.tabIds, tab.id] } : g
@@ -1168,14 +1215,20 @@
       await check()
       // Commit mapping only after the complete approved local restore.
       imported = identityPairs
-      preferencesSummary = ` Ayarlar uygulandı. Atlanan: ${preferences.skippedRoutes} yönlendirme, ${preferences.skippedRepos} GitHub deposu, ${preferences.skippedFolders} klasör görünümü.`
+      preferencesSummary = L(
+        ` Ayarlar uygulandı. Atlanan: ${preferences.skippedRoutes} yönlendirme, ${preferences.skippedRepos} GitHub deposu, ${preferences.skippedFolders} klasör görünümü.`,
+        ` Preferences applied. Skipped: ${preferences.skippedRoutes} routes, ${preferences.skippedRepos} GitHub repos, ${preferences.skippedFolders} folder views.`
+      )
     } catch (err) {
-      failure = err instanceof Error ? err.message : 'Bilinmeyen hata'
+      failure = err instanceof Error ? err.message : L('Bilinmeyen hata', 'Unknown error')
     } finally {
       if (started)
         await window.api
           .finishSurfLayoutRestore(
-            `${created} yeni sekme · ${reused} mevcut eşleşme · ${addedWorkspaces} yeni alan · ${addedGroups} yeni grup. ${failure ? 'İşlem kısmen durdu: ' + failure : 'Eklemeli geri yükleme tamamlandı.'} Mevcut sekmeler kapatılmadı. Buluta yazılmadı.${preferencesSummary}`,
+            L(
+              `${created} yeni sekme · ${reused} mevcut eşleşme · ${addedWorkspaces} yeni alan · ${addedGroups} yeni grup. ${failure ? 'İşlem kısmen durdu: ' + failure : 'Eklemeli geri yükleme tamamlandı.'} Mevcut sekmeler kapatılmadı. Buluta yazılmadı.${preferencesSummary}`,
+              `${created} new tabs · ${reused} existing matches · ${addedWorkspaces} new workspaces · ${addedGroups} new groups. ${failure ? 'Partially stopped: ' + failure : 'Additive restore completed.'} Existing tabs were not closed. Nothing was written to the cloud.${preferencesSummary}`
+            ),
             failure ? undefined : imported
           )
           .catch(() => {})
@@ -1205,21 +1258,45 @@
   const paletteCommands = $derived.by<PaletteCommand[]>(() => {
     const active = tabsService.activeTab
     const activeUrl = active?.view?.urlValue || ''
+    const cat = (tr: PaletteCommand['category'], en: string) =>
+      L(tr, en) as PaletteCommand['category']
+    const autoSyncMessage =
+      surfAutoState.message || L('Otomatik bulut kaydı kapalı.', 'Automatic cloud save is off.')
     const cmds: PaletteCommand[] = [
       {
         id: 'bookmarks-bar-toggle',
-        title: bookmarksBarVisible ? 'Yer İmi Çubuğunu Gizle' : 'Yer İmi Çubuğunu Göster',
-        subtitle: 'Klasörler ve sabit bağlantılar için hızlı erişim çubuğu',
-        category: 'Araçlar',
-        keywords: ['yer imi', 'bookmarks', 'bar', 'çubuk', 'hızlı'],
+        title: bookmarksBarVisible
+          ? L('Yer İmi Çubuğunu Gizle', 'Hide Bookmarks Bar')
+          : L('Yer İmi Çubuğunu Göster', 'Show Bookmarks Bar'),
+        subtitle: L(
+          'Klasörler ve sabit bağlantılar için hızlı erişim çubuğu',
+          'Quick-access bar for folders and pinned links'
+        ),
+        category: cat('Araçlar', 'Tools'),
+        keywords: ['yer imi', 'bookmarks', 'bar', 'çubuk', 'hızlı', 'quick', 'favorites'],
         run: () => setBookmarksBarMode(bookmarksBarVisible ? 'off' : 'always')
       },
       {
         id: 'site-customizations',
-        title: 'Site Özelleştirmeleri (CSS / JavaScript)',
-        subtitle: 'Siteye özel kod ekle, durdur veya sıfırla',
-        category: 'Araçlar',
-        keywords: ['css', 'js', 'javascript', 'userscript', 'style', 'site'],
+        title: L(
+          'Site Özelleştirmeleri (CSS / JavaScript)',
+          'Site Customizations (CSS / JavaScript)'
+        ),
+        subtitle: L(
+          'Siteye özel kod ekle, durdur veya sıfırla',
+          'Add, pause, or reset per-site custom code'
+        ),
+        category: cat('Araçlar', 'Tools'),
+        keywords: [
+          'css',
+          'js',
+          'javascript',
+          'userscript',
+          'style',
+          'site',
+          'custom',
+          'özelleştir'
+        ],
         run: () => {
           window.api.focusMainRenderer()
           closeOverlayModals()
@@ -1229,9 +1306,11 @@
       },
       {
         id: 'surf-state-auto-toggle',
-        title: surfAutoState.enabled ? 'Otomatik R2 Kaydını Durdur' : 'Otomatik R2 Kaydını Aç',
-        subtitle: surfAutoState.message,
-        keywords: ['r2', 'sync', 'senkron', 'otomatik', 'bulut'],
+        title: surfAutoState.enabled
+          ? L('Otomatik R2 Kaydını Durdur', 'Stop Automatic R2 Save')
+          : L('Otomatik R2 Kaydını Aç', 'Enable Automatic R2 Save'),
+        subtitle: autoSyncMessage,
+        keywords: ['r2', 'sync', 'senkron', 'otomatik', 'auto', 'bulut', 'cloud'],
         category: 'Nitorel',
         run: () => void setSurfAutoState(surfAutoState.enabled ? 'stop' : 'enable')
       },
@@ -1239,9 +1318,9 @@
         ? [
             {
               id: 'surf-state-auto-now',
-              title: 'R2 Otomatik Kaydı Şimdi Kontrol Et',
-              subtitle: surfAutoState.message,
-              keywords: ['r2', 'sync', 'senkron'],
+              title: L('R2 Otomatik Kaydı Şimdi Kontrol Et', 'Check R2 Auto-Save Now'),
+              subtitle: autoSyncMessage,
+              keywords: ['r2', 'sync', 'senkron', 'check', 'kontrol'],
               category: 'Nitorel' as const,
               run: () => void setSurfAutoState('tick')
             }
@@ -1249,10 +1328,22 @@
         : []),
       {
         id: 'surf-state-cloud-save',
-        title: 'Tarayıcı Düzenini R2’ye Kaydet',
-        subtitle:
+        title: L('Tarayıcı Düzenini R2’ye Kaydet', 'Save Browser Layout to R2'),
+        subtitle: L(
           'Sabit sekmeler, çalışma alanları, koleksiyonlar, gruplar, arşiv ve sidebar ayarları',
-        keywords: ['r2', 'sync', 'senkron', 'bulut', 'sidebar'],
+          'Pinned tabs, workspaces, collections, groups, archive, and sidebar settings'
+        ),
+        keywords: [
+          'r2',
+          'sync',
+          'senkron',
+          'bulut',
+          'cloud',
+          'sidebar',
+          'layout',
+          'save',
+          'kaydet'
+        ],
         category: 'Nitorel',
         run: () => {
           void window.api.saveSurfCloudState(captureSurfCloudState())
@@ -1260,18 +1351,45 @@
       },
       {
         id: 'surf-state-cloud-restore-layout',
-        title: 'R2 Çalışma Alanlarını ve Sekmeleri Geri Yükle',
-        subtitle:
+        title: L('R2 Çalışma Alanlarını ve Sekmeleri Geri Yükle', 'Restore R2 Workspaces & Tabs'),
+        subtitle: L(
           'Eksik sekmeleri ekle; sidebar, arşiv, yönlendirme ve GitHub ayarlarını geri yükle',
-        keywords: ['r2', 'sync', 'senkron', 'bulut', 'sekme', 'çalışma alanı'],
+          'Add missing tabs; restore sidebar, archive, routing, and GitHub settings'
+        ),
+        keywords: [
+          'r2',
+          'sync',
+          'senkron',
+          'bulut',
+          'cloud',
+          'sekme',
+          'tab',
+          'çalışma alanı',
+          'workspace',
+          'restore',
+          'geri yükle'
+        ],
         category: 'Nitorel',
         run: () => void restoreSurfLayout()
       },
       {
         id: 'surf-state-cloud-restore-collections',
-        title: 'R2 Koleksiyonlarını Geri Yükle',
-        subtitle: 'Buluttaki klasör ve bağlantıları mevcut koleksiyonlarla birleştir',
-        keywords: ['r2', 'sync', 'senkron', 'bulut', 'koleksiyon', 'geri yükle'],
+        title: L('R2 Koleksiyonlarını Geri Yükle', 'Restore R2 Collections'),
+        subtitle: L(
+          'Buluttaki klasör ve bağlantıları mevcut koleksiyonlarla birleştir',
+          'Merge cloud folders and links with existing collections'
+        ),
+        keywords: [
+          'r2',
+          'sync',
+          'senkron',
+          'bulut',
+          'cloud',
+          'koleksiyon',
+          'collections',
+          'geri yükle',
+          'restore'
+        ],
         category: 'Nitorel',
         run: async () => {
           await setSurfAutoState('stop')
@@ -1280,9 +1398,12 @@
       },
       {
         id: 'surf-state-encryption',
-        title: 'Senkron Şifrelemesi',
-        subtitle: 'Sekme ve koleksiyon senkronunu uçtan uca şifrele',
-        keywords: ['r2', 'sync', 'senkron', 'şifre', 'e2ee', 'parola'],
+        title: L('Senkron Şifrelemesi', 'Sync Encryption'),
+        subtitle: L(
+          'Sekme ve koleksiyon senkronunu uçtan uca şifrele',
+          'End-to-end encrypt tab and collection sync'
+        ),
+        keywords: ['r2', 'sync', 'senkron', 'şifre', 'encryption', 'e2ee', 'parola', 'passphrase'],
         category: 'Nitorel',
         run: async () => {
           await setSurfAutoState('stop')
@@ -1293,26 +1414,42 @@
       },
       {
         id: 'surf-state-cloud-download',
-        title: 'R2 Tarayıcı Durumunu İndir',
-        subtitle: 'Bulut kopyasını JSON olarak kaydet; yerel düzeni değiştirme',
-        keywords: ['r2', 'sync', 'senkron', 'bulut', 'yedek'],
+        title: L('R2 Tarayıcı Durumunu İndir', 'Download R2 Browser State'),
+        subtitle: L(
+          'Bulut kopyasını JSON olarak kaydet; yerel düzeni değiştirme',
+          'Save cloud snapshot as JSON without modifying local layout'
+        ),
+        keywords: [
+          'r2',
+          'sync',
+          'senkron',
+          'bulut',
+          'cloud',
+          'yedek',
+          'backup',
+          'download',
+          'indir'
+        ],
         category: 'Nitorel',
         run: () => void window.api.downloadSurfCloudState()
       },
       {
         id: 'portable-backup-export',
-        title: 'Bağlantı Yedeği Oluştur',
-        subtitle: 'Açık sekmeler ve koleksiyonlar · yerel JSON · oturum verisi yok',
-        keywords: ['yedek', 'backup', 'export', 'koleksiyon'],
-        category: 'Araçlar',
+        title: L('Bağlantı Yedeği Oluştur', 'Create Portable Links Backup'),
+        subtitle: L(
+          'Açık sekmeler ve koleksiyonlar · yerel JSON · oturum verisi yok',
+          'Open tabs and collections · local JSON · no session data'
+        ),
+        keywords: ['yedek', 'backup', 'export', 'koleksiyon', 'collections', 'dışa aktar'],
+        category: cat('Araçlar', 'Tools'),
         run: () =>
           void window.api.exportPortableBackup(
             tabsService.tabs.map((tab) => ({
               workspace: tab.pinned
-                ? 'Sabit sekmeler'
+                ? L('Sabit sekmeler', 'Pinned tabs')
                 : ($workspacesStore.workspaces.find(
                     (w) => w.id === getTabWorkspaceId($workspacesStore, tab.id)
-                  )?.name ?? 'Genel'),
+                  )?.name ?? L('Genel', 'General')),
               url: tab.view.urlValue ?? '',
               title: tab.view.titleValue ?? ''
             }))
@@ -1320,30 +1457,41 @@
       },
       {
         id: 'portable-backup-restore',
-        title: 'Bağlantı Yedeğini Geri Yükle',
-        subtitle: 'Mevcut verileri silmeden yeni kurtarma koleksiyonu oluştur',
-        keywords: ['yedek', 'restore', 'import', 'geri yükle'],
-        category: 'Araçlar',
+        title: L('Bağlantı Yedeğini Geri Yükle', 'Restore Portable Links Backup'),
+        subtitle: L(
+          'Mevcut verileri silmeden yeni kurtarma koleksiyonu oluştur',
+          'Create a new recovery collection without deleting existing data'
+        ),
+        keywords: ['yedek', 'backup', 'restore', 'import', 'geri yükle', 'içe aktar'],
+        category: cat('Araçlar', 'Tools'),
         run: () => void window.api.restorePortableBackup()
       },
       {
         id: 'zen-mode',
-        title: zenMode ? 'Zen Modunu Kapat' : 'Zen Modunu Aç',
-        subtitle: 'Tarayıcı çerçevesini ve araç çubuklarını gizle',
+        title: zenMode
+          ? L('Zen Modunu Kapat', 'Exit Zen Mode')
+          : L('Zen Modunu Aç', 'Enter Zen Mode'),
+        subtitle: L(
+          'Tarayıcı çerçevesini ve araç çubuklarını gizle',
+          'Hide browser chrome and toolbars'
+        ),
         shortcut: 'F8',
-        keywords: ['zen', 'fullscreen', 'tam ekran', 'odak'],
-        category: 'Görünüm',
+        keywords: ['zen', 'fullscreen', 'tam ekran', 'odak', 'focus'],
+        category: cat('Görünüm', 'View'),
         run: () => window.api.toggleZenMode()
       },
       {
         id: 'compact-mode',
         title: $compactModeStore.enabled
-          ? 'Kompakt / Odak Modunu Kapat'
-          : 'Kompakt / Odak Modunu Aç',
-        subtitle: 'Sol sekme çubuğunu gizle ve tam okuma alanı aç',
+          ? L('Kompakt / Odak Modunu Kapat', 'Exit Compact / Focus Mode')
+          : L('Kompakt / Odak Modunu Aç', 'Enter Compact / Focus Mode'),
+        subtitle: L(
+          'Sol sekme çubuğunu gizle ve tam okuma alanı aç',
+          'Hide the left tab bar for a full reading area'
+        ),
         shortcut: 'Ctrl+Alt+C',
-        keywords: ['compact', 'zen', 'odak', 'focus', 'sidebar', 'gizle'],
-        category: 'Görünüm',
+        keywords: ['compact', 'kompakt', 'zen', 'odak', 'focus', 'sidebar', 'gizle', 'hide'],
+        category: cat('Görünüm', 'View'),
         run: () => {
           toggleCompactMode()
           compactSidebarRevealed = false
@@ -1351,60 +1499,89 @@
       },
       {
         id: 'split-view',
-        title: splitActive ? 'Yan Yana Bölünmüş Görünümü Kapat' : 'Yan Yana Böl (Split View)',
+        title: splitActive
+          ? L('Yan Yana Bölünmüş Görünümü Kapat', 'Close Split View')
+          : L('Yan Yana Böl (Split View)', 'Split View Side by Side'),
         subtitle: splitActive
-          ? 'İkinci bölmeyi kapatıp tek sekme görünümüne dön'
-          : 'İki sekmeyi yan yana aç ve boyutunu sürükleyerek ayarla',
+          ? L(
+              'İkinci bölmeyi kapatıp tek sekme görünümüne dön',
+              'Close the second pane and return to single-tab view'
+            )
+          : L(
+              'İki sekmeyi yan yana aç ve boyutunu sürükleyerek ayarla',
+              'Open two tabs side by side and drag to resize'
+            ),
         shortcut: 'Ctrl+Alt+V',
         keywords: ['split', 'böl', 'yan yana', 'side by side', 'zen', 'arc'],
-        category: 'Görünüm',
+        category: cat('Görünüm', 'View'),
         run: () => void toggleSplitViewAction()
       },
       ...(splitActive
         ? [
             {
               id: 'split-swap',
-              title: 'Bölünmüş Sekmeleri Takas Et',
-              subtitle: 'Sol ve sağ bölmedeki sekmelerin yerini değiştir',
-              keywords: ['swap', 'takas', 'split'],
-              category: 'Görünüm' as const,
+              title: L('Bölünmüş Sekmeleri Takas Et', 'Swap Split Panes'),
+              subtitle: L(
+                'Sol ve sağ bölmedeki sekmelerin yerini değiştir',
+                'Swap the tabs in the left and right panes'
+              ),
+              keywords: ['swap', 'takas', 'split', 'böl'],
+              category: cat('Görünüm', 'View'),
               run: () => void swapSplitTabs()
             }
           ]
         : []),
       {
         id: 'reader-mode',
-        title: 'Okuyucu Modunu Aç/Kapat',
-        subtitle: 'Sayfayı reklamsız ve temiz okuma görünümüne al',
+        title: L('Okuyucu Modunu Aç/Kapat', 'Toggle Reader Mode'),
+        subtitle: L(
+          'Sayfayı reklamsız ve temiz okuma görünümüne al',
+          'Switch page to a clean, distraction-free reader view'
+        ),
         shortcut: 'Alt+R',
-        keywords: ['reader', 'oku', 'makale', 'defuddle'],
-        category: 'Görünüm',
+        keywords: ['reader', 'okuyucu', 'oku', 'read', 'makale', 'article', 'defuddle'],
+        category: cat('Görünüm', 'View'),
         run: () => void window.api.toggleReaderMode()
       },
       {
         id: 'tab-orientation',
-        title: 'Sekme Yönünü Değiştir (Dikey / Yatay)',
-        subtitle: 'Sekme çubuğunu sol kenar veya üst çubuk olarak değiştir',
+        title: L(
+          'Sekme Yönünü Değiştir (Dikey / Yatay)',
+          'Switch Tab Layout (Vertical / Horizontal)'
+        ),
+        subtitle: L(
+          'Sekme çubuğunu sol kenar veya üst çubuk olarak değiştir',
+          'Switch tab bar between left sidebar and top bar'
+        ),
         shortcut: 'Ctrl+Shift+O',
-        keywords: ['dikey', 'yatay', 'vertical', 'horizontal', 'orientation'],
-        category: 'Görünüm',
+        keywords: ['dikey', 'yatay', 'vertical', 'horizontal', 'orientation', 'layout', 'sekme'],
+        category: cat('Görünüm', 'View'),
         run: () => void toggleTabOrientation()
       },
       {
         id: 'nitorel-marks-clip',
-        title: "Sayfayı Nitorel Marks'a Kırp (.md)",
-        subtitle: 'Aktif sayfayı Obsidian uyumlu Markdown olarak kaydet',
+        title: L("Sayfayı Nitorel Marks'a Kırp (.md)", 'Clip Page to Nitorel Marks (.md)'),
+        subtitle: L(
+          'Aktif sayfayı Obsidian uyumlu Markdown olarak kaydet',
+          'Save the active page as Obsidian-compatible Markdown'
+        ),
         shortcut: 'Ctrl+Shift+M',
-        keywords: ['marks', 'clip', 'markdown', 'kırp', 'pkm'],
+        keywords: ['marks', 'clip', 'markdown', 'kırp', 'pkm', 'save'],
         category: 'Nitorel',
         run: () => void window.api.nitorelClip()
       },
       {
         id: 'nitorel-sidebar',
-        title: 'Nitorel Yan Panelini Aç/Kapat (Dump / Marks / Day)',
-        subtitle: 'Haftalık ajanda, Dump, Marks ve Day sekmeleri',
+        title: L(
+          'Nitorel Yan Panelini Aç/Kapat (Dump / Marks / Day)',
+          'Toggle Nitorel Sidebar (Dump / Marks / Day)'
+        ),
+        subtitle: L(
+          'Haftalık ajanda, Dump, Marks ve Day sekmeleri',
+          'Weekly agenda, Dump, Marks, and Day panels'
+        ),
         shortcut: 'Ctrl+Shift+A',
-        keywords: ['nitorel', 'dump', 'marks', 'day', 'ajanda', 'sidebar'],
+        keywords: ['nitorel', 'dump', 'marks', 'day', 'ajanda', 'agenda', 'sidebar', 'yan panel'],
         category: 'Nitorel',
         run: () => {
           viewManager.setSidebarState({ open: !viewManager.sidebarViewOpen })
@@ -1412,49 +1589,63 @@
       },
       {
         id: 'nitorel-profile',
-        title: 'Nitorel Profilini Aç',
-        subtitle: 'https://nitorel.com/profil sayfasını yeni sekmede aç',
+        title: L('Nitorel Profilini Aç', 'Open Nitorel Profile'),
+        subtitle: L(
+          'https://nitorel.com/profil sayfasını yeni sekmede aç',
+          'Open https://nitorel.com/profil in a new tab'
+        ),
         shortcut: 'Ctrl+Shift+N',
-        keywords: ['profil', 'hesap', 'account', 'nitorel'],
+        keywords: ['profil', 'profile', 'hesap', 'account', 'nitorel'],
         category: 'Nitorel',
         run: () =>
           void tabsService.create('https://nitorel.com/profil', { active: true, activate: true })
       },
       {
         id: 'glance-current',
-        title: 'Aktif Sayfayı Glance ile Önizle',
-        subtitle: 'Mevcut web sayfasını yüzen Glance penceresinde aç (veya Alt+Tık)',
-        keywords: ['glance', 'peek', 'önizle', 'zen'],
-        category: 'Araçlar',
+        title: L('Aktif Sayfayı Glance ile Önizle', 'Preview Active Page in Glance'),
+        subtitle: L(
+          'Mevcut web sayfasını yüzen Glance penceresinde aç (veya Alt+Tık)',
+          'Open the current webpage in a floating Glance preview (or Alt+Click)'
+        ),
+        keywords: ['glance', 'peek', 'önizle', 'preview', 'zen'],
+        category: cat('Araçlar', 'Tools'),
         run: () => {
           if (/^https?:\/\//i.test(activeUrl)) openGlancePreview(activeUrl)
         }
       },
       {
         id: 'new-tab',
-        title: 'Yeni Sekme (Araştırma Masası)',
-        subtitle: 'Aktif çalışma alanında yeni sekme aç',
+        title: L('Yeni Sekme (Araştırma Masası)', 'New Tab (Research Desk)'),
+        subtitle: L(
+          'Aktif çalışma alanında yeni sekme aç',
+          'Open a new tab in the active workspace'
+        ),
         shortcut: 'Ctrl+T',
-        keywords: ['yeni', 'tab', 'sekme'],
-        category: 'Sekme',
+        keywords: ['yeni', 'new', 'tab', 'sekme'],
+        category: cat('Sekme', 'Tab'),
         run: () => tabsService.openNewTabPage()
       },
       {
         id: 'duplicate-tab',
-        title: 'Aktif Sekmeyi Çoğalt',
-        subtitle: 'Mevcut sekmenin kopyasını aç',
-        keywords: ['çoğalt', 'duplicate', 'kopyala'],
-        category: 'Sekme',
+        title: L('Aktif Sekmeyi Çoğalt', 'Duplicate Active Tab'),
+        subtitle: L('Mevcut sekmenin kopyasını aç', 'Open a copy of the current tab'),
+        keywords: ['çoğalt', 'duplicate', 'kopyala', 'copy', 'tab', 'sekme'],
+        category: cat('Sekme', 'Tab'),
         run: () => {
           if (activeUrl) void tabsService.create(activeUrl, { active: true, activate: true })
         }
       },
       {
         id: 'pin-tab',
-        title: active?.pinned ? 'Sekme Sabitlemesini Kaldır' : 'Aktif Sekmeyi Sabitle',
-        subtitle: 'Sabit sekmeler tüm çalışma alanlarında görünür',
-        keywords: ['pin', 'sabitle', 'essentials'],
-        category: 'Sekme',
+        title: active?.pinned
+          ? L('Sekme Sabitlemesini Kaldır', 'Unpin Active Tab')
+          : L('Aktif Sekmeyi Sabitle', 'Pin Active Tab'),
+        subtitle: L(
+          'Sabit sekmeler tüm çalışma alanlarında görünür',
+          'Pinned tabs appear across all workspaces'
+        ),
+        keywords: ['pin', 'unpin', 'sabitle', 'essentials', 'tab', 'sekme'],
+        category: cat('Sekme', 'Tab'),
         run: async () => {
           if (!active) return
           if (active.pinned) await active.unpin()
@@ -1463,133 +1654,184 @@
       },
       {
         id: 'screenshot',
-        title: 'Ekran Görüntüsü Al (Görünür / Tüm Sayfa / Bölge)',
-        subtitle: 'Panoya kopyala veya PNG olarak kaydet',
+        title: L(
+          'Ekran Görüntüsü Al (Görünür / Tüm Sayfa / Bölge)',
+          'Take Screenshot (Visible / Full Page / Region)'
+        ),
+        subtitle: L('Panoya kopyala veya PNG olarak kaydet', 'Copy to clipboard or save as PNG'),
         shortcut: 'Ctrl+Shift+1',
-        keywords: ['screenshot', 'ekran', 'görüntü', 'png'],
-        category: 'Araçlar',
+        keywords: ['screenshot', 'ekran', 'görüntü', 'capture', 'png'],
+        category: cat('Araçlar', 'Tools'),
         run: () => toggleScreenshotModal()
       },
       {
         id: 'reading-list',
-        title: 'Okuma Listesi ve Kalıcı Vurgular',
-        subtitle: 'Çevrimdışı makaleler ve sarı vurgular',
+        title: L('Okuma Listesi ve Kalıcı Vurgular', 'Reading List & Permanent Highlights'),
+        subtitle: L('Çevrimdışı makaleler ve sarı vurgular', 'Offline articles and web highlights'),
         shortcut: 'Ctrl+Shift+B',
-        keywords: ['okuma', 'vurgu', 'highlight', 'offline'],
-        category: 'Araçlar',
+        keywords: ['okuma', 'reading', 'vurgu', 'highlight', 'offline', 'çevrimdışı'],
+        category: cat('Araçlar', 'Tools'),
         run: () => toggleReadingListModal()
       },
       {
         id: 'pip',
-        title: 'Küçük Pencerede Oynat (PiP)',
-        subtitle: 'Aktif sayfadaki videoyu yüzen pencereye al',
-        keywords: ['pip', 'video', 'picture'],
-        category: 'Araçlar',
+        title: L('Küçük Pencerede Oynat (PiP)', 'Picture-in-Picture (PiP)'),
+        subtitle: L(
+          'Aktif sayfadaki videoyu yüzen pencereye al',
+          'Pop out the active page video into a floating window'
+        ),
+        keywords: ['pip', 'video', 'picture', 'küçük pencere'],
+        category: cat('Araçlar', 'Tools'),
         run: () => void window.api.togglePictureInPicture()
       },
       {
         id: 'incognito',
-        title: 'Yeni Gizli Pencere Aç',
-        subtitle: 'Bellek-içi geçici gizli oturum',
+        title: L('Yeni Gizli Pencere Aç', 'New Private Window'),
+        subtitle: L('Bellek-içi geçici gizli oturum', 'Temporary in-memory private session'),
         shortcut: 'Ctrl+Shift+P',
-        keywords: ['gizli', 'incognito', 'private'],
-        category: 'Araçlar',
+        keywords: ['gizli', 'incognito', 'private', 'pencere', 'window'],
+        category: cat('Araçlar', 'Tools'),
         run: () => void window.api.openIncognitoWindow()
       },
       {
         id: 'history',
-        title: 'Tarama Geçmişi',
-        subtitle: 'Ziyaret edilen sayfaları ara',
+        title: L('Tarama Geçmişi', 'Browsing History'),
+        subtitle: L('Ziyaret edilen sayfaları ara', 'Search visited pages'),
         shortcut: 'Ctrl+Y',
         keywords: ['geçmiş', 'history'],
-        category: 'Araçlar',
+        category: cat('Araçlar', 'Tools'),
         run: () => toggleHistoryModal()
       },
       {
         id: 'downloads',
-        title: 'İndirilenler',
-        subtitle: 'İndirme yöneticisini aç',
+        title: L('İndirilenler', 'Downloads'),
+        subtitle: L('İndirme yöneticisini aç', 'Open the downloads manager'),
         shortcut: 'Ctrl+J',
-        keywords: ['indir', 'downloads'],
-        category: 'Araçlar',
+        keywords: ['indir', 'indirilenler', 'downloads'],
+        category: cat('Araçlar', 'Tools'),
         run: () => toggleDownloadsModal()
       },
       {
         id: 'find-in-page',
-        title: 'Sayfada Bul',
-        subtitle: 'Aktif sayfada metin ara',
+        title: L('Sayfada Bul', 'Find in Page'),
+        subtitle: L('Aktif sayfada metin ara', 'Search text on the active page'),
         shortcut: 'Ctrl+F',
-        keywords: ['bul', 'find', 'ara'],
-        category: 'Araçlar',
+        keywords: ['bul', 'find', 'ara', 'search'],
+        category: cat('Araçlar', 'Tools'),
         run: () => openFindInPage()
       },
       {
         id: 'print',
-        title: 'Yazdır / PDF Olarak Kaydet',
-        subtitle: 'Aktif sayfayı yazdır veya PDF çıkar',
+        title: L('Yazdır / PDF Olarak Kaydet', 'Print / Save as PDF'),
+        subtitle: L(
+          'Aktif sayfayı yazdır veya PDF çıkar',
+          'Print the active page or export as PDF'
+        ),
         shortcut: 'Ctrl+P',
         keywords: ['yazdır', 'print', 'pdf'],
-        category: 'Araçlar',
+        category: cat('Araçlar', 'Tools'),
         run: () => printActivePage()
       },
       {
         id: 'shortcuts',
-        title: 'Klavye Kısayolları Rehberi',
-        subtitle: 'Tüm Nitorel Surf kısayollarını gör',
+        title: L('Klavye Kısayolları Rehberi', 'Keyboard Shortcuts Guide'),
+        subtitle: L('Tüm Nitorel Surf kısayollarını gör', 'View all Nitorel Surf shortcuts'),
         shortcut: 'F1',
-        keywords: ['kısayol', 'shortcut', 'yardım'],
-        category: 'Araçlar',
+        keywords: ['kısayol', 'shortcut', 'shortcuts', 'yardım', 'help'],
+        category: cat('Araçlar', 'Tools'),
         run: () => toggleShortcutsModal()
       },
       {
+        id: 'switch-language',
+        title: L('Dili Değiştir (Türkçe / English)', 'Switch Language (English / Türkçe)'),
+        subtitle: L(
+          'Arayüzü İngilizce veya Türkçe olarak anında değiştir',
+          'Switch interface immediately between English and Turkish'
+        ),
+        keywords: ['dil', 'language', 'english', 'ingilizce', 'türkçe', 'turkish', 'locale'],
+        category: cat('Araçlar', 'Tools'),
+        run: () => void toggleAppLanguage()
+      },
+      {
         id: 'password-autofill',
-        title: 'Şifre Doldur / Kasa',
-        subtitle:
+        title: L('Şifre Doldur / Kasa', 'Autofill Password / Vault'),
+        subtitle: L(
           'Aktif HTTPS sayfa için şifre doldur, güçlü şifre üret veya iletişim profili uygula',
+          'Autofill passwords, generate strong passwords, or fill contact profile on active HTTPS page'
+        ),
         shortcut: 'Ctrl+Shift+L',
-        keywords: ['şifre', 'parola', 'password', 'autofill', 'kasa', 'doldur'],
-        category: 'Araçlar',
+        keywords: ['şifre', 'parola', 'password', 'autofill', 'kasa', 'vault', 'doldur'],
+        category: cat('Araçlar', 'Tools'),
         run: () => openPasswordAutofillModal()
       },
       {
         id: 'contact-profile-fill',
-        title: 'İletişim Profilini Doldur',
-        subtitle: 'Yerel ad, e-posta ve adres bilgilerini aktif HTTPS forma uygula',
-        keywords: ['iletişim', 'profil', 'adres', 'form', 'autofill', 'contact'],
-        category: 'Araçlar',
+        title: L('İletişim Profilini Doldur', 'Fill Contact Profile'),
+        subtitle: L(
+          'Yerel ad, e-posta ve adres bilgilerini aktif HTTPS forma uygula',
+          'Fill local name, email, and address into the active HTTPS form'
+        ),
+        keywords: ['iletişim', 'profil', 'adres', 'address', 'form', 'autofill', 'contact'],
+        category: cat('Araçlar', 'Tools'),
         run: () => void window.api.contactProfileFillActive()
       },
       {
         id: 'chrome-extensions-settings',
-        title: 'Chrome Eklentilerini Yönet',
-        subtitle: 'Chrome Web Mağazası eklentilerini kur, sabitle veya kaldır',
-        keywords: ['eklenti', 'extension', 'chrome', 'web store', 'crx', 'mağaza'],
-        category: 'Araçlar',
+        title: L('Chrome Eklentilerini Yönet', 'Manage Chrome Extensions'),
+        subtitle: L(
+          'Chrome Web Mağazası eklentilerini kur, sabitle veya kaldır',
+          'Install, pin, or remove Chrome Web Store extensions'
+        ),
+        keywords: ['eklenti', 'extension', 'extensions', 'chrome', 'web store', 'crx', 'mağaza'],
+        category: cat('Araçlar', 'Tools'),
         run: () => void window.api.openSettings('extensions')
       },
       {
         id: 'chrome-web-store',
-        title: 'Chrome Web Mağazası’nı Aç',
-        subtitle: 'chromewebstore.google.com adresini yeni sekmede aç',
-        keywords: ['eklenti', 'chrome', 'web store', 'mağaza', 'extension'],
-        category: 'Araçlar',
+        title: L('Chrome Web Mağazası’nı Aç', 'Open Chrome Web Store'),
+        subtitle: L(
+          'chromewebstore.google.com adresini yeni sekmede aç',
+          'Open chromewebstore.google.com in a new tab'
+        ),
+        keywords: ['eklenti', 'chrome', 'web store', 'mağaza', 'extension', 'store'],
+        category: cat('Araçlar', 'Tools'),
         run: () => window.api.openURL('https://chromewebstore.google.com/', true)
       },
       {
         id: 'browser-migration-settings',
-        title: 'Başka Tarayıcıdan Aktar & Şifre Kasası',
-        subtitle: 'HTML yer imleri, CSV şifreler, şifreli yedek ve yerel iletişim profili',
-        keywords: ['aktar', 'import', 'göç', 'chrome', 'brave', 'firefox', 'bitwarden', 'şifre'],
-        category: 'Araçlar',
+        title: L(
+          'Başka Tarayıcıdan Aktar & Şifre Kasası',
+          'Import from Another Browser & Password Vault'
+        ),
+        subtitle: L(
+          'HTML yer imleri, CSV şifreler, şifreli yedek ve yerel iletişim profili',
+          'HTML bookmarks, CSV passwords, encrypted backup, and local contact profile'
+        ),
+        keywords: [
+          'aktar',
+          'import',
+          'göç',
+          'migrate',
+          'chrome',
+          'brave',
+          'firefox',
+          'bitwarden',
+          'şifre',
+          'password'
+        ],
+        category: cat('Araçlar', 'Tools'),
         run: () => void window.api.openSettings('passwords')
       },
       {
         id: 'settings',
-        title: 'Ayarları Aç',
-        subtitle: 'Nitorel, gizlilik, bellek tasarrufu ve görünüm ayarları',
+        title: L('Ayarları Aç', 'Open Settings'),
+        subtitle: L(
+          'Nitorel, gizlilik, bellek tasarrufu ve görünüm ayarları',
+          'Nitorel, privacy, memory saver, and appearance settings'
+        ),
         shortcut: 'Ctrl+,',
-        keywords: ['ayar', 'settings', 'tercih'],
-        category: 'Araçlar',
+        keywords: ['ayar', 'ayarlar', 'settings', 'preferences', 'tercih'],
+        category: cat('Araçlar', 'Tools'),
         run: () => void window.api.openSettings()
       }
     ]
@@ -1599,10 +1841,15 @@
     const currentHost = routingHost($routingActiveUrlStore)
     cmds.push({
       id: 'ws-routing-toggle',
-      title: routing.enabled ? 'Otomatik Yönlendirmeyi Kapat' : 'Otomatik Yönlendirmeyi Aç',
-      subtitle: `${routing.rules.length} kayıtlı kural · Yeni sekmeler için`,
-      keywords: ['yönlendir', 'routing', 'kural', 'workspace'],
-      category: 'Çalışma Alanı',
+      title: routing.enabled
+        ? L('Otomatik Yönlendirmeyi Kapat', 'Disable Auto-Routing')
+        : L('Otomatik Yönlendirmeyi Aç', 'Enable Auto-Routing'),
+      subtitle: L(
+        `${routing.rules.length} kayıtlı kural · Yeni sekmeler için`,
+        `${routing.rules.length} saved ${routing.rules.length === 1 ? 'rule' : 'rules'} · For new tabs`
+      ),
+      keywords: ['yönlendir', 'routing', 'kural', 'rule', 'workspace', 'çalışma alanı'],
+      category: cat('Çalışma Alanı', 'Workspace'),
       run: () => setWorkspaceRoutingEnabled(!routing.enabled)
     })
     if (currentHost) {
@@ -1610,13 +1857,26 @@
         const existing = routing.rules.find((r) => r.host === currentHost)
         cmds.push({
           id: `ws-routing-add-${ws.id}`,
-          title: `Yönlendir: ${currentHost} → ${ws.name}`,
+          title: L(`Yönlendir: ${currentHost} → ${ws.name}`, `Route: ${currentHost} → ${ws.name}`),
           subtitle:
             existing?.workspaceId === ws.id
-              ? 'Bu kural zaten kayıtlı'
-              : 'Bu alan adı ve alt alan adlarını yeni sekmelerde otomatik taşı',
-          keywords: ['yönlendir', 'routing', 'kural', 'ekle', ws.name, currentHost],
-          category: 'Çalışma Alanı',
+              ? L('Bu kural zaten kayıtlı', 'This rule is already saved')
+              : L(
+                  'Bu alan adı ve alt alan adlarını yeni sekmelerde otomatik taşı',
+                  'Automatically move this domain and subdomains on new tabs'
+                ),
+          keywords: [
+            'yönlendir',
+            'routing',
+            'route',
+            'kural',
+            'rule',
+            'ekle',
+            'add',
+            ws.name,
+            currentHost
+          ],
+          category: cat('Çalışma Alanı', 'Workspace'),
           run: () => saveWorkspaceRoute(currentHost, ws.id)
         })
       }
@@ -1625,10 +1885,23 @@
       const workspace = $workspacesStore.workspaces.find((w) => w.id === rule.workspaceId)
       cmds.push({
         id: `ws-routing-remove-${rule.host}`,
-        title: `Yönlendirme Kuralını Sil: ${rule.host}`,
-        subtitle: `Hedef: ${workspace?.name ?? 'Silinmiş çalışma alanı'}`,
-        keywords: ['yönlendir', 'routing', 'kural', 'sil', rule.host],
-        category: 'Çalışma Alanı',
+        title: L(`Yönlendirme Kuralını Sil: ${rule.host}`, `Delete Routing Rule: ${rule.host}`),
+        subtitle: L(
+          `Hedef: ${workspace?.name ?? 'Silinmiş çalışma alanı'}`,
+          `Target: ${workspace?.name ?? 'Deleted workspace'}`
+        ),
+        keywords: [
+          'yönlendir',
+          'routing',
+          'route',
+          'kural',
+          'rule',
+          'sil',
+          'delete',
+          'remove',
+          rule.host
+        ],
+        category: cat('Çalışma Alanı', 'Workspace'),
         run: () => deleteWorkspaceRoute(rule.host)
       })
     }
@@ -1639,12 +1912,17 @@
         if (tab.id === active.id || tab.pinned || splitTabs.some((t) => t.id === tab.id)) continue
         if (getTabWorkspaceId($workspacesStore, tab.id) !== $workspacesStore.activeWorkspaceId)
           continue
+        const tabLabel =
+          tab.customTitle || tab.view.titleValue || tab.view.urlValue || L('Sekme', 'Tab')
         cmds.push({
           id: `split-add-${tab.id}`,
-          title: `Bölmeye Ekle: ${tab.customTitle || tab.view.titleValue || tab.view.urlValue || 'Sekme'}`,
-          subtitle: `${splitTabs.length + 2} bölmeli görünüm`,
-          keywords: ['split', 'bölme', 'ekle', 'üçlü', 'dörtlü'],
-          category: 'Görünüm',
+          title: L(`Bölmeye Ekle: ${tabLabel}`, `Add to Split: ${tabLabel}`),
+          subtitle: L(
+            `${splitTabs.length + 2} bölmeli görünüm`,
+            `${splitTabs.length + 2}-pane split view`
+          ),
+          keywords: ['split', 'bölme', 'pane', 'ekle', 'add', 'üçlü', 'dörtlü', 'tile'],
+          category: cat('Görünüm', 'View'),
           run: () => void addPane(tab.id)
         })
       }
@@ -1654,37 +1932,73 @@
     for (const ws of $workspacesStore.workspaces) {
       cmds.push({
         id: `ws-session-${ws.id}`,
-        title: `İzole Oturum Aç: ${ws.name}`,
-        subtitle: 'Ayrı kalıcı web oturumu · bağımsız pencere',
-        keywords: ['izole', 'oturum', 'session', 'profil', ws.name],
-        category: 'Çalışma Alanı',
+        title: L(`İzole Oturum Aç: ${ws.name}`, `Open Isolated Session: ${ws.name}`),
+        subtitle: L(
+          'Ayrı kalıcı web oturumu · bağımsız pencere',
+          'Separate persistent web session · independent window'
+        ),
+        keywords: ['izole', 'isolated', 'oturum', 'session', 'profil', 'profile', ws.name],
+        category: cat('Çalışma Alanı', 'Workspace'),
         run: () => void requestWorkspaceLock({ id: ws.id, name: ws.name, mode: 'open' })
       })
       if (/^https?:\/\//i.test(activeUrl)) {
         cmds.push({
           id: `ws-session-url-${ws.id}`,
-          title: `Bu Sayfayı İzole Oturumda Aç: ${ws.name}`,
-          subtitle: 'Bağlantıyı ayrı oturumda aç · mevcut sekmeye dokunma',
-          keywords: ['izole', 'oturum', 'sayfa', 'session', ws.name],
-          category: 'Çalışma Alanı',
+          title: L(
+            `Bu Sayfayı İzole Oturumda Aç: ${ws.name}`,
+            `Open This Page in Isolated Session: ${ws.name}`
+          ),
+          subtitle: L(
+            'Bağlantıyı ayrı oturumda aç · mevcut sekmeye dokunma',
+            'Open link in a separate session · keep current tab untouched'
+          ),
+          keywords: ['izole', 'isolated', 'oturum', 'sayfa', 'page', 'session', ws.name],
+          category: cat('Çalışma Alanı', 'Workspace'),
           run: () =>
             void requestWorkspaceLock({ id: ws.id, name: ws.name, url: activeUrl, mode: 'open' })
         })
       }
       cmds.push({
         id: `ws-session-reset-${ws.id}`,
-        title: `İzole Oturumu Temizle: ${ws.name}`,
-        subtitle: 'Yalnız bu kapalı profilin site verileri · onay gerekir',
-        keywords: ['izole', 'oturum', 'temizle', 'çerez', 'reset', ws.name],
-        category: 'Çalışma Alanı',
+        title: L(`İzole Oturumu Temizle: ${ws.name}`, `Clear Isolated Session: ${ws.name}`),
+        subtitle: L(
+          'Yalnız bu kapalı profilin site verileri · onay gerekir',
+          'Site data for this closed profile only · confirmation required'
+        ),
+        keywords: [
+          'izole',
+          'isolated',
+          'oturum',
+          'session',
+          'temizle',
+          'clear',
+          'çerez',
+          'cookies',
+          'reset',
+          ws.name
+        ],
+        category: cat('Çalışma Alanı', 'Workspace'),
         run: () => void requestWorkspaceLock({ id: ws.id, name: ws.name, mode: 'reset' })
       })
       cmds.push({
         id: `ws-session-lock-${ws.id}`,
-        title: `İzole Oturum Kilidi: ${ws.name}`,
-        subtitle: 'Uygulama parolası ekle, değiştir veya kaldır',
-        keywords: ['izole', 'kilit', 'parola', 'profil', ws.name],
-        category: 'Çalışma Alanı',
+        title: L(`İzole Oturum Kilidi: ${ws.name}`, `Isolated Session Lock: ${ws.name}`),
+        subtitle: L(
+          'Uygulama parolası ekle, değiştir veya kaldır',
+          'Add, change, or remove workspace lock password'
+        ),
+        keywords: [
+          'izole',
+          'isolated',
+          'kilit',
+          'lock',
+          'parola',
+          'password',
+          'profil',
+          'profile',
+          ws.name
+        ],
+        category: cat('Çalışma Alanı', 'Workspace'),
         run: () => void requestWorkspaceLock({ id: ws.id, name: ws.name, mode: 'manage' })
       })
     }
@@ -1692,14 +2006,14 @@
     $workspacesStore.workspaces.forEach((ws, idx) => {
       cmds.push({
         id: `ws-switch-${ws.id}`,
-        title: `Çalışma Alanı: ${ws.name}`,
+        title: L(`Çalışma Alanı: ${ws.name}`, `Workspace: ${ws.name}`),
         subtitle:
           ws.id === $workspacesStore.activeWorkspaceId
-            ? 'Şu an aktif çalışma alanı'
-            : `${ws.name} çalışma alanına geç`,
+            ? L('Şu an aktif çalışma alanı', 'Currently active workspace')
+            : L(`${ws.name} çalışma alanına geç`, `Switch to ${ws.name} workspace`),
         shortcut: idx < 4 ? `Ctrl+Alt+${idx + 1}` : undefined,
-        keywords: ['workspace', 'çalışma alanı', 'space', ws.name],
-        category: 'Çalışma Alanı',
+        keywords: ['workspace', 'çalışma alanı', 'space', 'switch', ws.name],
+        category: cat('Çalışma Alanı', 'Workspace'),
         run: () => switchToWorkspace(ws.id)
       })
     })
@@ -1710,10 +2024,13 @@
         if (ws.id === currentWs) continue
         cmds.push({
           id: `ws-move-${ws.id}`,
-          title: `Aktif Sekmeyi Taşı: ${ws.name}`,
-          subtitle: `Sekmeyi ${ws.name} çalışma alanına taşı ve oraya geç`,
+          title: L(`Aktif Sekmeyi Taşı: ${ws.name}`, `Move Active Tab to: ${ws.name}`),
+          subtitle: L(
+            `Sekmeyi ${ws.name} çalışma alanına taşı ve oraya geç`,
+            `Move tab to ${ws.name} workspace and switch there`
+          ),
           keywords: ['taşı', 'move', 'workspace', 'çalışma alanı', ws.name],
-          category: 'Çalışma Alanı',
+          category: cat('Çalışma Alanı', 'Workspace'),
           run: () => {
             assignTabToWorkspace(active.id, ws.id)
             setActiveWorkspace(ws.id)
@@ -1724,13 +2041,16 @@
 
     cmds.push({
       id: 'ws-create',
-      title: 'Yeni Çalışma Alanı Oluştur',
-      subtitle: 'Sekmeleri ayırmak için yeni bir çalışma alanı ekle',
-      keywords: ['workspace', 'yeni', 'alan', 'space'],
-      category: 'Çalışma Alanı',
+      title: L('Yeni Çalışma Alanı Oluştur', 'Create New Workspace'),
+      subtitle: L(
+        'Sekmeleri ayırmak için yeni bir çalışma alanı ekle',
+        'Add a new workspace to organize tabs'
+      ),
+      keywords: ['workspace', 'yeni', 'new', 'create', 'alan', 'space', 'çalışma alanı'],
+      category: cat('Çalışma Alanı', 'Workspace'),
       run: () => {
         const nextNum = $workspacesStore.workspaces.length + 1
-        const created = createNewWorkspace(`Alan ${nextNum}`, 'plum')
+        const created = createNewWorkspace(L(`Alan ${nextNum}`, `Space ${nextNum}`), 'plum')
         if (created) switchToWorkspace(created.id)
       }
     })
@@ -2283,8 +2603,12 @@
 >
   {#if zenMode}
     <div class="zen-exit-bar">
-      <button type="button" onclick={exitZenMode} aria-label="Zen modundan çık">
-        Zen modundan çık <kbd>Esc</kbd>
+      <button
+        type="button"
+        onclick={exitZenMode}
+        aria-label={L('Zen modundan çık', 'Exit Zen Mode')}
+      >
+        {L('Zen modundan çık', 'Exit Zen Mode')} <kbd>Esc</kbd>
       </button>
     </div>
   {/if}
@@ -2293,7 +2617,10 @@
     <div
       class="compact-top-edge"
       style:--ws-accent={WORKSPACE_COLORS[activeWorkspace?.color ?? 'amber'].hex}
-      title="Sekme çubuğunu göster (Kompakt Mod: Ctrl+Alt+C)"
+      title={L(
+        'Sekme çubuğunu göster (Kompakt Mod: Ctrl+Alt+C)',
+        'Show tab bar (Compact Mode: Ctrl+Alt+C)'
+      )}
       onmouseenter={revealCompactSidebar}
       onclick={revealCompactSidebar}
     ></div>
@@ -2339,7 +2666,7 @@
         <button
           type="button"
           class="compact-hover-edge"
-          aria-label="Kenar çubuğunu göster"
+          aria-label={L('Kenar çubuğunu göster', 'Show sidebar')}
           style:--ws-accent={WORKSPACE_COLORS[activeWorkspace?.color ?? 'amber'].hex}
           onmouseenter={revealCompactSidebar}
           onmouseleave={scheduleHideCompactSidebar}
@@ -2388,11 +2715,11 @@
               class="sidebar-toggle-btn"
               active={$compactModeStore.enabled}
               title={$compactModeStore.enabled
-                ? 'Kenar çubuğunu göster (Ctrl+Alt+C)'
-                : 'Kenar çubuğunu gizle (Ctrl+Alt+C)'}
+                ? L('Kenar çubuğunu göster (Ctrl+Alt+C)', 'Show sidebar (Ctrl+Alt+C)')
+                : L('Kenar çubuğunu gizle (Ctrl+Alt+C)', 'Hide sidebar (Ctrl+Alt+C)')}
               aria-label={$compactModeStore.enabled
-                ? 'Kenar çubuğunu göster'
-                : 'Kenar çubuğunu gizle'}
+                ? L('Kenar çubuğunu göster', 'Show sidebar')
+                : L('Kenar çubuğunu gizle', 'Hide sidebar')}
               onclick={() => {
                 toggleCompactMode()
                 compactSidebarRevealed = false
@@ -2406,23 +2733,29 @@
               <button
                 type="button"
                 class="nav-pill-btn compact-pill"
-                title="Kompakt Mod aktif — çıkmak için tıkla (Ctrl+Alt+C)"
+                title={L(
+                  'Kompakt Mod aktif — çıkmak için tıkla (Ctrl+Alt+C)',
+                  'Compact Mode active — click to exit (Ctrl+Alt+C)'
+                )}
                 onclick={() => {
                   toggleCompactMode()
                   compactSidebarRevealed = false
                 }}
               >
-                Odak
+                {L('Odak', 'Focus')}
               </button>
             {/if}
             {#if splitActive && activeSplitGroup}
               <button
                 type="button"
                 class="nav-pill-btn split-pill"
-                title="Bölünmüş grubu ayır (sekmeler açık kalır · Ctrl+Alt+V)"
+                title={L(
+                  'Bölünmüş grubu ayır (sekmeler açık kalır · Ctrl+Alt+V)',
+                  'Unsplit group (tabs stay open · Ctrl+Alt+V)'
+                )}
                 onclick={() => dissolveSplitGroup(activeSplitGroup.id)}
               >
-                Bölünmüş ({splitPaneCount}) ✕
+                {L(`Bölünmüş (${splitPaneCount})`, `Split (${splitPaneCount})`)} ✕
               </button>
             {/if}
             <NitorelAccountButton sync={nitorelSync} />
@@ -2485,19 +2818,22 @@
                   <span class="pane-favicon" aria-hidden="true">
                     <Favicon
                       url={tab.view.faviconURLValue || tab.view.urlValue}
-                      title={tab.customTitle || tab.view.titleValue || 'Sekme'}
+                      title={tab.customTitle || tab.view.titleValue || L('Sekme', 'Tab')}
                     />
                   </span>
                   <span class="pane-title" title={tab.view.urlValue || ''}>
-                    {tab.customTitle || tab.view.titleValue || tab.view.urlValue || 'Sekme'}
+                    {tab.customTitle ||
+                      tab.view.titleValue ||
+                      tab.view.urlValue ||
+                      L('Sekme', 'Tab')}
                   </span>
                   <div class="pane-actions">
                     {#if splitPaneCount === 2 && paneIndex === 1}
                       <button
                         type="button"
                         class="pane-action-btn"
-                        title="Sol ve sağ bölmeyi takas et"
-                        aria-label="Bölmeleri takas et"
+                        title={L('Sol ve sağ bölmeyi takas et', 'Swap left and right panes')}
+                        aria-label={L('Bölmeleri takas et', 'Swap panes')}
                         onclick={(e) => {
                           e.stopPropagation()
                           swapSplitTabs()
@@ -2509,8 +2845,8 @@
                     <button
                       type="button"
                       class="pane-action-btn"
-                      title="Tam ekrana büyüt (grubu ayır)"
-                      aria-label="Sekmeyi büyüt"
+                      title={L('Tam ekrana büyüt (grubu ayır)', 'Maximize pane (unsplit group)')}
+                      aria-label={L('Sekmeyi büyüt', 'Maximize tab')}
                       onclick={(e) => {
                         e.stopPropagation()
                         void promoteSplitToPrimary(tab.id)
@@ -2521,8 +2857,11 @@
                     <button
                       type="button"
                       class="pane-action-btn"
-                      title="Bölmeden çıkar (sekme açık kalır)"
-                      aria-label="Bölmeden çıkar"
+                      title={L(
+                        'Bölmeden çıkar (sekme açık kalır)',
+                        'Remove from split (tab stays open)'
+                      )}
+                      aria-label={L('Bölmeden çıkar', 'Remove from split')}
                       onclick={(e) => {
                         e.stopPropagation()
                         removeSplitTab(tab.id)
@@ -2533,8 +2872,8 @@
                     <button
                       type="button"
                       class="pane-action-btn"
-                      title="Sekmeyi kapat"
-                      aria-label="Sekmeyi kapat"
+                      title={L('Sekmeyi kapat', 'Close tab')}
+                      aria-label={L('Sekmeyi kapat', 'Close tab')}
                       onclick={(e) => {
                         e.stopPropagation()
                         tabsService.delete(tab.id, true)
@@ -2555,7 +2894,12 @@
                   <div class="pip-placeholder" role="status">
                     <div class="pip-placeholder-card">
                       <span class="pip-placeholder-pill">PiP</span>
-                      <h3>Bu sekme küçük pencerede oynatılıyor</h3>
+                      <h3>
+                        {L(
+                          'Bu sekme küçük pencerede oynatılıyor',
+                          'This tab is playing in Picture-in-Picture'
+                        )}
+                      </h3>
                       <p>{tab.customTitle || tab.view.titleValue || tab.view.urlValue}</p>
                       <div class="pip-placeholder-actions">
                         <button
@@ -2567,7 +2911,7 @@
                               action: 'focus'
                             })}
                         >
-                          Pencereyi Öne Getir
+                          {L('Pencereyi Öne Getir', 'Focus Window')}
                         </button>
                         <button
                           type="button"
@@ -2578,7 +2922,7 @@
                               action: 'restore'
                             })}
                         >
-                          Sekmeye Geri Al
+                          {L('Sekmeye Geri Al', 'Return to Tab')}
                         </button>
                       </div>
                     </div>
@@ -2595,8 +2939,11 @@
             class="split-divider vertical"
             role="separator"
             aria-orientation="vertical"
-            aria-label="Bölünmüş görünüm genişliğini ayarla"
-            title="Sürükleyerek boyutlandır · Çift tıkla %50 sıfırla"
+            aria-label={L('Bölünmüş görünüm genişliğini ayarla', 'Resize split view width')}
+            title={L(
+              'Sürükleyerek boyutlandır · Çift tıkla %50 sıfırla',
+              'Drag to resize · Double-click to reset to 50%'
+            )}
             onmousedown={(e) => handleSplitDividerMouseDown(e, 'vertical')}
             ondblclick={() => {
               setSplitRatio(DEFAULT_SPLIT_RATIO, activeSplitGroup.id)
@@ -2612,8 +2959,11 @@
               class:left-only={splitPaneCount === 3 && activeSplitGroup.layout === 'right-main'}
               role="separator"
               aria-orientation="horizontal"
-              aria-label="Bölünmüş görünüm yüksekliğini ayarla"
-              title="Sürükleyerek dikey yüksekliği ayarla · Çift tıkla %50 sıfırla"
+              aria-label={L('Bölünmüş görünüm yüksekliğini ayarla', 'Resize split view height')}
+              title={L(
+                'Sürükleyerek dikey yüksekliği ayarla · Çift tıkla %50 sıfırla',
+                'Drag to resize height · Double-click to reset to 50%'
+              )}
               onmousedown={(e) => handleSplitDividerMouseDown(e, 'horizontal')}
               ondblclick={() => {
                 setSplitSecondaryRatio(DEFAULT_SPLIT_RATIO, activeSplitGroup.id)
@@ -2675,8 +3025,10 @@
                     />
                     <line x1="14" y1="2" x2="14" y2="18" stroke="currentColor" stroke-width="1.4" />
                   </svg>
-                  <span class="split-drop-label">Sola Bölünmüş Görünüm</span>
-                  <span class="split-drop-sub">Sekme + Ekran</span>
+                  <span class="split-drop-label"
+                    >{L('Sola Bölünmüş Görünüm', 'Split View Left')}</span
+                  >
+                  <span class="split-drop-sub">{L('Sekme + Ekran', 'Tab + Screen')}</span>
                   {#if splitDrag.current.title}
                     <span class="split-drop-title">{splitDrag.current.title}</span>
                   {/if}
@@ -2721,8 +3073,10 @@
                     />
                     <line x1="14" y1="2" x2="14" y2="18" stroke="currentColor" stroke-width="1.4" />
                   </svg>
-                  <span class="split-drop-label">Sağa Bölünmüş Görünüm</span>
-                  <span class="split-drop-sub">Sekme + Ekran</span>
+                  <span class="split-drop-label"
+                    >{L('Sağa Bölünmüş Görünüm', 'Split View Right')}</span
+                  >
+                  <span class="split-drop-sub">{L('Sekme + Ekran', 'Tab + Screen')}</span>
                   {#if splitDrag.current.title}
                     <span class="split-drop-title">{splitDrag.current.title}</span>
                   {/if}
@@ -2732,19 +3086,31 @@
               {@const slots: { slot: SplitDropSlot; label: string }[] = [
                 {
                   slot: 'top-left',
-                  label: splitPaneCount === 2 ? 'Sol Üste Bölme Ekle' : 'Sol Üst (2×2 Döşeme)'
+                  label:
+                    splitPaneCount === 2
+                      ? L('Sol Üste Bölme Ekle', 'Add Top-Left Pane')
+                      : L('Sol Üst (2×2 Döşeme)', 'Top Left (2×2 Tile)')
                 },
                 {
                   slot: 'top-right',
-                  label: splitPaneCount === 2 ? 'Sağ Üste Bölme Ekle' : 'Sağ Üst (2×2 Döşeme)'
+                  label:
+                    splitPaneCount === 2
+                      ? L('Sağ Üste Bölme Ekle', 'Add Top-Right Pane')
+                      : L('Sağ Üst (2×2 Döşeme)', 'Top Right (2×2 Tile)')
                 },
                 {
                   slot: 'bottom-left',
-                  label: splitPaneCount === 2 ? 'Sol Alta Bölme Ekle' : 'Sol Alt (2×2 Döşeme)'
+                  label:
+                    splitPaneCount === 2
+                      ? L('Sol Alta Bölme Ekle', 'Add Bottom-Left Pane')
+                      : L('Sol Alt (2×2 Döşeme)', 'Bottom Left (2×2 Tile)')
                 },
                 {
                   slot: 'bottom-right',
-                  label: splitPaneCount === 2 ? 'Sağ Alta Bölme Ekle' : 'Sağ Alt (2×2 Döşeme)'
+                  label:
+                    splitPaneCount === 2
+                      ? L('Sağ Alta Bölme Ekle', 'Add Bottom-Right Pane')
+                      : L('Sağ Alt (2×2 Döşeme)', 'Bottom Right (2×2 Tile)')
                 }
               ]}
               {#each slots as item (item.slot)}
@@ -2883,6 +3249,12 @@
       shortcutsModalOpen = false
     }}
   />
+  {#if languageSetupOpen}
+    <LanguageSetupModal
+      initialLanguage={languageSetupInitial}
+      onConfirm={handleConfirmLanguageSetup}
+    />
+  {/if}
   {#if syncEncryptionOpen}
     <SyncEncryptionModal
       captureState={captureSurfCloudState}

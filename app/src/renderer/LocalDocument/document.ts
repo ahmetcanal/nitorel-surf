@@ -1,14 +1,30 @@
 import { renderPdf } from './pdfContent'
 import DOMPurify from 'dompurify'
 import { readDocx, readOdt, readOds, readXlsx, readEpub } from './archiveContent'
+import {
+  detectSystemLanguage,
+  initRendererAppLanguage,
+  pickLang,
+  setAppLanguage
+} from '@deta/utils/i18n'
 
 import { decodeDocument, formatJson, parseDelimited } from '../../main/localDocumentContent'
 
 import type { DocumentKind } from '../../main/localDocumentFormats'
 
+initRendererAppLanguage()
+if (!(window as unknown as { api?: unknown }).api) {
+  const paramLang = new URLSearchParams(window.location.search).get('lang')
+  setAppLanguage(paramLang ?? detectSystemLanguage())
+}
+
 const content = document.getElementById('document-content')!
 const name = document.getElementById('document-name')!
 const format = document.getElementById('document-format')!
+
+document.title = pickLang('Nitorel Surf — Belge', 'Nitorel Surf — Document')
+name.textContent = pickLang('Yerel belge', 'Local document')
+content.textContent = pickLang('Belge yükleniyor…', 'Loading document…')
 
 const objectUrls = new Set<string>()
 
@@ -138,9 +154,14 @@ interface LocalDocumentPayload {
   data: Uint8Array
   archive?: Map<string, Uint8Array>
   renderedMarkdown?: string
+  appLanguage?: string
+  language?: string
 }
 
 export async function renderDocument(payload: LocalDocumentPayload): Promise<void> {
+  if (payload.appLanguage || payload.language) {
+    setAppLanguage(payload.appLanguage ?? payload.language)
+  }
   clearContent()
 
   name.textContent = payload.name
@@ -160,7 +181,9 @@ export async function renderDocument(payload: LocalDocumentPayload): Promise<voi
 
       case 'markdown':
         if (payload.renderedMarkdown === undefined) {
-          throw new Error('Markdown renderer unavailable')
+          throw new Error(
+            pickLang('Markdown oluşturucu kullanılamıyor.', 'Markdown renderer unavailable')
+          )
         }
         safeHtml(payload.renderedMarkdown)
         break
@@ -190,7 +213,7 @@ export async function renderDocument(payload: LocalDocumentPayload): Promise<voi
         }
 
         const mime = mimeTypes[extension ?? '']
-        if (!mime) throw new Error('Unsupported image')
+        if (!mime) throw new Error(pickLang('Desteklenmeyen görsel biçimi.', 'Unsupported image'))
 
         const url = URL.createObjectURL(new Blob([Uint8Array.from(payload.data)], { type: mime }))
 
@@ -204,7 +227,9 @@ export async function renderDocument(payload: LocalDocumentPayload): Promise<voi
       }
 
       case 'office':
-        if (!archive) throw new Error('Document archive unavailable')
+        if (!archive) {
+          throw new Error(pickLang('Belge arşivi kullanılamıyor.', 'Document archive unavailable'))
+        }
 
         for (const value of extension === 'docx' ? readDocx(archive) : readOdt(archive)) {
           paragraph(value)
@@ -212,7 +237,11 @@ export async function renderDocument(payload: LocalDocumentPayload): Promise<voi
         break
 
       case 'spreadsheet':
-        if (!archive) throw new Error('Spreadsheet archive unavailable')
+        if (!archive) {
+          throw new Error(
+            pickLang('Tablo arşivi kullanılamıyor.', 'Spreadsheet archive unavailable')
+          )
+        }
 
         for (const sheet of extension === 'xlsx' ? readXlsx(archive) : readOds(archive)) {
           heading(sheet.name)
@@ -221,7 +250,9 @@ export async function renderDocument(payload: LocalDocumentPayload): Promise<voi
         break
 
       case 'book':
-        if (!archive) throw new Error('EPUB archive unavailable')
+        if (!archive) {
+          throw new Error(pickLang('EPUB arşivi kullanılamıyor.', 'EPUB archive unavailable'))
+        }
 
         for (const chapter of readEpub(archive)) {
           const section = document.createElement('hr')
@@ -239,7 +270,10 @@ export async function renderDocument(payload: LocalDocumentPayload): Promise<voi
     const message = document.createElement('div')
     message.className = 'document-error'
     message.setAttribute('role', 'alert')
-    message.textContent = error instanceof Error ? error.message : 'Belge görüntülenemedi.'
+    message.textContent =
+      error instanceof Error
+        ? error.message
+        : pickLang('Belge görüntülenemedi.', 'Could not display document.')
     content.append(message)
   }
 }
@@ -256,7 +290,7 @@ const bridge = (
 async function initializeDocument() {
   try {
     if (!bridge) {
-      throw new Error('Belge bağlantısı kullanılamıyor.')
+      throw new Error(pickLang('Belge bağlantısı kullanılamıyor.', 'Document bridge unavailable.'))
     }
 
     const payload = await bridge.load()
@@ -267,7 +301,10 @@ async function initializeDocument() {
     const message = document.createElement('div')
     message.className = 'document-error'
     message.setAttribute('role', 'alert')
-    message.textContent = error instanceof Error ? error.message : 'Belge açılamadı.'
+    message.textContent =
+      error instanceof Error
+        ? error.message
+        : pickLang('Belge açılamadı.', 'Could not open document.')
 
     content.append(message)
   }

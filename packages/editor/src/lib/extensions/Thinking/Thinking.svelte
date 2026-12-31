@@ -1,9 +1,14 @@
 <script lang="ts">
+  import { fromStore } from 'svelte/store'
   import { NodeViewWrapper } from 'svelte-tiptap'
   import { Icon } from '@deta/icons'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
 
   export let expanded = false
   export let selected = false
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 </script>
 
 <NodeViewWrapper
@@ -15,7 +20,7 @@
   <!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
   <div class="header" on:click={() => (expanded = !expanded)} contenteditable="false">
     <Icon name="chevron.right" size="16px" className="{expanded ? 'rotate-90' : ''} transition" />
-    <div>Düşünüyor</div>
+    <div>{L('Düşünüyor', 'Thinking')}</div>
   </div>
 
   <div class="content-wrapper" class:expanded contenteditable="false">

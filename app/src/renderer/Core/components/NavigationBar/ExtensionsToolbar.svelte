@@ -2,8 +2,13 @@
 
 <script lang="ts">
   import { onMount } from 'svelte'
+  import { fromStore } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import { useBrowser } from '@deta/services/browser'
   import Overlay from '../Overlays/Overlay.svelte'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
   import {
     extractChromeWebStoreExtensionId,
     type BrowserExtensionSummary
@@ -73,18 +78,24 @@
     if (busy || !rawUrlOrId.trim()) return
     busy = true
     errorMessage = ''
-    statusMessage = 'CRX3 paketi indiriliyor ve imzası doğrulanıyor…'
+    statusMessage = L(
+      'CRX3 paketi indiriliyor ve imzası doğrulanıyor…',
+      'Downloading CRX3 package and verifying signature…'
+    )
     try {
       const res = await window.api?.browserExtensionsInstallWebStore?.(rawUrlOrId.trim())
       if (Array.isArray(res?.extensions)) extensions = res.extensions as BrowserExtensionSummary[]
       if (res?.ok) {
         storeInput = ''
-        statusMessage = `${res.extension?.name || 'Eklenti'} kuruldu.`
+        statusMessage = L(
+          `${res.extension?.name || 'Eklenti'} kuruldu.`,
+          `${res.extension?.name || 'Extension'} installed.`
+        )
       } else if (res?.cancelled) {
         statusMessage = ''
       } else {
         statusMessage = ''
-        errorMessage = res?.error || 'Eklenti kurulamadı.'
+        errorMessage = res?.error || L('Eklenti kurulamadı.', 'Could not install extension.')
         if (opts?.revealOnError && !popoverOpen) {
           syncPopoverBounds(puzzleBtnEl)
           popoverOpen = true
@@ -92,7 +103,10 @@
       }
     } catch (err) {
       statusMessage = ''
-      errorMessage = err instanceof Error ? err.message : 'Eklenti kurulamadı.'
+      errorMessage =
+        err instanceof Error
+          ? err.message
+          : L('Eklenti kurulamadı.', 'Could not install extension.')
       if (opts?.revealOnError && !popoverOpen) {
         syncPopoverBounds(puzzleBtnEl)
         popoverOpen = true
@@ -106,15 +120,19 @@
     if (busy) return
     busy = true
     errorMessage = ''
-    statusMessage = 'CRX3 imzası doğrulanıyor…'
+    statusMessage = L('CRX3 imzası doğrulanıyor…', 'Verifying CRX3 signature…')
     try {
       const res = await window.api?.browserExtensionsInstallCrx?.()
       if (Array.isArray(res?.extensions)) extensions = res.extensions as BrowserExtensionSummary[]
-      if (res?.ok) statusMessage = `${res.extension?.name || 'Eklenti'} kuruldu.`
+      if (res?.ok)
+        statusMessage = L(
+          `${res.extension?.name || 'Eklenti'} kuruldu.`,
+          `${res.extension?.name || 'Extension'} installed.`
+        )
       else if (res?.cancelled) statusMessage = ''
       else {
         statusMessage = ''
-        errorMessage = res?.error || 'CRX dosyası kurulamadı.'
+        errorMessage = res?.error || L('CRX dosyası kurulamadı.', 'Could not install CRX file.')
       }
     } finally {
       busy = false
@@ -125,15 +143,20 @@
     if (busy) return
     busy = true
     errorMessage = ''
-    statusMessage = 'Eklenti klasörü doğrulanıyor…'
+    statusMessage = L('Eklenti klasörü doğrulanıyor…', 'Verifying extension folder…')
     try {
       const res = await window.api?.browserExtensionsInstallUnpacked?.()
       if (Array.isArray(res?.extensions)) extensions = res.extensions as BrowserExtensionSummary[]
-      if (res?.ok) statusMessage = `${res.extension?.name || 'Eklenti'} kuruldu.`
+      if (res?.ok)
+        statusMessage = L(
+          `${res.extension?.name || 'Eklenti'} kuruldu.`,
+          `${res.extension?.name || 'Extension'} installed.`
+        )
       else if (res?.cancelled) statusMessage = ''
       else {
         statusMessage = ''
-        errorMessage = res?.error || 'Eklenti klasörü kurulamadı.'
+        errorMessage =
+          res?.error || L('Eklenti klasörü kurulamadı.', 'Could not install extension folder.')
       }
     } finally {
       busy = false
@@ -186,8 +209,14 @@
       disabled={busy || storePageAlreadyInstalled}
       data-cws-quick-install={storePageExtensionId}
       title={storePageAlreadyInstalled
-        ? 'Bu Chrome eklentisi Nitorel Surf’te kurulu'
-        : 'Bu Chrome eklentisini CRX3 imza doğrulamasıyla Nitorel Surf’e kur'}
+        ? L(
+            'Bu Chrome eklentisi Nitorel Surf’te kurulu',
+            'This Chrome extension is installed in Nitorel Surf'
+          )
+        : L(
+            'Bu Chrome eklentisini CRX3 imza doğrulamasıyla Nitorel Surf’e kur',
+            'Install this Chrome extension in Nitorel Surf with CRX3 signature verification'
+          )}
       onclick={() => {
         if (storePageExtensionId && !storePageAlreadyInstalled) {
           void installFromWebStore(storePageExtensionId, { revealOnError: true })
@@ -195,11 +224,11 @@
       }}
     >
       {#if busy}
-        Kuruluyor…
+        {L('Kuruluyor…', 'Installing…')}
       {:else if storePageAlreadyInstalled}
-        ✓ Kurulu
+        {L('✓ Kurulu', '✓ Installed')}
       {:else}
-        + Surf’e Ekle
+        {L('+ Surf’e Ekle', '+ Add to Surf')}
       {/if}
     </button>
   {/if}
@@ -210,7 +239,7 @@
       class="ext-icon-btn"
       data-ext-toolbar-id={ext.id}
       title={`${ext.name} (${ext.version})`}
-      aria-label={`${ext.name} eklentisini aç`}
+      aria-label={L(`${ext.name} eklentisini aç`, `Open ${ext.name} extension`)}
       onclick={(e) => void handleActionClick(ext, e)}
     >
       {#if ext.iconDataUrl}
@@ -227,8 +256,8 @@
     class="ext-icon-btn puzzle-btn ignore-click-outside"
     class:active={popoverOpen}
     data-ext-puzzle-trigger
-    title="Chrome Eklentileri"
-    aria-label="Chrome Eklentileri"
+    title={L('Chrome Eklentileri', 'Chrome Extensions')}
+    aria-label={L('Chrome Eklentileri', 'Chrome Extensions')}
     aria-expanded={popoverOpen}
     onclick={openPopover}
   >
@@ -258,7 +287,7 @@
     <div
       class="ext-popover"
       role="dialog"
-      aria-label="Chrome Eklentileri"
+      aria-label={L('Chrome Eklentileri', 'Chrome Extensions')}
       data-chrome-extensions-popover
       onkeydown={(e) => {
         if (e.key === 'Escape') popoverOpen = false
@@ -266,17 +295,17 @@
     >
       <header class="ext-pop-head">
         <div>
-          <strong>Chrome Eklentileri</strong>
+          <strong>{L('Chrome Eklentileri', 'Chrome Extensions')}</strong>
           <span class="ext-pop-badge">{extensions.length}</span>
         </div>
         <div class="ext-pop-head-actions">
           <button type="button" class="ext-link-btn" onclick={openExtensionsSettings}>
-            Ayarlar
+            {L('Ayarlar', 'Settings')}
           </button>
           <button
             type="button"
             class="ext-close-btn"
-            aria-label="Kapat"
+            aria-label={L('Kapat', 'Close')}
             onclick={() => (popoverOpen = false)}
           >
             ×
@@ -295,17 +324,17 @@
           <input
             type="text"
             bind:value={storeInput}
-            placeholder="Chrome Web Mağazası URL veya ID…"
+            placeholder={L('Chrome Web Mağazası URL veya ID…', 'Chrome Web Store URL or ID…')}
             disabled={busy}
             spellcheck="false"
           />
           <button type="submit" class="ext-primary-btn" disabled={busy || !storeInput.trim()}>
-            {busy ? '…' : 'Kur'}
+            {busy ? '…' : L('Kur', 'Install')}
           </button>
         </form>
         <div class="ext-quick-row">
           <button type="button" class="ext-mini-btn" onclick={openChromeWebStore}>
-            Mağazayı Aç ↗
+            {L('Mağazayı Aç ↗', 'Open Store ↗')}
           </button>
           <button
             type="button"
@@ -313,7 +342,7 @@
             disabled={busy}
             onclick={() => void installCrx()}
           >
-            .crx Kur
+            {L('.crx Kur', 'Install .crx')}
           </button>
           <button
             type="button"
@@ -321,7 +350,7 @@
             disabled={busy}
             onclick={() => void installUnpacked()}
           >
-            Klasör Kur
+            {L('Klasör Kur', 'Load Unpacked')}
           </button>
         </div>
         {#if statusMessage}
@@ -335,10 +364,15 @@
       <div class="ext-pop-list">
         {#if extensions.length === 0}
           <div class="ext-empty">
-            <p>Henüz kurulu Chrome eklentisi yok.</p>
+            <p>{L('Henüz kurulu Chrome eklentisi yok.', 'No Chrome extensions installed yet.')}</p>
             <small>
-              Chrome Web Mağazası sayfasına gidip üstteki <strong>+ Surf’e Ekle</strong> düğmesine basabilir
-              veya URL/ID yapıştırabilirsin.
+              {#if langState.current === 'en'}
+                Visit a Chrome Web Store page and click <strong>+ Add to Surf</strong> above, or paste
+                a URL/ID.
+              {:else}
+                Chrome Web Mağazası sayfasına gidip üstteki <strong>+ Surf’e Ekle</strong> düğmesine
+                basabilir veya URL/ID yapıştırabilirsin.
+              {/if}
             </small>
           </div>
         {:else}
@@ -348,7 +382,9 @@
                 type="button"
                 class="ext-row-main"
                 disabled={!ext.enabled}
-                title={ext.popupPath ? `${ext.name} penceresini aç` : ext.name}
+                title={ext.popupPath
+                  ? L(`${ext.name} penceresini aç`, `Open ${ext.name} popup`)
+                  : ext.name}
                 onclick={(e) => void handleActionClick(ext, e)}
               >
                 <span class="ext-row-icon">
@@ -361,7 +397,7 @@
                 <span class="ext-row-meta">
                   <span class="ext-row-name">{ext.name}</span>
                   <span class="ext-row-ver">
-                    v{ext.version} · {ext.enabled ? 'Aktif' : 'Kapalı'}
+                    v{ext.version} · {ext.enabled ? L('Aktif', 'Enabled') : L('Kapalı', 'Disabled')}
                   </span>
                 </span>
               </button>
@@ -370,7 +406,9 @@
                   type="button"
                   class="ext-act-btn"
                   class:active={ext.pinned}
-                  title={ext.pinned ? 'Araç çubuğundan kaldır' : 'Araç çubuğuna sabitle'}
+                  title={ext.pinned
+                    ? L('Araç çubuğundan kaldır', 'Unpin from toolbar')
+                    : L('Araç çubuğuna sabitle', 'Pin to toolbar')}
                   onclick={() => void togglePinned(ext)}
                 >
                   📌
@@ -379,7 +417,7 @@
                   <button
                     type="button"
                     class="ext-act-btn"
-                    title="Eklenti ayarları"
+                    title={L('Eklenti ayarları', 'Extension options')}
                     onclick={() => {
                       popoverOpen = false
                       void window.api?.browserExtensionsOpenOptions?.(ext.id)
@@ -391,7 +429,9 @@
                 <button
                   type="button"
                   class="ext-act-btn"
-                  title={ext.enabled ? 'Devre dışı bırak' : 'Etkinleştir'}
+                  title={ext.enabled
+                    ? L('Devre dışı bırak', 'Disable')
+                    : L('Etkinleştir', 'Enable')}
                   onclick={() => void toggleEnabled(ext)}
                 >
                   {ext.enabled ? '●' : '○'}
@@ -399,7 +439,7 @@
                 <button
                   type="button"
                   class="ext-act-btn danger"
-                  title="Eklentiyi kaldır"
+                  title={L('Eklentiyi kaldır', 'Remove extension')}
                   onclick={() => void removeExt(ext)}
                 >
                   ×
@@ -411,7 +451,8 @@
       </div>
 
       <footer class="ext-pop-foot">
-        CRX3 imzası doğrulanır · <code>*.nitorel.com</code> korumalıdır
+        {L('CRX3 imzası doğrulanır ·', 'CRX3 signature verified ·')} <code>*.nitorel.com</code>
+        {L('korumalıdır', 'is protected')}
       </footer>
     </div>
   </Overlay>

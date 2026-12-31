@@ -1,8 +1,13 @@
 <script lang="ts">
   import { onMount } from 'svelte'
+  import { fromStore } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import Portal from 'svelte-portal'
   import { clsx } from 'clsx'
   import { pdfSlickStore, tab } from '../../store'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   export let thumbsRef: HTMLDivElement
 
@@ -67,7 +72,10 @@
               style:height={`${height + 2}px`}
             >
               {#if src}
-                <img {...{ src, width, height }} alt={`Sayfa ${pageNumber}`} />
+                <img
+                  {...{ src, width, height }}
+                  alt={L(`Sayfa ${pageNumber}`, `Page ${pageNumber}`)}
+                />
               {/if}
             </div>
           </button>

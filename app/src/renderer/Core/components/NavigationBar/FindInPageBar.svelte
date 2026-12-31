@@ -2,8 +2,13 @@
 
 <script lang="ts">
   import { onDestroy, tick } from 'svelte'
+  import { fromStore } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import { type WebContentsView } from '@deta/services/views'
   import { formatFindMatchCounter, isStaleFindResult } from './findInPageState'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   let {
     view,
@@ -195,7 +200,7 @@
 </script>
 
 {#if open}
-  <div class="find-bar-row" role="search" aria-label="Sayfada bul">
+  <div class="find-bar-row" role="search" aria-label={L('Sayfada bul', 'Find in page')}>
     <div class="find-bar" class:no-matches={noMatches}>
       <svg
         class="find-icon"
@@ -220,8 +225,8 @@
         bind:value={query}
         oninput={handleInput}
         onkeydown={handleKeyDown}
-        placeholder="Sayfada bul…"
-        aria-label="Sayfada bul"
+        placeholder={L('Sayfada bul…', 'Find in page…')}
+        aria-label={L('Sayfada bul', 'Find in page')}
         spellcheck="false"
         autocomplete="off"
       />
@@ -237,7 +242,7 @@
         class="find-btn case-btn"
         class:active={matchCase}
         aria-pressed={matchCase}
-        title="Büyük/küçük harf duyarlı"
+        title={L('Büyük/küçük harf duyarlı', 'Match case')}
         onclick={toggleMatchCase}
       >
         Aa
@@ -246,8 +251,8 @@
       <button
         type="button"
         class="find-btn"
-        title="Önceki eşleşme (Shift+Enter)"
-        aria-label="Önceki eşleşme"
+        title={L('Önceki eşleşme (Shift+Enter)', 'Previous match (Shift+Enter)')}
+        aria-label={L('Önceki eşleşme', 'Previous match')}
         disabled={!query || totalMatches === 0}
         onclick={findPrevious}
       >
@@ -269,8 +274,8 @@
       <button
         type="button"
         class="find-btn"
-        title="Sonraki eşleşme (Enter)"
-        aria-label="Sonraki eşleşme"
+        title={L('Sonraki eşleşme (Enter)', 'Next match (Enter)')}
+        aria-label={L('Sonraki eşleşme', 'Next match')}
         disabled={!query || totalMatches === 0}
         onclick={findNext}
       >
@@ -292,8 +297,8 @@
       <button
         type="button"
         class="find-btn close-btn"
-        title="Kapat (Esc)"
-        aria-label="Aramayı kapat"
+        title={L('Kapat (Esc)', 'Close (Esc)')}
+        aria-label={L('Aramayı kapat', 'Close search')}
         onclick={clearAndClose}
       >
         <svg

@@ -1,5 +1,7 @@
 <script lang="ts">
   import { clsx } from 'clsx'
+  import { fromStore } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import { pdfSlickStore, isThumbsbarOpen } from '../../store'
   import { Button } from '@deta/ui'
   import Splitter from './Splitter.svelte'
@@ -7,6 +9,9 @@
   //import MoreActions from './MoreActions.svelte'
   import DocumentInfo from './DocumentInfo.svelte'
   import Tooltip from '../../Tooltip.svelte'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   let wantedPageNumber: number | string = 1
   let currentPageNumber = 1
@@ -20,8 +25,8 @@
     const raw = (window.getSelection()?.toString() ?? '').replace(/\s+/g, ' ').trim()
     if (!raw) return
     const pageNo = $pdfSlickStore?.pageNumber ?? 1
-    const docTitle = (document.title || 'Belge.pdf').replace(/\s+/g, ' ').trim()
-    const quote = `> “${raw}”\n— ${docTitle}, s. ${pageNo}`
+    const docTitle = (document.title || L('Belge.pdf', 'Document.pdf')).replace(/\s+/g, ' ').trim()
+    const quote = `> “${raw}”\n— ${docTitle}, ${L('s.', 'p.')} ${pageNo}`
     void navigator.clipboard?.writeText?.(quote).catch(() => {
       const ta = document.createElement('textarea')
       ta.value = quote
@@ -137,7 +142,7 @@
       </form>
 
       <span style="color: light-dark(rgba(27, 23, 18, 0.5), rgba(255,255,255,0.6));">
-        of {$pdfSlickStore?.numPages ?? ''}</span
+        {L('/', 'of')} {$pdfSlickStore?.numPages ?? ''}</span
       >
     </div>
   </div>
@@ -147,15 +152,20 @@
       size="md"
       onclick={copyPdfSelectionQuote}
       data-pdf-quote-btn
-      title="Seçili metni sayfa numarasıyla Markdown alıntısı olarak kopyala"
+      title={L(
+        'Seçili metni sayfa numarasıyla Markdown alıntısı olarak kopyala',
+        'Copy selected text as a Markdown quote with page number'
+      )}
     >
       <iconify-icon height="1em" icon={copiedPdfQuote ? 'tabler:check' : 'tabler:quote'} />
-      <span class="ml-1">{copiedPdfQuote ? 'Kopyalandı' : 'Alıntı (.md)'}</span>
+      <span class="ml-1">
+        {copiedPdfQuote ? L('Kopyalandı', 'Copied') : L('Alıntı (.md)', 'Quote (.md)')}
+      </span>
     </Button>
     <Button size="md" square onclick={() => $pdfSlickStore?.pdfSlick?.downloadOrSave()}>
       <iconify-icon height="1em" icon="tabler:download" />
       <Tooltip position="bottom" alignX="right">
-        <p class="whitespace-nowrap">Sisteme İndir</p>
+        <p class="whitespace-nowrap">{L('Sisteme İndir', 'Download to System')}</p>
       </Tooltip>
     </Button>
     <DocumentInfo />

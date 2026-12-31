@@ -1,8 +1,16 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { writable } from 'svelte/store'
+  import { fromStore, writable } from 'svelte/store'
   import { Icon } from '@deta/icons'
   import { isMac } from '@deta/utils'
+  import {
+    appLanguage,
+    normalizeAppLanguage,
+    pickLang,
+    setAppLanguage,
+    t,
+    type AppLanguage
+  } from '@deta/utils/i18n'
   import { BUILT_IN_SEARCH_BANGS, SEARCH_ENGINES } from '@deta/utils/browser'
   import { type SettingsWindowTab, type UserSettings } from '@deta/types'
   import { prepareContextMenu } from '@deta/ui'
@@ -27,6 +35,22 @@
   let version = ''
   let settings: UserSettings | undefined
   let isDarkMode = false
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
+  const currentLang = (): AppLanguage => langState.current
+
+  const setAppLanguageSetting = (raw: string) => {
+    if (!settings) return
+    const next = normalizeAppLanguage(raw)
+    setAppLanguage(next)
+    document.title = pickLang('Ayarlar — Nitorel Surf', 'Settings — Nitorel Surf', next)
+    settings = {
+      ...settings,
+      app_language: next,
+      language_selected: true
+    }
+    save()
+  }
 
   type UpdateInfo = {
     available: boolean
@@ -49,19 +73,29 @@
   const handleDownloadWindowsUpdate = async () => {
     if (downloadingWinUpdate) return
     downloadingWinUpdate = true
-    winUpdateStatus = 'Windows kurucusu indiriliyor ve SHA-256 doğrulaması yapılıyor…'
+    winUpdateStatus = L(
+      'Windows kurucusu indiriliyor ve SHA-256 doğrulaması yapılıyor…',
+      'Downloading Windows installer and verifying SHA-256…'
+    )
     winUpdateError = ''
     try {
       const res = await window.api.downloadWindowsUpdate?.()
       if (res?.ok) {
-        winUpdateStatus = `Doğrulandı (SHA-256) ve İndirilenler klasörüne kaydedildi: ${res.filePath}`
+        winUpdateStatus = L(
+          `Doğrulandı (SHA-256) ve İndirilenler klasörüne kaydedildi: ${res.filePath}`,
+          `Verified (SHA-256) and saved to Downloads: ${res.filePath}`
+        )
       } else {
         winUpdateStatus = ''
-        winUpdateError = res?.error || 'Windows kurucusu indirilemedi.'
+        winUpdateError =
+          res?.error || L('Windows kurucusu indirilemedi.', 'Failed to download Windows installer.')
       }
     } catch (err) {
       winUpdateStatus = ''
-      winUpdateError = err instanceof Error ? err.message : 'Windows kurucusu indirilemedi.'
+      winUpdateError =
+        err instanceof Error
+          ? err.message
+          : L('Windows kurucusu indirilemedi.', 'Failed to download Windows installer.')
     } finally {
       downloadingWinUpdate = false
     }
@@ -104,13 +138,18 @@
             : 'nitorel'
   )
 
-  const tabs = [
-    { id: 'nitorel', label: 'Nitorel', icon: 'bookmark' },
-    { id: 'general', label: 'Genel', icon: 'settings' },
-    { id: 'extensions', label: 'Eklentiler', icon: 'puzzle' },
-    { id: 'passwords', label: 'Şifreler ve Geçiş', icon: 'user' },
-    { id: 'privacy', label: 'Gizlilik', icon: 'adblockon' }
-  ] as const
+  const getTabs = (lang: AppLanguage) =>
+    [
+      { id: 'nitorel', label: 'Nitorel', icon: 'bookmark' },
+      { id: 'general', label: pickLang('Genel', 'General', lang), icon: 'settings' },
+      { id: 'extensions', label: pickLang('Eklentiler', 'Extensions', lang), icon: 'puzzle' },
+      {
+        id: 'passwords',
+        label: pickLang('Şifreler ve Geçiş', 'Passwords & Migration', lang),
+        icon: 'user'
+      },
+      { id: 'privacy', label: pickLang('Gizlilik', 'Privacy', lang), icon: 'adblockon' }
+    ] as const
 
   type StoredPermission = {
     sessionId: string
@@ -132,24 +171,26 @@
   let newSleepAllowHost = ''
   let sleepAllowError = ''
 
-  const PERMISSION_LABELS: Record<string, string> = {
-    'media:audio': 'Mikrofon',
-    'media:video': 'Kamera',
-    'media:audio:video': 'Kamera ve Mikrofon',
-    geolocation: 'Konum',
-    notifications: 'Bildirimler',
-    'clipboard-read': 'Pano Okuma',
-    'window-management': 'Pencere Yönetimi',
-    'persistent-storage': 'Kalıcı Depolama',
-    pointerLock: 'İmleç Kilidi',
-    keyboardLock: 'Klavye Kilidi'
+  const PERMISSION_LABELS: Record<string, [string, string]> = {
+    'media:audio': ['Mikrofon', 'Microphone'],
+    'media:video': ['Kamera', 'Camera'],
+    'media:audio:video': ['Kamera ve Mikrofon', 'Camera and Microphone'],
+    geolocation: ['Konum', 'Location'],
+    notifications: ['Bildirimler', 'Notifications'],
+    'clipboard-read': ['Pano Okuma', 'Clipboard Read'],
+    'window-management': ['Pencere Yönetimi', 'Window Management'],
+    'persistent-storage': ['Kalıcı Depolama', 'Persistent Storage'],
+    pointerLock: ['İmleç Kilidi', 'Pointer Lock'],
+    keyboardLock: ['Klavye Kilidi', 'Keyboard Lock']
   }
 
-  const formatPermissionLabel = (perm: string) => {
+  const formatPermissionLabel = (perm: string, lang: AppLanguage) => {
     if (perm.startsWith('openExternal:')) {
-      return `Harici Uygulama (${perm.slice('openExternal:'.length)})`
+      const target = perm.slice('openExternal:'.length)
+      return pickLang(`Harici Uygulama (${target})`, `External App (${target})`, lang)
     }
-    return PERMISSION_LABELS[perm] ?? perm
+    const pair = PERMISSION_LABELS[perm]
+    return pair ? pickLang(pair[0], pair[1], lang) : perm
   }
 
   const refreshPermissions = async () => {
@@ -173,7 +214,10 @@
   const handleClearBrowsingData = async () => {
     if (clearingData) return
     if (!clearCacheOpt && !clearCookiesOpt && !clearStorageOpt && !clearPermsOpt) {
-      clearStatus = 'Temizlemek için en az bir veri türü seç.'
+      clearStatus = L(
+        'Temizlemek için en az bir veri türü seç.',
+        'Select at least one data type to clear.'
+      )
       return
     }
     clearingData = true
@@ -190,10 +234,13 @@
       }
       clearStatus =
         res.cleared.length > 0
-          ? 'Seçilen tarama verileri temizlendi.'
-          : 'Temizlenecek veri bulunamadı.'
+          ? L('Seçilen tarama verileri temizlendi.', 'Selected browsing data cleared.')
+          : L('Temizlenecek veri bulunamadı.', 'No data found to clear.')
     } catch {
-      clearStatus = 'Veriler temizlenirken bir hata oluştu.'
+      clearStatus = L(
+        'Veriler temizlenirken bir hata oluştu.',
+        'An error occurred while clearing data.'
+      )
     } finally {
       clearingData = false
     }
@@ -205,7 +252,10 @@
     if (!raw) return
     const res = await window.api.setAdblockSiteExempt(raw, true)
     if (!res.host) {
-      allowlistError = 'Geçerli bir alan adı gir (ör. ornek.com).'
+      allowlistError = L(
+        'Geçerli bir alan adı gir (ör. ornek.com).',
+        'Enter a valid domain (e.g. example.com).'
+      )
       return
     }
     if (settings) settings.adblock_allowlist = res.allowlist
@@ -293,7 +343,10 @@
     geminiStatusMsg = ''
     const raw = geminiKeyInput.trim()
     if (!raw) {
-      geminiErrorMsg = 'Lütfen Google AI Studio anahtarınızı yapıştırın.'
+      geminiErrorMsg = L(
+        'Lütfen Google AI Studio anahtarınızı yapıştırın.',
+        'Please paste your Google AI Studio API key.'
+      )
       return
     }
     geminiBusy = true
@@ -302,12 +355,15 @@
       if (res?.ok) {
         geminiKeyInput = ''
         geminiConfigured = true
-        geminiStatusMsg = 'Gemini API anahtarı cihazda şifreli olarak kaydedildi.'
+        geminiStatusMsg = L(
+          'Gemini API anahtarı cihazda şifreli olarak kaydedildi.',
+          'Gemini API key saved encrypted on this device.'
+        )
       } else {
-        geminiErrorMsg = res?.error || 'Anahtar kaydedilemedi.'
+        geminiErrorMsg = res?.error || L('Anahtar kaydedilemedi.', 'Failed to save API key.')
       }
     } catch {
-      geminiErrorMsg = 'Anahtar kaydedilemedi.'
+      geminiErrorMsg = L('Anahtar kaydedilemedi.', 'Failed to save API key.')
     } finally {
       geminiBusy = false
     }
@@ -321,7 +377,10 @@
     try {
       await window.api.aiSummarizeKeyClear?.()
       geminiConfigured = false
-      geminiStatusMsg = 'Gemini anahtarı kaldırıldı. Yerel hızlı özet kullanılmaya devam eder.'
+      geminiStatusMsg = L(
+        'Gemini anahtarı kaldırıldı. Yerel hızlı özet kullanılmaya devam eder.',
+        'Gemini key removed. Local quick summary will continue to be used.'
+      )
     } finally {
       geminiBusy = false
     }
@@ -337,11 +396,17 @@
     const name = newBangName.trim() || shortcut.toUpperCase()
     const template = newBangTemplate.trim()
     if (!shortcut || !/^[a-z0-9_-]{1,20}$/.test(shortcut)) {
-      bangError = 'Geçerli kısa ad gir (ör. doc, tr).'
+      bangError = L(
+        'Geçerli kısa ad gir (ör. doc, tr).',
+        'Enter a valid shortcut (e.g. doc, wiki).'
+      )
       return
     }
     if (!/^https?:\/\//i.test(template) || !template.includes('%s')) {
-      bangError = 'URL şablonu https:// ile başlamalı ve %s içermeli.'
+      bangError = L(
+        'URL şablonu https:// ile başlamalı ve %s içermeli.',
+        'URL template must start with https:// and contain %s.'
+      )
       return
     }
     const existing = settings.custom_search_bangs ?? []
@@ -402,12 +467,13 @@
     save()
   }
 
-  const TAB_SLEEP_OPTIONS = [
-    { value: 0, label: 'Kapalı' },
-    { value: 15, label: '15 dakika' },
-    { value: 30, label: '30 dakika' },
-    { value: 60, label: '60 dakika' }
-  ] as const
+  const getTabSleepOptions = (lang: AppLanguage) =>
+    [
+      { value: 0, label: pickLang('Kapalı', 'Off', lang) },
+      { value: 15, label: pickLang('15 dakika', '15 minutes', lang) },
+      { value: 30, label: pickLang('30 dakika', '30 minutes', lang) },
+      { value: 60, label: pickLang('60 dakika', '60 minutes', lang) }
+    ] as const
 
   const setMemorySaver = (on: boolean) => {
     if (!settings) return
@@ -440,7 +506,10 @@
     sleepAllowError = ''
     const host = normalizeSleepHostInput(newSleepAllowHost)
     if (!host) {
-      sleepAllowError = 'Geçerli bir alan adı gir (ör. meet.google.com).'
+      sleepAllowError = L(
+        'Geçerli bir alan adı gir (ör. meet.google.com).',
+        'Enter a valid domain (e.g. meet.google.com).'
+      )
       return
     }
     const existing = Array.isArray(settings.tab_sleep_allowlist) ? settings.tab_sleep_allowlist : []
@@ -501,11 +570,19 @@
   onMount(async () => {
     const config = await window.api.getUserConfig()
     settings = config.settings
+    const initialLang = normalizeAppLanguage(settings.app_language)
+    setAppLanguage(initialLang)
+    document.title = pickLang('Ayarlar — Nitorel Surf', 'Settings — Nitorel Surf', initialLang)
     isDarkMode = settings.app_style === 'dark'
     applyColorScheme(settings.app_style || 'light')
 
     window.api.onUserConfigSettingsChange((next: UserSettings) => {
       settings = next
+      if (next.app_language) {
+        const nextLang = normalizeAppLanguage(next.app_language)
+        setAppLanguage(nextLang)
+        document.title = pickLang('Ayarlar — Nitorel Surf', 'Settings — Nitorel Surf', nextLang)
+      }
       isDarkMode = next.app_style === 'dark'
     })
 
@@ -523,12 +600,12 @@
       <img src={appIcon} alt="" />
       <div>
         <strong>Nitorel Surf</strong>
-        <span>Ayarlar</span>
+        <span>{L('Ayarlar', 'Settings')}</span>
       </div>
     </div>
 
     <div class="rail-tabs" role="tablist" aria-orientation="vertical">
-      {#each tabs as tab (tab.id)}
+      {#each getTabs(langState.current) as tab (tab.id)}
         <button
           role="tab"
           class="tab"
@@ -541,8 +618,14 @@
           {#if tab.id === 'general' && updateStatus?.available}
             <span
               class="rail-update-dot"
-              title={`Yeni sürüm hazır: ${updateStatus.latest}`}
-              aria-label={`Yeni sürüm hazır: ${updateStatus.latest}`}
+              title={L(
+                `Yeni sürüm hazır: ${updateStatus.latest}`,
+                `New version available: ${updateStatus.latest}`
+              )}
+              aria-label={L(
+                `Yeni sürüm hazır: ${updateStatus.latest}`,
+                `New version available: ${updateStatus.latest}`
+              )}
             ></span>
           {/if}
         </button>
@@ -551,17 +634,20 @@
 
     {#if version || updateStatus?.available}
       <div class="rail-foot">
-        {#if version}<span>Sürüm {version}</span>{/if}
+        {#if version}<span>{L(`Sürüm ${version}`, `Version ${version}`)}</span>{/if}
         {#if updateStatus?.available}
           <button
             type="button"
             class="rail-update-pill"
             data-settings-update-indicator
-            title={`Yeni sürüm hazır: ${updateStatus.latest}`}
+            title={L(
+              `Yeni sürüm hazır: ${updateStatus.latest}`,
+              `New version available: ${updateStatus.latest}`
+            )}
             on:click={() => activeTab.set('general')}
           >
             <span class="rail-update-dot" aria-hidden="true"></span>
-            <span>Yeni: {updateStatus.latest}</span>
+            <span>{L(`Yeni: ${updateStatus.latest}`, `New: ${updateStatus.latest}`)}</span>
           </button>
         {/if}
       </div>
@@ -573,42 +659,64 @@
       <article class="page">
         <header class="page-head">
           <h2>Nitorel</h2>
-          <p>Hesap, Marks'a ekle ve Markdown kaydı.</p>
+          <p>
+            {L(
+              "Hesap, Marks'a ekle ve Markdown kaydı.",
+              'Account, Add to Marks, and Markdown clipping.'
+            )}
+          </p>
         </header>
         <NitorelSettings />
       </article>
     {:else if $activeTab === 'extensions'}
       <article class="page">
         <header class="page-head">
-          <h2>Chrome Eklentileri</h2>
-          <p>Chrome Web Mağazası’ndan CRX3 doğrulamalı eklenti kurulumu ve yönetimi.</p>
+          <h2>{L('Chrome Eklentileri', 'Chrome Extensions')}</h2>
+          <p>
+            {L(
+              'Chrome Web Mağazası’ndan CRX3 doğrulamalı eklenti kurulumu ve yönetimi.',
+              'Install and manage CRX3-verified extensions from the Chrome Web Store.'
+            )}
+          </p>
         </header>
         <ChromeExtensionsSettings />
       </article>
     {:else if $activeTab === 'passwords'}
       <article class="page">
         <header class="page-head">
-          <h2>Şifreler ve Geçiş</h2>
-          <p>Başka tarayıcıdan aktarım, şifreli yerel şifre kasası ve yerel iletişim profili.</p>
+          <h2>{L('Şifreler ve Geçiş', 'Passwords & Migration')}</h2>
+          <p>
+            {L(
+              'Başka tarayıcıdan aktarım, şifreli yerel şifre kasası ve yerel iletişim profili.',
+              'Import from another browser, encrypted local password vault, and local contact profile.'
+            )}
+          </p>
         </header>
         <PasswordsAndMigrationSettings {settings} onUpdateSettings={updateSettingsPatch} />
       </article>
     {:else if $activeTab === 'privacy'}
       <article class="page">
         <header class="page-head">
-          <h2>Gizlilik</h2>
-          <p>Tarama verileri, site izinleri ve site bazlı reklam engelleyici istisnaları.</p>
+          <h2>{L('Gizlilik', 'Privacy')}</h2>
+          <p>
+            {L(
+              'Tarama verileri, site izinleri ve site bazlı reklam engelleyici istisnaları.',
+              'Browsing data, site permissions, and per-site ad blocker exceptions.'
+            )}
+          </p>
         </header>
 
         {#if settings}
           <section class="card">
-            <h3>Bağlantı güvenliği</h3>
+            <h3>{L('Bağlantı güvenliği', 'Connection security')}</h3>
             <label class="row">
               <span class="row-text">
-                <strong>Yalnızca HTTPS modu (HTTPS-Only)</strong>
+                <strong>{L('Yalnızca HTTPS modu (HTTPS-Only)', 'HTTPS-Only mode')}</strong>
                 <small>
-                  Şifrelenmemiş HTTP adreslerini otomatik olarak HTTPS’e yükseltir; yerel ağ
-                  (localhost) adresleri etkilenmez.
+                  {L(
+                    'Şifrelenmemiş HTTP adreslerini otomatik olarak HTTPS’e yükseltir; yerel ağ (localhost) adresleri etkilenmez.',
+                    'Automatically upgrades unencrypted HTTP addresses to HTTPS; local network (localhost) addresses are unaffected.'
+                  )}
                 </small>
               </span>
               <input
@@ -620,10 +728,12 @@
             </label>
             <label class="row">
               <span class="row-text">
-                <strong>Önce HTTPS dene</strong>
+                <strong>{L('Önce HTTPS dene', 'Try HTTPS first')}</strong>
                 <small>
-                  HTTP adreslerini önce HTTPS ile açar; site HTTPS desteklemiyorsa HTTP’ye geri
-                  döner. Yerel ağ adresleri etkilenmez.
+                  {L(
+                    'HTTP adreslerini önce HTTPS ile açar; site HTTPS desteklemiyorsa HTTP’ye geri döner. Yerel ağ adresleri etkilenmez.',
+                    'Opens HTTP addresses over HTTPS first and falls back to HTTP if the site does not support HTTPS. Local network addresses are unaffected.'
+                  )}
                 </small>
               </span>
               <input
@@ -635,11 +745,17 @@
             </label>
             <label class="row">
               <span class="row-text">
-                <strong>Kimlik avı ve zararlı indirme uyarısı</strong>
+                <strong>
+                  {L(
+                    'Kimlik avı ve zararlı indirme uyarısı',
+                    'Phishing and malicious download warnings'
+                  )}
+                </strong>
                 <small>
-                  Bilinen sahte giriş sayfalarını ve zararlı yazılım dağıtan adresleri açmadan önce
-                  uyarır. Listeler (malware-filter: phishing-filter, urlhaus-filter) günde bir
-                  indirilir; ziyaret ettiğin adresler hiçbir yere gönderilmez.
+                  {L(
+                    'Bilinen sahte giriş sayfalarını ve zararlı yazılım dağıtan adresleri açmadan önce uyarır. Listeler (malware-filter: phishing-filter, urlhaus-filter) günde bir indirilir; ziyaret ettiğin adresler hiçbir yere gönderilmez.',
+                    'Warns before opening known fake login pages and malware-distributing URLs. Lists (malware-filter: phishing-filter, urlhaus-filter) update daily; sites you visit are never sent anywhere.'
+                  )}
                 </small>
               </span>
               <input
@@ -651,10 +767,17 @@
             </label>
             <label class="row">
               <span class="row-text">
-                <strong>Bağlantılardaki takip parametrelerini temizle</strong>
+                <strong>
+                  {L(
+                    'Bağlantılardaki takip parametrelerini temizle',
+                    'Strip tracking parameters from links'
+                  )}
+                </strong>
                 <small>
-                  utm_source, fbclid, gclid gibi tıklama ve kampanya izleyicilerini sayfa açılmadan
-                  adresten siler. Kaydettiğin bağlantılar da temiz kalır.
+                  {L(
+                    'utm_source, fbclid, gclid gibi tıklama ve kampanya izleyicilerini sayfa açılmadan adresten siler. Kaydettiğin bağlantılar da temiz kalır.',
+                    'Removes click and campaign trackers such as utm_source, fbclid, and gclid before opening pages. Links you save stay clean too.'
+                  )}
                 </small>
               </span>
               <input
@@ -667,11 +790,12 @@
             {#if isLinuxDesktop}
               <label class="row">
                 <span class="row-text">
-                  <strong>Sistem proxy’sini kullan</strong>
+                  <strong>{L('Sistem proxy’sini kullan', 'Use system proxy')}</strong>
                   <small>
-                    Varsayılan olarak Surf doğrudan bağlanır, çünkü bozuk bir sistem proxy’si her
-                    sayfayı açılmaz yapar. Şirket ağı gibi proxy gereken yerlerde aç. Yeniden
-                    başlatınca geçerli olur.
+                    {L(
+                      'Varsayılan olarak Surf doğrudan bağlanır, çünkü bozuk bir sistem proxy’si her sayfayı açılmaz yapar. Şirket ağı gibi proxy gereken yerlerde aç. Yeniden başlatınca geçerli olur.',
+                      'By default Surf connects directly, since a broken system proxy can prevent any page from loading. Enable this on networks that require a proxy. Takes effect after restart.'
+                    )}
                   </small>
                 </span>
                 <input
@@ -686,45 +810,70 @@
         {/if}
 
         <section class="card">
-          <h3>Tarama verilerini temizle</h3>
+          <h3>{L('Tarama verilerini temizle', 'Clear browsing data')}</h3>
 
           <label class="row">
             <span class="row-text">
-              <strong>Önbellek</strong>
-              <small
-                >Önbelleğe alınmış görsel ve sayfa dosyalarını siler. Oturumların korunur.</small
-              >
+              <strong>{L('Önbellek', 'Cache')}</strong>
+              <small>
+                {L(
+                  'Önbelleğe alınmış görsel ve sayfa dosyalarını siler. Oturumların korunur.',
+                  'Deletes cached images and page files. Your sign-in sessions are kept.'
+                )}
+              </small>
             </span>
             <input type="checkbox" class="switch" bind:checked={clearCacheOpt} />
           </label>
 
           <label class="row">
             <span class="row-text">
-              <strong>Çerezler ve oturumlar</strong>
-              <small>Çoğu web sitesindeki oturumundan çıkış yapılır.</small>
+              <strong>{L('Çerezler ve oturumlar', 'Cookies and sessions')}</strong>
+              <small>
+                {L(
+                  'Çoğu web sitesindeki oturumundan çıkış yapılır.',
+                  'Signs you out of most websites.'
+                )}
+              </small>
             </span>
             <input type="checkbox" class="switch" bind:checked={clearCookiesOpt} />
           </label>
 
           <label class="row">
             <span class="row-text">
-              <strong>Site depolama (LocalStorage, IndexedDB, Service Worker)</strong>
-              <small>Web uygulamalarının tarayıcıda tuttuğu yerel verileri temizler.</small>
+              <strong>
+                {L(
+                  'Site depolama (LocalStorage, IndexedDB, Service Worker)',
+                  'Site storage (LocalStorage, IndexedDB, Service Workers)'
+                )}
+              </strong>
+              <small>
+                {L(
+                  'Web uygulamalarının tarayıcıda tuttuğu yerel verileri temizler.',
+                  'Clears local data stored by web apps in the browser.'
+                )}
+              </small>
             </span>
             <input type="checkbox" class="switch" bind:checked={clearStorageOpt} />
           </label>
 
           <label class="row">
             <span class="row-text">
-              <strong>Kayıtlı site izinleri</strong>
-              <small>Hatırlanan kamera, mikrofon, bildirim ve konum kararlarını sıfırlar.</small>
+              <strong>{L('Kayıtlı site izinleri', 'Saved site permissions')}</strong>
+              <small>
+                {L(
+                  'Hatırlanan kamera, mikrofon, bildirim ve konum kararlarını sıfırlar.',
+                  'Resets remembered camera, microphone, notification, and location decisions.'
+                )}
+              </small>
             </span>
             <input type="checkbox" class="switch" bind:checked={clearPermsOpt} />
           </label>
 
           <div class="privacy-actions">
             <button class="btn primary" disabled={clearingData} on:click={handleClearBrowsingData}>
-              {clearingData ? 'Temizleniyor…' : 'Seçilenleri Temizle'}
+              {clearingData
+                ? L('Temizleniyor…', 'Clearing…')
+                : L('Seçilenleri Temizle', 'Clear Selected')}
             </button>
             {#if clearStatus}
               <span class="status-note">{clearStatus}</span>
@@ -734,18 +883,22 @@
 
         <section class="card">
           <div class="card-head-row">
-            <h3>Site izinleri</h3>
+            <h3>{L('Site izinleri', 'Site permissions')}</h3>
             {#if storedPermissions.length > 0}
-              <button class="btn" on:click={handleClearAllPermissions}>Tümünü sıfırla</button>
+              <button class="btn" on:click={handleClearAllPermissions}>
+                {L('Tümünü sıfırla', 'Reset all')}
+              </button>
             {/if}
           </div>
 
           {#if !permissionsLoaded}
-            <p class="muted">İzinler yükleniyor…</p>
+            <p class="muted">{L('İzinler yükleniyor…', 'Loading permissions…')}</p>
           {:else if storedPermissions.length === 0}
             <p class="muted">
-              Henüz hatırlanan site izni yok. Kamera, mikrofon, konum veya bildirim sorulduğunda "Bu
-              kararı hatırla" dersen burada listelenir.
+              {L(
+                'Henüz hatırlanan site izni yok. Kamera, mikrofon, konum veya bildirim sorulduğunda "Bu kararı hatırla" dersen burada listelenir.',
+                'No remembered site permissions yet. When prompted for camera, microphone, location, or notifications, choosing "Remember this decision" will list it here.'
+              )}
             </p>
           {:else}
             <ul class="privacy-list">
@@ -753,14 +906,14 @@
                 <li>
                   <div class="perm-info">
                     <strong>{item.origin}</strong>
-                    <small>{formatPermissionLabel(item.permission)}</small>
+                    <small>{formatPermissionLabel(item.permission, langState.current)}</small>
                   </div>
                   <div class="perm-right">
                     <span class="perm-pill" class:allowed={item.allowed}>
-                      {item.allowed ? 'İzinli' : 'Engelli'}
+                      {item.allowed ? L('İzinli', 'Allowed') : L('Engelli', 'Blocked')}
                     </span>
                     <button class="btn small" on:click={() => handleRevokePermission(item)}>
-                      Kaldır
+                      {L('Kaldır', 'Remove')}
                     </button>
                   </div>
                 </li>
@@ -771,34 +924,38 @@
 
         {#if settings}
           <section class="card">
-            <h3>Reklam engelleyici site istisnaları</h3>
+            <h3>{L('Reklam engelleyici site istisnaları', 'Ad blocker site exceptions')}</h3>
             <p class="muted">
-              Reklam engelleyicinin bozduğu siteleri buradan veya adres çubuğundaki kalkan
-              düğmesinden istisna listesine ekleyebilirsin.
+              {L(
+                'Reklam engelleyicinin bozduğu siteleri buradan veya adres çubuğundaki kalkan düğmesinden istisna listesine ekleyebilirsin.',
+                'Add sites broken by the ad blocker here or from the shield button in the address bar.'
+              )}
             </p>
 
             <form class="allowlist-form" on:submit|preventDefault={handleAddAllowlistDomain}>
               <input
                 type="text"
                 class="search"
-                placeholder="ornek.com"
+                placeholder={L('ornek.com', 'example.com')}
                 bind:value={newAllowlistDomain}
               />
-              <button type="submit" class="btn">Ekle</button>
+              <button type="submit" class="btn">{L('Ekle', 'Add')}</button>
             </form>
             {#if allowlistError}
               <p class="error-note">{allowlistError}</p>
             {/if}
 
             {#if (settings.adblock_allowlist ?? []).length === 0}
-              <p class="muted">Henüz özel istisna eklenmedi.</p>
+              <p class="muted">
+                {L('Henüz özel istisna eklenmedi.', 'No custom exceptions added yet.')}
+              </p>
             {:else}
               <ul class="privacy-list">
                 {#each settings.adblock_allowlist ?? [] as host (host)}
                   <li>
                     <strong>{host}</strong>
                     <button class="btn small" on:click={() => handleRemoveAllowlistDomain(host)}>
-                      Kaldır
+                      {L('Kaldır', 'Remove')}
                     </button>
                   </li>
                 {/each}
@@ -810,18 +967,40 @@
     {:else}
       <article class="page">
         <header class="page-head">
-          <h2>Genel</h2>
-          <p>Görünüm, performans ve arama.</p>
+          <h2>{L('Genel', 'General')}</h2>
+          <p>{L('Görünüm, performans ve arama.', 'Appearance, performance, and search.')}</p>
         </header>
 
         {#if settings}
           <section class="card">
-            <h3>Görünüm ve performans</h3>
+            <h3>{t('settings.language.title', undefined, currentLang())}</h3>
+            <p class="muted">{t('settings.language.desc', undefined, currentLang())}</p>
 
             <label class="row">
               <span class="row-text">
-                <strong>Koyu tema</strong>
-                <small>Uygulamayı koyu görünümde kullan.</small>
+                <strong>{t('settings.language.label', undefined, currentLang())}</strong>
+                <small>Türkçe · English</small>
+              </span>
+              <select
+                data-settings-app-language
+                value={normalizeAppLanguage(settings.app_language, currentLang())}
+                on:change={(e) => setAppLanguageSetting(e.currentTarget.value)}
+              >
+                <option value="tr">Türkçe</option>
+                <option value="en">English</option>
+              </select>
+            </label>
+          </section>
+
+          <section class="card">
+            <h3>{L('Görünüm ve performans', 'Appearance & performance')}</h3>
+
+            <label class="row">
+              <span class="row-text">
+                <strong>{L('Koyu tema', 'Dark theme')}</strong>
+                <small>
+                  {L('Uygulamayı koyu görünümde kullan.', 'Use the app in dark appearance.')}
+                </small>
               </span>
               <input
                 type="checkbox"
@@ -833,43 +1012,53 @@
 
             <label class="row">
               <span class="row-text">
-                <strong>Sekme düzeni</strong>
-                <small
-                  >Dikey (sol kenar çubuğu) veya yatay (üst çubuk) sekme görünümü · Ctrl+Shift+O.</small
-                >
+                <strong>{L('Sekme düzeni', 'Tab layout')}</strong>
+                <small>
+                  {L(
+                    'Dikey (sol kenar çubuğu) veya yatay (üst çubuk) sekme görünümü · Ctrl+Shift+O.',
+                    'Vertical (left sidebar) or horizontal (top bar) tab layout · Ctrl+Shift+O.'
+                  )}
+                </small>
               </span>
               <select
                 data-settings-tabs-orientation
                 value={settings.tabs_orientation === 'horizontal' ? 'horizontal' : 'vertical'}
                 on:change={(e) => setTabsOrientation(e.currentTarget.value)}
               >
-                <option value="vertical">Dikey (solda)</option>
-                <option value="horizontal">Yatay (üstte)</option>
+                <option value="vertical">{L('Dikey (solda)', 'Vertical (left)')}</option>
+                <option value="horizontal">{L('Yatay (üstte)', 'Horizontal (top)')}</option>
               </select>
             </label>
 
             <label class="row">
               <span class="row-text">
-                <strong>Yer imi çubuğu</strong>
-                <small>Klasörlere ve sabit bağlantılara hızlı erişim çubuğu.</small>
+                <strong>{L('Yer imi çubuğu', 'Bookmarks bar')}</strong>
+                <small>
+                  {L(
+                    'Klasörlere ve sabit bağlantılara hızlı erişim çubuğu.',
+                    'Quick access bar for folders and pinned links.'
+                  )}
+                </small>
               </span>
               <select
                 data-settings-bookmarks-bar-mode
                 value={settings.desk_customization?.bookmarks_bar_mode ?? 'horizontal'}
                 on:change={(e) => setBookmarksBarMode(e.currentTarget.value)}
               >
-                <option value="horizontal">Yatay sekmelerde</option>
-                <option value="always">Her zaman göster</option>
-                <option value="off">Gizle</option>
+                <option value="horizontal">{L('Yatay sekmelerde', 'With horizontal tabs')}</option>
+                <option value="always">{L('Her zaman göster', 'Always show')}</option>
+                <option value="off">{L('Gizle', 'Hide')}</option>
               </select>
             </label>
 
             <label class="row">
               <span class="row-text">
-                <strong>Bellek tasarrufu</strong>
+                <strong>{L('Bellek tasarrufu', 'Memory saver')}</strong>
                 <small>
-                  Sıcak sekme ve menü havuzlarını yalnız gerektiğinde hazırlar, etkin olmayan sekme
-                  önizlemelerini bırakır ve boşta kalan sekmeleri güvenle uyutur.
+                  {L(
+                    'Sıcak sekme ve menü havuzlarını yalnız gerektiğinde hazırlar, etkin olmayan sekme önizlemelerini bırakır ve boşta kalan sekmeleri güvenle uyutur.',
+                    'Prepares warm tab and menu pools only when needed, releases inactive tab previews, and safely puts idle tabs to sleep.'
+                  )}
                 </small>
               </span>
               <input
@@ -882,11 +1071,12 @@
 
             <label class="row" class:disabled={!settings.memory_saver}>
               <span class="row-text">
-                <strong>Sekme uyutma süresi</strong>
+                <strong>{L('Sekme uyutma süresi', 'Tab sleep timeout')}</strong>
                 <small>
-                  Bellek tasarrufu açıkken dokunulmayan arka plan sekmelerini uyutup belleği
-                  boşaltır; tıklayınca geçmişiyle uyanır. Sabit, sesli, form yazılan, indirme veya
-                  AI aktif sekmeler korunur.
+                  {L(
+                    'Bellek tasarrufu açıkken dokunulmayan arka plan sekmelerini uyutup belleği boşaltır; tıklayınca geçmişiyle uyanır. Sabit, sesli, form yazılan, indirme veya AI aktif sekmeler korunur.',
+                    'When memory saver is on, puts untouched background tabs to sleep to free memory; clicking wakes them with full history. Pinned, audio, form-editing, downloading, and AI-active tabs are protected.'
+                  )}
                 </small>
               </span>
               <select
@@ -894,7 +1084,7 @@
                 disabled={!settings.memory_saver}
                 on:change={(e) => setTabSleepMinutes(e.currentTarget.value)}
               >
-                {#each TAB_SLEEP_OPTIONS as opt (opt.value)}
+                {#each getTabSleepOptions(langState.current) as opt (opt.value)}
                   <option value={String(opt.value)}>{opt.label}</option>
                 {/each}
               </select>
@@ -902,10 +1092,12 @@
 
             <div class="sleep-allowlist" data-settings-sleep-allowlist>
               <span class="row-text">
-                <strong>Hiç uyutulmayacak siteler</strong>
+                <strong>{L('Hiç uyutulmayacak siteler', 'Sites that never sleep')}</strong>
                 <small>
-                  E-posta, toplantı veya mesajlaşma sitelerini burada tutabilir ya da sekme sağ tık
-                  menüsünden ekleyebilirsin.
+                  {L(
+                    'E-posta, toplantı veya mesajlaşma sitelerini burada tutabilir ya da sekme sağ tık menüsünden ekleyebilirsin.',
+                    'Keep email, meeting, or messaging sites here, or add them from a tab’s right-click menu.'
+                  )}
                 </small>
               </span>
               <form class="allowlist-form" on:submit|preventDefault={handleAddSleepAllowHost}>
@@ -915,7 +1107,7 @@
                   placeholder="mail.google.com"
                   bind:value={newSleepAllowHost}
                 />
-                <button type="submit" class="btn">Ekle</button>
+                <button type="submit" class="btn">{L('Ekle', 'Add')}</button>
               </form>
               {#if sleepAllowError}
                 <p class="error-note">{sleepAllowError}</p>
@@ -930,7 +1122,7 @@
                         class="btn small"
                         on:click={() => handleRemoveSleepAllowHost(host)}
                       >
-                        Kaldır
+                        {L('Kaldır', 'Remove')}
                       </button>
                     </li>
                   {/each}
@@ -939,10 +1131,12 @@
             </div>
             <label class="row">
               <span class="row-text">
-                <strong>Yazım denetimi</strong>
+                <strong>{L('Yazım denetimi', 'Spell check')}</strong>
                 <small>
-                  Web formlarında Türkçe ve İngilizce yazım denetimini etkinleştirir (sağ tıkla
-                  düzeltme önerileri).
+                  {L(
+                    'Web formlarında Türkçe ve İngilizce yazım denetimini etkinleştirir (sağ tıkla düzeltme önerileri).',
+                    'Enables Turkish and English spell checking in web forms (right-click for suggestions).'
+                  )}
                 </small>
               </span>
               <input
@@ -955,9 +1149,17 @@
 
             <label class="row">
               <span class="row-text">
-                <strong>İndirilenleri İndirilenler klasörüne de kaydet</strong>
+                <strong>
+                  {L(
+                    'İndirilenleri İndirilenler klasörüne de kaydet',
+                    'Also save downloads to Downloads folder'
+                  )}
+                </strong>
                 <small>
-                  Açıkken dosya indirirken kayıt konumu sorulur ve seçtiğin klasöre de kaydedilir.
+                  {L(
+                    'Açıkken dosya indirirken kayıt konumu sorulur ve seçtiğin klasöre de kaydedilir.',
+                    'When enabled, asks where to save downloaded files and saves a copy to your chosen folder.'
+                  )}
                 </small>
               </span>
               <input
@@ -970,10 +1172,14 @@
 
             <label class="row">
               <span class="row-text">
-                <strong>Otomatik Picture-in-Picture (PiP)</strong>
+                <strong>
+                  {L('Otomatik Picture-in-Picture (PiP)', 'Automatic Picture-in-Picture (PiP)')}
+                </strong>
                 <small>
-                  Video oynatan sekmeden ayrıldığında videoyu küçük yüzen pencerede sürdürmeyi
-                  dener.
+                  {L(
+                    'Video oynatan sekmeden ayrıldığında videoyu küçük yüzen pencerede sürdürmeyi dener.',
+                    'Attempts to continue playing video in a small floating window when you switch away from its tab.'
+                  )}
                 </small>
               </span>
               <input
@@ -986,10 +1192,17 @@
 
             <label class="row">
               <span class="row-text">
-                <strong>Sayfa içi bağlantıları açılır pencerede (Glance) aç</strong>
+                <strong>
+                  {L(
+                    'Sayfa içi bağlantıları açılır pencerede (Glance) aç',
+                    'Open in-page links in a popup preview (Glance)'
+                  )}
+                </strong>
                 <small>
-                  Makale içi dış bağlantıları ve yeni sekme bağlantılarını açılır önizleme
-                  penceresinde açar; tek tıkla yeni sekmeye taşıyabilirsin.
+                  {L(
+                    'Makale içi dış bağlantıları ve yeni sekme bağlantılarını açılır önizleme penceresinde açar; tek tıkla yeni sekmeye taşıyabilirsin.',
+                    'Opens external links in articles and new-tab links in a popup preview; promote to a full tab in one click.'
+                  )}
                 </small>
               </span>
               <input
@@ -1002,11 +1215,16 @@
           </section>
 
           <section class="card">
-            <h3>Arama</h3>
+            <h3>{L('Arama', 'Search')}</h3>
             <label class="row">
               <span class="row-text">
-                <strong>Varsayılan arama motoru</strong>
-                <small>Adres çubuğuna yazılan aramalar bu motorla açılır.</small>
+                <strong>{L('Varsayılan arama motoru', 'Default search engine')}</strong>
+                <small>
+                  {L(
+                    'Adres çubuğuna yazılan aramalar bu motorla açılır.',
+                    'Searches typed in the address bar open with this engine.'
+                  )}
+                </small>
               </span>
               <select
                 value={settings.search_engine}
@@ -1020,11 +1238,12 @@
 
             <label class="row">
               <span class="row-text">
-                <strong>Yazarken arama önerileri</strong>
+                <strong>{L('Yazarken arama önerileri', 'Search suggestions as you type')}</strong>
                 <small>
-                  Açıksa adres çubuğuna yazdıkların, öneri almak için yazarken arama motoruna
-                  gönderilir. Şimdilik yalnız Google öneri sunar; başka motorda hiçbir şey
-                  gönderilmez.
+                  {L(
+                    'Açıksa adres çubuğuna yazdıkların, öneri almak için yazarken arama motoruna gönderilir. Şimdilik yalnız Google öneri sunar; başka motorda hiçbir şey gönderilmez.',
+                    'When enabled, what you type in the address bar is sent to your search engine for suggestions. Currently only Google provides suggestions; nothing is sent for other engines.'
+                  )}
                 </small>
               </span>
               <input
@@ -1036,11 +1255,17 @@
             </label>
 
             <div class="bangs-box">
-              <strong>Arama kısayolları (Bang’ler)</strong>
+              <strong>{L('Arama kısayolları (Bang’ler)', 'Search shortcuts (Bangs)')}</strong>
               <small class="muted">
-                Adres çubuğuna <code>@gh electron</code>, <code>@yt lo-fi</code>,
-                <code>@mdn fetch</code>, <code>@w osmanlı</code>, <code>@arch hyprland</code> gibi yazarak
-                doğrudan o sitede arayabilirsin.
+                {#if langState.current === 'en'}
+                  Type <code>@gh electron</code>, <code>@yt lo-fi</code>,
+                  <code>@mdn fetch</code>, <code>@w ottoman</code>, or <code>@arch hyprland</code>
+                  in the address bar to search that site directly.
+                {:else}
+                  Adres çubuğuna <code>@gh electron</code>, <code>@yt lo-fi</code>,
+                  <code>@mdn fetch</code>, <code>@w osmanlı</code>, <code>@arch hyprland</code> gibi
+                  yazarak doğrudan o sitede arayabilirsin.
+                {/if}
               </small>
               <div class="bang-chips">
                 {#each BUILT_IN_SEARCH_BANGS.slice(0, 9) as b (b.shortcut)}
@@ -1052,17 +1277,22 @@
                 <input
                   type="text"
                   class="search short"
-                  placeholder="@kisa"
+                  placeholder={L('@kisa', '@short')}
                   bind:value={newBangShortcut}
                 />
-                <input type="text" class="search short" placeholder="Ad" bind:value={newBangName} />
+                <input
+                  type="text"
+                  class="search short"
+                  placeholder={L('Ad', 'Name')}
+                  bind:value={newBangName}
+                />
                 <input
                   type="text"
                   class="search"
                   placeholder="https://site.com/search?q=%s"
                   bind:value={newBangTemplate}
                 />
-                <button type="submit" class="btn">Ekle</button>
+                <button type="submit" class="btn">{L('Ekle', 'Add')}</button>
               </form>
               {#if bangError}
                 <p class="error-note">{bangError}</p>
@@ -1081,7 +1311,7 @@
                         class="btn small"
                         on:click={() => handleRemoveCustomBang(b.shortcut)}
                       >
-                        Kaldır
+                        {L('Kaldır', 'Remove')}
                       </button>
                     </li>
                   {/each}
@@ -1090,21 +1320,34 @@
             </div>
           </section>
           <section class="card">
-            <h3>Sayfa Özeti (Gemini AI)</h3>
+            <h3>{L('Sayfa Özeti (Gemini AI)', 'Page Summary (Gemini AI)')}</h3>
             <p class="muted">
-              Herhangi bir web sayfasında sağ tıklayıp <strong>Sayfayı Özetle (AI)</strong> veya
-              seçili metinde <strong>Seçimi Özetle (AI)</strong> diyerek uzun makale ve landing sayfalarını
-              saniyeler içinde özetleyebilirsin. Google AI Studio üzerinden ücretsiz Gemini anahtarı
-              alabilirsin; anahtar cihazında şifreli saklanır ve buluta gönderilmez.
+              {#if langState.current === 'en'}
+                Right-click any web page and choose <strong>Summarize Page (AI)</strong> or select
+                text and choose <strong>Summarize Selection (AI)</strong> to summarize long articles
+                and landing pages in seconds. You can get a free Gemini API key from Google AI Studio;
+                the key is stored encrypted on your device and never sent to the cloud.
+              {:else}
+                Herhangi bir web sayfasında sağ tıklayıp <strong>Sayfayı Özetle (AI)</strong> veya
+                seçili metinde <strong>Seçimi Özetle (AI)</strong> diyerek uzun makale ve landing sayfalarını
+                saniyeler içinde özetleyebilirsin. Google AI Studio üzerinden ücretsiz Gemini anahtarı
+                alabilirsin; anahtar cihazında şifreli saklanır ve buluta gönderilmez.
+              {/if}
             </p>
             <div class="row">
               <span class="row-text">
-                <strong>Durum</strong>
+                <strong>{L('Durum', 'Status')}</strong>
                 <small>
                   {#if geminiConfigured}
-                    Gemini API anahtarı kayıtlı ({geminiModel})
+                    {L(
+                      `Gemini API anahtarı kayıtlı (${geminiModel})`,
+                      `Gemini API key saved (${geminiModel})`
+                    )}
                   {:else}
-                    Anahtar eklenmedi — sağ tık özeti şimdilik yerel hızlı özetle çalışır
+                    {L(
+                      'Anahtar eklenmedi — sağ tık özeti şimdilik yerel hızlı özetle çalışır',
+                      'No key added — right-click summary currently uses local quick summary'
+                    )}
                   {/if}
                 </small>
               </span>
@@ -1113,7 +1356,7 @@
                 class="btn small"
                 on:click={() => openExternal('https://aistudio.google.com/apikey')}
               >
-                Ücretsiz Gemini anahtarı al ↗
+                {L('Ücretsiz Gemini anahtarı al ↗', 'Get a free Gemini key ↗')}
               </button>
             </div>
             <form class="allowlist-form" on:submit|preventDefault={handleSaveGeminiKey}>
@@ -1123,12 +1366,12 @@
                 autocomplete="off"
                 spellcheck="false"
                 placeholder={geminiConfigured
-                  ? 'Yeni Gemini API anahtarıyla değiştir…'
-                  : 'AIza… (Google AI Studio API anahtarı)'}
+                  ? L('Yeni Gemini API anahtarıyla değiştir…', 'Replace with a new Gemini API key…')
+                  : L('AIza… (Google AI Studio API anahtarı)', 'AIza… (Google AI Studio API key)')}
                 bind:value={geminiKeyInput}
               />
               <button type="submit" class="btn primary" disabled={geminiBusy}>
-                {geminiBusy ? 'Kaydediliyor…' : 'Kaydet'}
+                {geminiBusy ? L('Kaydediliyor…', 'Saving…') : L('Kaydet', 'Save')}
               </button>
               {#if geminiConfigured}
                 <button
@@ -1137,7 +1380,7 @@
                   disabled={geminiBusy}
                   on:click={handleClearGeminiKey}
                 >
-                  Kaldır
+                  {L('Kaldır', 'Remove')}
                 </button>
               {/if}
             </form>
@@ -1150,13 +1393,18 @@
         {/if}
 
         <section class="card">
-          <h3>Hakkında</h3>
+          <h3>{L('Hakkında', 'About')}</h3>
           <div class="about">
             <img src={appIcon} alt="" />
             <div>
               <strong>Nitorel Surf</strong>
               {#if version}<span class="version-pill">{version}</span>{/if}
-              <small>Okuyan, vurgulayan ve Nitorel'e gönderen PKM tarayıcısı.</small>
+              <small>
+                {L(
+                  "Okuyan, vurgulayan ve Nitorel'e gönderen PKM tarayıcısı.",
+                  'The PKM browser that reads, highlights, and sends to Nitorel.'
+                )}
+              </small>
             </div>
           </div>
 
@@ -1164,16 +1412,31 @@
             <div class="update-banner" data-settings-update-banner>
               <div class="update-banner-head">
                 <span class="rail-update-dot" aria-hidden="true"></span>
-                <strong>Yeni sürüm hazır: {updateStatus.latest}</strong>
+                <strong>
+                  {L(
+                    `Yeni sürüm hazır: ${updateStatus.latest}`,
+                    `New version available: ${updateStatus.latest}`
+                  )}
+                </strong>
               </div>
               <p class="update-banner-hint">
                 {#if updateStatus.channel === 'windows-installer'}
-                  Yeni Windows kurucusunu (.exe) GitHub Releases üzerinden indirip kurabilirsiniz.
+                  {L(
+                    'Yeni Windows kurucusunu (.exe) GitHub Releases üzerinden indirip kurabilirsiniz.',
+                    'You can download and install the new Windows installer (.exe) from GitHub Releases.'
+                  )}
                 {:else if updateStatus.channel === 'pacman'}
-                  Arch / Omarchy üzerinde güncellemek için terminalde <code>pacman -Syu</code>
-                  çalıştırabilirsiniz.
+                  {#if langState.current === 'en'}
+                    To update on Arch / Omarchy, run <code>pacman -Syu</code> in your terminal.
+                  {:else}
+                    Arch / Omarchy üzerinde güncellemek için terminalde <code>pacman -Syu</code>
+                    çalıştırabilirsiniz.
+                  {/if}
                 {:else}
-                  Güncelleme yönergeleri için indirme sayfasını açabilirsiniz.
+                  {L(
+                    'Güncelleme yönergeleri için indirme sayfasını açabilirsiniz.',
+                    'Open the download page for update instructions.'
+                  )}
                 {/if}
               </p>
               {#if updateStatus.notes}
@@ -1188,8 +1451,11 @@
                     on:click={() => void handleDownloadWindowsUpdate()}
                   >
                     {downloadingWinUpdate
-                      ? 'Doğrulanıyor ve indiriliyor…'
-                      : 'Windows kurucusunu indir ve doğrula (.exe)'}
+                      ? L('Doğrulanıyor ve indiriliyor…', 'Verifying and downloading…')
+                      : L(
+                          'Windows kurucusunu indir ve doğrula (.exe)',
+                          'Download and verify Windows installer (.exe)'
+                        )}
                   </button>
                 {/if}
                 <button
@@ -1201,8 +1467,8 @@
                     openExternal(updateStatus?.url || 'https://nitorel.surf/#kurulum')}
                 >
                   {updateStatus.channel === 'windows-installer'
-                    ? 'Sürüm sayfasını aç'
-                    : 'Güncelleme yönergelerini aç'}
+                    ? L('Sürüm sayfasını aç', 'Open release page')
+                    : L('Güncelleme yönergelerini aç', 'Open update instructions')}
                 </button>
               </div>
               {#if winUpdateStatus}
@@ -1214,7 +1480,10 @@
             </div>
           {:else if updateChecked && updateStatus}
             <p class="update-uptodate" data-settings-update-uptodate>
-              Güncel — en son sürümü kullanıyorsunuz ({updateStatus.current || version}).
+              {L(
+                `Güncel — en son sürümü kullanıyorsunuz (${updateStatus.current || version}).`,
+                `Up to date — you are using the latest version (${updateStatus.current || version}).`
+              )}
             </p>
           {/if}
 
@@ -1225,17 +1494,30 @@
               disabled={checkingUpdate}
               on:click={() => void checkUpdates(true)}
             >
-              {checkingUpdate ? 'Kontrol ediliyor…' : 'Güncellemeleri kontrol et'}
+              {checkingUpdate
+                ? L('Kontrol ediliyor…', 'Checking…')
+                : L('Güncellemeleri kontrol et', 'Check for updates')}
             </button>
-            <button class="btn" on:click={() => openExternal(SITE_URL)}>Web sitesi</button>
-            <button class="btn" on:click={() => openExternal(REPO_URL)}>Kaynak kodu</button>
+            <button class="btn" on:click={() => openExternal(SITE_URL)}>
+              {L('Web sitesi', 'Website')}
+            </button>
+            <button class="btn" on:click={() => openExternal(REPO_URL)}>
+              {L('Kaynak kodu', 'Source code')}
+            </button>
           </div>
 
           <p class="support-note" data-settings-support>
-            Surf ücretsiz ve reklamsız. İşine yarıyorsa
-            <button type="button" class="link-btn" on:click={() => openExternal(SUPPORT_URL)}
-              >projeyi destekleyebilirsin</button
-            >.
+            {#if langState.current === 'en'}
+              Surf is free and ad-free. If you find it useful, you can
+              <button type="button" class="link-btn" on:click={() => openExternal(SUPPORT_URL)}
+                >support the project</button
+              >.
+            {:else}
+              Surf ücretsiz ve reklamsız. İşine yarıyorsa
+              <button type="button" class="link-btn" on:click={() => openExternal(SUPPORT_URL)}
+                >projeyi destekleyebilirsin</button
+              >.
+            {/if}
           </p>
 
           <div class="disclosure">
@@ -1247,24 +1529,26 @@
               <span class="chevron" class:open={showLicenses}>
                 <Icon name="chevron.right" size="14" />
               </span>
-              Açık kaynak lisansları
+              {L('Açık kaynak lisansları', 'Open-source licenses')}
               {#if licenses}<span class="count">{licenses.length}</span>{/if}
             </button>
 
             {#if showLicenses}
               <div class="licenses">
                 {#if licenseState === 'loading'}
-                  <p class="muted">Lisanslar yükleniyor…</p>
+                  <p class="muted">{L('Lisanslar yükleniyor…', 'Loading licenses…')}</p>
                 {:else if licenseState === 'failed'}
                   <p class="muted">
-                    Lisans listesi bu derlemede bulunamadı. Kaynak koddaki lisans dosyalarına
-                    bakabilirsin.
+                    {L(
+                      'Lisans listesi bu derlemede bulunamadı. Kaynak koddaki lisans dosyalarına bakabilirsin.',
+                      'The license list was not found in this build. You can check the license files in the source code.'
+                    )}
                   </p>
                 {:else if licenses}
                   <input
                     class="search"
                     type="search"
-                    placeholder="Paket ya da lisans ara"
+                    placeholder={L('Paket ya da lisans ara', 'Search package or license')}
                     bind:value={licenseQuery}
                   />
                   <ul>
@@ -1280,7 +1564,7 @@
                         </details>
                       </li>
                     {:else}
-                      <li class="muted">Eşleşen paket yok.</li>
+                      <li class="muted">{L('Eşleşen paket yok.', 'No matching packages.')}</li>
                     {/each}
                   </ul>
                 {/if}

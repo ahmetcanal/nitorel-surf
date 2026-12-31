@@ -3,6 +3,11 @@
   import { useDownloadsManager } from '@deta/services'
   import type { DownloadState } from '@deta/types'
   import { Button } from '@deta/ui'
+  import { fromStore } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   const downloadsManager = useDownloadsManager()
 
@@ -18,13 +23,13 @@
   <Button
     size="md"
     style="padding-block: 6px;padding-inline: 8px;"
-    title="İndirilenleri göster (Ctrl+J)"
+    title={L('İndirilenleri göster (Ctrl+J)', 'Show downloads (Ctrl+J)')}
     onclick={openDownloadsModal}
   >
     {#if downloadState === 'completed'}
       <div class="download-indicator-label">
         <Icon name="check" />
-        İndirme tamamlandı
+        {L('İndirme tamamlandı', 'Download complete')}
       </div>
     {:else if downloadState === 'progressing'}
       <div class="download-indicator-label">

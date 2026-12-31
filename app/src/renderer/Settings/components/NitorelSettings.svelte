@@ -1,5 +1,10 @@
 <script lang="ts">
   import { onMount } from 'svelte'
+  import { fromStore } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   /*
    * Ayarlar → Nitorel: same layout as nitorel.com/profil → Hesap (pkm-acc cards: a heading, a
@@ -42,7 +47,7 @@
       .trim()
       .split(/[\s._-]+/)
       .filter(Boolean)
-    return ((parts[0]?.[0] ?? '?') + (parts[1]?.[0] ?? '')).toLocaleUpperCase('tr')
+    return ((parts[0]?.[0] ?? '?') + (parts[1]?.[0] ?? '')).toLocaleUpperCase(langState.current)
   })
 
   const preview = $derived.by(() => {
@@ -51,21 +56,27 @@
       .split(',')
       .map((t) => t.trim().replace(/^#/, '').replace(/\s+/g, '-'))
       .filter(Boolean)
+    const sampleTitle = L('Sayfanın başlığı', 'Page title')
     const lines = settings.frontmatter
       ? [
           '---',
-          'title: "Sayfanın başlığı"',
-          'source: "https://ornek.com/yazi"',
-          'author: "Yazar"',
+          `title: "${sampleTitle}"`,
+          `source: "${L('https://ornek.com/yazi', 'https://example.com/article')}"`,
+          `author: "${L('Yazar', 'Author')}"`,
           'published: "2026-12-01"',
           'created: "2026-12-12"',
-          'description: "Sayfanın özeti"',
+          `description: "${L('Sayfanın özeti', 'Page summary')}"`,
           ...(tags.length ? ['tags:', ...tags.map((t) => `  - "${t}"`)] : []),
           '---',
           ''
         ]
       : []
-    return [...lines, '# Sayfanın başlığı', '', 'Ana içerik Markdown olarak…'].join('\n')
+    return [
+      ...lines,
+      `# ${sampleTitle}`,
+      '',
+      L('Ana içerik Markdown olarak…', 'Main content in Markdown…')
+    ].join('\n')
   })
 
   async function load() {
@@ -77,7 +88,7 @@
 
   async function update(patch: Partial<Settings>) {
     settings = await api().nitorelClipperSettingsUpdate(patch)
-    message = 'Kaydedildi.'
+    message = L('Kaydedildi.', 'Saved.')
     setTimeout(() => (message = ''), 1500)
   }
 
@@ -86,7 +97,8 @@
     busy = true
     try {
       const result = await api().nitorelSignIn()
-      if ('error' in result) message = `Giriş yapılamadı: ${result.error}`
+      if ('error' in result)
+        message = L(`Giriş yapılamadı: ${result.error}`, `Sign-in failed: ${result.error}`)
       else account = result
     } finally {
       busy = false
@@ -113,29 +125,42 @@
     <div class="nt-avatar" aria-hidden="true">{initials}</div>
     <div>
       {#if account.signedIn}
-        <strong>{account.name || 'Nitorel hesabı'}</strong>
+        <strong>{account.name || L('Nitorel hesabı', 'Nitorel account')}</strong>
         <span>{account.email}</span>
       {:else}
-        <strong>Nitorel hesabı bağlı değil</strong>
-        <span>Kasaya .md yazmak ve not senkronu için giriş yap.</span>
+        <strong>{L('Nitorel hesabı bağlı değil', 'Nitorel account not connected')}</strong>
+        <span>
+          {L(
+            'Kasaya .md yazmak ve not senkronu için giriş yap.',
+            'Sign in to write .md files to your vault and sync notes.'
+          )}
+        </span>
       {/if}
     </div>
     {#if account.signedIn}
-      <button class="nt-btn" onclick={signOut}>Çıkış yap</button>
+      <button class="nt-btn" onclick={signOut}>{L('Çıkış yap', 'Sign out')}</button>
     {:else}
       <button class="nt-btn nt-btn--accent" disabled={busy} onclick={signIn}>
-        {busy ? 'Giriş bekleniyor…' : 'Nitorel ile giriş'}
+        {busy
+          ? L('Giriş bekleniyor…', 'Waiting for sign-in…')
+          : L('Nitorel ile giriş', 'Sign in with Nitorel')}
       </button>
     {/if}
   </section>
 
   {#if settings}
     <section class="nt-card" aria-labelledby="nt-clip">
-      <h3 id="nt-clip">Marks'a ekle</h3>
+      <h3 id="nt-clip">{L("Marks'a ekle", 'Add to Marks')}</h3>
       <p class="nt-sub">
-        Sayfanın ana içeriğini Defuddle ile bulur, reklam ve menüleri atar, Markdown (.md) olarak
-        kaydeder. Üst çubuktaki <b>Marks'a ekle</b> düğmesi, avatar menüsü, sağ tık ya da
-        <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd>.
+        {#if langState.current === 'en'}
+          Extracts the page’s main content with Defuddle, strips ads and menus, and saves it as
+          Markdown (.md). Use the top bar <b>Add to Marks</b> button, avatar menu, right-click, or
+          <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd>.
+        {:else}
+          Sayfanın ana içeriğini Defuddle ile bulur, reklam ve menüleri atar, Markdown (.md) olarak
+          kaydeder. Üst çubuktaki <b>Marks'a ekle</b> düğmesi, avatar menüsü, sağ tık ya da
+          <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd>.
+        {/if}
       </p>
 
       <label class="nt-toggle">
@@ -145,10 +170,15 @@
           onchange={(e) => update({ vault: e.currentTarget.checked })}
         />
         <span>
-          <strong>Nitorel kasasına .md</strong>
+          <strong>{L('Nitorel kasasına .md', '.md to Nitorel vault')}</strong>
           <small>
-            <code>Marks/&lt;başlık&gt;.md</code> · Nitorel web ve Linux uygulamasında görünür. Surf'te
-            ücretsiz Nitorel girişi yeter.
+            {#if langState.current === 'en'}
+              <code>Marks/&lt;title&gt;.md</code> · Appears in Nitorel web and Linux apps. A free Nitorel
+              sign-in in Surf is enough.
+            {:else}
+              <code>Marks/&lt;başlık&gt;.md</code> · Nitorel web ve Linux uygulamasında görünür. Surf'te
+              ücretsiz Nitorel girişi yeter.
+            {/if}
           </small>
         </span>
       </label>
@@ -160,8 +190,13 @@
           onchange={(e) => update({ local: e.currentTarget.checked })}
         />
         <span>
-          <strong>Bilgisayara .md</strong>
-          <small>Aşağıdaki klasöre; aynı adlı dosya varsa "(2)" eklenir, hiçbir şey ezilmez.</small>
+          <strong>{L('Bilgisayara .md', '.md to computer')}</strong>
+          <small>
+            {L(
+              'Aşağıdaki klasöre; aynı adlı dosya varsa "(2)" eklenir, hiçbir şey ezilmez.',
+              'Saved to the folder below; if a file with the same name exists, "(2)" is appended so nothing is overwritten.'
+            )}
+          </small>
         </span>
       </label>
 
@@ -172,29 +207,38 @@
           onchange={(e) => update({ marks: e.currentTarget.checked })}
         />
         <span>
-          <strong>Marks gelen kutusuna yer imi</strong>
-          <small>Bağlantı + kısa özet + .md dosyasının adı. Aynı URL ikinci kez eklenmez.</small>
+          <strong>{L('Marks gelen kutusuna yer imi', 'Bookmark to Marks inbox')}</strong>
+          <small>
+            {L(
+              'Bağlantı + kısa özet + .md dosyasının adı. Aynı URL ikinci kez eklenmez.',
+              'Link + short summary + .md filename. Duplicate URLs are not added twice.'
+            )}
+          </small>
         </span>
       </label>
 
       <div class="nt-field">
-        <span>Yerel klasör</span>
+        <span>{L('Yerel klasör', 'Local folder')}</span>
         <div class="nt-line">
           <input value={settings.localFolder} readonly title={settings.localFolder} />
           <button
             class="nt-btn"
             onclick={async () => (settings = await api().nitorelClipPickFolder())}
           >
-            Değiştir
+            {L('Değiştir', 'Change')}
           </button>
-          <button class="nt-btn" onclick={() => api().nitorelClipOpenFolder()}>Aç</button>
+          <button class="nt-btn" onclick={() => api().nitorelClipOpenFolder()}>
+            {L('Aç', 'Open')}
+          </button>
         </div>
       </div>
     </section>
 
     <section class="nt-card" aria-labelledby="nt-format">
-      <h3 id="nt-format">Markdown biçimi</h3>
-      <p class="nt-sub">Obsidian ve Nitorel kasasıyla uyumlu.</p>
+      <h3 id="nt-format">{L('Markdown biçimi', 'Markdown format')}</h3>
+      <p class="nt-sub">
+        {L('Obsidian ve Nitorel kasasıyla uyumlu.', 'Compatible with Obsidian and Nitorel vaults.')}
+      </p>
 
       <label class="nt-toggle">
         <input
@@ -203,34 +247,52 @@
           onchange={(e) => update({ frontmatter: e.currentTarget.checked })}
         />
         <span>
-          <strong>Özellikler (frontmatter)</strong>
-          <small>Başlık, kaynak, yazar, yayın ve kırpma tarihi, özet, etiketler</small>
+          <strong>{L('Özellikler (frontmatter)', 'Properties (frontmatter)')}</strong>
+          <small>
+            {L(
+              'Başlık, kaynak, yazar, yayın ve kırpma tarihi, özet, etiketler',
+              'Title, source, author, published and clipped dates, description, tags'
+            )}
+          </small>
         </span>
       </label>
 
       <label class="nt-field">
-        <span>Etiketler <small>(virgülle ayır)</small></span>
+        <span>
+          {L('Etiketler', 'Tags')} <small>{L('(virgülle ayır)', '(comma-separated)')}</small>
+        </span>
         <input
           bind:value={tagsDraft}
-          placeholder="clippings, okunacak"
+          placeholder={L('clippings, okunacak', 'clippings, read-later')}
           onchange={() => update({ tags: tagsDraft })}
         />
       </label>
 
-      <pre class="nt-preview" aria-label="Önizleme">{preview}</pre>
+      <pre class="nt-preview" aria-label={L('Önizleme', 'Preview')}>{preview}</pre>
     </section>
   {/if}
 
   <section class="nt-card" aria-labelledby="nt-keys">
-    <h3 id="nt-keys">Kısayollar</h3>
+    <h3 id="nt-keys">{L('Kısayollar', 'Shortcuts')}</h3>
     <ul class="nt-keys">
-      <li><span><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd></span> Sayfayı Marks'a ekle (.md)</li>
-      <li><span><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd></span> Seçimi Dump'a gönder</li>
-      <li><span><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>N</kbd></span> Nitorel Profil'i aç</li>
+      <li>
+        <span><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd></span>
+        {L("Sayfayı Marks'a ekle (.md)", 'Add page to Marks (.md)')}
+      </li>
+      <li>
+        <span><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd></span>
+        {L("Seçimi Dump'a gönder", 'Send selection to Dump')}
+      </li>
+      <li>
+        <span><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>N</kbd></span>
+        {L("Nitorel Profil'i aç", 'Open Nitorel Profile')}
+      </li>
     </ul>
     <div class="nt-apps">
       <button onclick={() => api().openURL('https://marks.nitorel.com/app', true)}>Marks</button>
-      <button onclick={() => api().openURL('https://nitorel.com/profil', true)}>Profil</button>
+      <button onclick={() => api().openURL('https://nitorel.com/profil', true)}>
+        {L('Profil', 'Profile')}
+      </button>
     </div>
   </section>
 

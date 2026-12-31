@@ -1,5 +1,10 @@
 <script lang="ts">
   import { type Snippet } from "svelte"
+  import { fromStore } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   let {
     url,
@@ -85,7 +90,7 @@
   
   {#if url}
     <img 
-      alt="Çıkartma"
+      alt={L('Çıkartma', 'Sticker')}
       src={url}
       draggable="false" 
     />

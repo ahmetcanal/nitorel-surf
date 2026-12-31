@@ -5,8 +5,13 @@
   import type { MentionItem } from '@deta/editor'
   import { useLogScope } from '@deta/utils/io'
   import { onMount } from 'svelte'
+  import { fromStore } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import ToolsList from './ToolsList.svelte'
   import { AddToContextMenu, ModelPicker } from '@deta/ui'
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   const log = useLogScope('TeletypeEntry')
 
@@ -104,7 +109,10 @@
     class="teletype-provider"
     options={{
       iconComponent: DynamicIcon,
-      placeholder: 'Bir soru sor, not yaz, adres gir ya da web’de ara…',
+      placeholder: L(
+        'Bir soru sor, not yaz, adres gir ya da web’de ara…',
+        'Ask a question, write a note, enter a URL, or search the web…'
+      ),
       localSearch: false,
       open: true
     }}

@@ -1,7 +1,10 @@
 import type { NotebookCustomization } from '@deta/types'
+import { pickLang } from '@deta/utils/i18n'
 
 export const onboardingNotebook = {
-  name: "Nitorel Surf'e giriş",
+  get name(): string {
+    return pickLang("Nitorel Surf'e giriş", 'Getting started with Nitorel Surf')
+  },
   customization: {
     coverColor: [
       ['#FFDFBA', '#FFDFBA'],

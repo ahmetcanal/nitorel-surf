@@ -1,3 +1,4 @@
+import { pickLang } from '../../../shared/lang.mjs'
 import type { normalizeSurfState } from '../../../main/surfStatePolicy'
 import type { WorkspaceItem } from './workspacesModel'
 import type { IdentityMap } from '../../../main/surfStableIdentity'
@@ -40,12 +41,15 @@ export function planCloudLayout(
   const occupied = new Set([...local.workspaces, ...local.groups, ...local.tabs].map((x) => x.id))
   const fresh = (prefix: string) => {
     const id = prefix + makeId()
-    if (occupied.has(id)) throw Error('Yerel kimlik çakışması. Tekrar deneyin.')
+    if (occupied.has(id))
+      throw Error(
+        pickLang('Yerel kimlik çakışması. Tekrar deneyin.', 'Local ID conflict. Please try again.')
+      )
     occupied.add(id)
     return id
   }
   for (const w of remote.workspaces) {
-    if (!w.name.trim()) throw Error('Boş çalışma alanı adı.')
+    if (!w.name.trim()) throw Error(pickLang('Boş çalışma alanı adı.', 'Empty workspace name.'))
     const equivalent = (x: WorkspaceItem) =>
       !usedWs.has(x.id) && x.name === w.name && x.color === w.color
     const known = mappedLocalId(identities, 'workspaces', w.id)
@@ -55,7 +59,12 @@ export function planCloudLayout(
       : (local.workspaces.find((x) => x.id === w.id && !reserved.has(x.id) && equivalent(x)) ??
         local.workspaces.find((x) => !reserved.has(x.id) && equivalent(x)))
     if (known && !found)
-      throw Error('Daha önce eşlenen çalışma alanı değişti veya silindi; otomatik çoğaltılmadı.')
+      throw Error(
+        pickLang(
+          'Daha önce eşlenen çalışma alanı değişti veya silindi; otomatik çoğaltılmadı.',
+          'A previously mapped workspace was modified or deleted and was not duplicated automatically.'
+        )
+      )
     const id = found?.id ?? fresh('ws-restore-')
     usedWs.add(id)
     workspaceMap.set(w.id, id)
@@ -63,10 +72,13 @@ export function planCloudLayout(
   }
   if (local.workspaces.length + workspaces.length > 9)
     throw Error(
-      '9 çalışma alanı sınırı aşılır. Önce yerel alanları düzenleyin; hiçbir değişiklik yapılmadı.'
+      pickLang(
+        '9 çalışma alanı sınırı aşılır. Önce yerel alanları düzenleyin; hiçbir değişiklik yapılmadı.',
+        'Would exceed the 9-workspace limit. Clean up local workspaces first; no changes were made.'
+      )
     )
   for (const g of remote.groups) {
-    if (!g.name.trim()) throw Error('Boş sekme grubu adı.')
+    if (!g.name.trim()) throw Error(pickLang('Boş sekme grubu adı.', 'Empty tab group name.'))
     const workspaceId = workspaceMap.get(g.workspaceId)!
     const known = mappedLocalId(identities, 'groups', g.id),
       reserved = new Set(identities.groups.map((x) => x[0]))
@@ -79,13 +91,19 @@ export function planCloudLayout(
         x.collapsed === g.collapsed
     )
     if (known && !found)
-      throw Error('Daha önce eşlenen grup değişti veya silindi; otomatik çoğaltılmadı.')
+      throw Error(
+        pickLang(
+          'Daha önce eşlenen grup değişti veya silindi; otomatik çoğaltılmadı.',
+          'A previously mapped tab group was modified or deleted and was not duplicated automatically.'
+        )
+      )
     const id = found?.id ?? fresh('group-restore-')
     usedGroups.add(id)
     groupMap.set(g.id, id)
     if (!found) groups.push({ id, workspaceId, name: g.name, collapsed: g.collapsed, tabIds: [] })
   }
-  if (local.groups.length + groups.length > 500) throw Error('Sekme grubu sınırı aşılır.')
+  if (local.groups.length + groups.length > 500)
+    throw Error(pickLang('Sekme grubu sınırı aşılır.', 'Would exceed the tab group limit.'))
   const membership = new Map<string, string>()
   for (const g of remote.groups) for (const id of g.tabIds) membership.set(id, groupMap.get(g.id)!)
   const archived = new Set(remote.archive.ids)
@@ -108,7 +126,12 @@ export function planCloudLayout(
         x.archived === isArchived
     )
     if (known && !match)
-      throw Error('Daha önce eşlenen sekme değişti veya silindi; otomatik çoğaltılmadı.')
+      throw Error(
+        pickLang(
+          'Daha önce eşlenen sekme değişti veya silindi; otomatik çoğaltılmadı.',
+          'A previously mapped tab was modified or deleted and was not duplicated automatically.'
+        )
+      )
     if (match) usedTabs.add(match.id)
     return {
       remoteId: t.id,
@@ -122,7 +145,7 @@ export function planCloudLayout(
     }
   })
   if (local.tabs.length + tabs.filter((t) => !t.existingId).length > 500)
-    throw Error('500 web sekmesi sınırı aşılır.')
+    throw Error(pickLang('500 web sekmesi sınırı aşılır.', 'Would exceed the 500-tab limit.'))
   return {
     workspaces,
     groups,

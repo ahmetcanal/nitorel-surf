@@ -1,8 +1,13 @@
 <script lang="ts">
+  import { fromStore } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import { isMac } from '../../utilities'
   import Button from '../Button/Button.svelte'
 
   export let onClick: () => void = () => {}
+
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
 
   const handleOpenStuff = () => {
     document.dispatchEvent(
@@ -23,11 +28,19 @@
     </div>
     <div class="flex flex-row w-full justify-between">
       <div class="span flex flex-col">
-        <span class="headline">Bu not nereye gitti?</span>
-        <span class="message">Nitorel Surf’ün Kitaplık adında bir deposu var, bir dene</span>
+        <span class="headline">{L('Bu not nereye gitti?', 'Where did this note go?')}</span>
+        <span class="message">
+          {L(
+            'Nitorel Surf’ün Kitaplık adında bir deposu var, bir dene',
+            'Nitorel Surf has a vault called Library — give it a try'
+          )}
+        </span>
       </div>
       <div class="button-wrapper">
-        <Button text={`Kitaplığı Aç (${isMac() ? '⌘' : 'Ctrl'} + O)`} onClick={handleOpenStuff} />
+        <Button
+          text={`${L('Kitaplığı Aç', 'Open Library')} (${isMac() ? '⌘' : 'Ctrl'} + O)`}
+          onClick={handleOpenStuff}
+        />
       </div>
     </div>
   </div>

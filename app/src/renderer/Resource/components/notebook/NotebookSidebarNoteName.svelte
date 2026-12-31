@@ -1,5 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
+  import { fromStore } from 'svelte/store'
+  import { appLanguage, pickLang } from '@deta/utils/i18n'
   import { useResourceManager, type Resource, getResourceCtxItems } from '@deta/services/resources'
   import { contextMenu, openDialog, type CtxItem } from '@deta/ui'
   import { useNotebookManager } from '@deta/services/notebooks'
@@ -8,12 +10,15 @@
   import { handleResourceClick, openResource } from '../../handlers/notebookOpenHandlers'
   import { Icon } from '@deta/icons'
 
+  const langState = fromStore(appLanguage)
+  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
+
   let {
     resource,
     sourceNotebookId,
     onclick,
     fallbackIcon = 'add',
-    fallbackText = 'Yeni Not Oluştur'
+    fallbackText
   }: {
     resource: Resource
     sourceNotebookId?: string
@@ -59,11 +64,11 @@
           onAddToNotebook: (id: string) => handleAddToNotebook(id),
           onDeleteResource: async (resourceId: string) => {
             const { closeType: confirmed } = await openDialog({
-              title: `Not silinsin mi?`,
-              message: `Bu işlem geri alınamaz.`,
+              title: L('Not silinsin mi?', 'Delete note?'),
+              message: L('Bu işlem geri alınamaz.', 'This action cannot be undone.'),
               actions: [
-                { title: 'İptal', type: 'reset' },
-                { title: 'Sil', type: 'submit', kind: 'danger' }
+                { title: L('İptal', 'Cancel'), type: 'reset' },
+                { title: L('Sil', 'Delete'), type: 'submit', kind: 'danger' }
               ]
             })
             if (!confirmed) return
@@ -93,15 +98,15 @@
     const normalizedYesterday = normalize(yesterday)
 
     if (normalizedDate.getTime() === normalizedToday.getTime()) {
-      return 'Bugün'
+      return L('Bugün', 'Today')
     }
 
     if (normalizedDate.getTime() === normalizedYesterday.getTime()) {
-      return 'Dün'
+      return L('Dün', 'Yesterday')
     }
 
     // Aksi halde "27 Eyl Pazartesi" biçiminde
-    return new Intl.DateTimeFormat('tr-TR', {
+    return new Intl.DateTimeFormat(langState.current === 'en' ? 'en-US' : 'tr-TR', {
       weekday: 'long',
       day: 'numeric',
       month: 'short'
@@ -222,7 +227,7 @@
     </div>
     <div class="details">
       <span style="color: light-dark(rgba(27, 23, 18, 0.75), rgba(255,255,255,0.8));"
-        >{fallbackText}</span
+        >{fallbackText ?? L('Yeni Not Oluştur', 'Create New Note')}</span
       >
     </div>
   {/if}

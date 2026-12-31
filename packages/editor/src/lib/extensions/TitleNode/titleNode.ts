@@ -2,11 +2,15 @@ import { mergeAttributes, Node } from '@tiptap/core'
 import { Plugin, PluginKey } from '@tiptap/pm/state'
 import { Selection, TextSelection } from '@tiptap/pm/state'
 import { NotebookDefaults } from '@deta/types'
+import { pickLang } from '@deta/utils/i18n'
 
 const isValidInitialTitle = (title?: string): title is string => {
   return Boolean(
     title &&
       title !== 'Adsız' &&
+      title !== 'Untitled' &&
+      title !== 'Adsız Not' &&
+      title !== 'Untitled Note' &&
       title !== NotebookDefaults.NOTE_DEFAULT_NAME &&
       title.trim() !== ''
   )
@@ -82,7 +86,9 @@ export const TitleNode = Node.create<TitleNodeOptions>({
   addOptions() {
     return {
       HTMLAttributes: {},
-      placeholder: 'Adsız',
+      get placeholder(): string {
+        return pickLang('Adsız', 'Untitled')
+      },
       isLoading: false,
       initialTitle: ''
     }
@@ -162,7 +168,9 @@ export const TitleNode = Node.create<TitleNodeOptions>({
 
           // Set appropriate placeholder text based on loading state
           const placeholderText =
-            isLoading && isEmpty ? 'Başlık oluşturuluyor...' : this.options.placeholder
+            isLoading && isEmpty
+              ? pickLang('Başlık oluşturuluyor...', 'Generating title...')
+              : this.options.placeholder
           dom.setAttribute('data-placeholder', isEmpty ? placeholderText : '')
 
           if (isEmpty) {
@@ -244,7 +252,9 @@ export const TitleNode = Node.create<TitleNodeOptions>({
               if (titleNodeDOM) {
                 const isEmpty = !titleNodeDOM.textContent?.trim()
                 const placeholderText =
-                  loading && isEmpty ? 'Başlık oluşturuluyor...' : this.options.placeholder
+                  loading && isEmpty
+                    ? pickLang('Başlık oluşturuluyor...', 'Generating title...')
+                    : this.options.placeholder
                 titleNodeDOM.setAttribute('data-placeholder', isEmpty ? placeholderText : '')
                 titleNodeDOM.setAttribute('data-loading', loading ? 'true' : 'false')
 
