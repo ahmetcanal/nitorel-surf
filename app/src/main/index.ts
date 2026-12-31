@@ -288,6 +288,9 @@ const setupBackendServer = async (appPath: string, backendRootPath: string, user
     }
   })
 
+  // On a new profile nothing has made this folder yet and the server exits without it. The
+  // automatic restart comes too late: SFFSMain below would stay unset for the whole session.
+  mkdirSync(backendRootPath, { recursive: true })
   surfBackendManager.start()
   await surfBackendManager.waitForStart()
 
