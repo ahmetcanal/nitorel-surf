@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.6.0.schema.json
 PackageIdentifier: Nitorel.NitorelSurf
-PackageVersion: 0.2.0-74
+PackageVersion: 0.2.0-75
 InstallerType: nullsoft
 Scope: machine
 UpgradeBehavior: install
@@ -9,7 +9,7 @@ InstallerSwitches:
   SilentWithProgress: /S
 Installers:
   - Architecture: x64
-    InstallerUrl: https://github.com/ahmetcanal/nitorel-surf/releases/download/0.2.0-74/Nitorel.Surf-0.2.0-74-setup.exe
-    InstallerSha256: 739A69E3383E7DA28F2AA07C6C3E914E641F2387A8EF12B3AD13FD43AE6D509B
+    InstallerUrl: https://github.com/ahmetcanal/nitorel-surf/releases/download/0.2.0-75/Nitorel.Surf-0.2.0-75-setup.exe
+    InstallerSha256: 55E978AE6C172C0C7782F7560A3EC7747E2B30E36A964DFED838479F8CA6044B
 ManifestType: installer
 ManifestVersion: 1.6.0

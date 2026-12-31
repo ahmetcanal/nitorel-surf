@@ -1,18 +1,18 @@
 {
-  "version": "0.2.0-74",
+  "version": "0.2.0-75",
   "url": "https://nitorel.surf/#kurulum",
-  "notes": "Yeni kurulumda ilk açılış düzeldi: kayıtlı kaynaklar artık ilk oturumda da açılıyor. Paketten gereksiz bir geliştirme dosyası çıkarıldı.",
+  "notes": "%100 Türkçe ve İngilizce uygulama arayüzü, Ayarlar > Uygulama Dili seçici, ilk kurulumda dil seçimi ve bire bir nitorel.surf/en sayfası.",
   "windows": {
-    "version": "0.2.0-74",
-    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-74",
-    "sha256": "739a69e3383e7da28f2aa07c6c3e914e641f2387a8ef12b3ad13fd43ae6d509b",
-    "notes": "Yeni kurulumda ilk açılış düzeldi: kayıtlı kaynaklar artık ilk oturumda da açılıyor."
+    "version": "0.2.0-75",
+    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-75",
+    "sha256": "55e978ae6c172c0c7782f7560a3ec7747e2b30e36a964dfed838479f8ca6044b",
+    "notes": "%100 Türkçe ve İngilizce uygulama arayüzü, Ayarlar > Uygulama Dili seçici ve ilk kurulumda / kurucuda dil seçimi."
   },
   "android": {
-    "version": "0.1.20",
-    "versionCode": 21,
-    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/download/android-0.1.20/nitorel-surf-android-0.1.20.apk",
-    "sha256": "c6862fc26dd7c66db93c81aa9c0040e5bfe06c25068a98abc4f5af395c0eefb0",
-    "notes": "Tam ekran videoda sensör tabanlı otomatik yatay ekran yönü ve PiP geçişinde yön kilidi yönetimi."
+    "version": "0.1.21",
+    "versionCode": 22,
+    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/download/android-0.1.21/nitorel-surf-android-0.1.21.apk",
+    "sha256": "3a2cb8580a8a8cf66527b8e223be70fd37bc299e48824e45bb2a23f96513d1cf",
+    "notes": "Uygulama içi Türkçe / İngilizce dil seçici (Ayarlar > Uygulama dili) ve ilk açılışta dil seçimi."
   }
 }
