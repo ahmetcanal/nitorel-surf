@@ -117,3 +117,12 @@ test('the backend stops itself when the app that started it is gone', async () =
   assert.match(rust, /std::process::exit\(0\)/)
   assert.match(rust, /exit_when_parent_exits\(\);\s*\n\s*\/\/ Machine-readable readiness/)
 })
+
+test('the backend folder exists before the first start on a new profile', async () => {
+  const main = await readFile(new URL('../src/main/index.ts', import.meta.url), 'utf8')
+  const setup = main.slice(main.indexOf('const setupBackendServer ='), main.indexOf('const initializeApp ='))
+  const created = setup.indexOf('mkdirSync(backendRootPath, { recursive: true })')
+  const started = setup.indexOf('surfBackendManager.start()')
+  assert.ok(created !== -1 && started !== -1)
+  assert.ok(created < started)
+})
