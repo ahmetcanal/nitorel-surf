@@ -1,7 +1,7 @@
 {
-  "version": "0.2.0-73",
+  "version": "0.2.0-74",
   "url": "https://nitorel.surf/#kurulum",
-  "notes": "Ayarlar > Genel içindeki açık kaynak lisansları artık Rust kütüphanelerini de tam metinleriyle gösterir.",
+  "notes": "Yeni kurulumda ilk açılış düzeldi: kayıtlı kaynaklar artık ilk oturumda da açılıyor. Paketten gereksiz bir geliştirme dosyası çıkarıldı.",
   "windows": {
     "version": "0.2.0-73",
     "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-73",
