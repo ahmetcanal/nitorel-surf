@@ -14,9 +14,9 @@ Follow the [Omarchy installation guide](OMARCHY.md) for the official GPG-signed 
 
 SHA-256 checks the download against the release checksum; it is not an Authenticode signature. See the [code-signing policy](../CODE_SIGNING.md).
 
-## macOS 12+ (Apple Silicon & Intel, preview)
+## macOS 13+ (Apple Silicon & Intel, preview)
 
-Release `0.2.0-76` runs on macOS 12 and newer. Later releases use Electron 45 and need macOS 13.
+Release `0.2.0-78` and later run on Electron 45 and require macOS 13 (Ventura) or newer. Earlier `0.2.0-76` / `0.2.0-77` builds ran on macOS 12+.
 
 1. Open [GitHub Releases](https://github.com/ahmetcanal/nitorel-surf/releases/latest).
 2. Download `Nitorel.Surf-<version>.arm64.dmg` (Apple Silicon) or `Nitorel.Surf-<version>.x64.dmg` (Intel), along with its `.sig` and `SHA256SUMS.txt.asc`.
