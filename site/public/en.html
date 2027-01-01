@@ -82,7 +82,7 @@
       "downloadUrl": "https://nitorel.surf/en#install",
       "applicationCategory": "BrowserApplication",
       "applicationSubCategory": "Personal Knowledge Management Browser",
-      "operatingSystem": "Arch Linux, Omarchy (Wayland/Hyprland), Windows 10/11 (x64)",
+      "operatingSystem": "Arch Linux, Omarchy (Wayland/Hyprland), Linux (AppImage/deb), Windows 10/11 (x64), macOS 12+ (Apple Silicon/Intel)",
       "softwareVersion": "0.2.0-76",
       "inLanguage": "en",
       "isAccessibleForFree": true,
@@ -192,7 +192,7 @@
           "name": "Which operating systems are supported?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Official GPG-signed Pacman packages are provided for Arch Linux and Omarchy (Wayland / Hyprland), alongside a Windows 10/11 x64 .exe installer on GitHub Releases (verifiable via SHA-256). A beta release is available for Android 10+. macOS and iOS are not supported."
+            "text": "Official GPG-signed Pacman packages are provided for Arch Linux and Omarchy (Wayland / Hyprland), GPG-signed .AppImage and .deb packages for other Linux distros, a Windows 10/11 x64 .exe installer on GitHub Releases (verifiable via SHA-256), and ad-hoc + GPG-signed .dmg preview builds for macOS 12+ (Apple Silicon and Intel). A beta release is available for Android 10+. iOS is not supported."
           }
         },
         {
@@ -3276,11 +3276,12 @@ html[data-theme="dark"] .hero::before {
       <div class="reveal">
         <span class="section-kicker" style="--k-tone:var(--sage)"><i></i>05 · Install</span>
         <h2 class="sec-title">One command. <em style="--hl:var(--sage)">Ready on your desk.</em></h2>
-        <p class="sec-sub">Official GPG-signed Pacman packages for Arch Linux and Omarchy (Wayland / Hyprland, kept up to date via <code>pacman -Syu</code>) and a Windows 10/11 x64 NSIS <code>.exe</code> installer on GitHub Releases (verified with <code>SHA256SUMS.txt</code>).</p>
+        <p class="sec-sub">Official GPG-signed Pacman packages for Arch Linux and Omarchy (Wayland / Hyprland, kept up to date via <code>pacman -Syu</code>), GPG-signed <code>.AppImage</code>/<code>.deb</code> for other Linux distros, Windows 10/11 x64 NSIS <code>.exe</code>, and ad-hoc + GPG-signed macOS 12+ (Apple Silicon &amp; Intel) <code>.dmg</code> packages on GitHub Releases (verified with <code>SHA256SUMS.txt.asc</code>).</p>
         <div class="install-pills">
           <span class="install-pill"><i style="--p-c:var(--sky)"></i>Arch + Omarchy (GPG Pacman) Linux v0.2.0-76</span>
           <span class="install-pill"><i style="--p-c:var(--sage)"></i>Windows v0.2.0-76 (.exe · SHA-256)</span>
-          <span class="install-pill"><i style="--p-c:var(--peach)"></i>Android Beta v0.1.22</span>
+          <span class="install-pill"><i style="--p-c:var(--peach)"></i>macOS 12+ v0.2.0-76 (.dmg · ARM &amp; Intel · Beta)</span>
+          <span class="install-pill"><i style="--p-c:var(--lavender)"></i>Android Beta v0.1.22</span>
         </div>
       </div>
 
@@ -3310,10 +3311,24 @@ html[data-theme="dark"] .hero::before {
           </div>
           <div class="cmd-row">
             <div class="cmd-row-main">
+              <small># Other Linux distros (.AppImage / .deb · GPG .sig)</small>
+              <code>https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-76</code>
+            </div>
+            <a class="cmd-copy" href="https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-76" target="_blank" rel="noopener">AppImage / .deb</a>
+          </div>
+          <div class="cmd-row">
+            <div class="cmd-row-main">
               <small># Windows 10/11 x64 installer (GitHub Releases · SHA256SUMS.txt)</small>
               <code>https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-76</code>
             </div>
             <a class="cmd-copy" href="https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-76" target="_blank" rel="noopener">Download (.exe)</a>
+          </div>
+          <div class="cmd-row">
+            <div class="cmd-row-main">
+              <small># macOS 12+ Apple Silicon &amp; Intel (.dmg · ad-hoc + GPG .sig · first launch: System Settings → Privacy &amp; Security → Open Anyway)</small>
+              <code>https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-76</code>
+            </div>
+            <a class="cmd-copy" href="https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-76" target="_blank" rel="noopener">Download (.dmg)</a>
           </div>
           <div class="cmd-row">
             <div class="cmd-row-main">
@@ -3369,7 +3384,7 @@ html[data-theme="dark"] .hero::before {
         </details>
         <details class="faq-item reveal">
           <summary>Which operating systems are supported?</summary>
-          <p>Official GPG-signed Pacman packages are provided for Arch Linux and Omarchy (Wayland / Hyprland), alongside a Windows 10/11 x64 <code>.exe</code> installer on GitHub Releases (verifiable via SHA-256). A beta release is available for Android 10+. macOS and iOS are not supported.</p>
+          <p>Official GPG-signed Pacman packages are provided for Arch Linux and Omarchy (Wayland / Hyprland), GPG-signed <code>.AppImage</code> and <code>.deb</code> packages for other Linux distros, a Windows 10/11 x64 <code>.exe</code> installer on GitHub Releases (verifiable via SHA-256), and ad-hoc + GPG-signed <code>.dmg</code> preview builds for macOS 12+ (Apple Silicon and Intel). A beta release is available for Android 10+. iOS is not supported.</p>
         </details>
         <details class="faq-item reveal">
           <summary>Can I install Google Chrome extensions? How does it work?</summary>

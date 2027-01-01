@@ -18,7 +18,11 @@ Every Windows GitHub Release also publishes `SHA256SUMS.txt` generated directly 
 
 ## Linux Package Signing
 
-Official Arch Linux / Omarchy packages (`nitorel-surf-*.pkg.tar.zst`) and Pacman repository indexes (`nitorel.db`, `nitorel.files`) are GPG-signed using the Nitorel Release key documented in [docs/OMARCHY.md](./docs/OMARCHY.md).
+Official Arch Linux / Omarchy packages (`nitorel-surf-*.pkg.tar.zst`), generic Linux release packages (`.AppImage`, `.deb`), and Pacman repository indexes (`nitorel.db`, `nitorel.files`) are GPG-signed using the Nitorel Release key documented in [docs/OMARCHY.md](./docs/OMARCHY.md).
+
+## macOS Package Signing
+
+Preview macOS `.dmg` releases (`Nitorel.Surf-<version>.arm64.dmg` and `Nitorel.Surf-<version>.x64.dmg`) are built on GitHub-hosted `macos-15` / `macos-15-intel` runners with ad-hoc bundle signing (`codesign --sign -`), and ship with detached Nitorel Release GPG signatures (`.sig`) and GPG-signed `SHA256SUMS.txt.asc`. They are **not** Apple Developer ID signed or notarized yet; users must approve the first launch via **System Settings → Privacy & Security → Open Anyway**. See [docs/MACOS.md](./docs/MACOS.md).
 
 ## Team Roles and Security Controls
 
