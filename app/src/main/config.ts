@@ -95,11 +95,18 @@ export const getUserConfig = (configPath?: string): UserConfig => {
     storedConfig.settings = {
       app_language: detectedLanguage,
       language_selected: false,
+      intro_completed: false,
       search_engine: 'google',
+      custom_search_url: '',
+      custom_search_name: '',
       search_suggestions: false,
       embedding_model: 'multilingual_small',
       tabs_orientation: 'vertical',
       app_style: 'light',
+      app_theme: 'paper',
+      ai_provider: 'default',
+      ai_openai_base_url: '',
+      ai_openai_model: '',
       use_semantic_search: false,
       save_to_user_downloads: true,
       automatic_chat_prompt_generation: true,
@@ -186,8 +193,47 @@ export const getUserConfig = (configPath?: string): UserConfig => {
     changedConfig = true
   }
 
+  if (typeof storedConfig.settings.intro_completed !== 'boolean') {
+    storedConfig.settings.intro_completed = true
+    changedConfig = true
+  }
+
   if (storedConfig.settings.app_style === undefined) {
     storedConfig.settings.app_style = 'light'
+    changedConfig = true
+  }
+
+  if (typeof storedConfig.settings.app_theme !== 'string') {
+    storedConfig.settings.app_theme = 'paper'
+    changedConfig = true
+  }
+
+  if (typeof storedConfig.settings.custom_search_url !== 'string') {
+    storedConfig.settings.custom_search_url = ''
+    changedConfig = true
+  }
+
+  if (typeof storedConfig.settings.custom_search_name !== 'string') {
+    storedConfig.settings.custom_search_name = ''
+    changedConfig = true
+  }
+
+  if (
+    storedConfig.settings.ai_provider !== 'default' &&
+    storedConfig.settings.ai_provider !== 'gemini' &&
+    storedConfig.settings.ai_provider !== 'openai-compatible'
+  ) {
+    storedConfig.settings.ai_provider = 'default'
+    changedConfig = true
+  }
+
+  if (typeof storedConfig.settings.ai_openai_base_url !== 'string') {
+    storedConfig.settings.ai_openai_base_url = ''
+    changedConfig = true
+  }
+
+  if (typeof storedConfig.settings.ai_openai_model !== 'string') {
+    storedConfig.settings.ai_openai_model = ''
     changedConfig = true
   }
 

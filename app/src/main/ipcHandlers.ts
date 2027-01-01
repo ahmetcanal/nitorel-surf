@@ -16,6 +16,14 @@ import { readClipboardLocationText, writeClipboardText } from './clipboard'
 import { getUserConfig, updateUserConfig, updateUserConfigSettings } from './config'
 import { fetchSearchSuggestions } from './searchSuggestions'
 import { clearGeminiApiKey, getGeminiKeyStatus, saveGeminiApiKey } from './pageSummarizer'
+import {
+  fetchOpenAICompatibleModels,
+  getOpenAICompatibleStatus,
+  requestOpenAICompatibleChat,
+  saveOpenAICompatibleConfig,
+  testOpenAICompatibleConnection
+} from './openaiCompatibleClient'
+import type { CustomChatContext, CustomChatMessage } from './openaiCompatiblePolicy'
 import { handleDragStart } from './drag'
 import { BrowserType, ElectronAppInfo, RightSidebarTab, UserSettings } from '@deta/types'
 import { getPackageRelease, getPlatform, isDefaultBrowser } from './utils'
@@ -998,6 +1006,184 @@ function setupIpcHandlers(backendRootPath: string) {
   IPC_EVENTS_MAIN.aiSummarizeKeyClear.handle(async (event) => {
     if (!validateIPCSender(event)) return { ok: false }
     return clearGeminiApiKey()
+  })
+
+  ipcMain.handle('surf-ai-custom:status', async (event) => {
+    if (!validateIPCSender(event)) {
+      return { provider: 'default', baseUrl: '', model: '', hasApiKey: false }
+    }
+    return getOpenAICompatibleStatus()
+  })
+
+  ipcMain.handle('surf-ai-custom:save', async (event, raw: unknown) => {
+    if (!validateIPCSender(event) || !raw || typeof raw !== 'object' || Array.isArray(raw)) {
+      return { ok: false, error: pickLang('Geçersiz istek.', 'Invalid request.') }
+    }
+    const payload = raw as {
+      provider?: 'default' | 'gemini' | 'openai-compatible'
+      baseUrl?: string
+      model?: string
+      apiKey?: string
+      clearApiKey?: boolean
+    }
+    const res = await saveOpenAICompatibleConfig(payload)
+    if (res.ok) {
+      ipcSenders.userConfigSettingsChange(getUserConfig().settings)
+    }
+    return res
+  })
+
+  ipcMain.handle('surf-ai-custom:models', async (event, raw: unknown) => {
+    if (!validateIPCSender(event)) {
+      return { ok: false, models: [], error: pickLang('Geçersiz istek.', 'Invalid request.') }
+    }
+    const override =
+      raw && typeof raw === 'object' && !Array.isArray(raw)
+        ? (raw as { baseUrl?: string; apiKey?: string })
+        : undefined
+    return fetchOpenAICompatibleModels(override)
+  })
+
+  ipcMain.handle('surf-ai-custom:test', async (event, raw: unknown) => {
+    if (!validateIPCSender(event)) {
+      return { ok: false, models: [], message: pickLang('Geçersiz istek.', 'Invalid request.') }
+    }
+    const override =
+      raw && typeof raw === 'object' && !Array.isArray(raw)
+        ? (raw as { baseUrl?: string; model?: string; apiKey?: string })
+        : undefined
+    return testOpenAICompatibleConnection(override)
+  })
+
+  ipcMain.handle('surf-ai-custom:chat', async (event, raw: unknown) => {
+    const mainWindow = getMainWindow()
+    if (
+      !validateIPCSender(event) ||
+      !mainWindow ||
+      mainWindow.isDestroyed() ||
+      event.sender.id !== mainWindow.webContents.id ||
+      !raw ||
+      typeof raw !== 'object' ||
+      Array.isArray(raw)
+    ) {
+      return { ok: false, error: pickLang('Geçersiz istek.', 'Invalid request.') }
+    }
+    const payload = raw as {
+      messages?: unknown
+      context?: unknown
+    }
+    if (!Array.isArray(payload.messages) || payload.messages.length === 0) {
+      return { ok: false, error: pickLang('Mesaj boş olamaz.', 'Message cannot be empty.') }
+    }
+    const cleanMessages: CustomChatMessage[] = payload.messages
+      .filter(
+        (m): m is CustomChatMessage =>
+          Boolean(m) &&
+          typeof m === 'object' &&
+          ((m as CustomChatMessage).role === 'user' ||
+            (m as CustomChatMessage).role === 'assistant') &&
+          typeof (m as CustomChatMessage).content === 'string'
+      )
+      .slice(-12)
+
+    let cleanContext: CustomChatContext | null = null
+    if (payload.context && typeof payload.context === 'object' && !Array.isArray(payload.context)) {
+      const ctx = payload.context as { kind?: unknown; text?: unknown; title?: unknown }
+      if (
+        (ctx.kind === 'page' || ctx.kind === 'selection') &&
+        typeof ctx.text === 'string' &&
+        ctx.text.trim()
+      ) {
+        cleanContext = {
+          kind: ctx.kind,
+          text: ctx.text.slice(0, 12000),
+          title: typeof ctx.title === 'string' ? ctx.title.slice(0, 200) : undefined
+        }
+      }
+    }
+
+    return requestOpenAICompatibleChat({
+      messages: cleanMessages,
+      context: cleanContext
+    })
+  })
+
+  ipcMain.handle('surf-ai-custom:extract-context', async (event, raw: unknown) => {
+    const invalid = {
+      ok: false,
+      message: pickLang('Bağlam alınamadı.', 'Could not extract context.')
+    }
+    const mainWindow = getMainWindow()
+    if (
+      !validateIPCSender(event) ||
+      !mainWindow ||
+      mainWindow.isDestroyed() ||
+      event.sender.id !== mainWindow.webContents.id ||
+      !raw ||
+      typeof raw !== 'object' ||
+      Array.isArray(raw)
+    ) {
+      return invalid
+    }
+    const { sourceId, kind } = raw as { sourceId?: unknown; kind?: unknown }
+    if (
+      typeof sourceId !== 'string' ||
+      sourceId.length > 128 ||
+      (kind !== 'page' && kind !== 'selection')
+    ) {
+      return invalid
+    }
+    const source = getSurfAssistantSourceContents(sourceId)
+    if (!source || source.isDestroyed()) return invalid
+    const sourceUrl = source.getURL()
+    if (!/^https?:\/\//i.test(sourceUrl) || sourceUrl === 'https://nitorel.surf/sor') {
+      return invalid
+    }
+    try {
+      let rawText: unknown
+      let pageTitle = source.getTitle() || ''
+      if (kind === 'selection') {
+        rawText = await source.executeJavaScriptInIsolatedWorld(1213, [
+          { code: "window.getSelection()?.toString() || ''" }
+        ])
+      } else {
+        try {
+          const clip = await extractPage(source)
+          if (clip.title) pageTitle = clip.title
+          if (clip.content.trim()) rawText = clip.content
+        } catch {
+          // fallback below
+        }
+        if (!rawText && !source.isDestroyed() && source.getURL() === sourceUrl) {
+          rawText = await source.executeJavaScriptInIsolatedWorld(1213, [
+            {
+              code: "(() => { const roots = [...document.querySelectorAll('article, main, [role=main]')]; const root = roots.find(el => el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden' && el.innerText?.trim()); return (root?.innerText || document.body?.innerText || '').trim(); })()"
+            }
+          ])
+        }
+      }
+      const fullText = typeof rawText === 'string' ? rawText.trim() : ''
+      const text = fullText.slice(0, 12000).trim()
+      if (!text) {
+        return {
+          ok: false,
+          message:
+            kind === 'selection'
+              ? pickLang('Önce sayfada metin seç.', 'Select text on the page first.')
+              : pickLang('Okunabilir sayfa metni bulunamadı.', 'No readable page text found.')
+        }
+      }
+      return {
+        ok: true,
+        kind,
+        text,
+        title: pageTitle,
+        truncated: fullText.length > 12000,
+        sourceLength: fullText.length
+      }
+    } catch {
+      return invalid
+    }
   })
 
   // Sidebar agenda: the week's Marks tasks.

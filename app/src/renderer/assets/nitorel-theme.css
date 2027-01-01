@@ -36,6 +36,140 @@ html[data-nitorel] {
     default;
 }
 
+/* ---------- Additional Built-in Theme Presets (Light & Dark aware) ---------- */
+
+html[data-nitorel][data-nitorel-theme='snow'] {
+  --nt-paper: light-dark(#fafafa, #111214);
+  --nt-paper-2: light-dark(#f0f2f5, #181a1e);
+  --nt-card: light-dark(#ffffff, #1e2126);
+  --nt-ink: light-dark(#14161a, #eceff4);
+  --nt-ink-soft: light-dark(#525866, #9ea6b5);
+  --nt-dot: light-dark(#d5dae3, #2c3038);
+  --nt-line: light-dark(#1f242d, #3a404c);
+  --nt-peach: #93c5fd;
+  --nt-pink: #bfdbfe;
+  --nt-shadow: light-dark(#14161a, #000000);
+
+  --app-background: #fafafa;
+  --app-background-dark: #111214;
+  --accent: #2563eb;
+  --accent-dark: #60a5fa;
+  --accent-background: #eff6ff;
+  --accent-background-dark: #1b2436;
+  --primary: #2563eb;
+  --page-background: #fafafa;
+}
+
+html[data-nitorel][data-nitorel-theme='sepia'] {
+  --nt-paper: light-dark(#f4ecd8, #201b16);
+  --nt-paper-2: light-dark(#e8dcc2, #29221b);
+  --nt-card: light-dark(#faf4e6, #2d261e);
+  --nt-ink: light-dark(#2c2218, #f0e6d2);
+  --nt-ink-soft: light-dark(#6b5a45, #bfa98b);
+  --nt-dot: light-dark(#d2c1a0, #40362a);
+  --nt-line: light-dark(#3b2d1f, #574837);
+  --nt-peach: #e9c46a;
+  --nt-pink: #e5989b;
+  --nt-shadow: light-dark(#2c2218, #000000);
+
+  --app-background: #f4ecd8;
+  --app-background-dark: #201b16;
+  --accent: #a16207;
+  --accent-dark: #eab308;
+  --accent-background: #f9f1dc;
+  --accent-background-dark: #33291d;
+  --primary: #a16207;
+  --page-background: #f4ecd8;
+}
+
+html[data-nitorel][data-nitorel-theme='forest'] {
+  --nt-paper: light-dark(#f1f5f0, #121a15);
+  --nt-paper-2: light-dark(#e2ece1, #19241d);
+  --nt-card: light-dark(#fafdf9, #1d2a22);
+  --nt-ink: light-dark(#16231b, #e3efe6);
+  --nt-ink-soft: light-dark(#4a6354, #9db7a6);
+  --nt-dot: light-dark(#c5d7c6, #2c3e32);
+  --nt-line: light-dark(#1d3124, #3a5242);
+  --nt-peach: #86efac;
+  --nt-pink: #a7f3d0;
+  --nt-shadow: light-dark(#16231b, #000000);
+
+  --app-background: #f1f5f0;
+  --app-background-dark: #121a15;
+  --accent: #2f7d57;
+  --accent-dark: #6ee7b7;
+  --accent-background: #e6f4ec;
+  --accent-background-dark: #1b2f24;
+  --primary: #2f7d57;
+  --page-background: #f1f5f0;
+}
+
+html[data-nitorel][data-nitorel-theme='ocean'] {
+  --nt-paper: light-dark(#f0f5f9, #101822);
+  --nt-paper-2: light-dark(#e1ebf3, #172331);
+  --nt-card: light-dark(#f9fcfe, #1b2a3a);
+  --nt-ink: light-dark(#12202d, #e4eef7);
+  --nt-ink-soft: light-dark(#4b647a, #97b2c9);
+  --nt-dot: light-dark(#c3d5e5, #293c50);
+  --nt-line: light-dark(#1a3146, #354e68);
+  --nt-peach: #7dd3fc;
+  --nt-pink: #bae6fd;
+  --nt-shadow: light-dark(#12202d, #000000);
+
+  --app-background: #f0f5f9;
+  --app-background-dark: #101822;
+  --accent: #0284c7;
+  --accent-dark: #38bdf8;
+  --accent-background: #e5f3fc;
+  --accent-background-dark: #182b3f;
+  --primary: #0284c7;
+  --page-background: #f0f5f9;
+}
+
+html[data-nitorel][data-nitorel-theme='nord'] {
+  --nt-paper: light-dark(#eceff4, #2e3440);
+  --nt-paper-2: light-dark(#e5e9f0, #3b4252);
+  --nt-card: light-dark(#f8fafc, #434c5e);
+  --nt-ink: light-dark(#2e3440, #eceff4);
+  --nt-ink-soft: light-dark(#4c566a, #d8dee9);
+  --nt-dot: light-dark(#cdd5e0, #4c566a);
+  --nt-line: light-dark(#3b4252, #5e6a82);
+  --nt-peach: #88c0d0;
+  --nt-pink: #b48ead;
+  --nt-shadow: light-dark(#2e3440, #1c2028);
+
+  --app-background: #eceff4;
+  --app-background-dark: #2e3440;
+  --accent: #5e81ac;
+  --accent-dark: #88c0d0;
+  --accent-background: #e2e9f2;
+  --accent-background-dark: #394356;
+  --primary: #5e81ac;
+  --page-background: #eceff4;
+}
+
+html[data-nitorel][data-nitorel-theme='midnight'] {
+  --nt-paper: light-dark(#f4f2fb, #12111d);
+  --nt-paper-2: light-dark(#e8e4f5, #1b192b);
+  --nt-card: light-dark(#fbfaff, #211e35);
+  --nt-ink: light-dark(#1d1830, #ece9f8);
+  --nt-ink-soft: light-dark(#5b5378, #a9a2c8);
+  --nt-dot: light-dark(#cfc8e6, #312d4d);
+  --nt-line: light-dark(#2b2447, #443e6b);
+  --nt-peach: #c4b5fd;
+  --nt-pink: #ddd6fe;
+  --nt-shadow: light-dark(#1d1830, #000000);
+
+  --app-background: #f4f2fb;
+  --app-background-dark: #12111d;
+  --accent: #7c3aed;
+  --accent-dark: #a78bfa;
+  --accent-background: #efeafd;
+  --accent-background-dark: #241f3d;
+  --primary: #7c3aed;
+  --page-background: #f4f2fb;
+}
+
 /* ---------- Core window: frame, tab strip, navigation bar ---------- */
 
 html[data-nitorel] .main,
@@ -107,6 +241,7 @@ html[data-nitorel] .main .add-tab-btn-container button:hover {
 
 html[data-nitorel] body {
   background: var(--nt-paper);
+  color: var(--nt-ink);
 }
 
 html[data-nitorel] .notebook > .bg {

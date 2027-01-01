@@ -354,7 +354,11 @@
 </nav>
 
 {#if openFolderNode}
-  <Overlay bounds={folderBounds} dismissOnWindowClick={true}>
+  <Overlay
+    bounds={folderBounds}
+    dismissOnWindowClick={true}
+    onDismiss={() => (openFolderId = null)}
+  >
     <div
       class="bar-popover"
       role="menu"

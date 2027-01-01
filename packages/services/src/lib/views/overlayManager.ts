@@ -21,10 +21,13 @@ export class Overlay {
   bounds: Electron.Rectangle | null
   dismissOnWindowClick = true
   preserveMainFocus = false
+  onDismiss: (() => void) | null = null
 
   private log: ScopedLogger
   private manager: OverlayManager
   private unsubs: Fn[] = []
+  private windowClickAttached = false
+  private attachClickTimer: ReturnType<typeof setTimeout> | null = null
   private readonly onWindowClick = (event: MouseEvent) => this.handleClickOutside(event)
 
   domReady: DummyPromise<void> | null = null
@@ -101,6 +104,7 @@ export class Overlay {
 
     if (!opts?.hidden) {
       await this.activate({ preserveMainFocus: this.preserveMainFocus })
+      this.armWindowClickDismiss()
     }
 
     await this.waitForWrapperElement()
@@ -110,8 +114,34 @@ export class Overlay {
     return this.window.document.getElementById('wcv-overlay-content') || this.window.document.body
   }
 
+  armWindowClickDismiss() {
+    if (this.attachClickTimer) {
+      clearTimeout(this.attachClickTimer)
+      this.attachClickTimer = null
+    }
+    if (this.windowClickAttached) {
+      window.removeEventListener('click', this.onWindowClick)
+      this.windowClickAttached = false
+    }
+    if (!this.dismissOnWindowClick) return
+    // Defer listener attachment past the click event that triggered opening this overlay.
+    this.attachClickTimer = setTimeout(() => {
+      this.attachClickTimer = null
+      if (!this.dismissOnWindowClick || this.windowClickAttached) return
+      window.addEventListener('click', this.onWindowClick, { passive: true })
+      this.windowClickAttached = true
+    }, 0)
+  }
+
   handleClickOutside(event: MouseEvent) {
-    if (this.dismissOnWindowClick) this.manager.destroy(this.id)
+    const target = event.target as HTMLElement | null
+    if (target?.closest?.('.ignore-click-outside')) return
+    if (this.dismissOnWindowClick) {
+      const dismissCb = this.onDismiss
+      this.onDismiss = null
+      void this.manager.destroy(this.id)
+      dismissCb?.()
+    }
   }
 
   attachListeners() {
@@ -131,8 +161,6 @@ export class Overlay {
     )
 
     this.unsubs.push(unsubWebContentsEvents)
-
-    window.addEventListener('click', this.onWindowClick, { passive: true })
   }
 
   async saveBounds(bounds: Electron.Rectangle) {
@@ -180,8 +208,16 @@ export class Overlay {
   destroy() {
     this.unsubs.forEach((unsub) => unsub())
     this.unsubs = []
+    this.onDismiss = null
 
-    window.removeEventListener('click', this.onWindowClick)
+    if (this.attachClickTimer) {
+      clearTimeout(this.attachClickTimer)
+      this.attachClickTimer = null
+    }
+    if (this.windowClickAttached) {
+      window.removeEventListener('click', this.onWindowClick)
+      this.windowClickAttached = false
+    }
 
     return window.api.webContentsViewAction(
       this.id,
@@ -264,6 +300,7 @@ export class OverlayManager {
     hidden?: boolean
     dismissOnWindowClick?: boolean
     preserveMainFocus?: boolean
+    onDismiss?: () => void
   }) {
     const overlayId = `overlay-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
     const features = opts?.preserveMainFocus
@@ -290,6 +327,7 @@ export class OverlayManager {
 
     overlay.dismissOnWindowClick = opts?.dismissOnWindowClick ?? true
     overlay.preserveMainFocus = Boolean(opts?.preserveMainFocus)
+    overlay.onDismiss = opts?.onDismiss ?? null
     await overlay.init({ hidden: opts?.hidden })
 
     return overlay
@@ -299,6 +337,7 @@ export class OverlayManager {
     bounds?: Electron.Rectangle
     dismissOnWindowClick?: boolean
     preserveMainFocus?: boolean
+    onDismiss?: () => void
   }) {
     // Try to get an overlay from the pool
     const pooledOverlay = this.overlayPool.pop()
@@ -311,7 +350,9 @@ export class OverlayManager {
 
       pooledOverlay.dismissOnWindowClick = opts?.dismissOnWindowClick ?? true
       pooledOverlay.preserveMainFocus = Boolean(opts?.preserveMainFocus)
+      pooledOverlay.onDismiss = opts?.onDismiss ?? null
       await pooledOverlay.activate({ preserveMainFocus: pooledOverlay.preserveMainFocus })
+      pooledOverlay.armWindowClickDismiss()
       this.overlays.set(pooledOverlay.id, pooledOverlay)
 
       // Refill the pool asynchronously

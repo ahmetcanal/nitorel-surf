@@ -61,6 +61,18 @@
     tabsService.delete(tab.id)
   }
 
+  function handleAuxClick(event: MouseEvent) {
+    if (event.button !== 1 || pinned || tab.pinned) return
+    event.preventDefault()
+    handleClose(event)
+  }
+
+  function handleMouseDown(event: MouseEvent) {
+    if (event.button === 1 && !pinned && !tab.pinned) {
+      event.preventDefault()
+    }
+  }
+
   function handleDragStart(event: DragEvent) {
     event.dataTransfer?.setData('application/x-nitorel-tab-id', tab.id)
     event.dataTransfer?.setData('text/plain', tab.view.urlValue || tab.id)
@@ -124,6 +136,8 @@
   class:no-transition={isResizing}
   style:--width={`${width ?? '0'}px`}
   onclick={handleClick}
+  onauxclick={handleAuxClick}
+  onmousedown={handleMouseDown}
   aria-hidden="true"
   draggable="true"
   use:HTMLDragItem.action={{

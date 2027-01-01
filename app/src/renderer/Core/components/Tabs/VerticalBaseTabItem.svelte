@@ -106,6 +106,18 @@
     tabsService.delete(tab.id, true, false)
   }
 
+  function handleAuxClick(event: MouseEvent) {
+    if (event.button !== 1 || tab.pinned) return
+    event.preventDefault()
+    handleClose(event)
+  }
+
+  function handleMouseDown(event: MouseEvent) {
+    if (event.button === 1 && !tab.pinned) {
+      event.preventDefault()
+    }
+  }
+
   function handleDragStart(event: DragEvent) {
     event.dataTransfer?.setData('application/x-nitorel-tab-id', tab.id)
     event.dataTransfer?.setData('text/plain', tab.view.urlValue || tab.id)
@@ -329,6 +341,8 @@
   style:--tab-id={`tab-${tab.id}`}
   title={tabTooltip}
   onclick={handleClick}
+  onauxclick={handleAuxClick}
+  onmousedown={handleMouseDown}
   aria-hidden="true"
   draggable="true"
   {@attach contextMenu({

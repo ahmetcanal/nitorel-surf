@@ -63,6 +63,7 @@
   }
 
   function openPopover(event: MouseEvent) {
+    event.stopPropagation()
     if (popoverOpen) {
       popoverOpen = false
       return
@@ -283,7 +284,11 @@
 </div>
 
 {#if popoverOpen}
-  <Overlay bounds={popoverBounds} dismissOnWindowClick={true}>
+  <Overlay
+    bounds={popoverBounds}
+    dismissOnWindowClick={true}
+    onDismiss={() => (popoverOpen = false)}
+  >
     <div
       class="ext-popover"
       role="dialog"

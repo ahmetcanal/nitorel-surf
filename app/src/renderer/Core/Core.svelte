@@ -36,7 +36,7 @@
   } from './stores/workspaceRouting'
 
   import { useLogScope, setLogLevel } from '@deta/utils/io'
-  import { ViewLocation, ViewType, type Fn } from '@deta/types'
+  import { ViewLocation, ViewType, type AppThemeId, type Fn } from '@deta/types'
 
   import { ShortcutActions } from '@deta/services/shortcuts'
   import { editableActions, sanitizeShortcutOverrides } from '../../shared/shortcutPolicy'
@@ -76,6 +76,13 @@
   import SyncEncryptionModal from './components/NavigationBar/SyncEncryptionModal.svelte'
   import WorkspaceLockModal from './components/NavigationBar/WorkspaceLockModal.svelte'
   import LanguageSetupModal from './components/NavigationBar/LanguageSetupModal.svelte'
+  import WelcomeIntroModal from './components/NavigationBar/WelcomeIntroModal.svelte'
+  import { normalizeAppTheme } from '../../shared/themePresets'
+  import {
+    applyFullToolbarPreset,
+    applyMinimalToolbarPreset,
+    resetDeskCustomization
+  } from '../../shared/deskCustomization'
   import {
     appLanguage,
     detectSystemLanguage,
@@ -302,11 +309,48 @@
   let languageSetupInitial = $state<AppLanguage>(
     normalizeAppLanguage(config.settingsValue?.app_language, detectSystemLanguage())
   )
+  let welcomeIntroOpen = $state(
+    config.settingsValue?.language_selected !== false &&
+      config.settingsValue?.intro_completed === false
+  )
 
   const handleConfirmLanguageSetup = async (lang: AppLanguage) => {
     setAppLanguage(lang)
     languageSetupOpen = false
+    const shouldShowIntro = config.settingsValue?.intro_completed === false
     await config.updateSettings({ app_language: lang, language_selected: true })
+    if (shouldShowIntro) {
+      welcomeIntroOpen = true
+    }
+  }
+
+  const handleFinishWelcomeIntro = async () => {
+    welcomeIntroOpen = false
+    await config.updateSettings({ intro_completed: true })
+  }
+
+  const handleIntroSelectTheme = (theme: AppThemeId) => {
+    document.documentElement.dataset.nitorelTheme = theme
+    void config.updateSettings({ app_theme: theme })
+  }
+
+  const handleIntroSelectDarkMode = (dark: boolean) => {
+    const appStyle = dark ? 'dark' : 'light'
+    document.documentElement.dataset.colorScheme = appStyle
+    document.documentElement.style.colorScheme = appStyle
+    void config.updateSettings({ app_style: appStyle })
+  }
+
+  const handleIntroSelectToolbarPreset = (preset: 'minimal' | 'standard' | 'full') => {
+    const current = normalizeDeskCustomization(config.settingsValue?.desk_customization)
+    const next =
+      preset === 'minimal'
+        ? applyMinimalToolbarPreset(current)
+        : preset === 'full'
+          ? applyFullToolbarPreset(current)
+          : resetDeskCustomization()
+    const plain = JSON.parse(JSON.stringify(normalizeDeskCustomization(next)))
+    void config.updateSettings({ desk_customization: plain })
   }
 
   const toggleAppLanguage = async () => {
@@ -2113,12 +2157,16 @@
     tabsService.activeTab?.view?.webContents.updatePageQuery(value)
   }, 100)
 
-  // Listen for settings changes and apply color scheme
+  // Listen for settings changes and apply color scheme, theme preset, and intro replay trigger
   onMount(() => {
     const unsubscribe = config.settings.subscribe((settings) => {
       const appStyle = settings?.app_style || 'light'
       document.documentElement.dataset.colorScheme = appStyle
       document.documentElement.style.colorScheme = appStyle
+      document.documentElement.dataset.nitorelTheme = normalizeAppTheme(settings?.app_theme)
+      if (settings?.language_selected !== false && settings?.intro_completed === false) {
+        welcomeIntroOpen = true
+      }
     })
     return unsubscribe
   })
@@ -3253,6 +3301,15 @@
     <LanguageSetupModal
       initialLanguage={languageSetupInitial}
       onConfirm={handleConfirmLanguageSetup}
+    />
+  {:else if welcomeIntroOpen}
+    <WelcomeIntroModal
+      initialTheme={normalizeAppTheme(config.settingsValue?.app_theme)}
+      initialDark={config.settingsValue?.app_style === 'dark'}
+      onSelectTheme={handleIntroSelectTheme}
+      onSelectDarkMode={handleIntroSelectDarkMode}
+      onSelectToolbarPreset={handleIntroSelectToolbarPreset}
+      onFinish={handleFinishWelcomeIntro}
     />
   {/if}
   {#if syncEncryptionOpen}

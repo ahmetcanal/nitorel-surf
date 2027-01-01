@@ -716,6 +716,58 @@ const api = {
   aiSummarizeKeyStatus: () => IPC_EVENTS_RENDERER.aiSummarizeKeyStatus.invoke(),
   aiSummarizeKeySave: (apiKey: string) => IPC_EVENTS_RENDERER.aiSummarizeKeySave.invoke(apiKey),
   aiSummarizeKeyClear: () => IPC_EVENTS_RENDERER.aiSummarizeKeyClear.invoke(),
+  aiCustomStatus: (): Promise<{
+    provider: 'default' | 'gemini' | 'openai-compatible'
+    baseUrl: string
+    model: string
+    hasApiKey: boolean
+  }> => ipcRenderer.invoke('surf-ai-custom:status'),
+  aiCustomSave: (input: {
+    provider?: 'default' | 'gemini' | 'openai-compatible'
+    baseUrl?: string
+    model?: string
+    apiKey?: string
+    clearApiKey?: boolean
+  }): Promise<{
+    ok: boolean
+    error?: string
+    status?: {
+      provider: 'default' | 'gemini' | 'openai-compatible'
+      baseUrl: string
+      model: string
+      hasApiKey: boolean
+    }
+  }> => ipcRenderer.invoke('surf-ai-custom:save', input),
+  aiCustomFetchModels: (override?: {
+    baseUrl?: string
+    apiKey?: string
+  }): Promise<{ ok: boolean; models: string[]; error?: string }> =>
+    ipcRenderer.invoke('surf-ai-custom:models', override),
+  aiCustomTest: (override?: {
+    baseUrl?: string
+    model?: string
+    apiKey?: string
+  }): Promise<{ ok: boolean; models: string[]; message: string }> =>
+    ipcRenderer.invoke('surf-ai-custom:test', override),
+  aiCustomChat: (input: {
+    messages: Array<{ role: 'user' | 'assistant'; content: string }>
+    context?: { kind: 'page' | 'selection'; text: string; title?: string } | null
+  }): Promise<{ ok: true; answer: string; model: string } | { ok: false; error: string }> =>
+    ipcRenderer.invoke('surf-ai-custom:chat', input),
+  aiCustomExtractContext: (
+    sourceId: string,
+    kind: 'page' | 'selection'
+  ): Promise<
+    | {
+        ok: true
+        kind: 'page' | 'selection'
+        text: string
+        title: string
+        truncated: boolean
+        sourceLength: number
+      }
+    | { ok: false; message: string }
+  > => ipcRenderer.invoke('surf-ai-custom:extract-context', { sourceId, kind }),
   nitorelMarksAgenda: () => IPC_EVENTS_RENDERER.nitorelMarksAgenda.invoke(),
   nitorelMarksProjectCreate: (input: { version: number; title: string; due_date: string | null }) =>
     IPC_EVENTS_RENDERER.nitorelMarksProjectCreate.invoke(input),

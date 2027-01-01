@@ -3,6 +3,9 @@ import { promises as fs } from 'fs'
 import path from 'path'
 import { pickLang } from '@deta/utils/i18n'
 import defuddleSource from './vendor/defuddle.full.js?raw'
+import { getUserConfig } from './config'
+import { requestOpenAICompatibleChat } from './openaiCompatibleClient'
+import { sanitizeOpenAIBaseUrl, sanitizeOpenAIModel } from './openaiCompatiblePolicy'
 import { normalizeElectronUserAgent } from './userAgent'
 import {
   GEMINI_DEFAULT_MODEL,
@@ -463,6 +466,63 @@ export async function summarizeWebContents(
   }
 
   if (contents.isDestroyed()) return false
+
+  const userSettings = getUserConfig().settings
+  const useOpenAICompatible =
+    userSettings?.ai_provider === 'openai-compatible' &&
+    Boolean(sanitizeOpenAIBaseUrl(userSettings.ai_openai_base_url)) &&
+    Boolean(sanitizeOpenAIModel(userSettings.ai_openai_model))
+
+  if (useOpenAICompatible) {
+    const prompt = [
+      pickLang(
+        isSelection
+          ? 'Seçili metni Türkçe olarak net ve özlü şekilde özetle.'
+          : 'Web sayfasını Türkçe olarak net ve özlü şekilde özetle.',
+        isSelection
+          ? 'Summarize the selected text clearly and concisely in English.'
+          : 'Summarize the web page clearly and concisely in English.'
+      ),
+      pickLang(
+        'Önce 1-2 cümlelik Ana Fikir, ardından 4-6 kısa madde (•) yaz.',
+        'Start with a 1-2 sentence Main Idea, then 4-6 short bullet points (•).'
+      ),
+      title ? pickLang(`Başlık: ${title}`, `Title: ${title}`) : '',
+      url ? pickLang(`Adres: ${url}`, `URL: ${url}`) : '',
+      pickLang('İçerik:', 'Content:'),
+      content.slice(0, MAX_SUMMARY_INPUT_CHARS)
+    ]
+      .filter(Boolean)
+      .join('\n')
+
+    const customRes = await requestOpenAICompatibleChat({
+      messages: [{ role: 'user', content: prompt }],
+      maxTokens: 700,
+      temperature: 0.25
+    })
+    if (contents.isDestroyed()) return false
+    if (customRes.ok) {
+      await showSummaryOverlay(contents, {
+        title,
+        summary: customRes.answer,
+        badge: `OpenAI · ${customRes.model}`
+      })
+      return true
+    }
+
+    const fallback = buildLocalExtractiveSummary({ title, content, headings })
+    await showSummaryOverlay(contents, {
+      title,
+      summary: fallback,
+      badge: pickLang('Yerel Yedek', 'Local Fallback'),
+      hint: pickLang(
+        `${customRes.error} Aşağıda yerel hızlı özet gösteriliyor.`,
+        `${customRes.error} Showing a local quick summary below.`
+      )
+    })
+    return false
+  }
+
   const apiKey = await loadGeminiApiKey()
 
   if (!apiKey) {
@@ -472,8 +532,8 @@ export async function summarizeWebContents(
       summary: localSummary,
       badge: pickLang('Yerel Hızlı Özet', 'Local Quick Summary'),
       hint: pickLang(
-        'Ücretsiz Gemini AI özeti için Ayarlar → Genel → Sayfa Özeti (Gemini) bölümünden Google AI Studio anahtarı ekleyebilirsiniz.',
-        'For free Gemini AI summaries, add a Google AI Studio key in Settings → General → Page Summary (Gemini).'
+        'AI özeti için Ayarlar → Genel → Yapay Zekâ bölümünden Gemini anahtarı veya kendi OpenAI uyumlu sunucunu (Ollama, LM Studio) ekleyebilirsin.',
+        'For AI summaries, add a Gemini key or your own OpenAI-compatible server (Ollama, LM Studio) in Settings → General → AI.'
       )
     })
     return true

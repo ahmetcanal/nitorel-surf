@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { wait } from '@deta/utils'
+  import { normalizeAppTheme } from '../../shared/themePresets'
   import SelectionCaptureOverlay from './SelectionCaptureOverlay.svelte'
   import PageMenuOverlay from './PageMenuOverlay.svelte'
 
@@ -44,6 +45,7 @@
       const appStyle = settings?.app_style || 'light'
       document.documentElement.dataset.colorScheme = appStyle
       document.documentElement.style.colorScheme = appStyle
+      document.documentElement.dataset.nitorelTheme = normalizeAppTheme(settings?.app_theme)
 
       // Listen for theme changes
       // @ts-ignore - window.api is injected
@@ -52,11 +54,13 @@
           const newAppStyle = newSettings?.app_style || 'light'
           document.documentElement.dataset.colorScheme = newAppStyle
           document.documentElement.style.colorScheme = newAppStyle
+          document.documentElement.dataset.nitorelTheme = normalizeAppTheme(newSettings?.app_theme)
         }) ??
         window.api.onUserConfigSettingsChange?.((newSettings) => {
           const newAppStyle = newSettings?.app_style || 'light'
           document.documentElement.dataset.colorScheme = newAppStyle
           document.documentElement.style.colorScheme = newAppStyle
+          document.documentElement.dataset.nitorelTheme = normalizeAppTheme(newSettings?.app_theme)
         })
 
       return () => cleanup?.()

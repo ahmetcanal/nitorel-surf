@@ -29,6 +29,8 @@ import { useNotebookManager } from '../notebooks'
 import { ViewManagerEmitterNames, ViewType } from '../views/types'
 import { type AIQueryPayload, useMessagePortPrimary } from '../messagePort'
 import {
+  buildCustomSearchUrl,
+  CUSTOM_SEARCH_ENGINE_KEY,
   DEFAULT_SEARCH_ENGINE,
   getFormattedDate,
   isDev,
@@ -907,6 +909,19 @@ export class BrowserService {
       return bangUrl
     }
 
+    const encodedQuery = encodeURIComponent(query)
+
+    if (this.config.settingsValue?.search_engine === CUSTOM_SEARCH_ENGINE_KEY) {
+      const customUrl = buildCustomSearchUrl(
+        this.config.settingsValue?.custom_search_url,
+        encodedQuery
+      )
+      if (customUrl) {
+        this.log.debug('Using custom search engine')
+        return customUrl
+      }
+    }
+
     const defaultSearchEngine =
       SEARCH_ENGINES.find((e) => e.key === this.config.settingsValue.search_engine) ??
       SEARCH_ENGINES.find((e) => e.key === DEFAULT_SEARCH_ENGINE)
@@ -916,7 +931,7 @@ export class BrowserService {
 
     this.log.debug('Using configured search engine', defaultSearchEngine.key)
 
-    const searchURL = defaultSearchEngine.getUrl(encodeURIComponent(query))
+    const searchURL = defaultSearchEngine.getUrl(encodedQuery)
     return searchURL
   }
 

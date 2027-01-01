@@ -148,6 +148,15 @@
   style:--height={`${height ?? '40'}px`}
   style:--tab-id={`tab-${tab.id}`}
   onclick={handleClick}
+  onauxclick={(e) => {
+    if (e.button === 1 && !tab.pinned) {
+      e.preventDefault()
+      handleClose(e)
+    }
+  }}
+  onmousedown={(e) => {
+    if (e.button === 1 && !tab.pinned) e.preventDefault()
+  }}
   aria-hidden="true"
   draggable="true"
   {@attach contextMenu({

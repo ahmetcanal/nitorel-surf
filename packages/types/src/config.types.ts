@@ -9,6 +9,10 @@ export type DeskCustomShortcut = {
 
 export type BookmarksBarMode = 'horizontal' | 'always' | 'off'
 
+export type AppThemeId = 'paper' | 'snow' | 'sepia' | 'forest' | 'ocean' | 'nord' | 'midnight'
+
+export type AiProviderMode = 'default' | 'gemini' | 'openai-compatible'
+
 export type DeskCustomizationSettings = {
   show_greeting?: boolean
   show_nitorel_apps?: boolean
@@ -21,6 +25,11 @@ export type DeskCustomizationSettings = {
   show_bookmarks?: boolean
   show_media?: boolean
   bookmarks_bar_mode?: BookmarksBarMode
+  toolbar_reader_mode?: boolean
+  toolbar_screenshot?: boolean
+  toolbar_password_vault?: boolean
+  toolbar_bookmarks_save?: boolean
+  toolbar_extensions?: boolean
   toolbar_nito?: boolean
   toolbar_github?: boolean
   toolbar_feedcrumb?: boolean
@@ -41,9 +50,16 @@ export type AppLanguage = 'tr' | 'en'
 export type UserSettings = {
   app_language?: AppLanguage
   language_selected?: boolean
+  intro_completed?: boolean
   embedding_model: 'english_small' | 'english_large' | 'multilingual_small' | 'multilingual_large'
   tabs_orientation: 'vertical' | 'horizontal'
   app_style: 'light' | 'dark' // Note intentionally used app_style as "app_theme" would be themes in the future?
+  app_theme?: AppThemeId
+  ai_provider?: AiProviderMode
+  ai_openai_base_url?: string
+  ai_openai_model?: string
+  custom_search_url?: string
+  custom_search_name?: string
   use_semantic_search: boolean
   save_to_user_downloads: boolean
   automatic_chat_prompt_generation: boolean

@@ -13,7 +13,8 @@
     disabled,
     autofocus = false,
     dismissOnWindowClick = true,
-    onReady
+    onReady,
+    onDismiss
   }: OverlayProps = $props()
 
   const overlayManager = useOverlayManager()
@@ -48,7 +49,8 @@
     const created = await overlayManager.create({
       bounds,
       dismissOnWindowClick,
-      preserveMainFocus: !autofocus
+      preserveMainFocus: !autofocus,
+      onDismiss
     })
     if (destroyed) {
       overlayManager.destroy(created.id)
