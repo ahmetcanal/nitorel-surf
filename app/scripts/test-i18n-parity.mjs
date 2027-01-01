@@ -16,6 +16,7 @@ import {
   setAppLanguage,
   t
 } from '../../packages/utils/src/i18n/index.ts'
+import { resolvePlatformUpdateStatus } from '../src/main/updateVersionPolicy.ts'
 import {
   WEB_CONTENTS_ERRORS,
   WEB_CONTENTS_ERRORS_EN,
@@ -204,4 +205,28 @@ test('Legacy-mode Svelte components never use non-reactive fromStore(appLanguage
       `${rel} must reactively subscribe to appLanguage`
     )
   }
+})
+
+test('release notes in version.json come in Turkish and English for every platform', () => {
+  const data = JSON.parse(read('site/public/version.json'))
+  for (const [name, section] of Object.entries({
+    linux: data,
+    windows: data.windows,
+    macos: data.macos,
+    android: data.android
+  })) {
+    for (const key of ['notes', 'notes_en']) {
+      const text = section[key]
+      assert.ok(typeof text === 'string' && text.trim(), `${name}.${key} is missing`)
+      assert.ok(text.length <= 240, `${name}.${key} would be cut off`)
+    }
+  }
+  for (const platform of ['linux', 'win32', 'darwin']) {
+    const status = resolvePlatformUpdateStatus('0.0.1', data, platform)
+    const source = { linux: data, win32: data.windows, darwin: data.macos }[platform]
+    assert.equal(status.notes, source.notes)
+    assert.equal(status.notesEn, source.notes_en)
+  }
+  const settings = read('app/src/renderer/Settings/Settings.svelte')
+  assert.match(settings, /L\(updateStatus\.notes, updateStatus\.notesEn \?\? updateStatus\.notes\)/)
 })

@@ -63,6 +63,7 @@
     latest: string
     url: string
     notes: string
+    notesEn?: string
     channel?: 'pacman' | 'windows-installer' | 'macos-dmg' | 'manual'
     installHint?: string
     sha256?: string
@@ -1451,7 +1452,9 @@
                 {/if}
               </p>
               {#if updateStatus.notes}
-                <p class="update-banner-notes">{updateStatus.notes}</p>
+                <p class="update-banner-notes">
+                  {L(updateStatus.notes, updateStatus.notesEn ?? updateStatus.notes)}
+                </p>
               {/if}
               <div class="update-banner-actions">
                 {#if updateStatus.channel === 'windows-installer' && updateStatus.sha256}

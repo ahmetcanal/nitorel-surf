@@ -21,7 +21,10 @@ export interface ResolvedSurfUpdateStatus {
   current: string
   latest: string
   url: string
+  /** Turkish release notes, or the only text there is. */
   notes: string
+  /** English release notes (`notes_en` in version.json). */
+  notesEn?: string
   channel: SurfUpdateChannel
   installHint: string
   sha256?: string
@@ -40,6 +43,16 @@ const ALLOWED_RELEASE_UPDATE_URL_RE =
 const ALLOWED_WINDOWS_EXE_DOWNLOAD_RE =
   /^https:\/\/github\.com\/ahmetcanal\/nitorel-surf\/releases\/download\/[^\s]+\.exe$/i
 const SHA256_HEX_RE = /^[a-f0-9]{64}$/i
+
+const MAX_NOTES_LENGTH = 240
+
+/** Release notes come in both languages; the window picks one, so a language change applies live. */
+function readReleaseNotes(source: Record<string, unknown>): { notes: string; notesEn?: string } {
+  const read = (value: unknown) =>
+    typeof value === 'string' ? value.trim().slice(0, MAX_NOTES_LENGTH) : ''
+  const notesEn = read(source.notes_en)
+  return { notes: read(source.notes), ...(notesEn ? { notesEn } : {}) }
+}
 
 export function parsePackageVersion(raw: string | null | undefined): ParsedPackageVersion | null {
   if (typeof raw !== 'string') return null
@@ -134,12 +147,7 @@ export function resolvePlatformUpdateStatus(
       typeof section.url === 'string' && ALLOWED_RELEASE_UPDATE_URL_RE.test(section.url.trim())
         ? section.url.trim()
         : fallback.url
-    const notes =
-      typeof section.notes === 'string'
-        ? section.notes.trim().slice(0, 240)
-        : typeof data.notes === 'string'
-          ? data.notes.trim().slice(0, 240)
-          : ''
+    const notes = readReleaseNotes(typeof section.notes === 'string' ? section : data)
     const sha256 =
       typeof section.sha256 === 'string' && SHA256_HEX_RE.test(section.sha256.trim())
         ? section.sha256.trim().toLowerCase()
@@ -149,7 +157,7 @@ export function resolvePlatformUpdateStatus(
       current,
       latest: latest || current,
       url,
-      notes,
+      ...notes,
       channel: fallback.channel,
       installHint: fallback.installHint,
       ...(sha256 ? { sha256 } : {})
@@ -161,14 +169,13 @@ export function resolvePlatformUpdateStatus(
     typeof data.url === 'string' && ALLOWED_LINUX_UPDATE_URL_RE.test(data.url.trim())
       ? data.url.trim()
       : LINUX_UPDATE_FALLBACK_URL
-  const notes = typeof data.notes === 'string' ? data.notes.trim().slice(0, 240) : ''
 
   return {
     available: isNewerPackageVersion(current, latest),
     current,
     latest: latest || current,
     url,
-    notes,
+    ...readReleaseNotes(data),
     channel: platform === 'linux' ? 'pacman' : 'manual',
     installHint: platform === 'linux' ? 'pacman -Syu' : 'nitorel.surf/#kurulum'
   }

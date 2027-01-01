@@ -1891,7 +1891,8 @@ class MainActivity : AppCompatActivity() {
             sheet.action(
                 R.drawable.ic_download,
                 getString(R.string.update_available_title, update.latestVersion),
-                update.notes.ifBlank { getString(R.string.update_available_body) },
+                update.notesFor(AppLanguage.activeLanguageCode())
+                    .ifBlank { getString(R.string.update_available_body) },
             ) {
                 openTab(update.url)
             }
@@ -2496,7 +2497,8 @@ class MainActivity : AppCompatActivity() {
         if (update != null) {
             link(
                 getString(R.string.update_available_title, update.latestVersion),
-                update.notes.ifBlank { getString(R.string.update_available_body) },
+                update.notesFor(AppLanguage.activeLanguageCode())
+                    .ifBlank { getString(R.string.update_available_body) },
             ) { open(update.url) }
         }
         link(getString(R.string.check_updates), getString(R.string.version_line, BuildConfig.VERSION_NAME)) {
