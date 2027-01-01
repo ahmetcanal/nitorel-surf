@@ -3196,13 +3196,6 @@ binary-extensions@^2.0.0:
   resolved "https://registry.npmjs.org/binary-extensions/-/binary-extensions-2.3.0.tgz"
   integrity sha512-Ceh+7ox5qe7LJuLHoY0feh3pHuUDHAcRUeyL2VYghZwfpkNIy/+8Ocg0a3UuSoYzavmylwuLWQOf3hl0jjMMIw==
 
-bindings@^1.5.0:
-  version "1.5.0"
-  resolved "https://registry.npmjs.org/bindings/-/bindings-1.5.0.tgz"
-  integrity sha512-p2q/t/mhvuOj/UeLlV6566GD/guowlr0hHxClI0W9m7MWYkL1F0hLo+0Aexs9HSPCtR1SXQ0TD3MMKrXZajbiQ==
-  dependencies:
-    file-uri-to-path "1.0.0"
-
 bits-ui@^2.9.3:
   version "2.9.3"
   resolved "https://registry.npmjs.org/bits-ui/-/bits-ui-2.9.3.tgz"
@@ -4231,14 +4224,6 @@ electron-builder@^26.18.0:
     simple-update-notifier "2.0.0"
     yargs "^17.6.2"
 
-electron-drag-click@^1.0.5:
-  version "1.0.5"
-  resolved "https://registry.npmjs.org/electron-drag-click/-/electron-drag-click-1.0.5.tgz"
-  integrity sha512-PLhV6VFsN+ZnZUf9mvsrnGTTfqo8EbLXap+I7jsP5hzvAuRKV0z3hT6nxCQwLzZaM3sSW6MY/z7UnQfCubV1RA==
-  dependencies:
-    bindings "^1.5.0"
-    node-addon-api "^3.0.2"
-
 electron-publish@26.18.0:
   version "26.18.0"
   resolved "https://registry.yarnpkg.com/electron-publish/-/electron-publish-26.18.0.tgz#fce508669730d9dbc7d99a54498fbd536e38eb06"
@@ -5120,11 +5105,6 @@ file-entry-cache@^6.0.1:
   integrity sha512-7Gps/XWymbLk2QLYK4NzpMOrYjMhdIxXuIvy2QBsLE6ljuodKvdkWs/cpyJJ3CVIVpH0Oi1Hvg1ovbMzLdFBBg==
   dependencies:
     flat-cache "^3.0.4"
-
-file-uri-to-path@1.0.0:
-  version "1.0.0"
-  resolved "https://registry.npmjs.org/file-uri-to-path/-/file-uri-to-path-1.0.0.tgz"
-  integrity sha512-0Zt+s3L7Vf1biwWZ29aARiVYLx7iMGnEUl9x33fbB/j3jR81u/O2LbqK+Bm1CDSNDKVtJ/YjwY7TUd5SkeLQLw==
 
 filelist@^1.0.4:
   version "1.0.4"
@@ -7440,11 +7420,6 @@ node-abi@^4.2.0:
   integrity sha512-kg6gYHoM3asqVgzjneZMQkNaTAfOqa6RY1GoRbyjRAa1isp7bonxDff3J7doGWy+zU48GqqvUT/h0YG+9QsKbw==
   dependencies:
     semver "^7.6.3"
-
-node-addon-api@^3.0.2:
-  version "3.2.1"
-  resolved "https://registry.npmjs.org/node-addon-api/-/node-addon-api-3.2.1.tgz"
-  integrity sha512-mmcei9JghVNDYydghQmeDX8KoAm0FAiYyIcUt/N4nhyAipB17pllZQDOJD2fotxABnt4Mdz+dKTO7eftLg4d0A==
 
 node-addon-api@^7.0.0:
   version "7.1.1"

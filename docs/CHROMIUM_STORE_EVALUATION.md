@@ -21,7 +21,7 @@ What changed for Surf between 42 and 45:
 | macOS 12 is no longer supported                                  | `minimumSystemVersion` is `13.0`                                                       |
 | New permission name `geolocation-approximate`                    | Own prompt text in Turkish and English                                                 |
 
-`electron-builder` moved from `24.13.3` to `26.18.0` in the same change. Packages were built for Linux (AppImage, deb, unpacked), and unpacked for Windows x64 and macOS arm64, on Linux. The NSIS installer and the `.dmg` still need a run on their own systems.
+`electron-builder` moved from `24.13.3` to `26.18.0` in the same change, and the unused `electron-drag-click` native module was removed. Packages were built for Linux (AppImage, deb, unpacked), and unpacked for Windows x64 and macOS arm64, on Linux. The NSIS installer and the `.dmg` still need a run on their own systems.
 
 Sections 1 to 4 are the original record and describe `42.11.16`.
 

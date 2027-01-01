@@ -38,7 +38,6 @@
     "cross-fetch": "^4.0.0",
     "d3-drag": "^3.0.0",
     "d3-selection": "^3.0.0",
-    "electron-drag-click": "^1.0.5",
     "iconify-icon": "^2.1.0",
     "sharp": "^0.35.5",
     "svelte-dnd-list": "^0.1.8",
