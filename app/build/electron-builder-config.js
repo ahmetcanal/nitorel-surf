@@ -8,12 +8,31 @@ const params = {
   pkgrel: process.env.APP_PKGREL || ''
 }
 
+const buildResources = params.buildResourcesDir || 'build/resources/prod'
+
+// Developer ID signing and notarization need the Apple secrets (see docs/MACOS.md). Without
+// MAC_SIGN=true the app only gets an ad-hoc signature in afterpack.js.
+const signMac = process.env.MAC_SIGN === 'true'
+
+if (signMac && process.platform === 'darwin') {
+  // Fail here instead of shipping a build that is unsigned or not notarized by accident.
+  const missing = [
+    'CSC_LINK',
+    'CSC_KEY_PASSWORD',
+    'APPLE_ID',
+    'APPLE_APP_SPECIFIC_PASSWORD',
+    'APPLE_TEAM_ID'
+  ].filter((name) => !process.env[name])
+  if (missing.length) throw new Error(`MAC_SIGN=true but missing: ${missing.join(', ')}`)
+}
+
 function electronBuilderConfig() {
   return {
+    ...(signMac ? { forceCodeSigning: true } : {}),
     appId: 'com.nitorel.surf',
     productName: params.buildName,
     directories: {
-      buildResources: params.buildResourcesDir || 'build/resources/prod'
+      buildResources
     },
     extraMetadata: {
       version: params.appVersion,
@@ -77,14 +96,31 @@ function electronBuilderConfig() {
       deleteAppDataOnUninstall: false
     },
     mac: {
-      identity: null, // this skips code signing
-      extendInfo: [
-        "NSCameraUsageDescription: Application requests access to the device's camera.",
-        "NSMicrophoneUsageDescription: Application requests access to the device's microphone.",
-        "NSDocumentsFolderUsageDescription: Application requests access to the user's Documents folder.",
-        "NSDownloadsFolderUsageDescription: Application requests access to the user's Downloads folder.",
-        'NSScreenCaptureUsageDescription: Application requests access to capture the screen.'
-      ]
+      target: ['dmg'],
+      category: 'public.app-category.productivity',
+      // The oldest macOS that Electron 42 runs on.
+      minimumSystemVersion: '12.0',
+      darkModeSupport: true,
+      hardenedRuntime: true,
+      entitlements: `${buildResources}/entitlements.mac.plist`,
+      entitlementsInherit: `${buildResources}/entitlements.mac.plist`,
+      ...(signMac
+        ? { notarize: { teamId: process.env.APPLE_TEAM_ID } }
+        : { identity: null, notarize: false }),
+      // An object, merged into Info.plist as is. macOS shows these texts in its permission
+      // prompts, so each one is in both languages.
+      extendInfo: {
+        NSCameraUsageDescription:
+          'A website you opened wants to use the camera. · Açtığın bir site kamerayı kullanmak istiyor.',
+        NSMicrophoneUsageDescription:
+          'A website you opened wants to use the microphone. · Açtığın bir site mikrofonu kullanmak istiyor.',
+        NSDocumentsFolderUsageDescription:
+          'Nitorel Surf opens and saves files you choose in Documents. · Nitorel Surf, Belgeler klasöründe seçtiğin dosyaları açar ve kaydeder.',
+        NSDownloadsFolderUsageDescription:
+          'Nitorel Surf saves your downloads here. · Nitorel Surf indirmelerini buraya kaydeder.',
+        NSScreenCaptureUsageDescription:
+          'A website you opened wants to share your screen. · Açtığın bir site ekranını paylaşmak istiyor.'
+      }
     },
     dmg: {
       artifactName: `${params.buildName}-${params.appVersion}.\${arch}.\${ext}`
@@ -105,7 +141,6 @@ function electronBuilderConfig() {
     fileAssociations: [
       {
         name: 'Hypertext Markup Language',
-        isPackage: true,
         role: 'Editor',
         rank: 'Default',
         ext: 'html'

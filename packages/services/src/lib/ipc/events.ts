@@ -694,7 +694,7 @@ export type SurfUpdateStatusOutput = {
   latest: string
   url: string
   notes: string
-  channel?: 'pacman' | 'windows-installer' | 'manual'
+  channel?: 'pacman' | 'windows-installer' | 'macos-dmg' | 'manual'
   installHint?: string
   sha256?: string
 }

@@ -14,6 +14,10 @@ Follow the [Omarchy installation guide](OMARCHY.md) for the official GPG-signed 
 
 SHA-256 checks the download against the release checksum; it is not an Authenticode signature. See the [code-signing policy](../CODE_SIGNING.md).
 
+## macOS
+
+There is no public macOS release yet. See [macOS builds](MACOS.md) for test builds and what is left to do.
+
 ## Building from source
 
 See the [contribution guide](../CONTRIBUTING.md) and the [Omarchy development instructions](OMARCHY.md). A source build does not imply an official release for additional platforms.

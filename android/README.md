@@ -35,7 +35,7 @@ The debug build installs as `com.nitorel.surf.debug` next to a release build. De
 
 Dump, Marks and Day use the browser's own sign-in: sign in at `nitorel.com/profil` in a Surf tab with the email code. Requests run from a hidden `nitorel.com` page with the session cookie, as on desktop. Google sign-in does not work inside an app WebView.
 
-### Account and sync (⋮ → Nitorel account and sync)
+### Account and sync (⋮ → Settings → Nitorel account and sync)
 
 Connecting the account uses the same OAuth flow as desktop (dynamic client registration, PKCE, consent screen). Tokens are encrypted with an Android Keystore key. Both syncs are off until turned on:
 
@@ -51,9 +51,10 @@ Connecting the account uses the same OAuth flow as desktop (dynamic client regis
 - **Address suggestions** from open tabs, collections and history. **Site icons** in tabs, collections and history.
 - **Reading mode** and the **Markdown clipper** read the article with Defuddle (MIT, vendored in `assets/`). The clipper saves a `.md` file to the phone, to a notebook, to Marks with a summary, or to the vault.
 - **Ask Surf** opens `nitorel.surf/sor` with the page or selection attached.
-- **Content blocking**: plain host rules from EasyList, EasyPrivacy and Peter Lowe's list (refreshed weekly). It can be paused per site or turned off.
+- **Content blocking**: plain host rules from EasyList, EasyPrivacy and Peter Lowe's list (refreshed weekly). It can be paused per site (⋮) or turned off (Settings).
 - **Page tools** (⋮ on a page): find in page, translate the page (Google Translate, in a new tab), desktop site per tab, text size, add the page to the Home screen, print or save as PDF, and clear the site's cookies and stored data.
-- **Privacy and security** (⋮): HTTPS first (back to HTTP only when a site has no HTTPS), tracking parameters (`utm_*`, `fbclid`, `gclid`…) removed from links, and common cookie-consent windows hidden while blocking is on. Phishing and malware pages are stopped by WebView's Google Safe Browsing. A page that answers 404 or 410 offers its Wayback Machine copy.
+- **Settings** (⋮ → Settings): one screen, grouped like desktop's: account, language, appearance, text size, default browser, search engine and suggestions, privacy, clearing browsing data, and version with an update check.
+- **Privacy and security** (in Settings): HTTPS first (back to HTTP only when a site has no HTTPS), tracking parameters (`utm_*`, `fbclid`, `gclid`…) removed from links, and common cookie-consent windows hidden while blocking is on. Phishing and malware pages are stopped by WebView's Google Safe Browsing. A page that answers 404 or 410 offers its Wayback Machine copy.
 - **Downloads** (⋮ → Downloads): Surf's downloads with their state; tap to open, × to delete, or open Android's Downloads folder.
 - **Launcher shortcuts** (long-press the icon): New tab, New private tab, Collections, Note to Dump. Surf asks a few times to become the default browser.
 

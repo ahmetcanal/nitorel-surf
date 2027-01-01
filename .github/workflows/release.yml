@@ -27,6 +27,10 @@ on:
         type: boolean
         description: 'Run macOS x64 build'
         default: false
+      sign_macos:
+        type: boolean
+        description: 'Sign and notarize macOS builds (needs the Apple secrets, see docs/MACOS.md)'
+        default: false
       run_windows_x64:
         type: boolean
         description: 'Run Windows x64 build'
@@ -56,7 +60,7 @@ jobs:
         run: |
           matrix='{"include":['
           if [[ "$RUN_MACOS_ARM" == "true" ]]; then
-            matrix="$matrix{\"os\":\"macos-14\",\"architecture\":\"arm\",\"build_command\":\"yarn build:desktop:mac:arm\"},"
+            matrix="$matrix{\"os\":\"macos-15\",\"architecture\":\"arm\",\"build_command\":\"yarn build:desktop:mac:arm\"},"
           fi
           if [[ "$RUN_MACOS_X64" == "true" ]]; then
             matrix="$matrix{\"os\":\"macos-15-intel\",\"architecture\":\"x64\",\"build_command\":\"yarn build:desktop:mac:x64\"},"
@@ -123,6 +127,26 @@ jobs:
           yarn config set network-timeout 300000
           yarn install --frozen-lockfile --network-timeout 300000
 
+      # Only a signed macOS build gets the Apple secrets: electron-builder would also try to use
+      # CSC_LINK for the Windows installer.
+      - name: Load Apple signing secrets
+        if: inputs.sign_macos && startsWith(matrix.os, 'macos')
+        env:
+          CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.MAC_CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          for name in CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Missing secret for $name (docs/MACOS.md)"
+              exit 1
+            fi
+            delimiter="EOF_$(openssl rand -hex 16)"
+            { echo "$name<<$delimiter"; printf '%s\n' "${!name}"; echo "$delimiter"; } >> "$GITHUB_ENV"
+          done
+
       - name: build for ${{ matrix.os }}-${{ matrix.architecture }}
         run: ${{ matrix.build_command }}
         env:
@@ -139,6 +163,8 @@ jobs:
           M_VITE_PRODUCT_NAME: 'Nitorel Surf'
           BUILD_RESOURCES_DIR: build/resources/prod
           LINUX_TARGETS: AppImage,deb
+
+          MAC_SIGN: ${{ inputs.sign_macos && startsWith(matrix.os, 'macos') }}
 
           R_VITE_MAIN_ONBOARDING_VIDEO_URL: ${{ secrets.MAIN_ONBOARDING_VIDEO_URL }}/${{ inputs.app_version }}
 

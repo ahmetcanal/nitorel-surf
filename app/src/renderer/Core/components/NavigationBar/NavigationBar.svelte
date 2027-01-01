@@ -312,7 +312,7 @@
     latest: string
     url: string
     notes?: string
-    channel?: 'pacman' | 'windows-installer' | 'manual'
+    channel?: 'pacman' | 'windows-installer' | 'macos-dmg' | 'manual'
     installHint?: string
   }
 
@@ -332,17 +332,19 @@
     const actionHint =
       banner.channel === 'windows-installer'
         ? L('Windows kurucusunu (.exe) indir', 'Download Windows installer (.exe)')
-        : banner.channel === 'pacman'
-          ? L(
-              'pacman -Syu ile güncelle — yönergeleri aç',
-              'Update with pacman -Syu — open instructions'
-            )
-          : banner.installHint
+        : banner.channel === 'macos-dmg'
+          ? L('macOS paketini (.dmg) indir', 'Download macOS package (.dmg)')
+          : banner.channel === 'pacman'
             ? L(
-                `${banner.installHint} — yönergeleri aç`,
-                `${banner.installHint} — open instructions`
+                'pacman -Syu ile güncelle — yönergeleri aç',
+                'Update with pacman -Syu — open instructions'
               )
-            : L('güncelleme yönergelerini aç', 'open update instructions')
+            : banner.installHint
+              ? L(
+                  `${banner.installHint} — yönergeleri aç`,
+                  `${banner.installHint} — open instructions`
+                )
+              : L('güncelleme yönergelerini aç', 'open update instructions')
     const base = L(
       `Yeni Nitorel Surf sürümü hazır: ${versionNote} · ${actionHint}`,
       `New Nitorel Surf version available: ${versionNote} · ${actionHint}`

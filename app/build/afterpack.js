@@ -1,3 +1,4 @@
+const { execFileSync } = require('child_process')
 const path = require('path')
 const { flipFuses, FuseVersion, FuseV1Options } = require('@electron/fuses')
 const { Arch } = require('electron-builder')
@@ -37,4 +38,20 @@ module.exports = async function afterPack(context) {
     [FuseV1Options.EnableNodeCliInspectArguments]: false,
     [FuseV1Options.OnlyLoadAppFromAsar]: true
   })
+
+  // Without a Developer ID the packed bundle keeps Electron's signature, which no longer matches
+  // its contents: a downloaded copy is then reported as damaged and cannot be opened at all. An
+  // ad-hoc signature over the finished bundle keeps it openable from Privacy & Security.
+  if (
+    context.electronPlatformName === 'darwin' &&
+    process.platform === 'darwin' &&
+    process.env.MAC_SIGN !== 'true'
+  ) {
+    execFileSync('codesign', ['--force', '--deep', '--sign', '-', electronBinaryPath], {
+      stdio: 'inherit'
+    })
+    execFileSync('codesign', ['--verify', '--deep', '--strict', electronBinaryPath], {
+      stdio: 'inherit'
+    })
+  }
 }

@@ -63,6 +63,7 @@ import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
+import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
@@ -162,6 +163,7 @@ class MainActivity : AppCompatActivity() {
     private var orientationBeforeFullscreen: Int? = null
     private var tabSheet: BottomSheetDialog? = null
     private var languageSheet: BottomSheetDialog? = null
+    private var settings: SettingsPanel? = null
 
     /** True while the bars are hidden for reading; scrolling up or a new page brings them back. */
     private var chromeHidden = false
@@ -292,6 +294,8 @@ class MainActivity : AppCompatActivity() {
             } else {
                 binding.root.postDelayed({ maybeAskDefault() }, 1_500)
             }
+        } else if (savedInstanceState.getBoolean(STATE_SETTINGS_OPEN)) {
+            binding.root.post { if (!isFinishing && !isDestroyed) showSettings() }
         }
     }
 
@@ -382,6 +386,8 @@ class MainActivity : AppCompatActivity() {
         exitFullscreen()
         tabSheet?.dismiss()
         languageSheet?.dismiss()
+        val settingsOpen = settings?.showing == true
+        settings?.dialog?.dismiss()
         suggestions?.dismiss()
         collections.dismiss()
         notebooks.dismiss()
@@ -396,6 +402,13 @@ class MainActivity : AppCompatActivity() {
         buildChrome()
         active = null
         shown?.let(::showTab) ?: tabs.lastOrNull()?.let(::showTab)
+        if (settingsOpen) showSettings()
+    }
+
+    /** Choosing a language recreates the activity: the settings it was chosen in open again. */
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(STATE_SETTINGS_OPEN, settings?.showing == true)
     }
 
     override fun onPause() {
@@ -412,6 +425,7 @@ class MainActivity : AppCompatActivity() {
         fileChooserCallback?.onReceiveValue(null)
         tabSheet?.dismiss()
         languageSheet?.dismiss()
+        settings?.dialog?.dismiss()
         collections.dismiss()
         notebooks.dismiss()
         marks.dismiss()
@@ -651,6 +665,7 @@ class MainActivity : AppCompatActivity() {
         val local = found.distinctBy { it.url }.take(5)
         renderSuggestions(local)
         if (tab?.isPrivate == true) return
+        if (!searchSuggest.isEnabled(this)) return
         searchSuggest.fetch(text) { predictions ->
             if (!binding.address.hasFocus() || binding.address.text.toString() != text) return@fetch
             val searches = predictions.map { Suggestion(it, "", AddressInput.searchUrl(it), SuggestionKind.SEARCH) }
@@ -1938,21 +1953,7 @@ class MainActivity : AppCompatActivity() {
                 tab.webView.reload()
             }
         }
-        sheet.action(
-            R.drawable.ic_shield,
-            getString(if (blocker.enabled) R.string.blocker_turn_off else R.string.blocker_turn_on),
-            getString(if (blocker.enabled) R.string.blocker_status_on else R.string.blocker_status_off),
-        ) {
-            blocker.enabled = !blocker.enabled
-            notify(getString(if (blocker.enabled) R.string.blocker_on else R.string.blocker_off))
-            tab?.webView?.reload()
-        }
-        sheet.action(R.drawable.ic_shield, getString(R.string.privacy_security)) { showPrivacy() }
-        sheet.action(R.drawable.ic_search, getString(R.string.search_engine), AddressInput.activeEngineLabel(this)) { showSearchEnginePicker() }
-        sheet.action(R.drawable.ic_contrast, getString(R.string.appearance), getString(Appearance.current(this).label)) { showAppearance() }
-        sheet.action(R.drawable.ic_translate, getString(R.string.language), getString(AppLanguage.current(this).label)) { showLanguagePicker() }
-        sheet.action(R.drawable.ic_account, getString(R.string.nitorel_account), account.email) { showAccount() }
-        if (!isDefaultBrowser()) sheet.action(R.drawable.ic_check_circle, getString(R.string.make_default)) { askDefault() }
+        sheet.action(R.drawable.ic_settings, getString(R.string.settings), getString(R.string.settings_hint)) { showSettings() }
         sheet.show()
     }
 
@@ -2423,33 +2424,117 @@ class MainActivity : AppCompatActivity() {
         tab.webView.evaluateJavascript(NavigationRules.COOKIE_BANNER_JS, null)
     }
 
-    private fun showPrivacy() {
-        val sheet = Sheet(this)
-        sheet.title(getString(R.string.privacy_security))
-        fun toggle(on: Boolean, title: Int, body: Int, flip: () -> Unit) =
-            sheet.action(if (on) R.drawable.ic_check_circle else R.drawable.ic_shield, getString(title), getString(body)) {
-                flip()
-                showPrivacy()
-            }
-        toggle(rules.httpsFirst, R.string.https_first, R.string.https_first_body) { rules.httpsFirst = !rules.httpsFirst }
-        toggle(rules.stripTracking, R.string.strip_tracking, R.string.strip_tracking_body) { rules.stripTracking = !rules.stripTracking }
-        toggle(rules.hideCookieBanners, R.string.hide_cookie_banners, R.string.hide_cookie_banners_body) {
-            rules.hideCookieBanners = !rules.hideCookieBanners
+    /** Everything that can be set in Surf, on one screen. */
+    private fun showSettings() {
+        settings?.dialog?.dismiss()
+        settings = SettingsPanel(this) { buildSettings(this) }.also {
+            it.render()
+            it.show()
         }
-        toggle(rules.thirdPartyCookies, R.string.third_party_cookies, R.string.third_party_cookies_body) {
-            val next = !rules.thirdPartyCookies
-            rules.thirdPartyCookies = next
+    }
+
+    private fun buildSettings(panel: SettingsPanel) = with(panel) {
+        /** Opens a page from the settings: the screen closes, or it would cover the tab. */
+        fun open(url: String) {
+            dialog.dismiss()
+            openTab(url)
+        }
+
+        section(getString(R.string.settings_section_nitorel))
+        link(
+            getString(R.string.nitorel_account),
+            account.email.takeIf { account.signedIn } ?: getString(R.string.settings_account_none),
+        ) { showAccount() }
+
+        section(getString(R.string.settings_section_general))
+        link(getString(R.string.language), getString(AppLanguage.current(this@MainActivity).label)) { showLanguagePicker() }
+        link(getString(R.string.appearance), getString(Appearance.current(this@MainActivity).label)) { showAppearance() }
+        link(getString(R.string.text_size), getString(R.string.text_size_value, BrowserTools.textZoom(this@MainActivity))) { showTextSize() }
+        link(
+            getString(R.string.default_browser),
+            getString(if (isDefaultBrowser()) R.string.default_browser_yes else R.string.default_browser_no),
+        ) { askDefault() }
+
+        section(getString(R.string.settings_section_search))
+        link(getString(R.string.search_engine), AddressInput.activeEngineLabel(this@MainActivity)) { showSearchEnginePicker() }
+        toggle(R.string.search_suggestions, R.string.search_suggestions_body, searchSuggest.isEnabled(this@MainActivity)) { on ->
+            searchSuggest.setEnabled(this@MainActivity, on)
+        }
+
+        section(getString(R.string.privacy_security))
+        toggle(R.string.blocker_title, R.string.blocker_body, blocker.enabled) { on ->
+            blocker.enabled = on
+            active?.takeIf { !it.start }?.webView?.reload()
+        }
+        toggle(R.string.https_first, R.string.https_first_body, rules.httpsFirst) { on -> rules.httpsFirst = on }
+        toggle(R.string.strip_tracking, R.string.strip_tracking_body, rules.stripTracking) { on -> rules.stripTracking = on }
+        toggle(R.string.hide_cookie_banners, R.string.hide_cookie_banners_body, rules.hideCookieBanners) { on -> rules.hideCookieBanners = on }
+        toggle(R.string.third_party_cookies, R.string.third_party_cookies_body, rules.thirdPartyCookies) { on ->
+            rules.thirdPartyCookies = on
             val cookies = CookieManager.getInstance()
-            tabs.forEach { cookies.setAcceptThirdPartyCookies(it.webView, next) }
+            tabs.forEach { cookies.setAcceptThirdPartyCookies(it.webView, on) }
+        }
+        note(getString(R.string.safe_browsing_note))
+
+        section(getString(R.string.settings_section_data))
+        link(getString(R.string.clear_history_title)) {
+            confirmClear(R.string.clear_history_confirm, R.string.history_cleared) { history.clear() }
+        }
+        link(getString(R.string.clear_all_site_data), getString(R.string.clear_all_site_data_body)) {
+            confirmClear(R.string.clear_all_site_data_confirm, R.string.all_site_data_cleared, ::clearAllSiteData)
         }
         if (sitePermissions.hasRememberedGrants()) {
-            sheet.action(R.drawable.ic_cleaning, getString(R.string.clear_site_permissions)) {
+            link(getString(R.string.clear_site_permissions)) {
                 sitePermissions.clearAll()
+                render()
                 notify(getString(R.string.site_permissions_cleared))
             }
         }
-        sheet.message(getString(R.string.safe_browsing_note))
-        sheet.show()
+
+        section(getString(R.string.settings_section_about))
+        val update = updateChecker.latest?.takeIf { it.available }
+        if (update != null) {
+            link(
+                getString(R.string.update_available_title, update.latestVersion),
+                update.notes.ifBlank { getString(R.string.update_available_body) },
+            ) { open(update.url) }
+        }
+        link(getString(R.string.check_updates), getString(R.string.version_line, BuildConfig.VERSION_NAME)) {
+            updateChecker.check(force = true) { info ->
+                if (isFinishing || isDestroyed) return@check
+                if (showing) render()
+                notify(
+                    when {
+                        info == null -> getString(R.string.update_check_failed)
+                        info.available -> getString(R.string.update_available_title, info.latestVersion)
+                        else -> getString(R.string.up_to_date)
+                    },
+                )
+            }
+        }
+        link(getString(R.string.website), "nitorel.surf") { open(SITE_URL) }
+        link(getString(R.string.source_code), getString(R.string.source_code_body)) { open(REPO_URL) }
+    }
+
+    private fun confirmClear(question: Int, done: Int, clear: () -> Unit) {
+        MaterialAlertDialogBuilder(this)
+            .setMessage(question)
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(R.string.clear) { _, _ ->
+                clear()
+                notify(getString(done))
+            }
+            .show()
+    }
+
+    /** Cookies, stored data and the cache of normal tabs; private tabs have their own profile. */
+    private fun clearAllSiteData() {
+        CookieManager.getInstance().run {
+            removeAllCookies(null)
+            flush()
+        }
+        WebStorage.getInstance().deleteAllData()
+        tabs.firstOrNull { !it.isPrivate }?.webView?.clearCache(true)
     }
 
     private fun showTextSize() {
@@ -2881,8 +2966,9 @@ class MainActivity : AppCompatActivity() {
     // region Nitorel (feedback)
 
     private fun notify(message: String, action: Int? = null, onAction: (() -> Unit)? = null) {
-        val bar = Snackbar.make(binding.root, message, Snackbar.LENGTH_LONG)
-        if (!chromeHidden) bar.setAnchorView(binding.dock) else bar.setAnchorView(binding.miniHost)
+        val panel = settings?.takeIf { it.showing }
+        val bar = Snackbar.make(panel?.content ?: binding.root, message, Snackbar.LENGTH_LONG)
+        if (panel == null) bar.setAnchorView(if (chromeHidden) binding.miniHost else binding.dock)
         if (action != null && onAction != null) bar.setAction(action) { onAction() }
         bar.show()
     }
@@ -2905,6 +2991,9 @@ class MainActivity : AppCompatActivity() {
         private const val MENU_QUOTE_SELECTION = 0x5f02
         private const val MENU_DAY_SELECTION = 0x5f03
         private const val MENU_ASK_SELECTION = 0x5f04
+        private const val STATE_SETTINGS_OPEN = "settings_open"
+        private const val SITE_URL = "https://nitorel.surf"
+        private const val REPO_URL = "https://github.com/ahmetcanal/nitorel-surf"
         private const val PRIVATE_PROFILE = "surf-private"
         private const val LOG_TAG = "NitorelSurf"
         /** Scroll distance over which the bars fold, finger-tracked. */

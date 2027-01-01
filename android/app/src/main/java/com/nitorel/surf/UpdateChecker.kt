@@ -31,6 +31,7 @@ class UpdateChecker(context: Context) {
     var latest: UpdateInfo? = loadCached()
         private set
 
+    /** With [force], [done] gets this check's own answer: null when version.json could not be read. */
     fun check(force: Boolean = false, done: ((UpdateInfo?) -> Unit)? = null) {
         val lastAt = prefs.getLong("checked_at", 0L)
         if (!force && System.currentTimeMillis() - lastAt < CACHE_TTL_MS && latest != null) {
@@ -43,7 +44,7 @@ class UpdateChecker(context: Context) {
                 latest = info
                 saveCached(info)
             }
-            done?.let { cb -> main.post { cb(latest) } }
+            done?.let { cb -> main.post { cb(if (force) info else latest) } }
         }
     }
 
