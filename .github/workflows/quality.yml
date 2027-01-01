@@ -1,0 +1,88 @@
+name: Quality gates
+
+# The checks AGENTS.md asks for before a pull request, run on every one of them.
+# The Rust backend has its own workflow (pull_request_backend.yml).
+
+permissions:
+  contents: read
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: quality-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  desktop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      HUSKY: 0
+      TURBO_TELEMETRY_DISABLED: 1
+      NODE_OPTIONS: --max_old_space_size=8192
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The lint gate compares with an old commit.
+          filter: 'blob:none'
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.13.1
+          cache: yarn
+
+      - name: Install dependencies
+        run: yarn install --frozen-lockfile --network-timeout 300000
+
+      - name: Build workspace packages
+        run: >-
+          yarn turbo run build
+          --filter=@deta/types --filter=@deta/utils --filter=@deta/icons --filter=@deta/ui
+          --filter=@deta/services --filter=@deta/editor --filter=@deta/dragcula
+
+      - name: Type check (main and preload)
+        run: yarn --cwd app typecheck:node
+
+      - name: Type check (Svelte, no new errors)
+        run: node app/scripts/verify-svelte-check.mjs
+
+      - name: Lint (no new errors)
+        run: python3 app/scripts/verify-lint-baseline.py
+
+      - name: Build the app
+        run: yarn --cwd app build
+
+      # Two tests start a real Electron. Ubuntu 24.04 blocks the user namespaces that
+      # Chromium's sandbox needs; the sandbox itself stays on.
+      - name: Download Electron and allow its sandbox
+        run: |
+          node node_modules/electron/install.js
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      - name: Desktop tests
+        run: xvfb-run -a node --test app/scripts/test-*.mjs
+
+      - name: Site tests
+        run: node --test site/tests/*.test.mjs
+
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+
+      - name: Unit tests and compile
+        working-directory: android
+        run: ./gradlew --no-daemon testDebugUnitTest compileDebugKotlin
