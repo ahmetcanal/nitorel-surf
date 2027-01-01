@@ -16,6 +16,8 @@ SHA-256 checks the download against the release checksum; it is not an Authentic
 
 ## macOS 12+ (Apple Silicon & Intel, preview)
 
+Release `0.2.0-76` runs on macOS 12 and newer. Later releases use Electron 45 and need macOS 13.
+
 1. Open [GitHub Releases](https://github.com/ahmetcanal/nitorel-surf/releases/latest).
 2. Download `Nitorel.Surf-<version>.arm64.dmg` (Apple Silicon) or `Nitorel.Surf-<version>.x64.dmg` (Intel), along with its `.sig` and `SHA256SUMS.txt.asc`.
 3. Verify the checksum (`shasum -a 256 Nitorel.Surf-<version>.arm64.dmg`) and/or Nitorel Release GPG signature (`EE580BE2D108B1D70D12A7C57F626B84181AA3E1`).

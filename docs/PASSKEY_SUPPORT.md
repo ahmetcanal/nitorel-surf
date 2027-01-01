@@ -4,7 +4,7 @@
 **Kapsam:** Donanım/platform değerlendirmesi ve `select-webauthn-account` çoklu hesap seçici desteği.  
 **Referans sürümler:**
 
-- **Mevcut `main` tabanı:** `Electron 42.11.16` / `Chromium 148.0.7778.280`
+- **Mevcut `main` tabanı:** `Electron 45.8.3` / `Chromium 156.0.8078.159` (aşağıdaki ölçümler `Electron 42.11.16` ile yapıldı; 45 ile tekrarlanmadı)
 - **Paket 3 yükseltme hedefi:** `Electron 46` (2026-12-30 canlı kontrol: `46.0.0-beta.8` / `latest: 45.8.3`; kararlı GA hâlâ yayımlanmadı — bkz. [docs/CHROMIUM_STORE_EVALUATION.md](./CHROMIUM_STORE_EVALUATION.md))
 
 > **Doğrulama ilkesi:** Resmî belge incelemesi hiçbir zaman cihaz testi olarak sunulmamıştır. Fiziksel FIDO2 güvenlik anahtarı veya Windows Hello donanımı bulunmayan tüm testler açıkça **BLOCKED** olarak işaretlenmiştir.
