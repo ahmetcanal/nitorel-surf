@@ -181,6 +181,7 @@
   })
 
   async function openSiteInfoPopover(event: MouseEvent) {
+    event.stopPropagation()
     if (siteInfoOpen) {
       siteInfoOpen = false
       return
@@ -638,7 +639,7 @@
           size="15"
         />
       </button>
-      {#if isHttpsPage}
+      {#if isHttpsPage && deskConfig.toolbar_password_vault}
         <button
           type="button"
           class="nav-tool-btn"
@@ -667,44 +668,48 @@
           </svg>
         </button>
       {/if}
-      <button
-        type="button"
-        class="nav-tool-btn"
-        data-reader-mode-btn
-        title={L('Okuyucu Modu (Alt+R)', 'Reader Mode (Alt+R)')}
-        aria-label={L('Okuyucu Modunu aç veya kapat', 'Toggle Reader Mode')}
-        onclick={toggleReaderMode}
-      >
-        <Icon name="book" size="15" />
-      </button>
-      <button
-        type="button"
-        class="nav-tool-btn"
-        data-screenshot-btn
-        title={L(
-          'Ekran Görüntüsü Al — Görünür Alan / Tüm Sayfa (Ctrl+Shift+1)',
-          'Take Screenshot — Visible Area / Full Page (Ctrl+Shift+1)'
-        )}
-        aria-label={L('Ekran Görüntüsü Al', 'Take Screenshot')}
-        onclick={openScreenshotModal}
-      >
-        <svg
-          width="15"
-          height="15"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
+      {#if deskConfig.toolbar_reader_mode}
+        <button
+          type="button"
+          class="nav-tool-btn"
+          data-reader-mode-btn
+          title={L('Okuyucu Modu (Alt+R)', 'Reader Mode (Alt+R)')}
+          aria-label={L('Okuyucu Modunu aç veya kapat', 'Toggle Reader Mode')}
+          onclick={toggleReaderMode}
         >
-          <path
-            d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"
-          />
-          <circle cx="12" cy="13" r="4" />
-        </svg>
-      </button>
+          <Icon name="book" size="15" />
+        </button>
+      {/if}
+      {#if deskConfig.toolbar_screenshot}
+        <button
+          type="button"
+          class="nav-tool-btn"
+          data-screenshot-btn
+          title={L(
+            'Ekran Görüntüsü Al — Görünür Alan / Tüm Sayfa (Ctrl+Shift+1)',
+            'Take Screenshot — Visible Area / Full Page (Ctrl+Shift+1)'
+          )}
+          aria-label={L('Ekran Görüntüsü Al', 'Take Screenshot')}
+          onclick={openScreenshotModal}
+        >
+          <svg
+            width="15"
+            height="15"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path
+              d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"
+            />
+            <circle cx="12" cy="13" r="4" />
+          </svg>
+        </button>
+      {/if}
     {/if}
     {#if updateBanner && !updateCompact}
       <div class="update-pill" data-update-pill>
@@ -905,20 +910,22 @@
       </Overlay>
     {/if}
 
-    {#if $activeViewType === ViewType.Page}
-      {#key $extractedResourceId}
-        <SaveState {view} />
-      {/key}
-    {:else if $activeViewType === ViewType.Resource}
-      <ResourceLoader resource={$activeViewTypeData?.id}>
-        {#snippet children(resource: Resource)}
-          {#if resource && [ResourceTypes.DOCUMENT_SPACE_NOTE, ResourceTypes.PDF].includes(resource.type)}
-            {#key $activeViewTypeData.id}
-              <SaveState {view} />
-            {/key}
-          {/if}
-        {/snippet}
-      </ResourceLoader>
+    {#if deskConfig.toolbar_bookmarks_save}
+      {#if $activeViewType === ViewType.Page}
+        {#key $extractedResourceId}
+          <SaveState {view} />
+        {/key}
+      {:else if $activeViewType === ViewType.Resource}
+        <ResourceLoader resource={$activeViewTypeData?.id}>
+          {#snippet children(resource: Resource)}
+            {#if resource && [ResourceTypes.DOCUMENT_SPACE_NOTE, ResourceTypes.PDF].includes(resource.type)}
+              {#key $activeViewTypeData.id}
+                <SaveState {view} />
+              {/key}
+            {/if}
+          {/snippet}
+        </ResourceLoader>
+      {/if}
     {/if}
 
     {#if !readonlyLocation}
@@ -1060,7 +1067,9 @@
           <span class="custom-shortcut-badge" aria-hidden="true">{shortcutInitial(sc.name)}</span>
         </button>
       {/each}
-      <ExtensionsToolbar currentUrl={$activeLocation ?? ''} />
+      {#if deskConfig.toolbar_extensions}
+        <ExtensionsToolbar currentUrl={$activeLocation ?? ''} />
+      {/if}
     {/if}
     {#if !viewManager.sidebarViewOpen && deskConfig.toolbar_agenda}
       <Button

@@ -13,6 +13,11 @@ export type NormalizedDeskCustomization = {
   show_bookmarks: boolean
   show_media: boolean
   bookmarks_bar_mode: BookmarksBarMode
+  toolbar_reader_mode: boolean
+  toolbar_screenshot: boolean
+  toolbar_password_vault: boolean
+  toolbar_bookmarks_save: boolean
+  toolbar_extensions: boolean
   toolbar_nito: boolean
   toolbar_github: boolean
   toolbar_feedcrumb: boolean
@@ -52,6 +57,11 @@ export const DEFAULT_DESK_CUSTOMIZATION: NormalizedDeskCustomization = {
   show_bookmarks: true,
   show_media: true,
   bookmarks_bar_mode: 'horizontal',
+  toolbar_reader_mode: false,
+  toolbar_screenshot: false,
+  toolbar_password_vault: true,
+  toolbar_bookmarks_save: true,
+  toolbar_extensions: true,
   toolbar_nito: true,
   toolbar_github: true,
   toolbar_feedcrumb: true,
@@ -130,12 +140,53 @@ export function normalizeDeskCustomization(
     show_bookmarks: src.show_bookmarks !== false,
     show_media: src.show_media !== false,
     bookmarks_bar_mode: normalizeBookmarksBarMode(src.bookmarks_bar_mode),
+    toolbar_reader_mode: src.toolbar_reader_mode === true,
+    toolbar_screenshot: src.toolbar_screenshot === true,
+    toolbar_password_vault: src.toolbar_password_vault !== false,
+    toolbar_bookmarks_save: src.toolbar_bookmarks_save !== false,
+    toolbar_extensions: src.toolbar_extensions !== false,
     toolbar_nito: src.toolbar_nito !== false,
     toolbar_github: src.toolbar_github !== false,
     toolbar_feedcrumb: src.toolbar_feedcrumb !== false,
     toolbar_marks_writings: src.toolbar_marks_writings !== false,
     toolbar_agenda: src.toolbar_agenda !== false,
     custom_shortcuts: sanitizeCustomShortcuts(src.custom_shortcuts)
+  }
+}
+
+export function applyMinimalToolbarPreset(
+  current: NormalizedDeskCustomization
+): NormalizedDeskCustomization {
+  return {
+    ...current,
+    toolbar_reader_mode: false,
+    toolbar_screenshot: false,
+    toolbar_password_vault: false,
+    toolbar_bookmarks_save: true,
+    toolbar_extensions: false,
+    toolbar_nito: true,
+    toolbar_github: false,
+    toolbar_feedcrumb: false,
+    toolbar_marks_writings: false,
+    toolbar_agenda: false
+  }
+}
+
+export function applyFullToolbarPreset(
+  current: NormalizedDeskCustomization
+): NormalizedDeskCustomization {
+  return {
+    ...current,
+    toolbar_reader_mode: true,
+    toolbar_screenshot: true,
+    toolbar_password_vault: true,
+    toolbar_bookmarks_save: true,
+    toolbar_extensions: true,
+    toolbar_nito: true,
+    toolbar_github: true,
+    toolbar_feedcrumb: true,
+    toolbar_marks_writings: true,
+    toolbar_agenda: true
   }
 }
 

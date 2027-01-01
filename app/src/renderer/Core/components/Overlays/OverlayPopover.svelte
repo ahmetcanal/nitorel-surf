@@ -78,7 +78,7 @@
 
   {#if open}
     <div {@attach clickOutside(() => (open = false))}>
-      <Overlay {bounds} {autofocus}>
+      <Overlay {bounds} {autofocus} onDismiss={() => (open = false)}>
         <div class="popover-content-wrapper">
           {@render children?.()}
         </div>

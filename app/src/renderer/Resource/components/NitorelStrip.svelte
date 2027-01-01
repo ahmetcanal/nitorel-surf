@@ -5,6 +5,8 @@
   import { appLanguage, pickLang } from '@deta/utils/i18n'
   import {
     addCustomShortcut,
+    applyFullToolbarPreset,
+    applyMinimalToolbarPreset,
     DEFAULT_DESK_CUSTOMIZATION,
     removeCustomShortcut,
     resetDeskCustomization,
@@ -148,6 +150,26 @@
     shortcutError = ''
     onUpdateCustomization?.(resetDeskCustomization())
   }
+
+  const handleApplyMinimal = () => {
+    shortcutError = ''
+    onUpdateCustomization?.(applyMinimalToolbarPreset(customization))
+  }
+
+  const handleApplyFull = () => {
+    shortcutError = ''
+    onUpdateCustomization?.(applyFullToolbarPreset(customization))
+  }
+
+  const handleReplayInteractiveTour = () => {
+    activePanel = 'none'
+    const api = (
+      window as unknown as {
+        api?: { updateUserConfigSettings?: (patch: Record<string, unknown>) => Promise<void> }
+      }
+    ).api
+    void api?.updateUserConfigSettings?.({ intro_completed: false })
+  }
 </script>
 
 <section
@@ -258,11 +280,12 @@
           <line x1="12" y1="16" x2="12" y2="11.5" />
           <circle cx="12" cy="8" r="0.7" fill="currentColor" stroke="none" />
         </svg>
+        <span class="strip-btn-label">{L('Rehber', 'Guide')}</span>
       </button>
 
       <button
         type="button"
-        class="strip-icon-btn"
+        class="strip-icon-btn strip-customize-pill"
         class:active={activePanel === 'customize'}
         data-desk-customize-btn
         title={L('Çalışma alanını ve üst çubuğu özelleştir', 'Customize workspace and top bar')}
@@ -289,6 +312,7 @@
             d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c0 .67.39 1.27 1 1.51H21a2 2 0 1 1 0 4h-.09c-.67 0-1.27.39-1.51 1z"
           />
         </svg>
+        <span class="strip-btn-label">{L('Özelleştir', 'Customize')}</span>
       </button>
     </div>
   </div>
@@ -312,9 +336,19 @@
             )}
           </p>
         </div>
-        <button type="button" class="panel-close" onclick={() => (activePanel = 'none')}>
-          {L('Kapat', 'Close')}
-        </button>
+        <div class="panel-head-actions">
+          <button
+            type="button"
+            class="panel-ghost"
+            data-desk-replay-tour
+            onclick={handleReplayInteractiveTour}
+          >
+            {L('Tanıtım turunu aç', 'Open guided tour')}
+          </button>
+          <button type="button" class="panel-close" onclick={() => (activePanel = 'none')}>
+            {L('Kapat', 'Close')}
+          </button>
+        </div>
       </div>
       <div class="intro-grid">
         <div class="intro-item">
@@ -388,6 +422,17 @@
           </p>
         </div>
         <div class="panel-head-actions">
+          <button
+            type="button"
+            class="panel-ghost"
+            data-cust-preset-minimal
+            onclick={handleApplyMinimal}
+          >
+            {L('Sade düzen', 'Minimal')}
+          </button>
+          <button type="button" class="panel-ghost" data-cust-preset-full onclick={handleApplyFull}>
+            {L('Tam düzen', 'Full')}
+          </button>
           <button type="button" class="panel-ghost" onclick={handleReset}>
             {L('Varsayılanlar', 'Defaults')}
           </button>
@@ -489,6 +534,68 @@
           <span class="cust-kicker">
             {L('ÜST ÇUBUK & SAĞ PANEL ARAÇLARI', 'TOP BAR & RIGHT PANEL TOOLS')}
           </span>
+          <label class="cust-check">
+            <input
+              type="checkbox"
+              data-cust-toggle-reader
+              checked={customization.toolbar_reader_mode}
+              onchange={(e) =>
+                patch((p) => ({ ...p, toolbar_reader_mode: e.currentTarget.checked }))}
+            />
+            <span>{L('Okuyucu Modu düğmesi (Alt+R)', 'Reader Mode button (Alt+R)')}</span>
+          </label>
+          <label class="cust-check">
+            <input
+              type="checkbox"
+              data-cust-toggle-screenshot
+              checked={customization.toolbar_screenshot}
+              onchange={(e) =>
+                patch((p) => ({ ...p, toolbar_screenshot: e.currentTarget.checked }))}
+            />
+            <span
+              >{L(
+                'Ekran Görüntüsü düğmesi (Ctrl+Shift+1)',
+                'Screenshot button (Ctrl+Shift+1)'
+              )}</span
+            >
+          </label>
+          <label class="cust-check">
+            <input
+              type="checkbox"
+              data-cust-toggle-password-vault
+              checked={customization.toolbar_password_vault}
+              onchange={(e) =>
+                patch((p) => ({ ...p, toolbar_password_vault: e.currentTarget.checked }))}
+            />
+            <span
+              >{L(
+                'Şifre Kasası düğmesi (Ctrl+Shift+L)',
+                'Password Vault button (Ctrl+Shift+L)'
+              )}</span
+            >
+          </label>
+          <label class="cust-check">
+            <input
+              type="checkbox"
+              data-cust-toggle-bookmarks-save
+              checked={customization.toolbar_bookmarks_save}
+              onchange={(e) =>
+                patch((p) => ({ ...p, toolbar_bookmarks_save: e.currentTarget.checked }))}
+            />
+            <span>{L('Yer İmlerine Ekle düğmesi', 'Save to Bookmarks button')}</span>
+          </label>
+          <label class="cust-check">
+            <input
+              type="checkbox"
+              data-cust-toggle-extensions
+              checked={customization.toolbar_extensions}
+              onchange={(e) =>
+                patch((p) => ({ ...p, toolbar_extensions: e.currentTarget.checked }))}
+            />
+            <span
+              >{L('Chrome Eklentileri (yapboz) düğmesi', 'Chrome Extensions (puzzle) button')}</span
+            >
+          </label>
           <label class="cust-check">
             <input
               type="checkbox"
@@ -645,15 +752,19 @@
   }
 
   .strip-icon-btn {
-    display: inline-grid;
-    place-items: center;
-    width: 30px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
     height: 30px;
-    padding: 0;
-    border-radius: 9px;
-    border: 1.4px solid light-dark(rgba(27, 23, 18, 0.22), rgba(239, 228, 207, 0.22));
-    background: light-dark(rgba(255, 253, 248, 0.85), rgba(38, 34, 28, 0.85));
-    color: var(--nt-ink, #1b1712);
+    padding: 0 10px;
+    border-radius: 999px;
+    border: 1.4px solid light-dark(rgba(27, 23, 18, 0.24), rgba(239, 228, 207, 0.3));
+    background: light-dark(rgba(255, 253, 248, 0.92), rgba(48, 43, 36, 0.95));
+    color: var(--nt-ink, light-dark(#1b1712, #efe4cf));
+    font: inherit;
+    font-size: 0.78rem;
+    font-weight: 600;
     cursor: pointer;
     transition:
       background 120ms ease,
@@ -662,14 +773,22 @@
 
     &:hover,
     &.active {
-      background: light-dark(#f2c48d55, rgba(242, 196, 141, 0.2));
-      border-color: var(--nt-line, #1b1712);
+      background: light-dark(#f2c48d66, rgba(242, 196, 141, 0.24));
+      border-color: light-dark(var(--nt-line, #1b1712), rgba(242, 196, 141, 0.65));
     }
 
     &:focus-visible {
       outline: 2px solid var(--accent, #c9853e);
       outline-offset: 2px;
     }
+  }
+
+  .strip-customize-pill {
+    border-color: light-dark(rgba(201, 133, 62, 0.5), rgba(242, 196, 141, 0.45));
+  }
+
+  .strip-btn-label {
+    white-space: nowrap;
   }
 
   .desk-panel {

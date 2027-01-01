@@ -11,8 +11,28 @@
     t,
     type AppLanguage
   } from '@deta/utils/i18n'
-  import { BUILT_IN_SEARCH_BANGS, SEARCH_ENGINES } from '@deta/utils/browser'
-  import { type SettingsWindowTab, type UserSettings } from '@deta/types'
+  import {
+    BUILT_IN_SEARCH_BANGS,
+    CUSTOM_SEARCH_ENGINE_KEY,
+    CUSTOM_SEARCH_PRESETS,
+    SEARCH_ENGINES,
+    sanitizeCustomSearchUrl
+  } from '@deta/utils/browser'
+  import {
+    type AiProviderMode,
+    type AppThemeId,
+    type SettingsWindowTab,
+    type UserSettings
+  } from '@deta/types'
+  import { APP_THEME_PRESETS, normalizeAppTheme } from '../../shared/themePresets'
+  import {
+    applyFullToolbarPreset,
+    applyMinimalToolbarPreset,
+    normalizeDeskCustomization,
+    resetDeskCustomization,
+    type NormalizedDeskCustomization
+  } from '../../shared/deskCustomization'
+  import { OPENAI_COMPATIBLE_PRESETS } from '../../main/openaiCompatiblePolicy'
   import { prepareContextMenu } from '@deta/ui'
 
   import appIcon from '../assets/icon.png'
@@ -332,6 +352,231 @@
   let geminiStatusMsg = ''
   let geminiErrorMsg = ''
 
+  let customSearchName = ''
+  let customSearchUrl = ''
+  let customSearchError = ''
+  let customSearchStatus = ''
+
+  let aiProvider: AiProviderMode = 'default'
+  let openaiBaseUrl = ''
+  let openaiModel = ''
+  let openaiApiKeyInput = ''
+  let openaiHasApiKey = false
+  let openaiModels: string[] = []
+  let openaiBusy = false
+  let openaiStatusMsg = ''
+  let openaiErrorMsg = ''
+
+  type CustomAiApi = {
+    aiCustomStatus?: () => Promise<{
+      provider: AiProviderMode
+      baseUrl: string
+      model: string
+      hasApiKey: boolean
+    }>
+    aiCustomSave?: (input: {
+      provider?: AiProviderMode
+      baseUrl?: string
+      model?: string
+      apiKey?: string
+      clearApiKey?: boolean
+    }) => Promise<{
+      ok: boolean
+      error?: string
+      status?: {
+        provider: AiProviderMode
+        baseUrl: string
+        model: string
+        hasApiKey: boolean
+      }
+    }>
+    aiCustomFetchModels?: (override?: {
+      baseUrl?: string
+      apiKey?: string
+    }) => Promise<{ ok: boolean; models: string[]; error?: string }>
+    aiCustomTest?: (override?: {
+      baseUrl?: string
+      model?: string
+      apiKey?: string
+    }) => Promise<{ ok: boolean; models: string[]; message: string }>
+    focusMainRenderer?: () => void
+  }
+
+  const getCustomApi = (): CustomAiApi | undefined =>
+    (window as unknown as { api?: CustomAiApi }).api
+
+  const refreshOpenAIStatus = async () => {
+    try {
+      const status = await getCustomApi()?.aiCustomStatus?.()
+      if (status) {
+        aiProvider = status.provider
+        openaiBaseUrl = status.baseUrl
+        openaiModel = status.model
+        openaiHasApiKey = status.hasApiKey
+      }
+    } catch {
+      // quiet
+    }
+  }
+
+  const setAiProviderMode = async (mode: AiProviderMode) => {
+    aiProvider = mode
+    openaiErrorMsg = ''
+    openaiStatusMsg = ''
+    if (settings) {
+      settings = { ...settings, ai_provider: mode }
+    }
+    try {
+      await getCustomApi()?.aiCustomSave?.({ provider: mode })
+    } catch {
+      // quiet
+    }
+  }
+
+  const applyOpenAIPreset = (preset: { baseUrl: string; sampleModel: string }) => {
+    openaiBaseUrl = preset.baseUrl
+    if (!openaiModel.trim()) openaiModel = preset.sampleModel
+    openaiErrorMsg = ''
+    openaiStatusMsg = ''
+  }
+
+  const handleSaveOpenAIConfig = async () => {
+    if (openaiBusy) return
+    openaiBusy = true
+    openaiErrorMsg = ''
+    openaiStatusMsg = ''
+    try {
+      const res = await getCustomApi()?.aiCustomSave?.({
+        provider: aiProvider,
+        baseUrl: openaiBaseUrl,
+        model: openaiModel,
+        ...(openaiApiKeyInput.trim() ? { apiKey: openaiApiKeyInput.trim() } : {})
+      })
+      if (res?.ok) {
+        openaiApiKeyInput = ''
+        if (res.status) {
+          aiProvider = res.status.provider
+          openaiBaseUrl = res.status.baseUrl
+          openaiModel = res.status.model
+          openaiHasApiKey = res.status.hasApiKey
+        }
+        openaiStatusMsg = L(
+          'OpenAI uyumlu sunucu ayarları kaydedildi.',
+          'OpenAI-compatible server settings saved.'
+        )
+      } else {
+        openaiErrorMsg = res?.error || L('Ayarlar kaydedilemedi.', 'Could not save settings.')
+      }
+    } catch {
+      openaiErrorMsg = L('Ayarlar kaydedilemedi.', 'Could not save settings.')
+    } finally {
+      openaiBusy = false
+    }
+  }
+
+  const handleClearOpenAIKey = async () => {
+    if (openaiBusy) return
+    openaiBusy = true
+    openaiErrorMsg = ''
+    openaiStatusMsg = ''
+    try {
+      const res = await getCustomApi()?.aiCustomSave?.({ clearApiKey: true })
+      if (res?.ok) {
+        openaiHasApiKey = false
+        openaiStatusMsg = L('API anahtarı kaldırıldı.', 'API key removed.')
+      }
+    } finally {
+      openaiBusy = false
+    }
+  }
+
+  const handleFetchOpenAIModels = async () => {
+    if (openaiBusy) return
+    openaiBusy = true
+    openaiErrorMsg = ''
+    openaiStatusMsg = ''
+    try {
+      const res = await getCustomApi()?.aiCustomFetchModels?.({
+        baseUrl: openaiBaseUrl,
+        apiKey: openaiApiKeyInput.trim() || undefined
+      })
+      if (res?.ok) {
+        openaiModels = res.models
+        if (res.models.length > 0 && !openaiModel.trim()) {
+          openaiModel = res.models[0]
+        }
+        openaiStatusMsg =
+          res.models.length > 0
+            ? L(`${res.models.length} model listelendi.`, `Loaded ${res.models.length} models.`)
+            : L(
+                'Sunucu model listesi boş döndü; model adını elle yazabilirsin.',
+                'Server returned no models; enter the model name manually.'
+              )
+      } else {
+        openaiErrorMsg = res?.error || L('Modeller alınamadı.', 'Could not fetch models.')
+      }
+    } finally {
+      openaiBusy = false
+    }
+  }
+
+  const handleTestOpenAIConnection = async () => {
+    if (openaiBusy) return
+    openaiBusy = true
+    openaiErrorMsg = ''
+    openaiStatusMsg = ''
+    try {
+      const res = await getCustomApi()?.aiCustomTest?.({
+        baseUrl: openaiBaseUrl,
+        model: openaiModel,
+        apiKey: openaiApiKeyInput.trim() || undefined
+      })
+      if (res?.ok) {
+        if (res.models.length > 0) openaiModels = res.models
+        openaiStatusMsg = res.message
+      } else {
+        openaiErrorMsg = res?.message || L('Bağlantı başarısız.', 'Connection failed.')
+      }
+    } finally {
+      openaiBusy = false
+    }
+  }
+
+  const applyCustomSearchPreset = (preset: { name: string; url: string }) => {
+    customSearchName = preset.name
+    customSearchUrl = preset.url
+    customSearchError = ''
+    customSearchStatus = ''
+  }
+
+  const handleSaveCustomSearch = () => {
+    if (!settings) return
+    customSearchError = ''
+    customSearchStatus = ''
+    const cleanUrl = sanitizeCustomSearchUrl(customSearchUrl)
+    if (!cleanUrl) {
+      customSearchError = L(
+        'Geçerli bir şablon gir: %s içermeli; uzak adresler https://, yerel/LAN (SearXNG) http://localhost:... olabilir.',
+        'Enter a valid template containing %s; remote servers require https://, while local/LAN (SearXNG) can use http://localhost:...'
+      )
+      return
+    }
+    const cleanName = customSearchName.trim().slice(0, 40) || 'SearXNG'
+    customSearchName = cleanName
+    customSearchUrl = cleanUrl
+    settings = {
+      ...settings,
+      search_engine: CUSTOM_SEARCH_ENGINE_KEY,
+      custom_search_name: cleanName,
+      custom_search_url: cleanUrl
+    }
+    save()
+    customSearchStatus = L(
+      `${cleanName} varsayılan arama motoru olarak kaydedildi.`,
+      `${cleanName} saved as default search engine.`
+    )
+  }
+
   const refreshGeminiKeyStatus = async () => {
     try {
       const status = await window.api.aiSummarizeKeyStatus?.()
@@ -448,6 +693,47 @@
   const applyColorScheme = (scheme: string) => {
     document.documentElement.dataset.colorScheme = scheme
     document.documentElement.style.colorScheme = scheme
+  }
+
+  const applyThemePreset = (theme: unknown) => {
+    document.documentElement.dataset.nitorelTheme = normalizeAppTheme(theme)
+  }
+
+  const setAppTheme = (theme: AppThemeId) => {
+    if (!settings) return
+    const next = normalizeAppTheme(theme)
+    settings = { ...settings, app_theme: next }
+    applyThemePreset(next)
+    save()
+  }
+
+  const replayIntroTour = () => {
+    if (!settings) return
+    settings = { ...settings, intro_completed: false }
+    save()
+    getCustomApi()?.focusMainRenderer?.()
+  }
+
+  const getDeskConfig = (): NormalizedDeskCustomization =>
+    normalizeDeskCustomization(settings?.desk_customization)
+
+  const updateDeskToolbar = (
+    updater: (prev: NormalizedDeskCustomization) => NormalizedDeskCustomization
+  ) => {
+    if (!settings) return
+    const next = normalizeDeskCustomization(updater(getDeskConfig()))
+    settings = { ...settings, desk_customization: next }
+    save()
+  }
+
+  const applyToolbarPreset = (kind: 'minimal' | 'standard' | 'full') => {
+    updateDeskToolbar((prev) =>
+      kind === 'minimal'
+        ? applyMinimalToolbarPreset(prev)
+        : kind === 'full'
+          ? applyFullToolbarPreset(prev)
+          : resetDeskCustomization()
+    )
   }
 
   const setDarkMode = (dark: boolean) => {
@@ -582,6 +868,9 @@
     document.title = pickLang('Ayarlar — Nitorel Surf', 'Settings — Nitorel Surf', initialLang)
     isDarkMode = settings.app_style === 'dark'
     applyColorScheme(settings.app_style || 'light')
+    applyThemePreset(settings.app_theme)
+    customSearchName = settings.custom_search_name ?? ''
+    customSearchUrl = settings.custom_search_url ?? ''
 
     window.api.onUserConfigSettingsChange((next: UserSettings) => {
       settings = next
@@ -591,12 +880,15 @@
         document.title = pickLang('Ayarlar — Nitorel Surf', 'Settings — Nitorel Surf', nextLang)
       }
       isDarkMode = next.app_style === 'dark'
+      applyColorScheme(next.app_style || 'light')
+      applyThemePreset(next.app_theme)
     })
 
     const info = await window.api.getAppInfo()
     version = info?.version ?? ''
     void refreshPermissions()
     void refreshGeminiKeyStatus()
+    void refreshOpenAIStatus()
     void checkUpdates(false)
   })
 </script>
@@ -1017,6 +1309,61 @@
               />
             </label>
 
+            <div class="theme-picker-block" data-settings-theme-presets>
+              <span class="row-text">
+                <strong>{L('Tema paleti', 'Theme palette')}</strong>
+                <small>
+                  {L(
+                    'Tüm temalar hem açık hem koyu görünümle uyumlu çalışır.',
+                    'All themes work seamlessly in both light and dark modes.'
+                  )}
+                </small>
+              </span>
+              <div class="theme-grid">
+                {#each APP_THEME_PRESETS as preset (preset.id)}
+                  {@const preview = isDarkMode ? preset.darkPreview : preset.lightPreview}
+                  <button
+                    type="button"
+                    class="theme-card"
+                    class:active={normalizeAppTheme(settings.app_theme) === preset.id}
+                    data-settings-theme={preset.id}
+                    on:click={() => setAppTheme(preset.id)}
+                  >
+                    <span
+                      class="theme-swatch"
+                      style="background: {preview.bg}; border-color: {preview.ink}"
+                    >
+                      <span style="background: {preview.accent}"></span>
+                    </span>
+                    <span class="theme-meta">
+                      <strong>{L(preset.labelTr, preset.labelEn)}</strong>
+                      <small>{L(preset.descTr, preset.descEn)}</small>
+                    </span>
+                  </button>
+                {/each}
+              </div>
+            </div>
+
+            <div class="row">
+              <span class="row-text">
+                <strong>{L('Başlangıç tanıtım turu', 'Welcome intro tour')}</strong>
+                <small>
+                  {L(
+                    'Surf’ün felsefesini, üst çubuk düğmelerini ve hızlı kurulum seçeneklerini tekrar gör.',
+                    'Revisit Surf’s philosophy, top bar button guide, and quick setup presets.'
+                  )}
+                </small>
+              </span>
+              <button
+                type="button"
+                class="btn small"
+                data-settings-replay-intro
+                on:click={replayIntroTour}
+              >
+                {L('Tanıtımı aç', 'Open tour')}
+              </button>
+            </div>
+
             <label class="row">
               <span class="row-text">
                 <strong>{L('Sekme düzeni', 'Tab layout')}</strong>
@@ -1221,6 +1568,213 @@
             </label>
           </section>
 
+          <section class="card" data-settings-toolbar-card>
+            <div class="card-head-row">
+              <div>
+                <h3>{L('Üst çubuk ve sadelik', 'Top bar & simplicity')}</h3>
+                <p class="muted">
+                  {L(
+                    'Kullanmadığın düğmeleri gizleyip sade bir arayüz oluştur. Gizli araçlar kısayollarla çalışmaya devam eder.',
+                    'Hide buttons you do not use for a cleaner bar. Hidden tools remain available via keyboard shortcuts.'
+                  )}
+                </p>
+              </div>
+            </div>
+
+            <div class="preset-btn-row">
+              <button
+                type="button"
+                class="btn small"
+                data-settings-toolbar-minimal
+                on:click={() => applyToolbarPreset('minimal')}
+              >
+                {L('Sade (Minimal)', 'Minimal')}
+              </button>
+              <button
+                type="button"
+                class="btn small"
+                on:click={() => applyToolbarPreset('standard')}
+              >
+                {L('Dengeli (Varsayılan)', 'Balanced (Default)')}
+              </button>
+              <button
+                type="button"
+                class="btn small"
+                data-settings-toolbar-full
+                on:click={() => applyToolbarPreset('full')}
+              >
+                {L('Tam Araç Çubuğu', 'Full Toolbar')}
+              </button>
+            </div>
+
+            {#if settings}
+              {@const desk = normalizeDeskCustomization(settings.desk_customization)}
+              <div class="toolbar-toggle-grid">
+                <label class="row compact">
+                  <span class="row-text">
+                    <strong>{L('Okuyucu Modu (Alt+R)', 'Reader Mode (Alt+R)')}</strong>
+                  </span>
+                  <input
+                    type="checkbox"
+                    class="switch"
+                    checked={desk.toolbar_reader_mode}
+                    on:change={(e) =>
+                      updateDeskToolbar((p) => ({
+                        ...p,
+                        toolbar_reader_mode: e.currentTarget.checked
+                      }))}
+                  />
+                </label>
+
+                <label class="row compact">
+                  <span class="row-text">
+                    <strong
+                      >{L('Ekran Görüntüsü (Ctrl+Shift+1)', 'Screenshot (Ctrl+Shift+1)')}</strong
+                    >
+                  </span>
+                  <input
+                    type="checkbox"
+                    class="switch"
+                    checked={desk.toolbar_screenshot}
+                    on:change={(e) =>
+                      updateDeskToolbar((p) => ({
+                        ...p,
+                        toolbar_screenshot: e.currentTarget.checked
+                      }))}
+                  />
+                </label>
+
+                <label class="row compact">
+                  <span class="row-text">
+                    <strong
+                      >{L('Şifre Kasası (Ctrl+Shift+L)', 'Password Vault (Ctrl+Shift+L)')}</strong
+                    >
+                  </span>
+                  <input
+                    type="checkbox"
+                    class="switch"
+                    checked={desk.toolbar_password_vault}
+                    on:change={(e) =>
+                      updateDeskToolbar((p) => ({
+                        ...p,
+                        toolbar_password_vault: e.currentTarget.checked
+                      }))}
+                  />
+                </label>
+
+                <label class="row compact">
+                  <span class="row-text">
+                    <strong>{L('Yer İmlerine Ekle', 'Save to Bookmarks')}</strong>
+                  </span>
+                  <input
+                    type="checkbox"
+                    class="switch"
+                    checked={desk.toolbar_bookmarks_save}
+                    on:change={(e) =>
+                      updateDeskToolbar((p) => ({
+                        ...p,
+                        toolbar_bookmarks_save: e.currentTarget.checked
+                      }))}
+                  />
+                </label>
+
+                <label class="row compact">
+                  <span class="row-text">
+                    <strong>{L('Chrome Eklentileri (yapboz)', 'Chrome Extensions (puzzle)')}</strong
+                    >
+                  </span>
+                  <input
+                    type="checkbox"
+                    class="switch"
+                    checked={desk.toolbar_extensions}
+                    on:change={(e) =>
+                      updateDeskToolbar((p) => ({
+                        ...p,
+                        toolbar_extensions: e.currentTarget.checked
+                      }))}
+                  />
+                </label>
+
+                <label class="row compact">
+                  <span class="row-text">
+                    <strong>{L('Sor (Yan sohbet)', 'Ask (Side chat)')}</strong>
+                  </span>
+                  <input
+                    type="checkbox"
+                    class="switch"
+                    checked={desk.toolbar_nito}
+                    on:change={(e) =>
+                      updateDeskToolbar((p) => ({ ...p, toolbar_nito: e.currentTarget.checked }))}
+                  />
+                </label>
+
+                <label class="row compact">
+                  <span class="row-text">
+                    <strong>{L('GitHub paneli', 'GitHub panel')}</strong>
+                  </span>
+                  <input
+                    type="checkbox"
+                    class="switch"
+                    checked={desk.toolbar_github}
+                    on:change={(e) =>
+                      updateDeskToolbar((p) => ({
+                        ...p,
+                        toolbar_github: e.currentTarget.checked
+                      }))}
+                  />
+                </label>
+
+                <label class="row compact">
+                  <span class="row-text">
+                    <strong>{L('Feedcrumb okuyucu', 'Feedcrumb reader')}</strong>
+                  </span>
+                  <input
+                    type="checkbox"
+                    class="switch"
+                    checked={desk.toolbar_feedcrumb}
+                    on:change={(e) =>
+                      updateDeskToolbar((p) => ({
+                        ...p,
+                        toolbar_feedcrumb: e.currentTarget.checked
+                      }))}
+                  />
+                </label>
+
+                <label class="row compact">
+                  <span class="row-text">
+                    <strong>{L('Marks Yeni Yazı', 'Marks New Post')}</strong>
+                  </span>
+                  <input
+                    type="checkbox"
+                    class="switch"
+                    checked={desk.toolbar_marks_writings}
+                    on:change={(e) =>
+                      updateDeskToolbar((p) => ({
+                        ...p,
+                        toolbar_marks_writings: e.currentTarget.checked
+                      }))}
+                  />
+                </label>
+
+                <label class="row compact">
+                  <span class="row-text">
+                    <strong>{L('Haftalık Ajanda', 'Weekly Agenda')}</strong>
+                  </span>
+                  <input
+                    type="checkbox"
+                    class="switch"
+                    checked={desk.toolbar_agenda}
+                    on:change={(e) =>
+                      updateDeskToolbar((p) => ({
+                        ...p,
+                        toolbar_agenda: e.currentTarget.checked
+                      }))}
+                  />
+                </label>
+              </div>
+            {/if}
+          </section>
+
           <section class="card">
             <h3>{L('Arama', 'Search')}</h3>
             <label class="row">
@@ -1234,14 +1788,63 @@
                 </small>
               </span>
               <select
+                data-settings-search-engine
                 value={settings.search_engine}
                 on:change={(e) => setSearchEngine(e.currentTarget.value)}
               >
                 {#each searchEngines as engine (engine.key)}
                   <option value={engine.key}>{engineLabel(engine.key)}</option>
                 {/each}
+                <option value={CUSTOM_SEARCH_ENGINE_KEY}>
+                  {L(
+                    'Özel / SearXNG (Yerel veya kendi sunucun)',
+                    'Custom / SearXNG (Local or self-hosted)'
+                  )}
+                </option>
               </select>
             </label>
+
+            {#if settings.search_engine === CUSTOM_SEARCH_ENGINE_KEY}
+              <div class="custom-search-box" data-settings-custom-search>
+                <p class="muted">
+                  {L(
+                    'Yerel SearXNG (ör. http://localhost:8080/search?q=%s) veya kendi arama motorunu tanımla. Arama terimi %s yerine eklenir.',
+                    'Configure a local SearXNG instance (e.g. http://localhost:8080/search?q=%s) or any custom search engine. Your query replaces %s.'
+                  )}
+                </p>
+                <div class="bang-chips">
+                  {#each CUSTOM_SEARCH_PRESETS as preset (preset.url)}
+                    <button
+                      type="button"
+                      class="preset-chip-btn"
+                      on:click={() => applyCustomSearchPreset(preset)}
+                    >
+                      {preset.name}
+                    </button>
+                  {/each}
+                </div>
+                <form class="custom-search-form" on:submit|preventDefault={handleSaveCustomSearch}>
+                  <input
+                    type="text"
+                    class="search short"
+                    placeholder={L('Ad (ör. SearXNG)', 'Name (e.g. SearXNG)')}
+                    bind:value={customSearchName}
+                  />
+                  <input
+                    type="text"
+                    class="search"
+                    placeholder="http://localhost:8080/search?q=%s"
+                    bind:value={customSearchUrl}
+                  />
+                  <button type="submit" class="btn primary">{L('Kaydet', 'Save')}</button>
+                </form>
+                {#if customSearchError}
+                  <p class="error-note">{customSearchError}</p>
+                {:else if customSearchStatus}
+                  <p class="status-note">{customSearchStatus}</p>
+                {/if}
+              </div>
+            {/if}
 
             <label class="row">
               <span class="row-text">
@@ -1326,76 +1929,246 @@
               {/if}
             </div>
           </section>
-          <section class="card">
-            <h3>{L('Sayfa Özeti (Gemini AI)', 'Page Summary (Gemini AI)')}</h3>
+          <section class="card" data-settings-ai-card>
+            <h3>{L('Yapay Zekâ Asistanı ve Sayfa Özeti', 'AI Assistant & Page Summary')}</h3>
             <p class="muted">
-              {#if currentLang === 'en'}
-                Right-click any web page and choose <strong>Summarize Page (AI)</strong> or select
-                text and choose <strong>Summarize Selection (AI)</strong> to summarize long articles
-                and landing pages in seconds. You can get a free Gemini API key from Google AI Studio;
-                the key is stored encrypted on your device and never sent to the cloud.
-              {:else}
-                Herhangi bir web sayfasında sağ tıklayıp <strong>Sayfayı Özetle (AI)</strong> veya
-                seçili metinde <strong>Seçimi Özetle (AI)</strong> diyerek uzun makale ve landing sayfalarını
-                saniyeler içinde özetleyebilirsin. Google AI Studio üzerinden ücretsiz Gemini anahtarı
-                alabilirsin; anahtar cihazında şifreli saklanır ve buluta gönderilmez.
-              {/if}
+              {L(
+                'Sağ paneldeki yan sohbet (Sor) ve sağ tık Sayfa Özeti için ücretsiz Surf/Gemini ya da kendi OpenAI uyumlu sunucunu (Ollama, LM Studio, llama.cpp, vLLM, OpenRouter, OpenAI) bağlayabilirsin.',
+                'Choose free Surf/Gemini or connect your own OpenAI-compatible server (Ollama, LM Studio, llama.cpp, vLLM, OpenRouter, OpenAI) for both side chat (Ask) and right-click Page Summary.'
+              )}
             </p>
-            <div class="row">
+
+            <label class="row">
               <span class="row-text">
-                <strong>{L('Durum', 'Status')}</strong>
+                <strong>{L('AI Sağlayıcısı', 'AI Provider')}</strong>
                 <small>
-                  {#if geminiConfigured}
-                    {L(
-                      `Gemini API anahtarı kayıtlı (${geminiModel})`,
-                      `Gemini API key saved (${geminiModel})`
-                    )}
-                  {:else}
-                    {L(
-                      'Anahtar eklenmedi — sağ tık özeti şimdilik yerel hızlı özetle çalışır',
-                      'No key added — right-click summary currently uses local quick summary'
-                    )}
-                  {/if}
+                  {L(
+                    'Yan sohbet ve sağ tık özetlerinde hangi arka ucun kullanılacağını seç.',
+                    'Pick which backend powers side chat and right-click summaries.'
+                  )}
                 </small>
               </span>
-              <button
-                type="button"
-                class="btn small"
-                on:click={() => openExternal('https://aistudio.google.com/apikey')}
+              <select
+                data-settings-ai-provider
+                value={aiProvider}
+                on:change={(e) => void setAiProviderMode(e.currentTarget.value as AiProviderMode)}
               >
-                {L('Ücretsiz Gemini anahtarı al ↗', 'Get a free Gemini key ↗')}
-              </button>
-            </div>
-            <form class="allowlist-form" on:submit|preventDefault={handleSaveGeminiKey}>
-              <input
-                type="password"
-                class="search"
-                autocomplete="off"
-                spellcheck="false"
-                placeholder={geminiConfigured
-                  ? L('Yeni Gemini API anahtarıyla değiştir…', 'Replace with a new Gemini API key…')
-                  : L('AIza… (Google AI Studio API anahtarı)', 'AIza… (Google AI Studio API key)')}
-                bind:value={geminiKeyInput}
-              />
-              <button type="submit" class="btn primary" disabled={geminiBusy}>
-                {geminiBusy ? L('Kaydediliyor…', 'Saving…') : L('Kaydet', 'Save')}
-              </button>
-              {#if geminiConfigured}
+                <option value="default">
+                  {L('Surf Varsayılan / Google Gemini', 'Surf Default / Google Gemini')}
+                </option>
+                <option value="openai-compatible">
+                  {L(
+                    'OpenAI Uyumlu Sunucu (Ollama / LM Studio / Özel)',
+                    'OpenAI-Compatible Server (Ollama / LM Studio / Custom)'
+                  )}
+                </option>
+              </select>
+            </label>
+
+            <div class="openai-box" data-settings-openai-box>
+              <strong>
+                {L('OpenAI Uyumlu Sunucu Bağlantısı', 'OpenAI-Compatible Server Connection')}
+              </strong>
+              <small class="muted">
+                {L(
+                  'Yerel sunucular (http://localhost:11434/v1 gibi) için API anahtarı gerekmez. Uzak API anahtarları cihazında şifreli (safeStorage) saklanır.',
+                  'Local servers (such as http://localhost:11434/v1) do not need an API key. Remote API keys are stored encrypted (safeStorage) on your device.'
+                )}
+              </small>
+
+              <div class="bang-chips">
+                {#each OPENAI_COMPATIBLE_PRESETS as preset (preset.id)}
+                  <button
+                    type="button"
+                    class="preset-chip-btn"
+                    on:click={() => applyOpenAIPreset(preset)}
+                  >
+                    {preset.label}
+                  </button>
+                {/each}
+              </div>
+
+              <div class="openai-fields">
+                <label class="field-stack">
+                  <span>{L('Sunucu Adresi (Base URL)', 'Server URL (Base URL)')}</span>
+                  <input
+                    type="text"
+                    class="search"
+                    spellcheck="false"
+                    placeholder="http://localhost:11434/v1"
+                    bind:value={openaiBaseUrl}
+                  />
+                </label>
+
+                <label class="field-stack">
+                  <span>{L('Model Adı', 'Model Name')}</span>
+                  <div class="model-row">
+                    <input
+                      type="text"
+                      class="search"
+                      spellcheck="false"
+                      placeholder="llama3.2 · qwen2.5:7b · gpt-4o-mini"
+                      bind:value={openaiModel}
+                    />
+                    <button
+                      type="button"
+                      class="btn small"
+                      disabled={openaiBusy}
+                      on:click={() => void handleFetchOpenAIModels()}
+                    >
+                      {L('Modelleri Getir', 'Fetch Models')}
+                    </button>
+                  </div>
+                </label>
+
+                {#if openaiModels.length > 0}
+                  <label class="field-stack">
+                    <span>{L('Sunucudaki Modeller', 'Available Models')}</span>
+                    <select
+                      value={openaiModel}
+                      on:change={(e) => (openaiModel = e.currentTarget.value)}
+                    >
+                      {#each openaiModels as m (m)}
+                        <option value={m}>{m}</option>
+                      {/each}
+                    </select>
+                  </label>
+                {/if}
+
+                <label class="field-stack">
+                  <span>
+                    {L('API Anahtarı (İsteğe bağlı)', 'API Key (Optional)')}
+                    {#if openaiHasApiKey}
+                      <em class="saved-tag">{L(' · Kayıtlı', ' · Saved')}</em>
+                    {/if}
+                  </span>
+                  <input
+                    type="password"
+                    class="search"
+                    autocomplete="off"
+                    spellcheck="false"
+                    placeholder={openaiHasApiKey
+                      ? L('Değiştirmek için yeni anahtar gir…', 'Enter a new key to replace…')
+                      : L(
+                          'sk-... (yerel Ollama için boş bırak)',
+                          'sk-... (leave blank for local Ollama)'
+                        )}
+                    bind:value={openaiApiKeyInput}
+                  />
+                </label>
+              </div>
+
+              <div class="privacy-actions">
+                <button
+                  type="button"
+                  class="btn primary"
+                  disabled={openaiBusy}
+                  on:click={() => void handleSaveOpenAIConfig()}
+                >
+                  {openaiBusy ? L('Kaydediliyor…', 'Saving…') : L('Kaydet', 'Save')}
+                </button>
                 <button
                   type="button"
                   class="btn"
-                  disabled={geminiBusy}
-                  on:click={handleClearGeminiKey}
+                  disabled={openaiBusy}
+                  on:click={() => void handleTestOpenAIConnection()}
                 >
-                  {L('Kaldır', 'Remove')}
+                  {L('Bağlantıyı Test Et', 'Test Connection')}
                 </button>
+                {#if openaiHasApiKey}
+                  <button
+                    type="button"
+                    class="btn"
+                    disabled={openaiBusy}
+                    on:click={() => void handleClearOpenAIKey()}
+                  >
+                    {L('Anahtarı Sil', 'Remove Key')}
+                  </button>
+                {/if}
+              </div>
+
+              {#if openaiErrorMsg}
+                <p class="error-note">{openaiErrorMsg}</p>
+              {:else if openaiStatusMsg}
+                <p class="status-note">{openaiStatusMsg}</p>
               {/if}
-            </form>
-            {#if geminiErrorMsg}
-              <p class="error-note">{geminiErrorMsg}</p>
-            {:else if geminiStatusMsg}
-              <p class="status-note">{geminiStatusMsg}</p>
-            {/if}
+            </div>
+
+            <div class="gemini-divider">
+              <strong>{L('Sayfa Özeti (Gemini AI)', 'Page Summary (Gemini AI)')}</strong>
+              <p class="muted">
+                {#if currentLang === 'en'}
+                  Right-click any web page and choose <strong>Summarize Page (AI)</strong> or select
+                  text and choose <strong>Summarize Selection (AI)</strong>. You can get a free
+                  Gemini API key from Google AI Studio; the key is stored encrypted on your device.
+                {:else}
+                  Herhangi bir web sayfasında sağ tıklayıp <strong>Sayfayı Özetle (AI)</strong> veya
+                  seçili metinde <strong>Seçimi Özetle (AI)</strong> diyebilirsin. Google AI Studio’dan
+                  ücretsiz Gemini anahtarı alabilirsin; anahtar cihazında şifreli saklanır.
+                {/if}
+              </p>
+              <div class="row">
+                <span class="row-text">
+                  <strong>{L('Durum', 'Status')}</strong>
+                  <small>
+                    {#if geminiConfigured}
+                      {L(
+                        `Gemini API anahtarı kayıtlı (${geminiModel})`,
+                        `Gemini API key saved (${geminiModel})`
+                      )}
+                    {:else}
+                      {L(
+                        'Anahtar eklenmedi — yerel hızlı özet veya OpenAI uyumlu sunucu kullanılabilir',
+                        'No key added — local quick summary or OpenAI-compatible server can be used'
+                      )}
+                    {/if}
+                  </small>
+                </span>
+                <button
+                  type="button"
+                  class="btn small"
+                  on:click={() => openExternal('https://aistudio.google.com/apikey')}
+                >
+                  {L('Ücretsiz Gemini anahtarı al ↗', 'Get a free Gemini key ↗')}
+                </button>
+              </div>
+              <form class="allowlist-form" on:submit|preventDefault={handleSaveGeminiKey}>
+                <input
+                  type="password"
+                  class="search"
+                  autocomplete="off"
+                  spellcheck="false"
+                  placeholder={geminiConfigured
+                    ? L(
+                        'Yeni Gemini API anahtarıyla değiştir…',
+                        'Replace with a new Gemini API key…'
+                      )
+                    : L(
+                        'AIza… (Google AI Studio API anahtarı)',
+                        'AIza… (Google AI Studio API key)'
+                      )}
+                  bind:value={geminiKeyInput}
+                />
+                <button type="submit" class="btn primary" disabled={geminiBusy}>
+                  {geminiBusy ? L('Kaydediliyor…', 'Saving…') : L('Kaydet', 'Save')}
+                </button>
+                {#if geminiConfigured}
+                  <button
+                    type="button"
+                    class="btn"
+                    disabled={geminiBusy}
+                    on:click={handleClearGeminiKey}
+                  >
+                    {L('Kaldır', 'Remove')}
+                  </button>
+                {/if}
+              </form>
+              {#if geminiErrorMsg}
+                <p class="error-note">{geminiErrorMsg}</p>
+              {:else if geminiStatusMsg}
+                <p class="status-note">{geminiStatusMsg}</p>
+              {/if}
+            </div>
           </section>
         {/if}
 
@@ -2297,5 +3070,165 @@
 
   .search.short {
     min-width: 0;
+  }
+
+  .theme-picker-block {
+    display: grid;
+    gap: 10px;
+    padding: 12px 0;
+    border-top: 1px solid var(--line);
+  }
+
+  .theme-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+    gap: 8px;
+  }
+
+  .theme-card {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 10px;
+    border-radius: 11px;
+    border: 1.5px solid var(--line);
+    background: var(--nt-paper, transparent);
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition:
+      border-color 120ms ease,
+      transform 120ms ease;
+
+    &:hover {
+      border-color: var(--accent);
+      transform: translateY(-1px);
+    }
+
+    &.active {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px var(--accent);
+    }
+  }
+
+  .theme-swatch {
+    width: 24px;
+    height: 24px;
+    border-radius: 999px;
+    border: 1.5px solid;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+
+    span {
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+    }
+  }
+
+  .theme-meta {
+    display: grid;
+    gap: 1px;
+    min-width: 0;
+
+    strong {
+      font-size: 0.84rem;
+      font-weight: 650;
+    }
+
+    small {
+      font-size: 0.72rem;
+      color: var(--sub);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+
+  .preset-btn-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .toolbar-toggle-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 16px;
+  }
+
+  .row.compact {
+    padding: 8px 0;
+  }
+
+  .custom-search-box,
+  .openai-box,
+  .gemini-divider {
+    display: grid;
+    gap: 10px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+  }
+
+  .custom-search-form {
+    display: grid;
+    grid-template-columns: 140px 1fr auto;
+    gap: 8px;
+  }
+
+  .preset-chip-btn {
+    font: inherit;
+    font-size: 0.74rem;
+    font-weight: 600;
+    padding: 4px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+
+    &:hover {
+      border-color: var(--accent);
+    }
+  }
+
+  .openai-fields {
+    display: grid;
+    gap: 10px;
+  }
+
+  .field-stack {
+    display: grid;
+    gap: 5px;
+
+    > span {
+      font-size: 0.8rem;
+      font-weight: 650;
+      color: var(--sub);
+    }
+  }
+
+  .model-row {
+    display: flex;
+    gap: 8px;
+
+    input {
+      flex: 1;
+      min-width: 0;
+    }
+  }
+
+  .saved-tag {
+    font-style: normal;
+    color: #16a34a;
+  }
+
+  @media (max-width: 680px) {
+    .toolbar-toggle-grid,
+    .custom-search-form {
+      grid-template-columns: 1fr;
+    }
   }
 </style>

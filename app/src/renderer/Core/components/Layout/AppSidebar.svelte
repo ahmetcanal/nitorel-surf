@@ -9,6 +9,7 @@
   import NavigationBarGroup from '../NavigationBar/NavigationBarGroup.svelte'
   import MarksAgenda from './MarksAgenda.svelte'
   import GitHubPanelTools from './GitHubPanelTools.svelte'
+  import SurfCustomChat from './SurfCustomChat.svelte'
   import { isGitHubUrl } from '../../stores/githubPanel'
   import { isNitoPanelUrl } from '../../stores/nitoPanel'
   import { FEEDCRUMB_READER, isFeedcrumbUrl } from '../../stores/feedcrumbIntegration'
@@ -18,7 +19,7 @@
     getMaxAppSidebarWidth
   } from './appSidebarWidth'
   import { useTabs } from '@deta/services/tabs'
-  import { useKVTable, type BaseKVItem } from '@deta/services'
+  import { useConfig, useKVTable, type BaseKVItem } from '@deta/services'
   import { onMount } from 'svelte'
   import { isInternalRendererURL, useDebounce } from '@deta/utils'
   import { useResourceManager } from '@deta/services/resources'
@@ -36,6 +37,15 @@
   const browser = useBrowser()
   const tabsService = useTabs()
   const viewManager = useViewManager()
+  const config = useConfig()
+  const settingsState = fromStore(config.settings)
+  let customChatRef = $state<SurfCustomChat | undefined>(undefined)
+  let assistantProviderOverride = $state<'surf' | 'custom' | null>(null)
+  const useCustomChatPanel = $derived(
+    assistantProviderOverride !== null
+      ? assistantProviderOverride === 'custom'
+      : settingsState.current?.ai_provider === 'openai-compatible'
+  )
   const sidebarStore = useKVTable<
     {
       siderbar_width: number
@@ -98,7 +108,12 @@
   let assistantContextError = $state('')
 
   async function attachAssistantContext(kind: 'page' | 'selection') {
-    if (!surfAssistantMode || attachingContext || !viewManager.activeSidebarView) return
+    if (!surfAssistantMode || attachingContext) return
+    if (useCustomChatPanel) {
+      await customChatRef?.attachContext(kind)
+      return
+    }
+    if (!viewManager.activeSidebarView) return
     const id = viewManager.activeSidebarView.id
     const source = tabsService.activeTabValue?.view
     if (!source || source.id === id) {
@@ -357,23 +372,46 @@
                   {L('Seçili metin', 'Selected text')}
                 </button>
               </div>
-              <button
-                type="button"
-                class="feedcrumb-panel-action"
-                title={L('Paneli yenile', 'Refresh panel')}
-                aria-label={L('Paneli yenile', 'Refresh panel')}
-                onclick={refreshSidebarPage}
+              <div
+                class="assistant-provider-switch"
+                role="group"
+                aria-label={L('Asistan sağlayıcısı', 'Assistant provider')}
               >
-                <svg
-                  viewBox="0 0 24 24"
-                  width="16"
-                  height="16"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.8"
-                  aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7" /></svg
+                <button
+                  type="button"
+                  class:active={!useCustomChatPanel}
+                  onclick={() => (assistantProviderOverride = 'surf')}
                 >
-              </button>
+                  Surf
+                </button>
+                <button
+                  type="button"
+                  class:active={useCustomChatPanel}
+                  data-assistant-switch-custom
+                  onclick={() => (assistantProviderOverride = 'custom')}
+                >
+                  {L('Özel AI', 'Custom AI')}
+                </button>
+              </div>
+              {#if !useCustomChatPanel}
+                <button
+                  type="button"
+                  class="feedcrumb-panel-action"
+                  title={L('Paneli yenile', 'Refresh panel')}
+                  aria-label={L('Paneli yenile', 'Refresh panel')}
+                  onclick={refreshSidebarPage}
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="16"
+                    height="16"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7" /></svg
+                  >
+                </button>
+              {/if}
             </div>
             {#if assistantContextError}<p class="feedcrumb-panel-error" role="alert">
                 {assistantContextError}
@@ -532,13 +570,17 @@
             <GitHubPanelTools url={$activeSidebarLocation ?? ''} />
           {/if}
           <div style="position:relative;flex:1;min-height:0;">
-            {#key viewManager.activeSidebarView.id}
-              <WebContentsView
-                view={viewManager.activeSidebarView}
-                location={ViewLocation.Sidebar}
-                active
-              />
-            {/key}
+            {#if surfAssistantMode && useCustomChatPanel}
+              <SurfCustomChat bind:this={customChatRef} />
+            {:else}
+              {#key viewManager.activeSidebarView.id}
+                <WebContentsView
+                  view={viewManager.activeSidebarView}
+                  location={ViewLocation.Sidebar}
+                  active
+                />
+              {/key}
+            {/if}
           </div>
         {/if}
       </div>
@@ -552,23 +594,32 @@
     align-items: center;
     justify-content: space-between;
     gap: 6px;
-    padding: 4px 8px;
+    padding: 5px 8px;
+    color: var(--nt-ink, light-dark(#1b1712, #efe4cf));
   }
   .assistant-context-buttons {
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
     min-width: 0;
-    gap: 4px;
+    gap: 5px;
   }
   .assistant-context-buttons button {
-    border: 1px solid light-dark(#e0d6c6, #4a4236);
-    color: inherit;
-    background: transparent;
+    border: 1px solid light-dark(rgba(27, 23, 18, 0.22), rgba(239, 228, 207, 0.28));
+    color: var(--nt-ink, light-dark(#1b1712, #efe4cf));
+    background: light-dark(rgba(255, 253, 248, 0.85), rgba(255, 255, 255, 0.08));
     border-radius: 7px;
     padding: 4px 10px;
     font-size: 12px;
+    font-weight: 550;
     cursor: pointer;
+    transition:
+      background-color 120ms ease,
+      border-color 120ms ease;
+  }
+  .assistant-context-buttons button:hover:not(:disabled) {
+    background: light-dark(rgba(27, 23, 18, 0.08), rgba(255, 255, 255, 0.15));
+    border-color: light-dark(rgba(27, 23, 18, 0.35), rgba(239, 228, 207, 0.45));
   }
   .assistant-context-buttons button:disabled {
     opacity: 0.5;
@@ -577,6 +628,33 @@
   .assistant-context-buttons button:focus-visible {
     outline: 2px solid #c9853e;
     outline-offset: 2px;
+  }
+  .assistant-provider-switch {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px;
+    border-radius: 8px;
+    border: 1px solid light-dark(rgba(27, 23, 18, 0.22), rgba(239, 228, 207, 0.28));
+    background: light-dark(rgba(255, 253, 248, 0.7), rgba(255, 255, 255, 0.06));
+    gap: 2px;
+    flex-shrink: 0;
+
+    button {
+      border: 0;
+      background: transparent;
+      color: var(--nt-ink, light-dark(#1b1712, #efe4cf));
+      font: inherit;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+
+      &.active {
+        background: var(--nt-peach, #f2c48d);
+        color: #1b1712;
+      }
+    }
   }
   .feedcrumb-panel-action {
     display: inline-grid;
@@ -588,11 +666,11 @@
     border: 0;
     border-radius: 6px;
     background: transparent;
-    color: inherit;
+    color: var(--nt-ink, light-dark(#1b1712, #efe4cf));
     cursor: pointer;
     app-region: no-drag;
     &:hover {
-      background: light-dark(#1b171212, #ffffff17);
+      background: light-dark(#1b171212, #ffffff1f);
     }
     &:focus-visible {
       outline: 2px solid #c9853e;
@@ -615,6 +693,7 @@
     width: var(--sidebarWidth);
     flex-shrink: 0;
     --fold-width: 0.5rem;
+    color: var(--nt-ink, light-dark(#1b1712, #efe4cf));
 
     //&::before {
     //  content: '';
@@ -705,6 +784,7 @@
     align-items: center;
     justify-content: space-between;
     padding: 0.35rem 0.4rem;
+    color: var(--nt-ink, light-dark(#1b1712, #efe4cf));
 
     :global(button) {
       gap: 0.4rem;
@@ -722,11 +802,11 @@
     align-items: center;
     gap: 0.32rem;
     height: 28px;
-    padding: 0 0.55rem;
+    padding: 0 0.6rem;
     border-radius: 8px;
-    border: 1px solid light-dark(rgba(27, 23, 18, 0.14), rgba(244, 238, 227, 0.16));
-    background: transparent;
-    color: inherit;
+    border: 1px solid light-dark(rgba(27, 23, 18, 0.2), rgba(239, 228, 207, 0.28));
+    background: light-dark(rgba(255, 253, 248, 0.85), rgba(255, 255, 255, 0.08));
+    color: var(--nt-ink, light-dark(#1b1712, #efe4cf));
     font: inherit;
     font-size: 0.8rem;
     font-weight: 600;
@@ -734,7 +814,8 @@
     app-region: no-drag;
 
     &:hover {
-      background: light-dark(#1b171212, #ffffff17);
+      background: light-dark(#1b171212, #ffffff1f);
+      border-color: light-dark(rgba(27, 23, 18, 0.34), rgba(239, 228, 207, 0.42));
     }
 
     &:focus-visible {
@@ -752,6 +833,7 @@
   aside {
     display: flex;
     width: 100%;
+    color: var(--nt-ink, light-dark(#1b1712, #efe4cf));
 
     .sidebar-content {
       display: flex;

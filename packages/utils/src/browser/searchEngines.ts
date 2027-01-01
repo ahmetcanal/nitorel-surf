@@ -248,10 +248,82 @@ export function resolveSearchBang(
   return match.template.replace('%s', encodeURIComponent(rest))
 }
 
+export const CUSTOM_SEARCH_ENGINE_KEY = 'custom'
+
+export const CUSTOM_SEARCH_PRESETS: readonly { name: string; url: string }[] = [
+  { name: 'SearXNG (localhost:8080)', url: 'http://localhost:8080/search?q=%s' },
+  { name: 'SearXNG (localhost:8888)', url: 'http://localhost:8888/search?q=%s' },
+  { name: 'Startpage', url: 'https://www.startpage.com/sp/search?query=%s' },
+  { name: 'Qwant', url: 'https://www.qwant.com/?q=%s' }
+]
+
+function isPrivateOrLocalHostname(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, '')
+  if (!host) return false
+  if (
+    host === 'localhost' ||
+    host === '::1' ||
+    !host.includes('.') ||
+    host.endsWith('.local') ||
+    host.endsWith('.lan') ||
+    host.endsWith('.internal') ||
+    host.endsWith('.home.arpa')
+  ) {
+    return true
+  }
+  if (host.includes(':')) {
+    return /^(fe80|fc|fd)/.test(host)
+  }
+  const m = /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(host)
+  if (!m) return false
+  const a = Number(m[1])
+  const b = Number(m[2])
+  return (
+    a === 10 ||
+    a === 127 ||
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168) ||
+    (a === 169 && b === 254) ||
+    (a === 100 && b >= 64 && b <= 127)
+  )
+}
+
+/**
+ * Validates a user-configured custom search engine template (e.g. local SearXNG
+ * `http://localhost:8080/search?q=%s` or remote `https://searx.example/search?q=%s`).
+ * Plain HTTP is allowed only for loopback/LAN hosts; remote hosts require HTTPS.
+ */
+export function sanitizeCustomSearchUrl(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null
+  const trimmed = raw.trim()
+  if (!trimmed || trimmed.length > 1000 || !trimmed.includes('%s')) return null
+  const probe = trimmed.replaceAll('%s', 'nitorel')
+  try {
+    const parsed = new URL(probe)
+    if (parsed.username || parsed.password) return null
+    if (parsed.protocol === 'https:') {
+      return parsed.hostname ? trimmed : null
+    }
+    if (parsed.protocol === 'http:') {
+      return isPrivateOrLocalHostname(parsed.hostname) ? trimmed : null
+    }
+    return null
+  } catch {
+    return null
+  }
+}
+
+export function buildCustomSearchUrl(template: unknown, encodedQuery: string): string | null {
+  const safe = sanitizeCustomSearchUrl(template)
+  if (!safe) return null
+  return safe.replaceAll('%s', encodedQuery)
+}
+
 export const getSearchSuggestionEngine = (
   settings: { search_engine?: string; search_suggestions?: boolean } | null | undefined
 ) => {
   if (settings?.search_suggestions !== true) return null
+  if (settings?.search_engine === CUSTOM_SEARCH_ENGINE_KEY) return null
   const engine =
     SEARCH_ENGINES.find((e) => e.key === settings.search_engine) ??
     SEARCH_ENGINES.find((e) => e.key === DEFAULT_SEARCH_ENGINE)

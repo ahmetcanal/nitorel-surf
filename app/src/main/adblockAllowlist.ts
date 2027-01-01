@@ -37,6 +37,10 @@ export const ADBLOCK_ALLOWLIST = [
   'x.com',
   'twitter.com',
   'twimg.com',
+  // Live streaming players (Amazon IVS / Kick) break playback and interactive controls
+  // when filter lists block player telemetry/consent scripts or inject cookie/fetch scriptlets.
+  'kick.com',
+  'live-video.net',
   'chat.mistral.ai',
   'poe.com'
 ]

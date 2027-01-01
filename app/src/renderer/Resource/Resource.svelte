@@ -20,6 +20,7 @@
   import { ViewLocation } from '@deta/types'
   import NotebookEditor from './components/notebook/NotebookEditor/NotebookEditor.svelte'
   import { Notebook } from '@deta/services/notebooks'
+  import { normalizeAppTheme } from '../../shared/themePresets'
 
   const langState = fromStore(appLanguage)
   const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
@@ -130,7 +131,15 @@
       treeSidebarOpen = !treeSidebarOpen //data.open
     }
 
+    const unsubSettings = config.settings.subscribe((settings) => {
+      const appStyle = settings?.app_style || 'light'
+      document.documentElement.dataset.colorScheme = appStyle
+      document.documentElement.style.colorScheme = appStyle
+      document.documentElement.dataset.nitorelTheme = normalizeAppTheme(settings?.app_theme)
+    })
+
     const unsubs = [
+      unsubSettings,
       messagePort.navigateURL.handle(({ url }) => {
         try {
           router.goto(url)

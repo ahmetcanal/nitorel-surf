@@ -37,6 +37,11 @@ export type OverlayProps = {
    * Called once the overlay document is mounted and ready.
    */
   onReady?: () => void
+
+  /**
+   * Called when the overlay is dismissed by an outside click.
+   */
+  onDismiss?: () => void
 }
 
 export type OverlayPopoverProps = {
