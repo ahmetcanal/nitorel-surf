@@ -1,7 +1,6 @@
 <script lang="ts">
   import type { PDFSlickState, PDFSlick } from '@pdfslick/core'
   import { onMount, onDestroy } from 'svelte'
-  import { fromStore } from 'svelte/store'
   import { appLanguage, pickLang } from '@deta/utils/i18n'
   import Thumbsbar from './Thumbsbar/Thumbsbar.svelte'
   import Toolbar from './Toolbar/Toolbar.svelte'
@@ -9,8 +8,12 @@
   import { WebViewEventReceiveNames, type WebViewReceiveEvents } from '@deta/types'
   import { isDev, parsePDFViewerParams } from '@deta/utils'
 
-  const langState = fromStore(appLanguage)
-  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
+  let L: (tr: string, en: string) => string = (tr, en) => pickLang(tr, en, appLanguage.get())
+  onDestroy(
+    appLanguage.subscribe((lang) => {
+      L = (tr, en) => pickLang(tr, en, lang)
+    })
+  )
 
   let debugInfo = {
     anchorWord: '',

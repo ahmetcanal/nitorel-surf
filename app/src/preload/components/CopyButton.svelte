@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { fromStore } from 'svelte/store'
+  import { onDestroy } from 'svelte'
   import { useClipboard } from '@deta/utils/browser'
   import { appLanguage, pickLang } from '@deta/utils/i18n'
   import { Icon } from '@deta/icons'
@@ -10,8 +10,12 @@
   export let tooltip: string | undefined = undefined
   export let kind: ButtonKind = 'standard'
 
-  const langState = fromStore(appLanguage)
-  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
+  let L: (tr: string, en: string) => string = (tr, en) => pickLang(tr, en, appLanguage.get())
+  onDestroy(
+    appLanguage.subscribe((lang) => {
+      L = (tr, en) => pickLang(tr, en, lang)
+    })
+  )
 
   const { copy, copied } = useClipboard()
 </script>

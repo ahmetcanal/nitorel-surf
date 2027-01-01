@@ -1,6 +1,6 @@
 <script lang="ts">
+  import { onDestroy } from 'svelte'
   import { clsx } from 'clsx'
-  import { fromStore } from 'svelte/store'
   import { appLanguage, pickLang } from '@deta/utils/i18n'
   import { scale } from 'svelte/transition'
   import { quintOut, quintIn } from 'svelte/easing'
@@ -9,8 +9,12 @@
   import { default as colors, colorStrengths, colorNames } from '../../colors'
   import { AnnotationEditorType, AnnotationEditorParamsType } from 'pdfjs-dist'
 
-  const langState = fromStore(appLanguage)
-  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
+  let L: (tr: string, en: string) => string = (tr, en) => pickLang(tr, en, appLanguage.get())
+  onDestroy(
+    appLanguage.subscribe((lang) => {
+      L = (tr, en) => pickLang(tr, en, lang)
+    })
+  )
 
   let isFreetextMode = false
   let fontSize = 12

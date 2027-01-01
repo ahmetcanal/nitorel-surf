@@ -11,7 +11,7 @@
   import type { ContextManager } from '@deta/services/ai'
   import { BUILT_IN_PAGE_PROMPTS } from '@deta/services/constants'
   import { conditionalArrayItem, useLogScope } from '@deta/utils'
-  import { createEventDispatcher, tick } from 'svelte'
+  import { createEventDispatcher, tick, onDestroy } from 'svelte'
   import { elementFromString, type Editor, type MentionItem } from '@deta/editor'
   import type { ChatPrompt } from '@deta/services/ai'
   import { useConfig } from '@deta/services'
@@ -20,8 +20,12 @@
   import { AddToContextMenu, Dropdown, ModelPicker } from '@deta/ui'
   import type { AIChatStatusMessage, AITool } from '@deta/types'
 
-  const langState = fromStore(appLanguage)
-  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
+  let L: (tr: string, en: string) => string = (tr, en) => pickLang(tr, en, appLanguage.get())
+  onDestroy(
+    appLanguage.subscribe((lang) => {
+      L = (tr, en) => pickLang(tr, en, lang)
+    })
+  )
 
   const log = useLogScope('ChatInput')
   const dispatch = createEventDispatcher<{

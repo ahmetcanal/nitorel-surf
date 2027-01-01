@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { fromStore } from 'svelte/store'
+  import { onDestroy } from 'svelte'
   import { NodeViewWrapper } from 'svelte-tiptap'
   import { Icon } from '@deta/icons'
   import { appLanguage, pickLang } from '@deta/utils/i18n'
@@ -7,8 +7,12 @@
   export let expanded = false
   export let selected = false
 
-  const langState = fromStore(appLanguage)
-  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
+  let L: (tr: string, en: string) => string = (tr, en) => pickLang(tr, en, appLanguage.get())
+  onDestroy(
+    appLanguage.subscribe((lang) => {
+      L = (tr, en) => pickLang(tr, en, lang)
+    })
+  )
 </script>
 
 <NodeViewWrapper

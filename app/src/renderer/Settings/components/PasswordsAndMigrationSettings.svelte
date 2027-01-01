@@ -1,11 +1,16 @@
 <script lang="ts">
-  import { onMount } from 'svelte'
-  import { fromStore } from 'svelte/store'
+  import { onMount, onDestroy } from 'svelte'
   import { appLanguage, pickLang, type AppLanguage } from '@deta/utils/i18n'
   import type { UserSettings } from '@deta/types'
 
-  const langState = fromStore(appLanguage)
-  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
+  let currentLang: AppLanguage = appLanguage.get()
+  let L: (tr: string, en: string) => string = (tr, en) => pickLang(tr, en, currentLang)
+  onDestroy(
+    appLanguage.subscribe((lang) => {
+      currentLang = lang
+      L = (tr, en) => pickLang(tr, en, lang)
+    })
+  )
 
   export let settings: UserSettings | undefined
   export let onUpdateSettings: (patch: Partial<UserSettings>) => void
@@ -454,11 +459,11 @@
   <div class="hint-box">
     <p>
       <strong>{L('Yer imleri:', 'Bookmarks:')}</strong>
-      {getMigrationHints(guideBrowser, langState.current).bookmarks}
+      {getMigrationHints(guideBrowser, currentLang).bookmarks}
     </p>
     <p>
       <strong>{L('Şifreler:', 'Passwords:')}</strong>
-      {getMigrationHints(guideBrowser, langState.current).passwords}
+      {getMigrationHints(guideBrowser, currentLang).passwords}
     </p>
   </div>
 
@@ -526,7 +531,7 @@
     <div>
       <h3>{L('Yerleşik Şifre Kasası', 'Built-in Password Vault')}</h3>
       <p class="muted">
-        {#if langState.current === 'en'}
+        {#if currentLang === 'en'}
           Exact HTTPS origin matching · Shortcut: <code>Ctrl+Shift+L</code> · Excluded from R2 backups.
         {:else}
           Birebir HTTPS origin eşleşmesi · Kısayol: <code>Ctrl+Shift+L</code> · R2 yedeğine dahil edilmez.
@@ -581,7 +586,7 @@
           )}
         </strong>
         <small>
-          {#if langState.current === 'en'}
+          {#if currentLang === 'en'}
             If an unlocked <code>bw</code> (Bitwarden) or <code>op</code> (1Password) CLI is installed
             on your system, includes it in quick autofill as read-only.
           {:else}
@@ -725,7 +730,7 @@
     <div>
       <h3>{L('Yerel İletişim Profili', 'Local Contact Profile')}</h3>
       <p class="muted">
-        {#if langState.current === 'en'}
+        {#if currentLang === 'en'}
           Optional quick form autofill (applied in one click from the <code>Ctrl+Shift+L</code> menu).
           Stored only on this device; credit card information is out of scope.
         {:else}

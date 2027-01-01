@@ -11,8 +11,8 @@
 </script>
 
 <script lang="ts">
-  import { createEventDispatcher, getContext, onMount } from 'svelte'
-  import { fromStore, type Writable, writable } from 'svelte/store'
+  import { createEventDispatcher, getContext, onMount, onDestroy } from 'svelte'
+  import { type Writable, writable } from 'svelte/store'
   import { appLanguage, pickLang } from '@deta/utils/i18n'
   import {
     copyToClipboard,
@@ -50,8 +50,12 @@
 
   export let toasts = useToasts()
 
-  const langState = fromStore(appLanguage)
-  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
+  let L: (tr: string, en: string) => string = (tr, en) => pickLang(tr, en, appLanguage.get())
+  onDestroy(
+    appLanguage.subscribe((lang) => {
+      L = (tr, en) => pickLang(tr, en, lang)
+    })
+  )
 
   const log = useLogScope('CitationItem')
 

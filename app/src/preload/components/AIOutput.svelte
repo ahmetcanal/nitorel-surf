@@ -1,6 +1,5 @@
 <script lang="ts">
-  import { createEventDispatcher } from 'svelte'
-  import { fromStore } from 'svelte/store'
+  import { createEventDispatcher, onDestroy } from 'svelte'
 
   import { useClipboard } from '@deta/utils/browser'
   import { appLanguage, pickLang } from '@deta/utils/i18n'
@@ -9,8 +8,12 @@
 
   export let output = ''
 
-  const langState = fromStore(appLanguage)
-  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
+  let L: (tr: string, en: string) => string = (tr, en) => pickLang(tr, en, appLanguage.get())
+  onDestroy(
+    appLanguage.subscribe((lang) => {
+      L = (tr, en) => pickLang(tr, en, lang)
+    })
+  )
 
   let bookmarkingIcon: IconConfirmation
   let insertingIcon: IconConfirmation

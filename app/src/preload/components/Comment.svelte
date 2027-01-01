@@ -1,8 +1,7 @@
 <script lang="ts">
   import './index.css'
 
-  import { createEventDispatcher } from 'svelte'
-  import { fromStore } from 'svelte/store'
+  import { createEventDispatcher, onDestroy } from 'svelte'
   import { Icon, IconConfirmation } from '@deta/icons'
   import { appLanguage, pickLang } from '@deta/utils/i18n'
 
@@ -16,8 +15,12 @@
 
   export let text = ''
 
-  const langState = fromStore(appLanguage)
-  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
+  let L: (tr: string, en: string) => string = (tr, en) => pickLang(tr, en, appLanguage.get())
+  onDestroy(
+    appLanguage.subscribe((lang) => {
+      L = (tr, en) => pickLang(tr, en, lang)
+    })
+  )
 
   let openIcon: IconConfirmation
   let removeIcon: IconConfirmation

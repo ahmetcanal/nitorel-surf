@@ -1,12 +1,16 @@
 <script lang="ts">
-  import { fromStore } from 'svelte/store'
+  import { onDestroy } from 'svelte'
   import { appLanguage, pickLang } from '@deta/utils/i18n'
   import { pdfSlickStore } from '../../store'
   import { Menu, MenuButton, MenuItems, MenuItem } from '@rgossiaux/svelte-headlessui'
   import { clsx } from 'clsx'
 
-  const langState = fromStore(appLanguage)
-  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
+  let L: (tr: string, en: string) => string = (tr, en) => pickLang(tr, en, appLanguage.get())
+  onDestroy(
+    appLanguage.subscribe((lang) => {
+      L = (tr, en) => pickLang(tr, en, lang)
+    })
+  )
 
   const presetItems: Array<[string, string, string]> = [
     ['auto', 'Otomatik', 'Auto'],

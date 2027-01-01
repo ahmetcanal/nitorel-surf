@@ -1,13 +1,16 @@
 <script lang="ts">
   import { onMount, onDestroy, createEventDispatcher } from 'svelte'
-  import { fromStore } from 'svelte/store'
   import { Icon } from '@deta/icons'
   import { isMac } from '@deta/utils/system'
   import { appLanguage, pickLang } from '@deta/utils/i18n'
 
   const dispatch = createEventDispatcher()
-  const langState = fromStore(appLanguage)
-  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
+  let L: (tr: string, en: string) => string = (tr, en) => pickLang(tr, en, appLanguage.get())
+  onDestroy(
+    appLanguage.subscribe((lang) => {
+      L = (tr, en) => pickLang(tr, en, lang)
+    })
+  )
 
   export let visible: boolean = false
   export let position: {

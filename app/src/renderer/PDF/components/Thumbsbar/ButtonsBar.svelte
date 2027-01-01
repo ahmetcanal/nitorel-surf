@@ -1,12 +1,16 @@
 <script lang="ts">
+  import { onDestroy } from 'svelte'
   import { clsx } from 'clsx'
-  import { fromStore } from 'svelte/store'
   import { appLanguage, pickLang } from '@deta/utils/i18n'
   import { pdfSlickStore, tab, isThumbsbarOpen } from '../../store'
   import Tooltip from '../../Tooltip.svelte'
 
-  const langState = fromStore(appLanguage)
-  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
+  let L: (tr: string, en: string) => string = (tr, en) => pickLang(tr, en, appLanguage.get())
+  onDestroy(
+    appLanguage.subscribe((lang) => {
+      L = (tr, en) => pickLang(tr, en, lang)
+    })
+  )
 </script>
 
 <div

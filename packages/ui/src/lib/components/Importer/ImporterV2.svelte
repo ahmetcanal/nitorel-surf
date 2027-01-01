@@ -17,13 +17,16 @@
   import { isMac, useLogScope, wait } from '@deta/utils'
   import { appLanguage, pickLang } from '@deta/utils/i18n'
 
-  import { createEventDispatcher } from 'svelte'
-  import { fromStore } from 'svelte/store'
+  import { createEventDispatcher, onDestroy } from 'svelte'
   import ImportDataItem from './ImportDataItem.svelte'
   import ImportInstructionsItem from './ImportInstructionsItem.svelte'
 
-  const langState = fromStore(appLanguage)
-  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
+  let L: (tr: string, en: string) => string = (tr, en) => pickLang(tr, en, appLanguage.get())
+  onDestroy(
+    appLanguage.subscribe((lang) => {
+      L = (tr, en) => pickLang(tr, en, lang)
+    })
+  )
 
   export let currentStepIdx = 0
   export let canGoNext = false

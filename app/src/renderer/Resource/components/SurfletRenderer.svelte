@@ -19,7 +19,7 @@
   import type { WebviewTag } from 'electron'
   import { all, createLowlight } from 'lowlight'
   import { toHtml } from 'hast-util-to-html'
-  import { fromStore, writable, readable, type Readable } from 'svelte/store'
+  import { writable, readable, type Readable } from 'svelte/store'
   import { appLanguage, pickLang } from '@deta/utils/i18n'
   import { useResourceManager } from '@deta/services/resources'
   import { ResourceTagsBuiltInKeys } from '@deta/types'
@@ -60,8 +60,12 @@
   let startHeight = 0
   let localTitle = $title
 
-  const langState = fromStore(appLanguage)
-  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
+  let L: (tr: string, en: string) => string = (tr, en) => pickLang(tr, en, appLanguage.get())
+  onDestroy(
+    appLanguage.subscribe((lang) => {
+      L = (tr, en) => pickLang(tr, en, lang)
+    })
+  )
 
   const log = useLogScope('SurfletRenderer')
   const resourceManager = useResourceManager()

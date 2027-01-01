@@ -9,9 +9,9 @@
     getFileKind
   } from '@deta/utils'
 
-  import { onMount, tick } from 'svelte'
+  import { onMount, tick, onDestroy } from 'svelte'
   import type { WebviewTag } from 'electron'
-  import { fromStore, writable } from 'svelte/store'
+  import { writable } from 'svelte/store'
   import { appLanguage, pickLang } from '@deta/utils/i18n'
   import { useResourceManager } from '@deta/services/resources'
   import {
@@ -47,8 +47,12 @@
     }
   }
 
-  const langState = fromStore(appLanguage)
-  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
+  let L: (tr: string, en: string) => string = (tr, en) => pickLang(tr, en, appLanguage.get())
+  onDestroy(
+    appLanguage.subscribe((lang) => {
+      L = (tr, en) => pickLang(tr, en, lang)
+    })
+  )
 
   const log = useLogScope('CollapsableResourceEmbed')
   const resourceManager = useResourceManager()

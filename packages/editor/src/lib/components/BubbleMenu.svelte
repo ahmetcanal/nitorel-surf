@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { fromStore, writable, type Readable } from 'svelte/store'
+  import { writable, type Readable } from 'svelte/store'
   import { BubbleMenu, type Editor } from 'svelte-tiptap'
   import { NodeSelection } from '@tiptap/pm/state'
 
   import { Icon } from '@deta/icons'
-  import { createEventDispatcher, tick } from 'svelte'
+  import { createEventDispatcher, tick, onDestroy } from 'svelte'
   import {
     isMac,
     isModKeyAndKeyPressed,
@@ -38,8 +38,12 @@
     'similarity-search': EditorSimilaritiesSearchEvent
   }>()
 
-  const langState = fromStore(appLanguage)
-  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
+  let L: (tr: string, en: string) => string = (tr, en) => pickLang(tr, en, appLanguage.get())
+  onDestroy(
+    appLanguage.subscribe((lang) => {
+      L = (tr, en) => pickLang(tr, en, lang)
+    })
+  )
 
   $: isActive = (name: string, attrs = {}) => $editor.isActive(name, attrs)
 

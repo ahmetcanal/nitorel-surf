@@ -1,11 +1,14 @@
 <script lang="ts">
-  import { createEventDispatcher } from 'svelte'
-  import { fromStore } from 'svelte/store'
+  import { createEventDispatcher, onDestroy } from 'svelte'
   import { appLanguage, pickLang } from '@deta/utils'
 
   const dispatch = createEventDispatcher()
-  const langState = fromStore(appLanguage)
-  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
+  let L: (tr: string, en: string) => string = (tr, en) => pickLang(tr, en, appLanguage.get())
+  onDestroy(
+    appLanguage.subscribe((lang) => {
+      L = (tr, en) => pickLang(tr, en, lang)
+    })
+  )
 </script>
 
 <button class="youtube-button" on:click={() => dispatch('click')}>

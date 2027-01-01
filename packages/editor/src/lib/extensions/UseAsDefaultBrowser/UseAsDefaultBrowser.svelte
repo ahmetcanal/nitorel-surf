@@ -1,14 +1,20 @@
 <script lang="ts">
   import { Icon } from '@deta/icons'
-  import { onMount } from 'svelte'
+  import { onMount, onDestroy } from 'svelte'
   import Button from '../Button/Button.svelte'
-  import { fromStore, writable } from 'svelte/store'
-  import { appLanguage, pickLang } from '@deta/utils/i18n'
+  import { writable } from 'svelte/store'
+  import { appLanguage, pickLang, type AppLanguage } from '@deta/utils/i18n'
 
   export let onClick: () => void = () => {}
 
-  const langState = fromStore(appLanguage)
-  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
+  let currentLang: AppLanguage = appLanguage.get()
+  let L: (tr: string, en: string) => string = (tr, en) => pickLang(tr, en, currentLang)
+  onDestroy(
+    appLanguage.subscribe((lang) => {
+      currentLang = lang
+      L = (tr, en) => pickLang(tr, en, lang)
+    })
+  )
 
   // Store to track if browser is set as default
   const isDefault = writable(false)
@@ -57,7 +63,7 @@
       </span>
       <span class="message">
         {#if $isDefault}
-          {#if langState.current === 'en'}
+          {#if currentLang === 'en'}
             Follow <a href="https://nitorel.com">nitorel.com</a> for early access to new features and
             help with any issues.
           {:else}
