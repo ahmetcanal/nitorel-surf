@@ -1,12 +1,15 @@
 <!-- TableAddButtons.svelte -->
 <script lang="ts">
   import { Icon } from '@deta/icons'
-  import { createEventDispatcher } from 'svelte'
-  import { fromStore } from 'svelte/store'
+  import { createEventDispatcher, onDestroy } from 'svelte'
   import { appLanguage, pickLang } from '@deta/utils/i18n'
 
-  const langState = fromStore(appLanguage)
-  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
+  let L: (tr: string, en: string) => string = (tr, en) => pickLang(tr, en, appLanguage.get())
+  onDestroy(
+    appLanguage.subscribe((lang) => {
+      L = (tr, en) => pickLang(tr, en, lang)
+    })
+  )
 
   export let visible: boolean = false
   export let position: 'row' | 'column' = 'row'

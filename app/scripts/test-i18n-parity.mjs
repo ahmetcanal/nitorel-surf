@@ -153,3 +153,55 @@ test('Mandatory bilingual (TR + EN) rule is documented in AGENTS.md, CONTRIBUTIN
   const siteReadme = read('site/README.md')
   assert.match(siteReadme, /Zorunlu çift dil kuralı \(TR \+ EN\)/)
 })
+
+test('Legacy-mode Svelte components never use non-reactive fromStore(appLanguage)', () => {
+  const walkSvelte = (dir) => {
+    const out = []
+    if (!fs.existsSync(dir)) return out
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (entry.name === 'node_modules' || entry.name === 'dist' || entry.name === '.svelte-kit') {
+        continue
+      }
+      const full = path.join(dir, entry.name)
+      if (entry.isDirectory()) out.push(...walkSvelte(full))
+      else if (entry.name.endsWith('.svelte')) out.push(full)
+    }
+    return out
+  }
+
+  const roots = [path.join(ROOT, 'app/src')]
+  const packagesDir = path.join(ROOT, 'packages')
+  for (const pkg of fs.readdirSync(packagesDir, { withFileTypes: true })) {
+    if (pkg.isDirectory()) roots.push(path.join(packagesDir, pkg.name, 'src'))
+  }
+
+  const offenders = []
+  for (const dir of roots) {
+    for (const file of walkSvelte(dir)) {
+      const src = fs.readFileSync(file, 'utf8')
+      const usesRunes = /\$(state|derived|effect|props|bindable)\b/.test(src)
+      if (!usesRunes && /fromStore\s*\(\s*appLanguage\s*\)/.test(src)) {
+        offenders.push(path.relative(ROOT, file))
+      }
+    }
+  }
+
+  assert.deepEqual(
+    offenders,
+    [],
+    `Legacy-mode Svelte components must subscribe via $appLanguage (fromStore(appLanguage) is wrapped in $.untrack in legacy mode): ${offenders.join(', ')}`
+  )
+
+  for (const rel of [
+    'app/src/renderer/Settings/Settings.svelte',
+    'app/src/renderer/Settings/components/ChromeExtensionsSettings.svelte',
+    'app/src/renderer/Settings/components/PasswordsAndMigrationSettings.svelte'
+  ]) {
+    const src = read(rel)
+    assert.match(
+      src,
+      /appLanguage\.subscribe\s*\(|\$appLanguage\b/,
+      `${rel} must reactively subscribe to appLanguage`
+    )
+  }
+})

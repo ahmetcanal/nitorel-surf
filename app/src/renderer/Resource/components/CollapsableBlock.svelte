@@ -2,8 +2,7 @@
   import { Icon } from '@deta/icons'
   import { generateID, useDebounce, useLogScope, optimisticParseJSON } from '@deta/utils'
 
-  import { createEventDispatcher, onMount } from 'svelte'
-  import { fromStore } from 'svelte/store'
+  import { createEventDispatcher, onMount, onDestroy } from 'svelte'
   import { appLanguage, pickLang } from '@deta/utils/i18n'
   import { useResourceManager } from '@deta/services/resources'
   import { ResourceTagsBuiltInKeys } from '@deta/types'
@@ -40,8 +39,12 @@
   export let additionalWrapperStyles = ''
   export let fitContent = false
 
-  const langState = fromStore(appLanguage)
-  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
+  let L: (tr: string, en: string) => string = (tr, en) => pickLang(tr, en, appLanguage.get())
+  onDestroy(
+    appLanguage.subscribe((lang) => {
+      L = (tr, en) => pickLang(tr, en, lang)
+    })
+  )
 
   const log = useLogScope('CodeBlock')
   const resourceManager = useResourceManager()

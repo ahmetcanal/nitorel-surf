@@ -1,16 +1,19 @@
 <script lang="ts">
-  import { fromStore } from 'svelte/store'
   import { appLanguage, pickLang } from '@deta/utils/i18n'
   import { scale } from 'svelte/transition'
   import { quintOut, quintIn } from 'svelte/easing'
   import { Menu, MenuButton, MenuItems, MenuItem } from '@rgossiaux/svelte-headlessui'
   import { pdfSlickStore } from '../../store'
-  import { onMount } from 'svelte'
+  import { onMount, onDestroy } from 'svelte'
   import type { ScrollMode as TScrollMode, SpreadMode as TSpreadMode } from '@pdfslick/core'
   import clsx from 'clsx'
 
-  const langState = fromStore(appLanguage)
-  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
+  let L: (tr: string, en: string) => string = (tr, en) => pickLang(tr, en, appLanguage.get())
+  onDestroy(
+    appLanguage.subscribe((lang) => {
+      L = (tr, en) => pickLang(tr, en, lang)
+    })
+  )
 
   let ScrollMode: typeof TScrollMode
   let SpreadMode: typeof TSpreadMode

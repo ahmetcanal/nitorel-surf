@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { createEventDispatcher, onMount, tick } from 'svelte'
-  import { derived, fromStore, writable, type Readable } from 'svelte/store'
+  import { createEventDispatcher, onMount, tick, onDestroy } from 'svelte'
+  import { derived, writable, type Readable } from 'svelte/store'
   import { DropdownMenu, type CustomEventHandler } from 'bits-ui'
 
   import { flyAndScaleDirectional, focus, wait } from '@deta/utils'
@@ -19,8 +19,12 @@
   export let loadingPlaceholder: string | undefined = undefined
   export let open = writable(false)
 
-  const langState = fromStore(appLanguage)
-  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
+  let L: (tr: string, en: string) => string = (tr, en) => pickLang(tr, en, appLanguage.get())
+  onDestroy(
+    appLanguage.subscribe((lang) => {
+      L = (tr, en) => pickLang(tr, en, lang)
+    })
+  )
   export let openOnHover: boolean | number = false
   export let closeOnMouseLeave = true
   export let keepHeightWhileSearching = false

@@ -13,7 +13,7 @@
 </script>
 
 <script lang="ts">
-  import { writable, derived, fromStore } from 'svelte/store'
+  import { writable, derived } from 'svelte/store'
   import { createEventDispatcher, onDestroy, onMount, tick } from 'svelte'
   import tippy, { type Instance, type Placement, type Props } from 'tippy.js'
   import type { Editor as TiptapEditor } from '@tiptap/core'
@@ -316,8 +316,12 @@
   let showCaretPopover = false
   let escapeFirstLineChat = false
 
-  const langState = fromStore(appLanguage)
-  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
+  let L: (tr: string, en: string) => string = (tr, en) => pickLang(tr, en, appLanguage.get())
+  onDestroy(
+    appLanguage.subscribe((lang) => {
+      L = (tr, en) => pickLang(tr, en, lang)
+    })
+  )
 
   let focusInput: () => void
 

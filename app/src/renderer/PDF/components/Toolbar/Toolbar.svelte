@@ -1,6 +1,6 @@
 <script lang="ts">
+  import { onDestroy } from 'svelte'
   import { clsx } from 'clsx'
-  import { fromStore } from 'svelte/store'
   import { appLanguage, pickLang } from '@deta/utils/i18n'
   import { pdfSlickStore, isThumbsbarOpen } from '../../store'
   import { Button } from '@deta/ui'
@@ -10,8 +10,12 @@
   import DocumentInfo from './DocumentInfo.svelte'
   import Tooltip from '../../Tooltip.svelte'
 
-  const langState = fromStore(appLanguage)
-  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
+  let L: (tr: string, en: string) => string = (tr, en) => pickLang(tr, en, appLanguage.get())
+  onDestroy(
+    appLanguage.subscribe((lang) => {
+      L = (tr, en) => pickLang(tr, en, lang)
+    })
+  )
 
   let wantedPageNumber: number | string = 1
   let currentPageNumber = 1

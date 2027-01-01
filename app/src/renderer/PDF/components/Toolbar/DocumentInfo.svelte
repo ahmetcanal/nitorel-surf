@@ -1,14 +1,20 @@
 <script lang="ts">
-  import { fromStore } from 'svelte/store'
+  import { onDestroy } from 'svelte'
   import { Button } from '@deta/ui'
-  import { appLanguage, pickLang } from '@deta/utils/i18n'
+  import { appLanguage, pickLang, type AppLanguage } from '@deta/utils/i18n'
   import Portal from 'svelte-portal'
   import { clsx } from 'clsx'
   import Tooltip from '../../Tooltip.svelte'
   import { pdfSlickStore } from '../../store'
 
-  const langState = fromStore(appLanguage)
-  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
+  let currentLang: AppLanguage = appLanguage.get()
+  let L: (tr: string, en: string) => string = (tr, en) => pickLang(tr, en, currentLang)
+  onDestroy(
+    appLanguage.subscribe((lang) => {
+      currentLang = lang
+      L = (tr, en) => pickLang(tr, en, lang)
+    })
+  )
 
   export let isOpen = false
 
@@ -134,7 +140,7 @@
                 {#if !$pdfSlickStore?.creationDate}
                   <span class="text-xs text-gray-500">{L('Yok', 'N/A')}</span>
                 {:else}
-                  {new Intl.DateTimeFormat(langState.current === 'en' ? 'en-US' : 'tr-TR', {
+                  {new Intl.DateTimeFormat(currentLang === 'en' ? 'en-US' : 'tr-TR', {
                     dateStyle: 'long',
                     timeStyle: 'medium'
                   }).format($pdfSlickStore?.creationDate ?? new Date())}
@@ -150,7 +156,7 @@
                 {#if !$pdfSlickStore?.modificationDate}
                   <span class="text-xs text-gray-500">{L('Yok', 'N/A')}</span>
                 {:else}
-                  {new Intl.DateTimeFormat(langState.current === 'en' ? 'en-US' : 'tr-TR', {
+                  {new Intl.DateTimeFormat(currentLang === 'en' ? 'en-US' : 'tr-TR', {
                     dateStyle: 'long',
                     timeStyle: 'medium'
                   }).format($pdfSlickStore?.modificationDate ?? new Date())}

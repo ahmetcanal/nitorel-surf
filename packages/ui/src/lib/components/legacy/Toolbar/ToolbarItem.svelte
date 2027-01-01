@@ -1,13 +1,17 @@
 <script lang="ts">
-  import { afterUpdate } from 'svelte'
-  import { fromStore, writable } from 'svelte/store'
+  import { afterUpdate, onDestroy } from 'svelte'
+  import { writable } from 'svelte/store'
   import { generateRootDomain } from '@deta/utils'
   import { appLanguage, pickLang } from '@deta/utils/i18n'
 
   import { Icon } from '@deta/icons'
 
-  const langState = fromStore(appLanguage)
-  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
+  let L: (tr: string, en: string) => string = (tr, en) => pickLang(tr, en, appLanguage.get())
+  onDestroy(
+    appLanguage.subscribe((lang) => {
+      L = (tr, en) => pickLang(tr, en, lang)
+    })
+  )
 
   export let active: boolean
   export let name: string

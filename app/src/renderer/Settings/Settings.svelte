@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { onMount } from 'svelte'
-  import { fromStore, writable } from 'svelte/store'
+  import { onMount, onDestroy } from 'svelte'
+  import { writable } from 'svelte/store'
   import { Icon } from '@deta/icons'
   import { isMac } from '@deta/utils'
   import {
@@ -35,9 +35,14 @@
   let version = ''
   let settings: UserSettings | undefined
   let isDarkMode = false
-  const langState = fromStore(appLanguage)
-  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
-  const currentLang = (): AppLanguage => langState.current
+  let currentLang: AppLanguage = appLanguage.get()
+  let L: (tr: string, en: string) => string = (tr, en) => pickLang(tr, en, currentLang)
+  onDestroy(
+    appLanguage.subscribe((lang) => {
+      currentLang = lang
+      L = (tr, en) => pickLang(tr, en, lang)
+    })
+  )
 
   const setAppLanguageSetting = (raw: string) => {
     if (!settings) return
@@ -605,7 +610,7 @@
     </div>
 
     <div class="rail-tabs" role="tablist" aria-orientation="vertical">
-      {#each getTabs(langState.current) as tab (tab.id)}
+      {#each getTabs(currentLang) as tab (tab.id)}
         <button
           role="tab"
           class="tab"
@@ -906,7 +911,7 @@
                 <li>
                   <div class="perm-info">
                     <strong>{item.origin}</strong>
-                    <small>{formatPermissionLabel(item.permission, langState.current)}</small>
+                    <small>{formatPermissionLabel(item.permission, currentLang)}</small>
                   </div>
                   <div class="perm-right">
                     <span class="perm-pill" class:allowed={item.allowed}>
@@ -973,17 +978,17 @@
 
         {#if settings}
           <section class="card">
-            <h3>{t('settings.language.title', undefined, currentLang())}</h3>
-            <p class="muted">{t('settings.language.desc', undefined, currentLang())}</p>
+            <h3>{t('settings.language.title', undefined, currentLang)}</h3>
+            <p class="muted">{t('settings.language.desc', undefined, currentLang)}</p>
 
             <label class="row">
               <span class="row-text">
-                <strong>{t('settings.language.label', undefined, currentLang())}</strong>
+                <strong>{t('settings.language.label', undefined, currentLang)}</strong>
                 <small>Türkçe · English</small>
               </span>
               <select
                 data-settings-app-language
-                value={normalizeAppLanguage(settings.app_language, currentLang())}
+                value={normalizeAppLanguage(settings.app_language, currentLang)}
                 on:change={(e) => setAppLanguageSetting(e.currentTarget.value)}
               >
                 <option value="tr">Türkçe</option>
@@ -1084,7 +1089,7 @@
                 disabled={!settings.memory_saver}
                 on:change={(e) => setTabSleepMinutes(e.currentTarget.value)}
               >
-                {#each getTabSleepOptions(langState.current) as opt (opt.value)}
+                {#each getTabSleepOptions(currentLang) as opt (opt.value)}
                   <option value={String(opt.value)}>{opt.label}</option>
                 {/each}
               </select>
@@ -1257,7 +1262,7 @@
             <div class="bangs-box">
               <strong>{L('Arama kısayolları (Bang’ler)', 'Search shortcuts (Bangs)')}</strong>
               <small class="muted">
-                {#if langState.current === 'en'}
+                {#if currentLang === 'en'}
                   Type <code>@gh electron</code>, <code>@yt lo-fi</code>,
                   <code>@mdn fetch</code>, <code>@w ottoman</code>, or <code>@arch hyprland</code>
                   in the address bar to search that site directly.
@@ -1322,7 +1327,7 @@
           <section class="card">
             <h3>{L('Sayfa Özeti (Gemini AI)', 'Page Summary (Gemini AI)')}</h3>
             <p class="muted">
-              {#if langState.current === 'en'}
+              {#if currentLang === 'en'}
                 Right-click any web page and choose <strong>Summarize Page (AI)</strong> or select
                 text and choose <strong>Summarize Selection (AI)</strong> to summarize long articles
                 and landing pages in seconds. You can get a free Gemini API key from Google AI Studio;
@@ -1431,7 +1436,7 @@
                     'You can download and install the new macOS package (.dmg) from GitHub Releases.'
                   )}
                 {:else if updateStatus.channel === 'pacman'}
-                  {#if langState.current === 'en'}
+                  {#if currentLang === 'en'}
                     To update on Arch / Omarchy, run <code>pacman -Syu</code> in your terminal.
                   {:else}
                     Arch / Omarchy üzerinde güncellemek için terminalde <code>pacman -Syu</code>
@@ -1513,7 +1518,7 @@
           </div>
 
           <p class="support-note" data-settings-support>
-            {#if langState.current === 'en'}
+            {#if currentLang === 'en'}
               Surf is free and ad-free. If you find it useful, you can
               <button type="button" class="link-btn" on:click={() => openExternal(SUPPORT_URL)}
                 >support the project</button

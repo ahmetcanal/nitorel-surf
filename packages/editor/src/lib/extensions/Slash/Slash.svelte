@@ -1,15 +1,18 @@
 <svelte:options accessors={true} />
 
 <script lang="ts">
-  import { onMount } from 'svelte'
-  import { fromStore } from 'svelte/store'
+  import { onMount, onDestroy } from 'svelte'
   import type { Editor } from '@tiptap/core'
   import { DynamicIcon } from '@deta/icons'
   import { appLanguage, pickLang } from '@deta/utils/i18n'
   import type { SlashMenuItem, SlashCommandPayload } from './types'
 
-  const langState = fromStore(appLanguage)
-  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
+  let L: (tr: string, en: string) => string = (tr, en) => pickLang(tr, en, appLanguage.get())
+  onDestroy(
+    appLanguage.subscribe((lang) => {
+      L = (tr, en) => pickLang(tr, en, lang)
+    })
+  )
 
   export let editor: Editor
   export let items: SlashMenuItem[] = []

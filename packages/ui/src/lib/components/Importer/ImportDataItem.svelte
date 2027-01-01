@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { fromStore } from 'svelte/store'
+  import { onDestroy } from 'svelte'
   import { Icon, type Icons } from '@deta/icons'
   import { appLanguage, pickLang } from '@deta/utils/i18n'
   import type { ImportStatus } from './ImporterV2.svelte'
@@ -11,8 +11,12 @@
   export let checked: boolean = false
   export let disabled: boolean = false
 
-  const langState = fromStore(appLanguage)
-  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
+  let L: (tr: string, en: string) => string = (tr, en) => pickLang(tr, en, appLanguage.get())
+  onDestroy(
+    appLanguage.subscribe((lang) => {
+      L = (tr, en) => pickLang(tr, en, lang)
+    })
+  )
 </script>
 
 <!-- svelte-ignore a11y-label-has-associated-control -->

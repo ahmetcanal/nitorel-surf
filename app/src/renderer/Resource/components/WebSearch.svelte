@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { onMount, tick, setContext } from 'svelte'
-  import { fromStore, writable, type Writable } from 'svelte/store'
-  import { appLanguage, pickLang } from '@deta/utils/i18n'
+  import { onMount, tick, onDestroy } from 'svelte'
+  import { writable, type Writable } from 'svelte/store'
+  import { appLanguage, pickLang, type AppLanguage } from '@deta/utils/i18n'
   import { useLogScope } from '@deta/utils/io'
   import { getHostname } from '@deta/utils'
   import { DuckDuckGoAPI } from '@deta/web-parser'
@@ -9,8 +9,14 @@
   import { Icon } from '@deta/icons'
   import type { LinkClickHandler } from '@deta/editor/src/lib/extensions/Link/helpers/clickHandler'
 
-  const langState = fromStore(appLanguage)
-  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
+  let currentLang: AppLanguage = appLanguage.get()
+  let L: (tr: string, en: string) => string = (tr, en) => pickLang(tr, en, currentLang)
+  onDestroy(
+    appLanguage.subscribe((lang) => {
+      currentLang = lang
+      L = (tr, en) => pickLang(tr, en, lang)
+    })
+  )
 
   // NOTE: created by tiptap but not needed
   export const node: any = undefined
@@ -294,7 +300,7 @@
             </svg>
           </div>
           <p>
-            {#if langState.current === 'en'}
+            {#if currentLang === 'en'}
               No results found for <strong>"{query}"</strong>
             {:else}
               <strong>"{query}"</strong> için sonuç bulunamadı

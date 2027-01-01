@@ -13,9 +13,9 @@
 </script>
 
 <script lang="ts">
-  import { fromStore, writable, derived, type Writable, get } from 'svelte/store'
+  import { writable, derived, type Writable, get } from 'svelte/store'
   import { createEventDispatcher, onDestroy, onMount, tick } from 'svelte'
-  import { appLanguage, pickLang } from '@deta/utils/i18n'
+  import { appLanguage, pickLang, type AppLanguage } from '@deta/utils/i18n'
   import tippy, { type Instance, type Placement, type Props } from 'tippy.js'
   import type { Editor as TiptapEditor } from '@tiptap/core'
 
@@ -137,8 +137,14 @@
   export let origin: string = ''
   export let onCitationClick: (event: CitationClickEvent) => void
 
-  const langState = fromStore(appLanguage)
-  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
+  let currentLang: AppLanguage = appLanguage.get()
+  let L: (tr: string, en: string) => string = (tr, en) => pickLang(tr, en, currentLang)
+  onDestroy(
+    appLanguage.subscribe((lang) => {
+      currentLang = lang
+      L = (tr, en) => pickLang(tr, en, lang)
+    })
+  )
 
   const log = useLogScope('TextCard')
   const resourceManager = useResourceManager()
@@ -2074,7 +2080,7 @@
       const currentPosition = editor.view.state.selection.from
 
       // Use the provided code or fall back to predefined code
-      const surfletCode = code || getPredefinedSurfletCode(langState.current)
+      const surfletCode = code || getPredefinedSurfletCode(currentLang)
 
       // Remove markdown code block markers if present
       const cleanCode = surfletCode.replace(/```javascript|```/g, '')

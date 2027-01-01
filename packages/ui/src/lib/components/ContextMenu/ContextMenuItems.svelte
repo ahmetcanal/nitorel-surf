@@ -1,12 +1,16 @@
 <script lang="ts">
   import { DynamicIcon, Icon } from '@deta/icons'
   import { closeContextMenu, type CtxItem } from './ContextMenu.svelte'
-  import { onMount, tick, getContext, setContext } from 'svelte'
-  import { writable, get, fromStore } from 'svelte/store'
+  import { onMount, tick, getContext, setContext, onDestroy } from 'svelte'
+  import { writable, get } from 'svelte/store'
   import { appLanguage, pickLang } from '@deta/utils/i18n'
 
-  const langState = fromStore(appLanguage)
-  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
+  let L: (tr: string, en: string) => string = (tr, en) => pickLang(tr, en, appLanguage.get())
+  onDestroy(
+    appLanguage.subscribe((lang) => {
+      L = (tr, en) => pickLang(tr, en, lang)
+    })
+  )
 
   export let items: CtxItem[]
   export let subMenuRef: string | undefined = undefined

@@ -1,11 +1,16 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte'
-  import { fromStore } from 'svelte/store'
   import { Icon } from '@deta/icons'
   import { appLanguage, pickLang, type AppLanguage } from '@deta/utils/i18n'
 
-  const langState = fromStore(appLanguage)
-  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
+  let currentLang: AppLanguage = appLanguage.get()
+  let L: (tr: string, en: string) => string = (tr, en) => pickLang(tr, en, currentLang)
+  onDestroy(
+    appLanguage.subscribe((lang) => {
+      currentLang = lang
+      L = (tr, en) => pickLang(tr, en, lang)
+    })
+  )
 
   type BrowserExtensionView = {
     id: string
@@ -224,7 +229,7 @@
     </button>
   </div>
   <p class="muted">
-    {#if langState.current === 'en'}
+    {#if currentLang === 'en'}
       When you open an extension page on the Chrome Web Store, an
       <strong>+ Add to Surf</strong> button appears automatically in the address bar. You can also paste
       a store URL or 32-character extension ID below to install it directly.
@@ -280,7 +285,7 @@
     <p class="muted">{L('Eklentiler yükleniyor…', 'Loading extensions…')}</p>
   {:else if extensions.length === 0}
     <p class="muted">
-      {#if langState.current === 'en'}
+      {#if currentLang === 'en'}
         No Chrome extensions installed yet. Open an extension on the Chrome Web Store and install it
         in one click with <strong>+ Add to Surf</strong>.
       {:else}
@@ -305,7 +310,7 @@
                 <strong>{ext.name}</strong>
                 <span class="pill">v{ext.version}</span>
                 <span class="pill">MV{ext.manifestVersion}</span>
-                <span class="pill">{sourceLabel(ext.source, langState.current)}</span>
+                <span class="pill">{sourceLabel(ext.source, currentLang)}</span>
                 <span
                   class="pill safe"
                   title={L(
@@ -378,7 +383,7 @@
 <section class="card">
   <h3>{L('Güvenlik ve Uyumluluk Sınırları', 'Security & Compatibility Limits')}</h3>
   <ul class="notes-list">
-    {#if langState.current === 'en'}
+    {#if currentLang === 'en'}
       <li>
         <strong>CRX3 cryptographic verification:</strong> Store downloads and local
         <code>.crx</code> packages have their publisher signature and extension ID verified before unpacking.

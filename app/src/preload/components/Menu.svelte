@@ -1,7 +1,7 @@
 <script lang="ts">
   import './index.css'
 
-  import { createEventDispatcher, tick } from 'svelte'
+  import { createEventDispatcher, tick, onDestroy } from 'svelte'
   import { fromStore, writable } from 'svelte/store'
 
   import { Icon, IconConfirmation } from '@deta/icons'
@@ -28,8 +28,12 @@
   let markerIcon: IconConfirmation
   let editorFocused = true
   let editor: Editor
-  const langState = fromStore(appLanguage)
-  const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
+  let L: (tr: string, en: string) => string = (tr, en) => pickLang(tr, en, appLanguage.get())
+  onDestroy(
+    appLanguage.subscribe((lang) => {
+      L = (tr, en) => pickLang(tr, en, lang)
+    })
+  )
 
   const getMenuItems = () => [
     { name: L('Kaydet...', 'Save...'), icon: 'save' },
