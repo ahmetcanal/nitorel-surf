@@ -9,11 +9,11 @@ Nitorel Surf, sıradan tarayıcılardaki sekme yığını sorununu çözmek ve o
 - **Üretici / Tasarımcı:** Ahmet Canal · Nitorel (`https://nitorel.com`, `https://ahmetcanal.com`)
 - **Kaynak kodu:** `https://github.com/ahmetcanal/nitorel-surf`
 - **İngilizce özet sayfası:** `https://nitorel.surf/en`
-- **Motor (Linux v0.2.0-77 / Windows v0.2.0-77 resmî paketler):** Electron 42.11.16 · Chromium 148.0.7778.280
+- **Motor (Linux v0.2.0-78 / Windows v0.2.0-78 resmî paketler):** Electron 45.8.3 · Chromium 156.0.8078.159
 - **Lisans:** Apache License 2.0 (Deta Surf türev çalışması; `@ghostery/adblocker-electron` yamaları MPL-2.0, gömülü Defuddle MIT; Nitorel adı ve logoları Apache-2.0 kapsamı dışındadır; ayrıntılar: `https://nitorel.surf/lisans`)
 - **Telemetri ve ağ şeffaflığı:** Resmî paketlerde `M_VITE_SENTRY_DSN` / `R_VITE_SENTRY_DSN` tanımlı değildir ve Sentry etkin değildir; dahili ürün telemetrisi gönderilmez. Ağ isteklerinin dökümü: `https://github.com/ahmetcanal/nitorel-surf/blob/main/docs/PRIVACY.md` ve `https://nitorel.surf/gizlilik`.
 - **Fiyatlandırma:** Ücretsiz ve açık kaynak. Hesap zorunluluğu ve ücretli sürüm yok. İsteğe bağlı ücretsiz Nitorel hesabı bulut Markdown kasa ve R2 tarayıcı düzeni senkronunu açar.
-- **Desteklenen platformlar:** Arch Linux ve Omarchy (Wayland / Hyprland, x86_64) için resmî GPG imzalı Pacman deposu (`https://packages.nitorel.com/arch/x86_64`), diğer Linux dağıtımları için GPG imzalı `.AppImage` ve `.deb` paketleri, Windows 10/11 (x64) için GitHub Releases üzerinden NSIS `.exe` kurucusu (`SHA256SUMS.txt` ile doğrulanır) ve macOS 12+ (Apple Silicon & Intel) için ad-hoc + GPG imzalı `.dmg` önizleme paketleri (Apple notarization yoktur; ilk açılışta Sistem Ayarları → Gizlilik ve Güvenlik → Yine de Aç). Android 10 ve üzeri için beta sürüm var (https://nitorel.surf/android). iOS desteklenmiyor.
+- **Desteklenen platformlar:** Arch Linux ve Omarchy (Wayland / Hyprland, x86_64) için resmî GPG imzalı Pacman deposu (`https://packages.nitorel.com/arch/x86_64`), diğer Linux dağıtımları için GPG imzalı `.AppImage` ve `.deb` paketleri, Windows 10/11 (x64) için GitHub Releases üzerinden NSIS `.exe` kurucusu (`SHA256SUMS.txt` ile doğrulanır) ve macOS 13+ (Apple Silicon & Intel) için ad-hoc + GPG imzalı `.dmg` önizleme paketleri (Apple notarization yoktur; ilk açılışta Sistem Ayarları → Gizlilik ve Güvenlik → Yine de Aç). Android 10 ve üzeri için beta sürüm var (https://nitorel.surf/android). iOS desteklenmiyor.
 
 ## 2. Öne çıkan çalışan özellikler
 
@@ -41,7 +41,7 @@ Nitorel Surf, sıradan tarayıcılardaki sekme yığını sorununu çözmek ve o
 - Glance, bölgesel ekran görüntüsü, yeniden yüklemesiz canlı Zorla Koyu Mod ve siteye özel CSS, düzenlenebilir kısayollar, GitHub ve Feedcrumb panelleri ile izole Extension Lab bulunur. Siteye özel JavaScript çalıştırma kapalıdır.
 - Sağ tık menüsü tıklanan yere göre değişir; seçim çubuğunda tek tıkla kopyalama vardır. Yer imi klasörlerinin adı, rengi, deseni ve simgesi seçilebilir (desen ve simge yalnız o cihazda saklanır). Bir Dump listesi yeni sekmeye sabitlenebilir (Nitorel hesabı gerekir, ilk 30 not gösterilir).
 
-### Surf asistanı (Linux v0.2.0-77)
+### Surf asistanı (Linux v0.2.0-78)
 - Üst çubuktaki Sor ile yalnız sağ panelde açılır; açık sekmenin okunabilir metni ya da seçili alıntı kullanıcı eylemiyle yerel önizlemeye alınır (en fazla 12.000 karakter).
 - Sayfaya yönelik soruda bağlam önerilir; kullanıcı önizleyip Gönder ile onaylar veya bağlamsız devam eder. Yanıtlar güvenli Markdown biçimlendirmesi kullanır; geçmiş, çerez ve hesap bilgisi aktarılmaz.
 
@@ -98,12 +98,12 @@ Resmi Linux paket imzalama anahtarı:
 
 ### Windows 10/11 (x64)
 
-- GitHub Releases (`https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-77`) üzerinden `Nitorel.Surf-0.2.0-77-setup.exe` kurucusunu indir ve `SHA256SUMS.txt` ile bütünlüğünü doğrula.
+- GitHub Releases (`https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-78`) üzerinden `Nitorel.Surf-0.2.0-78-setup.exe` kurucusunu indir ve `SHA256SUMS.txt` ile bütünlüğünü doğrula.
 - Windows `.exe` kurucusunda Authenticode yayıncı imzası yoktur; kurucuyu sürümdeki `SHA256SUMS.txt` ile doğrula.
 
-### macOS 12+ (Apple Silicon & Intel, Önizleme)
+### macOS 13+ (Apple Silicon & Intel, Önizleme)
 
-- GitHub Releases (`https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-77`) üzerinden Apple Silicon için `Nitorel.Surf-0.2.0-77.arm64.dmg` veya Intel için `Nitorel.Surf-0.2.0-77.x64.dmg` paketini indir; `.sig` ve `SHA256SUMS.txt.asc` ile Nitorel GPG imzasını doğrula.
+- GitHub Releases (`https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-78`) üzerinden Apple Silicon için `Nitorel.Surf-0.2.0-78.arm64.dmg` veya Intel için `Nitorel.Surf-0.2.0-78.x64.dmg` paketini indir; `.sig` ve `SHA256SUMS.txt.asc` ile Nitorel GPG imzasını doğrula.
 - Apple Developer ID / notarization henüz yoktur (ad-hoc imzalıdır); indirilen kopyanın ilk açılışında **Sistem Ayarları → Gizlilik ve Güvenlik → Yine de Aç** seçeneğini kullan.
 
 ## 4. Gizlilik ve güvenlik varsayılanları
@@ -125,7 +125,7 @@ Evet, Apache License 2.0 altında ücretsiz ve açık kaynaklıdır. Ücretli s�
 Evet. Yerel defterler, sekme koleksiyonları, sabit sekmeler, Araştırma Masası ve bilgisayara `.md` kırpma için hesap gerekmez.
 
 **Hangi işletim sistemleri destekleniyor?**
-Arch Linux ve Omarchy (Wayland / Hyprland) için resmî GPG imzalı Pacman paketi, diğer Linux dağıtımları için GPG imzalı `.AppImage` ve `.deb` paketleri, Windows 10/11 x64 için GitHub Releases üzerinden `.exe` kurucusu (SHA-256 doğrulamalı) ve macOS 12+ (Apple Silicon ve Intel) için ad-hoc + GPG imzalı `.dmg` önizleme paketleri sunuluyor. Android 10 ve üzeri için beta sürüm var. iOS desteklenmiyor.
+Arch Linux ve Omarchy (Wayland / Hyprland) için resmî GPG imzalı Pacman paketi, diğer Linux dağıtımları için GPG imzalı `.AppImage` ve `.deb` paketleri, Windows 10/11 x64 için GitHub Releases üzerinden `.exe` kurucusu (SHA-256 doğrulamalı) ve macOS 13+ (Apple Silicon ve Intel) için ad-hoc + GPG imzalı `.dmg` önizleme paketleri sunuluyor. Android 10 ve üzeri için beta sürüm var. iOS desteklenmiyor.
 
 **Google Chrome eklentileri kurulabiliyor mu? Nasıl kurulur?**
 Evet. Nitorel Surf içinde Chrome Web Mağazası'nda bir eklenti sayfasını açtığında adres çubuğunda + Surf'e Ekle düğmesi çıkar; tek tıkla CRX3 yayıncı imzası doğrulanarak kurulur. İstersen bulmaca menüsünden veya Ayarlar → Eklentiler sekmesinden mağaza bağlantısı ya da 32 karakterli kimlik yapıştırabilir, yerel .crx dosyası veya açık klasör (Unpacked) seçebilirsin. Tüm eklentilerde *.nitorel.com ve *.nitorel.surf sayfaları otomatik hariç tutulur; dosya sistemi (file://) erişimi ve izole çalışma alanları kapalıdır.

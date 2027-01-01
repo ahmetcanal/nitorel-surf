@@ -1,29 +1,29 @@
 {
-  "version": "0.2.0-77",
+  "version": "0.2.0-78",
   "url": "https://nitorel.surf/#kurulum",
-  "notes": "Ayarlar, PDF, Kaynak, Önizleme, Editör ve arayüz genelindeki 46 legacy-mode Svelte bileşeninde canlı Türkçe/İngilizce dil geçişi düzeltildi; dil seçimi tüm pencerelere anında yansır.",
-  "notes_en": "Fixed live Turkish/English language switching across Settings, PDF, Resource, Preload, Editor, and UI (46 legacy-mode Svelte components) so language changes update every window immediately.",
+  "notes": "Electron 45.8.3 (Chromium 156.0.8078.159) yükseltmesi, güvenlik/paket güncellemeleri, çift dilli güncelleme notları ve ortalanmış ilk kurulum diyaloğu.",
+  "notes_en": "Upgraded to Electron 45.8.3 (Chromium 156.0.8078.159) with security dependency updates, bilingual update notes, and a centered first-run language dialog.",
   "windows": {
-    "version": "0.2.0-77",
-    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-77",
-    "sha256": "d7cefbcad9d671a3c18a210c75cab5491e3728d4d72bdedcf4380ac22f66860b",
-    "notes": "Ayarlar ve tüm ikincil görünümlerde canlı Türkçe/İngilizce dil geçişi düzeltildi.",
-    "notes_en": "Fixed live Turkish/English language switching across Settings and all secondary views."
+    "version": "0.2.0-78",
+    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-78",
+    "sha256": "5bf06e9c1c0831b59f8c1b19125fb58f2e571a200f820ece13dee852a76265a3",
+    "notes": "Electron 45.8.3 (Chromium 156) yükseltmesi, güvenlik düzeltmeleri ve çift dilli güncelleme notları.",
+    "notes_en": "Upgraded to Electron 45.8.3 (Chromium 156) with security fixes and bilingual update notes."
   },
   "macos": {
-    "version": "0.2.0-77",
-    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-77",
-    "sha256": "26ed10d74e3df0ca4ca73d7ec6ff73cb2f2eccf02265d38e0264c8b162722030",
-    "sha256_x64": "d8964f26835253206376940b03ed6294576fb37732a69542316a088aa7696fa1",
-    "notes": "macOS 12+ Apple Silicon ve Intel (.dmg) önizleme yayını; Ayarlar ve tüm görünümlerde canlı TR/EN dil geçişi düzeltildi (ad-hoc + GPG .sig).",
-    "notes_en": "macOS 12+ Apple Silicon & Intel (.dmg) preview with live TR/EN switching fixed across Settings and all views (ad-hoc + GPG .sig)."
+    "version": "0.2.0-78",
+    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-78",
+    "sha256": "ec5834e4ea2172652e2390e41152efdee447ad064c80fa532b445c9ff9e12860",
+    "sha256_x64": "68d0fcf75977f82631c61d0f37077e8e7862139c54e36a673d813c2eb5c9db91",
+    "notes": "macOS 13+ Apple Silicon ve Intel (.dmg) önizleme yayını — Electron 45.8.3 (Chromium 156) yükseltmesi (ad-hoc + GPG .sig).",
+    "notes_en": "macOS 13+ Apple Silicon & Intel (.dmg) preview upgraded to Electron 45.8.3 (Chromium 156), ad-hoc signed with GPG .sig."
   },
   "android": {
-    "version": "0.1.22",
-    "versionCode": 23,
-    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/download/android-0.1.22/nitorel-surf-android-0.1.22.apk",
-    "sha256": "131198a940530f8ca9d57b0cc286f7c36c16376ed7c845c20d0109ca22b6b27c",
-    "notes": "Tek ekranda gruplanmış Ayarlar (⋮ → Ayarlar), arama önerileri aç/kapat, tüm site verilerini/önbelleği temizleme ve manuel güncelleme kontrolü.",
-    "notes_en": "Grouped Settings on one screen (⋮ → Settings), a search suggestions switch, clearing all site data and cache, and a manual update check."
+    "version": "0.1.23",
+    "versionCode": 24,
+    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/download/android-0.1.23/nitorel-surf-android-0.1.23.apk",
+    "sha256": "456a6d4d94fce43c434f3162853d97ceb278248332aea4f5ba9cb8721045d6b5",
+    "notes": "Güncelleme bildirimleri artık seçili uygulama diline göre (Türkçe veya İngilizce) sürüm notlarını gösterir.",
+    "notes_en": "Update prompts in Settings now display release notes in the selected app language (Turkish or English)."
   }
 }

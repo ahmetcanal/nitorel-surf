@@ -194,8 +194,8 @@ test('technical line includes verified engine versions, license exceptions, Sent
     ['llms.txt', llms],
     ['llms-full.txt', llmsFull]
   ]) {
-    assert.match(content, /Electron 42\.11\.16/, name)
-    assert.match(content, /Chromium 148\.0\.7778\.280/, name)
+    assert.match(content, /Electron 45\.8\.3/, name)
+    assert.match(content, /Chromium 156\.0\.8078\.159/, name)
     assert.match(content, /Apache(?:-|\s+License\s+)2\.0/i, name)
     assert.match(content, /MPL-2\.0/, name)
     assert.match(content, /Defuddle[\s\S]*MIT/i, name)

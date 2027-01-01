@@ -1,16 +1,16 @@
 # macOS builds
 
-Ad-hoc signed preview `.dmg` builds (Apple Silicon + Intel) are published on [GitHub Releases](https://github.com/ahmetcanal/nitorel-surf/releases/latest) starting with `0.2.0-77`, accompanied by Nitorel Release GPG detached signatures (`.sig`) and `SHA256SUMS.txt.asc`. Apple Developer ID signing and notarization are not active yet.
+Ad-hoc signed preview `.dmg` builds (Apple Silicon + Intel) are published on [GitHub Releases](https://github.com/ahmetcanal/nitorel-surf/releases/latest) (`0.2.0-78` requires macOS 13+ on Electron 45), accompanied by Nitorel Release GPG detached signatures (`.sig`) and `SHA256SUMS.txt.asc`. Apple Developer ID signing and notarization are not active yet.
 
 | Step                                   | State                                                            |
 | -------------------------------------- | ---------------------------------------------------------------- |
 | Apple silicon and Intel `.dmg` builds  | Live (preview, ad-hoc + GPG `.sig`, `macos-15`/`macos-15-intel`) |
 | Open links and files, Dock icon        | Ready                                                            |
-| Update check (`macos` in version.json) | Active (`0.2.0-77`)                                              |
+| Update check (`macos` in version.json) | Active (`0.2.0-78`)                                              |
 | Developer ID signing and notarization  | Ready, needs an Apple Developer Program membership               |
 | Test on a real Mac                     | To do (checklist below)                                          |
 
-Release `0.2.0-77` needs macOS 12 or newer. Later builds use Electron 45 and need macOS 13. With the first release after `0.2.0-77`, change "macOS 12+" to "macOS 13+" on both site pages, in `llms.txt`, `llms-full.txt`, `README.md`, `INSTALL.md` and `version.json`.
+Release `0.2.0-78` moves to Electron `45.8.3` (Chromium `156.0.8078.159`) and requires macOS 13 (Ventura) or newer. Earlier `0.2.0-76` / `0.2.0-77` previews ran on macOS 12+.
 
 ## Test build
 
@@ -50,8 +50,8 @@ Add a `macos` section to `site/public/version.json`; macOS copies look only ther
 
 ```json
 "macos": {
-  "version": "0.2.0-77",
-  "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-77",
+  "version": "0.2.0-78",
+  "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-78",
   "sha256": "<sha256 of the .dmg>",
   "notes": "…",
   "notes_en": "…"

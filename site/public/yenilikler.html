@@ -78,6 +78,16 @@
   <p class="sp-lead">Linux (Arch/Omarchy), Windows 10/11 (x64) ve Android (Beta) sürümlerinde nelerin değiştiğini buradan takip edebilirsin. Tüm sürümlerin tam arşivi <a href="https://github.com/ahmetcanal/nitorel-surf/releases" target="_blank" rel="noopener">GitHub Releases</a> sayfasında.</p>
 
   <div class="sp-content">
+    <section class="sp-sec" id="v0-2-0-78">
+      <h2>0.2.0-78 · Linux, Windows, macOS 13+ (Önizleme) &amp; Android 0.1.23 (Beta) · 1 Ocak 2027</h2>
+      <ul>
+        <li><strong>Electron 45.8.3 (Chromium 156.0.8078.159) yükseltmesi:</strong> Destek dışı kalan Electron 42'den güncel Electron 45 tabanına geçildi; pano erişimi ana süreç IPC'sine taşındı, ekran paylaşımı her istekte onaylanan ayrı izin olarak eklendi ve yaklaşık konum izin istemi ayrıştırıldı. macOS önizleme paketleri artık <strong>macOS 13+</strong> gerektirir.</li>
+        <li><strong>Güvenlik &amp; paket hijyeni:</strong> Kullanılmayan <code>electron-updater</code> ve düzeltmesi bulunmayan <code>html-minifier-terser</code> kaldırıldı; <code>electron-builder 26</code>, <code>katex</code>, <code>glob</code>, <code>minimatch</code> ve <code>semver</code> güncellendi.</li>
+        <li><strong>Çift dilli güncelleme notları &amp; ortalanmış ilk kurulum diyaloğu:</strong> Masaüstü ve Android <code>0.1.23</code> artık <code>version.json</code> güncelleme notlarını uygulamanın seçili diline göre (<code>notes</code> / <code>notes_en</code>) gösterir; ilk kurulum dil seçimi ve site özelleştirme diyalogları ekran ortasında açılır.</li>
+      </ul>
+      <p>Linux: <code>sudo pacman -Syu</code> (GPG imzalı); diğer dağıtımlar için GPG imzalı <code>.deb</code> ve <code>.AppImage</code>. Windows kurucusu ve macOS 13+ (<code>.arm64.dmg</code> / <code>.x64.dmg</code>): <a href="https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-78" target="_blank" rel="noopener">GitHub Releases 0.2.0-78</a> (<code>SHA256SUMS.txt</code> / <code>SHA256SUMS.txt.asc</code> ile doğrulanır). Android: <a href="https://github.com/ahmetcanal/nitorel-surf/releases/tag/android-0.1.23" target="_blank" rel="noopener">GitHub Releases android-0.1.23</a>.</p>
+    </section>
+
     <section class="sp-sec" id="v0-2-0-77">
       <h2>0.2.0-77 · Linux, Windows &amp; macOS (Önizleme) · 1 Ocak 2027</h2>
       <ul>
