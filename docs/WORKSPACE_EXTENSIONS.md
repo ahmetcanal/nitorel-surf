@@ -37,7 +37,14 @@ Every extension below was downloaded from its official GitHub release and tested
 
 ### Re-check on Electron `45.8.3` (2027-01-01)
 
-Measured on Linux x64 with a small Manifest V3 test extension and a local HTTP server, next to `42.11.16` with the same code. **The real extensions in the table above were not run again on `45.8.3`**: they could not be downloaded in the test environment.
+Measured on Linux x64 in plain Electron, `42.11.16` next to `45.8.3`, with local pages only. Both packages came from the Chrome Web Store and passed `crx3Verifier.ts` before they were unpacked. Dark Reader was not run again.
+
+| Extension                               | Result on both versions                                                                                                                                                                          |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **uBlock Origin Lite** `2026.1228.1533` | **Does not block.** `doubleclick.net`, `criteo.net` and `googlesyndication.com` scripts all load; `getEnabledRulesets()` is empty. Its service worker does not start (it stops on a missing API) |
+| **Bitwarden** `2026.11.3`               | **Does not work.** The popup stays on its loading spinner, the login form gets no Bitwarden elements. Its service worker does not start (`webNavigation` is missing)                             |
+
+A small Manifest V3 test extension shows why:
 
 | Capability                                                                                                                                      | `42.11.16`      | `45.8.3`        |
 | ----------------------------------------------------------------------------------------------------------------------------------------------- | --------------- | --------------- |
