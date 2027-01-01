@@ -18,7 +18,7 @@ import {
   sanitizeCustomSearchUrl
 } from '../../packages/utils/src/browser/searchEngines.ts'
 import { httpsNavigationDecision } from '../src/main/httpsPolicy.ts'
-import { ADBLOCK_ALLOWLIST, isAdblockExempt } from '../src/main/adblockAllowlist.ts'
+import { ADBLOCK_ALLOWLIST, isAdblockExempt, isAllowlistedHost } from '../src/main/adblockAllowlist.ts'
 import {
   buildOpenAIChatRequest,
   buildOpenAIEndpoint,
@@ -204,8 +204,9 @@ test('4. Toolbar defaults stay cleaner and Minimal/Full presets toggle all optio
 })
 
 test('5. kick.com and live-video.net are exempt from adblocker interference', () => {
-  assert.ok(ADBLOCK_ALLOWLIST.includes('kick.com'))
-  assert.ok(ADBLOCK_ALLOWLIST.includes('live-video.net'))
+  assert.equal(isAllowlistedHost('kick.com', ADBLOCK_ALLOWLIST), true)
+  assert.equal(isAllowlistedHost('live-video.net', ADBLOCK_ALLOWLIST), true)
+  assert.equal(isAllowlistedHost('evil-kick.com', ADBLOCK_ALLOWLIST), false)
   assert.equal(isAdblockExempt('https://kick.com/garydavid'), true)
   assert.equal(
     isAdblockExempt(
