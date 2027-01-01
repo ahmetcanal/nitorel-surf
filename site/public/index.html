@@ -81,7 +81,7 @@
       "downloadUrl": "https://nitorel.surf/#kurulum",
       "applicationCategory": "BrowserApplication",
       "applicationSubCategory": "Personal Knowledge Management Browser",
-      "operatingSystem": "Arch Linux, Omarchy (Wayland/Hyprland), Windows 10/11 (x64)",
+      "operatingSystem": "Arch Linux, Omarchy (Wayland/Hyprland), Linux (AppImage/deb), Windows 10/11 (x64), macOS 12+ (Apple Silicon/Intel)",
       "softwareVersion": "0.2.0-76",
       "inLanguage": "tr-TR",
       "isAccessibleForFree": true,
@@ -190,7 +190,7 @@
           "name": "Hangi işletim sistemleri destekleniyor?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Arch Linux ve Omarchy (Wayland / Hyprland) için resmî GPG imzalı Pacman paketi ve Windows 10/11 x64 için GitHub Releases üzerinden .exe kurucusu sunuluyor. Windows kurucusunu SHA-256 ile doğrulayabilirsin. Android 10 ve üzeri için beta sürüm var. macOS ve iOS desteklenmiyor."
+            "text": "Arch Linux ve Omarchy (Wayland / Hyprland) için resmî GPG imzalı Pacman paketi, diğer Linux dağıtımları için GPG imzalı .AppImage ve .deb paketleri, Windows 10/11 x64 için GitHub Releases üzerinden .exe kurucusu (SHA-256 doğrulamalı) ve macOS 12+ (Apple Silicon ve Intel) için ad-hoc + GPG imzalı .dmg önizleme paketleri sunuluyor. Android 10 ve üzeri için beta sürüm var. iOS desteklenmiyor."
           }
         },
         {
@@ -3274,10 +3274,11 @@ html[data-theme="dark"] .hero::before {
       <div class="reveal">
         <span class="section-kicker" style="--k-tone:var(--sage)"><i></i>05 · Kurulum</span>
         <h2 class="sec-title">Tek satır. <em style="--hl:var(--sage)">Masanda hazır.</em></h2>
-        <p class="sec-sub">Arch Linux ve Omarchy (Wayland / Hyprland) için resmî GPG imzalı Pacman paketi (<code>pacman -Syu</code> ile güncel kalır) ve Windows 10/11 x64 için GitHub Releases üzerinden NSIS <code>.exe</code> kurucusu (<code>SHA256SUMS.txt</code> ile doğrulanır).</p>
+        <p class="sec-sub">Arch Linux ve Omarchy (Wayland / Hyprland) için resmî GPG imzalı Pacman paketi (<code>pacman -Syu</code> ile güncel kalır), diğer Linux dağıtımları için GPG imzalı <code>.AppImage</code>/<code>.deb</code>, Windows 10/11 x64 için NSIS <code>.exe</code> kurucusu ve macOS 12+ (Apple Silicon &amp; Intel) için ad-hoc + GPG imzalı <code>.dmg</code> paketleri (<code>SHA256SUMS.txt.asc</code> ile doğrulanır).</p>
         <div class="install-pills">
           <span class="install-pill"><i style="--p-c:var(--sky)"></i>Arch + Omarchy (GPG Pacman) v0.2.0-76</span>
           <span class="install-pill"><i style="--p-c:var(--sage)"></i>Windows 10/11 x64 (.exe · SHA-256) v0.2.0-76</span>
+          <span class="install-pill"><i style="--p-c:var(--peach)"></i>macOS 12+ (.dmg · ARM &amp; Intel · Beta) v0.2.0-76</span>
         </div>
       </div>
 
@@ -3307,10 +3308,24 @@ html[data-theme="dark"] .hero::before {
           </div>
           <div class="cmd-row">
             <div class="cmd-row-main">
-              <small># Windows 10/11 x64 kurucusu (GitHub Releases · SHA-256SUMS.txt)</small>
+              <small># Diğer Linux dağıtımları (.AppImage / .deb · GPG .sig)</small>
+              <code>https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-76</code>
+            </div>
+            <a class="cmd-copy" href="https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-76" target="_blank" rel="noopener">AppImage / .deb</a>
+          </div>
+          <div class="cmd-row">
+            <div class="cmd-row-main">
+              <small># Windows 10/11 x64 kurucusu (GitHub Releases · SHA256SUMS.txt)</small>
               <code>https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-76</code>
             </div>
             <a class="cmd-copy" href="https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-76" target="_blank" rel="noopener">İndir (.exe)</a>
+          </div>
+          <div class="cmd-row">
+            <div class="cmd-row-main">
+              <small># macOS 12+ Apple Silicon &amp; Intel (.dmg · ad-hoc + GPG .sig · ilk açılışta Sistem Ayarları → Gizlilik ve Güvenlik → Yine de Aç)</small>
+              <code>https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-76</code>
+            </div>
+            <a class="cmd-copy" href="https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-76" target="_blank" rel="noopener">İndir (.dmg)</a>
           </div>
           <div class="cmd-row">
             <div class="cmd-row-main">
@@ -3366,7 +3381,7 @@ html[data-theme="dark"] .hero::before {
         </details>
         <details class="faq-item reveal">
           <summary>Hangi işletim sistemleri destekleniyor?</summary>
-          <p>Arch Linux ve Omarchy (Wayland / Hyprland) için resmî GPG imzalı Pacman paketi ve Windows 10/11 x64 için GitHub Releases üzerinden <code>.exe</code> kurucusu sunuluyor. Windows kurucusunu SHA-256 ile doğrulayabilirsin. Android 10 ve üzeri için beta sürüm var. macOS ve iOS desteklenmiyor.</p>
+          <p>Arch Linux ve Omarchy (Wayland / Hyprland) için resmî GPG imzalı Pacman paketi, diğer Linux dağıtımları için GPG imzalı <code>.AppImage</code> ve <code>.deb</code> paketleri, Windows 10/11 x64 için GitHub Releases üzerinden <code>.exe</code> kurucusu (SHA-256 doğrulamalı) ve macOS 12+ (Apple Silicon ve Intel) için ad-hoc + GPG imzalı <code>.dmg</code> önizleme paketleri sunuluyor. Android 10 ve üzeri için beta sürüm var. iOS desteklenmiyor.</p>
         </details>
         <details class="faq-item reveal">
           <summary>Google Chrome eklentileri kurulabiliyor mu? Nasıl kurulur?</summary>

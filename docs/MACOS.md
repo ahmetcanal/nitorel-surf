@@ -1,14 +1,14 @@
 # macOS builds
 
-There is no public macOS release yet. The build is prepared; this page is what is left to do and how to run it.
+Ad-hoc signed preview `.dmg` builds (Apple Silicon + Intel) are published on [GitHub Releases](https://github.com/ahmetcanal/nitorel-surf/releases/latest) starting with `0.2.0-76`, accompanied by Nitorel Release GPG detached signatures (`.sig`) and `SHA256SUMS.txt.asc`. Apple Developer ID signing and notarization are not active yet.
 
-| Step                                   | State                                              |
-| -------------------------------------- | -------------------------------------------------- |
-| Apple silicon and Intel `.dmg` builds  | Ready (`macos-15`, `macos-15-intel` runners)       |
-| Open links and files, Dock icon        | Ready                                              |
-| Update check (`macos` in version.json) | Ready, inactive until the section exists           |
-| Developer ID signing and notarization  | Ready, needs an Apple Developer Program membership |
-| Test on a real Mac                     | To do (checklist below)                            |
+| Step                                   | State                                                            |
+| -------------------------------------- | ---------------------------------------------------------------- |
+| Apple silicon and Intel `.dmg` builds  | Live (preview, ad-hoc + GPG `.sig`, `macos-15`/`macos-15-intel`) |
+| Open links and files, Dock icon        | Ready                                                            |
+| Update check (`macos` in version.json) | Active (`0.2.0-76`)                                              |
+| Developer ID signing and notarization  | Ready, needs an Apple Developer Program membership               |
+| Test on a real Mac                     | To do (checklist below)                                          |
 
 Surf needs macOS 12 or newer, like the Electron version it uses.
 
