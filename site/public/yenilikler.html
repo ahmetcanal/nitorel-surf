@@ -78,6 +78,15 @@
   <p class="sp-lead">Linux (Arch/Omarchy), Windows 10/11 (x64) ve Android (Beta) sürümlerinde nelerin değiştiğini buradan takip edebilirsin. Tüm sürümlerin tam arşivi <a href="https://github.com/ahmetcanal/nitorel-surf/releases" target="_blank" rel="noopener">GitHub Releases</a> sayfasında.</p>
 
   <div class="sp-content">
+    <section class="sp-sec" id="v0-2-0-77">
+      <h2>0.2.0-77 · Linux, Windows &amp; macOS (Önizleme) · 1 Ocak 2027</h2>
+      <ul>
+        <li><strong>Ayarlar ve ikincil görünümlerde canlı dil geçişi düzeltmesi:</strong> İngilizce (<code>en</code>) seçili olmasına rağmen Ayarlar, Chrome Eklentileri, Şifreler ve Geçiş, PDF görüntüleyici, kaynak görünümleri, editör menüleri ve önyükleme arayüzlerindeki 46 legacy-mode Svelte 5 bileşeninin Türkçe kalmasına yol açan reaktivite hatası giderildi; dil değişikliği artık tüm pencerelerde anında uygulanır.</li>
+        <li><strong>Kalıcı çift dil koruma testi:</strong> Legacy-mode Svelte bileşenlerinde reaktif olmayan <code>fromStore(appLanguage)</code> kullanımını CI aşamasında engelleyen otomatik test eklendi.</li>
+      </ul>
+      <p>Linux: <code>sudo pacman -Syu</code> (GPG imzalı); diğer dağıtımlar için GPG imzalı <code>.deb</code> ve <code>.AppImage</code>. Windows kurucusu ve macOS (<code>.arm64.dmg</code> / <code>.x64.dmg</code>): <a href="https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-77" target="_blank" rel="noopener">GitHub Releases 0.2.0-77</a> (<code>SHA256SUMS.txt</code> / <code>SHA256SUMS.txt.asc</code> ile doğrulanır). Android: <code>0.1.22</code> güncel.</p>
+    </section>
+
     <section class="sp-sec" id="v0-2-0-76">
       <h2>0.2.0-76 · Linux, Windows, macOS (Önizleme) &amp; Android 0.1.22 (Beta) · 1 Ocak 2027</h2>
       <ul>

@@ -1,22 +1,22 @@
 {
-  "version": "0.2.0-76",
+  "version": "0.2.0-77",
   "url": "https://nitorel.surf/#kurulum",
-  "notes": "macOS derleme altyapısı ön hazırlığı, platforma özel güncelleme kanalı ayrımı ve pencere/belge açma yaşam döngüsü iyileştirmeleri.",
-  "notes_en": "Groundwork for macOS builds, a separate update channel for each platform, and smoother window and document opening.",
+  "notes": "Ayarlar, PDF, Kaynak, Önizleme, Editör ve arayüz genelindeki 46 legacy-mode Svelte bileşeninde canlı Türkçe/İngilizce dil geçişi düzeltildi; dil seçimi tüm pencerelere anında yansır.",
+  "notes_en": "Fixed live Turkish/English language switching across Settings, PDF, Resource, Preload, Editor, and UI (46 legacy-mode Svelte components) so language changes update every window immediately.",
   "windows": {
-    "version": "0.2.0-76",
-    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-76",
-    "sha256": "31ad6abf9c475f9e7781a235228c995b8d581b83ce7645da428911dd04907585",
-    "notes": "Platforma özel güncelleme kanalı iyileştirmeleri ve Android 0.1.22 eşlikçi sürümü.",
-    "notes_en": "Better per-platform update channels, released together with Android 0.1.22."
+    "version": "0.2.0-77",
+    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-77",
+    "sha256": "d7cefbcad9d671a3c18a210c75cab5491e3728d4d72bdedcf4380ac22f66860b",
+    "notes": "Ayarlar ve tüm ikincil görünümlerde canlı Türkçe/İngilizce dil geçişi düzeltildi.",
+    "notes_en": "Fixed live Turkish/English language switching across Settings and all secondary views."
   },
   "macos": {
-    "version": "0.2.0-76",
-    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-76",
-    "sha256": "c8f1048dd1d9e6b8ce737241d7c7a2cd37114253c6b7d4dee724390db2a1ac55",
-    "sha256_x64": "23f3db90bf840c5bf45b50250f321af48e16c7abcc2de28c96b6a6f4559e67ab",
-    "notes": "macOS 12+ Apple Silicon (.arm64.dmg) ve Intel (.x64.dmg) önizleme yayını (ad-hoc imzalı + Nitorel GPG .sig; ilk açılışta Sistem Ayarları > Gizlilik ve Güvenlik > Yine de Aç).",
-    "notes_en": "macOS 12+ preview for Apple Silicon (.arm64.dmg) and Intel (.x64.dmg), ad-hoc signed with a Nitorel GPG .sig. First launch: System Settings > Privacy & Security > Open Anyway."
+    "version": "0.2.0-77",
+    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-77",
+    "sha256": "26ed10d74e3df0ca4ca73d7ec6ff73cb2f2eccf02265d38e0264c8b162722030",
+    "sha256_x64": "d8964f26835253206376940b03ed6294576fb37732a69542316a088aa7696fa1",
+    "notes": "macOS 12+ Apple Silicon ve Intel (.dmg) önizleme yayını; Ayarlar ve tüm görünümlerde canlı TR/EN dil geçişi düzeltildi (ad-hoc + GPG .sig).",
+    "notes_en": "macOS 12+ Apple Silicon & Intel (.dmg) preview with live TR/EN switching fixed across Settings and all views (ad-hoc + GPG .sig)."
   },
   "android": {
     "version": "0.1.22",
