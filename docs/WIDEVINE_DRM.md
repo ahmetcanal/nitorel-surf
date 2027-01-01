@@ -29,7 +29,7 @@ Live check of `castlabs/electron-releases` on 2026-12-18:
 
 `app/src/main/widevineCdm.ts` integrates the official castLabs ECS `components.whenReady()` flow and is invoked non-blockingly from `app/src/main/index.ts` after `app.whenReady()`:
 
-- On stock Electron (current `42.11.16` pin), `electron.components` is undefined and `prepareWidevineCdm()` returns `{ status: 'unsupported-runtime' }` immediately.
+- On stock Electron (current `45.8.3` pin), `electron.components` is undefined and `prepareWidevineCdm()` returns `{ status: 'unsupported-runtime' }` immediately.
 - On ECS builds, `components.whenReady()` triggers Widevine CDM preparation asynchronously with a bounded timeout (`15s`).
 - Network errors, timeouts, or CDM failures are caught and logged without blocking or crashing normal browser startup.
 - Covered by `app/scripts/test-widevine-cdm.mjs`.

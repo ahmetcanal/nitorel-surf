@@ -60,6 +60,9 @@ function electronBuilderConfig() {
       // only starts surf-backend(.exe), see setupBackendServer in src/main/index.ts.
       '!resources/bin/surf-backend-dev{,.exe}'
     ],
+    // Named here because electron-builder 26 stops after packaging when it cannot read the
+    // repository from .git/config. The release builds upload nothing: they pass --publish never.
+    publish: { provider: 'github', owner: 'ahmetcanal', repo: 'nitorel-surf' },
     asar: true,
     asarUnpack: [
       'resources/**',
@@ -98,14 +101,14 @@ function electronBuilderConfig() {
     mac: {
       target: ['dmg'],
       category: 'public.app-category.productivity',
-      // The oldest macOS that Electron 42 runs on.
-      minimumSystemVersion: '12.0',
+      // The oldest macOS that Electron 45 runs on (44 dropped macOS 12).
+      minimumSystemVersion: '13.0',
       darkModeSupport: true,
       hardenedRuntime: true,
       entitlements: `${buildResources}/entitlements.mac.plist`,
       entitlementsInherit: `${buildResources}/entitlements.mac.plist`,
       ...(signMac
-        ? { notarize: { teamId: process.env.APPLE_TEAM_ID } }
+        ? { notarize: true }
         : { identity: null, notarize: false }),
       // An object, merged into Info.plist as is. macOS shows these texts in its permission
       // prompts, so each one is in both languages.

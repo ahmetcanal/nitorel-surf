@@ -1,10 +1,11 @@
-import { app, clipboard, Notification, shell, type WebContents } from 'electron'
+import { app, Notification, shell, type WebContents } from 'electron'
 import { promises as fs } from 'fs'
 import path from 'path'
 import { useLogScope } from '@deta/utils'
 import { pickLang } from '@deta/utils/i18n'
 // Defuddle (MIT, kepano/defuddle 0.19.13), self-contained browser build: see vendor/defuddle.LICENSE.
 import defuddleSource from './vendor/defuddle.full.js?raw'
+import { writeClipboardText } from './clipboard'
 import { getConfig, setConfig } from './config'
 import { saveToMarks, type BridgeResult } from './nitorelBridge'
 import { getAccount, putMarksVaultFile } from './nitorelAccount'
@@ -396,7 +397,7 @@ export async function clipPageToClipboard(
       includeReadingStats: true
     }
   )
-  clipboard.writeText(markdown)
+  await writeClipboardText(markdown)
   const title = clip.title.trim() || url
   if (Notification.isSupported()) {
     new Notification({

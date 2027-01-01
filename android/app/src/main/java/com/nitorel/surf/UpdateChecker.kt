@@ -21,7 +21,11 @@ class UpdateChecker(context: Context) {
         val latestVersionCode: Int,
         val url: String,
         val notes: String,
-    )
+        val notesEn: String,
+    ) {
+        /** Release notes in the app's language; blank if version.json has none for it. */
+        fun notesFor(languageCode: String): String = if (languageCode == "tr") notes else notesEn
+    }
 
     private val prefs = context.getSharedPreferences("nitorel_update", Context.MODE_PRIVATE)
     private val io = Executors.newSingleThreadExecutor()
@@ -69,8 +73,9 @@ class UpdateChecker(context: Context) {
         val url = prefs.getString("url", null)?.takeIf(::isTrustedReleaseUrl) ?: return null
         val code = prefs.getInt("version_code", 0)
         val notes = prefs.getString("notes", "").orEmpty()
+        val notesEn = prefs.getString("notes_en", "").orEmpty()
         val available = isUpdateAvailable(code, version, BuildConfig.VERSION_CODE, BuildConfig.VERSION_NAME)
-        return UpdateInfo(available, version, code, url, notes)
+        return UpdateInfo(available, version, code, url, notes, notesEn)
     }
 
     private fun saveCached(info: UpdateInfo) {
@@ -80,6 +85,7 @@ class UpdateChecker(context: Context) {
             putInt("version_code", info.latestVersionCode)
             putString("url", info.url)
             putString("notes", info.notes)
+            putString("notes_en", info.notesEn)
         }
     }
 
@@ -97,8 +103,9 @@ class UpdateChecker(context: Context) {
             val url = android.optString("url").trim().ifEmpty { "https://nitorel.surf/android" }
             if (!isTrustedReleaseUrl(url)) return null
             val notes = android.optString("notes").trim()
+            val notesEn = android.optString("notes_en").trim()
             val available = isUpdateAvailable(versionCode, version, currentCode, currentName)
-            return UpdateInfo(available, version, versionCode, url, notes)
+            return UpdateInfo(available, version, versionCode, url, notes, notesEn)
         }
 
         fun isTrustedReleaseUrl(url: String): Boolean =

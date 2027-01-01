@@ -10,7 +10,7 @@ Ad-hoc signed preview `.dmg` builds (Apple Silicon + Intel) are published on [Gi
 | Developer ID signing and notarization  | Ready, needs an Apple Developer Program membership               |
 | Test on a real Mac                     | To do (checklist below)                                          |
 
-Surf needs macOS 12 or newer, like the Electron version it uses.
+Release `0.2.0-76` needs macOS 12 or newer. Later builds use Electron 45 and need macOS 13. With the first release after `0.2.0-76`, change "macOS 12+" to "macOS 13+" on both site pages, in `llms.txt`, `llms-full.txt`, `README.md`, `INSTALL.md` and `version.json`.
 
 ## Test build
 
@@ -53,7 +53,8 @@ Add a `macos` section to `site/public/version.json`; macOS copies look only ther
   "version": "0.2.0-76",
   "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-76",
   "sha256": "<sha256 of the .dmg>",
-  "notes": "…"
+  "notes": "…",
+  "notes_en": "…"
 }
 ```
 
@@ -66,5 +67,6 @@ Then update the download sections of the Turkish and English pages, `INSTALL.md`
 - [ ] Close the window, then click the Dock icon: the window comes back
 - [ ] Open a link from Mail and a PDF from Finder, with Surf closed and with Surf open
 - [ ] Camera and microphone prompts show Surf's text; a call works
+- [ ] Screen sharing: Surf asks every time, macOS asks for Screen Recording once, "Don't allow" stops it
 - [ ] Password vault and import from Chrome, Firefox and Arc
 - [ ] ⌘T, ⌘K, ⌘W, ⌘Q and the menu bar

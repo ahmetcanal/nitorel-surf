@@ -358,7 +358,7 @@ async function fetchCrx3Package(
 }
 
 async function downloadCrx3FromWebStore(extensionId: string): Promise<Buffer> {
-  const chromeVer = process.versions.chrome || '148.0.7778.280'
+  const chromeVer = process.versions.chrome || '156.0.8078.159'
   const fetchSession = session.fromPartition(CWS_FETCH_PARTITION, { cache: false })
   const ua = normalizeElectronUserAgent(fetchSession.getUserAgent(), false)
 
@@ -450,7 +450,7 @@ async function finalizeStagedExtensionInstall(params: {
     }
   }
 
-  const currentChromeVer = process.versions.chrome || '148.0.7778.280'
+  const currentChromeVer = process.versions.chrome || '156.0.8078.159'
   const { rawManifest, info, displayName } = await readManifestFromDir(params.stagedDir)
   const rawMinChrome =
     typeof rawManifest.minimum_chrome_version === 'string'
@@ -561,7 +561,7 @@ export async function hydrateBrowserExtensions(): Promise<BrowserExtensionSummar
       const { rawManifest } = await readManifestFromDir(entry.path)
       const { serviceWorkerShimPath } = await installExtensionCompatShims(entry.path, rawManifest)
       const hardened = hardenExtensionManifestForSurf(rawManifest, {
-        currentChromeVersion: process.versions.chrome || '148.0.7778.280',
+        currentChromeVersion: process.versions.chrome || '156.0.8078.159',
         injectCompatShim: true,
         serviceWorkerShimPath
       })

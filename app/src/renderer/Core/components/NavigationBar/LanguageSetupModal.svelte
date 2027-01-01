@@ -123,6 +123,8 @@
 
 <style>
   .lang-setup-dialog {
+    /* The global reset (`* { margin: 0 }`) removes the margin that centres a modal dialog. */
+    margin: auto;
     width: min(500px, calc(100vw - 32px));
     padding: 24px;
     border-radius: 18px;

@@ -28,10 +28,9 @@ export interface WorkspaceExtensionSummary extends PersistedWorkspaceExtension {
 }
 
 /**
- * Electron does not expose a native CRX3 protobuf signature verifier against trusted
- * publisher keys. Unpacking a .crx archive without cryptographic verification would
- * weaken security, so .crx installation is intentionally blocked until a verified
- * CRX3 validation path exists.
+ * Isolated workspaces take unpacked folders only. Signed .crx packages and the Chrome Web Store
+ * are for the main profile (browserExtensions.ts), which checks them with crx3Verifier.ts; that
+ * path is not connected to workspace sessions, so a .crx is refused here.
  */
 export function assertSupportedExtensionSourcePath(rawPath: unknown): string {
   if (typeof rawPath !== 'string' || !rawPath.trim()) {

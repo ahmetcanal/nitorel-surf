@@ -1,5 +1,6 @@
-import { BrowserWindow, WebContentsView, clipboard, session } from 'electron'
+import { BrowserWindow, WebContentsView, session } from 'electron'
 import { attachChromeContextMenu, attachContextMenu } from './contextMenu'
+import { copyTextInBackground } from './clipboard'
 import { appIcon } from './appIcon'
 import { getUserConfig } from './config'
 import { applySpellcheckToSession } from './privacyTools'
@@ -202,7 +203,7 @@ export function createNormalBrowserWindow(initialUrl = 'https://www.google.com/'
       const current = view.webContents.getURL()
       if (current) {
         event.preventDefault()
-        clipboard.writeText(current)
+        copyTextInBackground(current)
       }
     } else if (key === 'n' && !input.shift && !input.alt) {
       event.preventDefault()
@@ -244,7 +245,7 @@ export function createNormalBrowserWindow(initialUrl = 'https://www.google.com/'
         view.webContents.reload()
       } else if (action === 'copy') {
         const cur = view.webContents.getURL() || val
-        if (cur) clipboard.writeText(cur)
+        if (cur) copyTextInBackground(cur)
       } else if (action === 'open-in-main') {
         const cur = view.webContents.getURL() || val
         const mainWin = getMainWindow()

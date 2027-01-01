@@ -38,7 +38,6 @@ import {
 } from './utils'
 
 import { getWebRequestManager } from './webRequestManager'
-// import electronDragClick from 'electron-drag-click'
 import { mkdir, writeFile } from 'fs/promises'
 import {
   checkSurfProtocolRequest,
@@ -54,8 +53,6 @@ const log = useLogScope('MainWindow')
 
 let mainWindow: BrowserWindow | undefined
 let viewManager: WCViewManager | undefined
-
-// electronDragClick()
 
 export function createWindow() {
   if (!isAppSetup) {

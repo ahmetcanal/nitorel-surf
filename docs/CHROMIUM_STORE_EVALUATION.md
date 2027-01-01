@@ -6,6 +6,27 @@
 
 ---
 
+## 0. Update (2027-01-01): `main` moves to Electron `45.8.3`
+
+The decision below measured one thing only: the Microsoft Store rule (Chromium `>= 157`). That part still holds, and the Store listing stays **BLOCKED** until Electron 46 is stable.
+
+Security is a separate question, and it cannot wait for the Store. Electron supports its latest three stable majors (43, 44 and 45), so 42 no longer gets Chromium fixes. `main` therefore moves from `42.11.16` (Chromium 148) to `45.8.3` (Chromium 156).
+
+What changed for Surf between 42 and 45:
+
+| Electron change                                                  | In Surf                                                                                |
+| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `clipboard` is asynchronous and gone from renderers and preloads | `app/src/main/clipboard.ts`; preloads use IPC, and only Surf's own core pages may read |
+| Screen sharing asks for its own permission, `display-capture`    | Surf asks the user on every request, and never remembers the answer                    |
+| macOS 12 is no longer supported                                  | `minimumSystemVersion` is `13.0`                                                       |
+| New permission name `geolocation-approximate`                    | Own prompt text in Turkish and English                                                 |
+
+`electron-builder` moved from `24.13.3` to `26.18.0` in the same change, and the unused `electron-drag-click` native module was removed. Packages were built for Linux (AppImage, deb, unpacked), and unpacked for Windows x64 and macOS arm64, on Linux. The NSIS installer and the `.dmg` still need a run on their own systems.
+
+Sections 1 to 4 are the original record and describe `42.11.16`.
+
+---
+
 ## 1. Current Baseline (Measured, Not Assumed)
 
 | Artifact / Target                                                                          | Measured Electron | Measured Chromium | Pin / Config Source                                                                                   |
@@ -80,6 +101,6 @@ Executed outside the repository in `/tmp/nitorel-surf-e46-exp` (zero edits to `a
 
 Because profile paths (`userData`), `appId` (`com.nitorel.surf`), `sffs_backend` SQLite schema, updater endpoints, and signing configs remain unchanged:
 
-1. Revert the single Electron 46 upgrade commit (`git revert <sha>`) to restore `app/package.json` (`"electron": "42.11.16"`) and `yarn.lock`.
+1. Revert the single Electron 46 upgrade commit (`git revert <sha>`) to restore `app/package.json` (`"electron": "45.8.3"`) and `yarn.lock`.
 2. Rebuild with `yarn install --frozen-lockfile && yarn build`.
 3. On Arch/Omarchy, users can downgrade to the previous signed package in `/var/cache/pacman/pkg/` or the `packages.nitorel.com` archive; on Windows, reinstall the prior verified `Nitorel.Surf-0.2.0-39-setup.exe` (`SHA-256: b8297fb1df66e562815523fc3a7ff005e8f8d3b9f9cb9c65ce86ceae4d555ad5`).

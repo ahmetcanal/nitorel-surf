@@ -14,11 +14,14 @@
 
 ---
 
-## 2. `.crx` Support Status: **BLOCKED**
+## 2. `.crx` Support Status
 
-- Electron `42.11.16` does not expose a native CRX3 protobuf signature verifier against trusted publisher keys.
-- Unpacking a `.crx` archive as a plain ZIP without cryptographic CRX3 signature verification would weaken the security boundary.
-- Therefore, `.crx` sources are explicitly rejected by `assertSupportedExtensionSourcePath()`, and only verified **unpacked** extension directories are supported in this MVP.
+| Where                                                       | `.crx` and Chrome Web Store | How                                                                                                                                                               |
+| ----------------------------------------------------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Main profile (**Settings → Extensions**, **+ Add to Surf**) | **Supported**               | `app/src/main/crx3Verifier.ts` checks the CRX3 publisher signature before anything is unpacked; `app/src/main/browserExtensions.ts` installs the verified content |
+| Isolated workspaces (this document)                         | **Not connected**           | `assertSupportedExtensionSourcePath()` refuses `.crx`; only **unpacked** folders are accepted                                                                     |
+
+Electron itself still has no CRX3 signature check, which is why Surf brings its own.
 
 ---
 
@@ -31,6 +34,32 @@ Every extension below was downloaded from its official GitHub release and tested
 | **Dark Reader** (`v4.9.137`, MV3 & MV2)              | **PASS** (`iifonpkkfkegljcaegefgimljfpfedmm` / `gednnpbkfecdggdkkfaonbpcbkjmpmlp`) | **PASS (page darkening)** / **PARTIAL (popup/background APIs)** | **PARTIAL** | White `#ffffff` test page darkened to `rgb(24, 26, 27)` with `<style class="darkreader">` injected (`hasDarkReaderStyle: true`). Background script logs `TypeError: Cannot read properties of undefined (reading 'onRemoved')` because Electron omits `chrome.windows.onRemoved` / full `chrome.tabs` events.                                                                                                                                      |
 | **uBlock Origin Lite** (`2026.1214.1444`, MV3)       | **PASS** (`jelhbpenlbpddmkljgblcabpfijnpjld`)                                      | **FAIL — `declarativeNetRequest` does NOT block requests**      | **BLOCKED** | Both a minimal MV3 DNR static ruleset (`/blocked-ad.js` -> `blockedHits: 1`, `adLoaded: true`) and real uBlock Origin Lite (`https://doubleclick.net/pixel.js` -> `trackerAttempted: true`, `trackerBlockedByDnr: false`) proved Electron `42.11.16` exposes `chrome.declarativeNetRequest` in JS without wiring DNR network request blocking into `WebContents`. Use Surf's built-in Ghostery adblocker (`@ghostery/adblocker-electron`) instead. |
 | **Bitwarden** (`browser-v2026.11.2`, MV3 OSS Chrome) | **PASS** (`ohifddecbcacbnogmjccmjpgkodacekn`)                                      | **FAIL — blank popup & no login-form injection**                | **BLOCKED** | `popup/index.html` renders empty (`title: "Bitwarden"`, `textSample: ""`, `hasInputs: 0`) due to missing Chrome `tabs`/`windows`/MV3 service-worker extension APIs in Electron; `/login` password form showed `bwNodes: 0`. Use Surf's built-in encrypted password vault + `bw` CLI bridge instead.                                                                                                                                                |
+
+### Re-check on Electron `45.8.3` (2027-01-01)
+
+Measured on Linux x64 in plain Electron, `42.11.16` next to `45.8.3`, with local pages only. Both packages came from the Chrome Web Store and passed `crx3Verifier.ts` before they were unpacked. Dark Reader was not run again.
+
+| Extension                               | Result on both versions                                                                                                                                                                          |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **uBlock Origin Lite** `2026.1228.1533` | **Does not block.** `doubleclick.net`, `criteo.net` and `googlesyndication.com` scripts all load; `getEnabledRulesets()` is empty. Its service worker does not start (it stops on a missing API) |
+| **Bitwarden** `2026.11.3`               | **Does not work.** The popup stays on its loading spinner, the login form gets no Bitwarden elements. Its service worker does not start (`webNavigation` is missing)                             |
+
+A small Manifest V3 test extension shows why:
+
+| Capability                                                                                                                                      | `42.11.16`      | `45.8.3`        |
+| ----------------------------------------------------------------------------------------------------------------------------------------------- | --------------- | --------------- |
+| Service worker, content script, popup page, `runtime.sendMessage`                                                                               | Works           | Works           |
+| `declarativeNetRequest`, **static** rules from the manifest (`rule_resources`)                                                                  | **Not applied** | **Not applied** |
+| `declarativeNetRequest`, **dynamic** rules (`updateDynamicRules`)                                                                               | Blocks          | Blocks          |
+| Dynamic rules stay inside their own session                                                                                                     | Yes             | Yes             |
+| `chrome.windows`, `tabs.create`, `webRequest`, `cookies`, `contextMenus`, `webNavigation`, `notifications`, `sidePanel`, `commands`, `identity` | Missing         | Missing         |
+| `permissions.request`                                                                                                                           | Missing         | Present         |
+
+What this means:
+
+- uBlock Origin Lite ships its filter lists as static rules, so the Electron upgrade does not make it block ads. Use the built-in Ghostery ad blocker.
+- Bitwarden relies on several of the missing APIs. Use the built-in password vault or the `bw` bridge.
+- Extensions that only need a content script, storage or messages are the ones to expect to work.
 
 ---
 

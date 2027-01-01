@@ -168,6 +168,8 @@
 
 <style>
   .site-dialog {
+    /* The global reset (`* { margin: 0 }`) removes the margin that centres a modal dialog. */
+    margin: auto;
     width: min(680px, calc(100vw - 32px));
     max-height: calc(100vh - 32px);
     box-sizing: border-box;

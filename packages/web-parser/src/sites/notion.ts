@@ -4,7 +4,7 @@ import { APIExtractor, WebAppExtractor } from '../extractors'
 import { SERVICES } from '../services'
 
 import { parseStringIntoUrl, parseTextIntoISOString, wait } from '@deta/utils'
-import { minifyHTML, sanitizeHTML } from '../utils'
+import { sanitizeAndMinifyHTML, sanitizeHTML } from '../utils'
 
 export const NotionRegexPatterns = {
   page: /^\/[a-zA-Z0-9_-]+\/[a-zA-Z0-9_-]+$/
@@ -180,10 +180,7 @@ export class NotionParser extends WebAppExtractor {
       const contentPlain = contentElem?.textContent
       const contentHtml = contentElem?.innerHTML
 
-      const cleanHTML = contentHtml ? sanitizeHTML(contentHtml) : null
       const cleanPlain = contentPlain ? sanitizeHTML(contentPlain) : null
-
-      const minifiedHTML = cleanHTML ? await minifyHTML(cleanHTML) : null
 
       return {
         url: this.url.href,
@@ -200,7 +197,7 @@ export class NotionParser extends WebAppExtractor {
         author_url: null,
 
         content_plain: cleanPlain,
-        content_html: minifiedHTML
+        content_html: contentHtml ? sanitizeAndMinifyHTML(contentHtml) : null
       } as ResourceDataDocument
     } catch (e) {
       console.error('Error getting post data', e)

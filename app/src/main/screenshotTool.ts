@@ -1,5 +1,6 @@
-import { clipboard, dialog, nativeImage, Notification, type WebContents } from 'electron'
+import { dialog, nativeImage, Notification, type WebContents } from 'electron'
 import { pickLang } from '@deta/utils/i18n'
+import { writeClipboardPng } from './clipboard'
 import fs from 'node:fs/promises'
 import { getMainWindow } from './mainWindow'
 import { captureFullPagePng, restorePageAfterCapture } from './fullPageCapture'
@@ -108,7 +109,7 @@ export async function captureScreenshotFromWebContents(
       png = await capturePngBuffer(contents, opts.mode)
     }
     if (opts.action === 'clipboard') {
-      clipboard.writeImage(nativeImage.createFromBuffer(png))
+      await writeClipboardPng(png)
       new Notification({
         title: pickLang('Nitorel Surf Ekran Görüntüsü', 'Nitorel Surf Screenshot'),
         body:

@@ -63,6 +63,7 @@
     latest: string
     url: string
     notes: string
+    notesEn?: string
     channel?: 'pacman' | 'windows-installer' | 'macos-dmg' | 'manual'
     installHint?: string
     sha256?: string
@@ -181,6 +182,7 @@
     'media:video': ['Kamera', 'Camera'],
     'media:audio:video': ['Kamera ve Mikrofon', 'Camera and Microphone'],
     geolocation: ['Konum', 'Location'],
+    'geolocation-approximate': ['Yaklaşık Konum', 'Approximate Location'],
     notifications: ['Bildirimler', 'Notifications'],
     'clipboard-read': ['Pano Okuma', 'Clipboard Read'],
     'window-management': ['Pencere Yönetimi', 'Window Management'],
@@ -1450,7 +1452,9 @@
                 {/if}
               </p>
               {#if updateStatus.notes}
-                <p class="update-banner-notes">{updateStatus.notes}</p>
+                <p class="update-banner-notes">
+                  {L(updateStatus.notes, updateStatus.notesEn ?? updateStatus.notes)}
+                </p>
               {/if}
               <div class="update-banner-actions">
                 {#if updateStatus.channel === 'windows-installer' && updateStatus.sha256}

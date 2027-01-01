@@ -1,5 +1,6 @@
-import { BrowserWindow, Menu, WebContentsView, clipboard, dialog, ipcMain, session } from 'electron'
+import { BrowserWindow, Menu, WebContentsView, dialog, ipcMain, session } from 'electron'
 import { attachChromeContextMenu, attachIsolatedContextMenu } from './contextMenu'
+import { copyTextInBackground } from './clipboard'
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { is } from '@electron-toolkit/utils'
@@ -442,7 +443,7 @@ function bindInstanceView(inst: IncognitoInstance, view: WebContentsView) {
       const currentUrl = view.webContents.getURL()
       if (currentUrl) {
         event.preventDefault()
-        clipboard.writeText(currentUrl)
+        copyTextInBackground(currentUrl)
       }
     } else if (mod && !input.alt && !input.shift && key === 'w') {
       event.preventDefault()

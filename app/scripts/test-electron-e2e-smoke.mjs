@@ -1,4 +1,4 @@
-// Runs a real Electron 42 process with an isolated temp userData dir to verify
+// Runs a real Electron process with an isolated temp userData dir to verify
 // address-bar input selection, copy, and paste end-to-end.
 import { test } from 'node:test'
 import { mkdtemp, rm } from 'node:fs/promises'
@@ -10,7 +10,7 @@ import { spawn } from 'node:child_process'
 
 const require = createRequire(import.meta.url)
 
-test('real Electron 42 runtime verifies input selection, copy, and paste', async (t) => {
+test('real Electron runtime verifies input selection, copy, and paste', async (t) => {
   if (process.platform === 'linux' && !process.env.DISPLAY && !process.env.WAYLAND_DISPLAY) {
     t.skip('No DISPLAY/WAYLAND_DISPLAY available for Electron E2E smoke test')
     return

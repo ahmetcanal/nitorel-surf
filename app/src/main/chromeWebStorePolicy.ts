@@ -14,7 +14,7 @@ export const EXTENSION_ID_RE = /^[a-p]{32}$/
 
 /**
  * Self-contained compatibility shim injected into third-party Chrome extensions loaded in
- * Electron 42:
+ * Electron 45:
  * - Maps `chrome.storage.sync` to `chrome.storage.local` because Electron throws
  *   `"sync" is not available in this instance of Chrome` on sync storage calls, which
  *   breaks settings initialization in popular extensions (Hover Zoom+, Dark Reader, etc.).
@@ -288,12 +288,12 @@ export function extractChromeWebStoreExtensionId(rawInput: unknown): string | nu
 
 export function buildChromeWebStoreCrxUrl(
   extensionId: string,
-  chromiumVersion = '148.0.7778.280'
+  chromiumVersion = '156.0.8078.159'
 ): string {
   if (!EXTENSION_ID_RE.test(extensionId)) {
     throw new Error(pickLang('Geçersiz Chrome eklenti kimliği.', 'Invalid Chrome extension ID.'))
   }
-  const safeVer = /^\d+\.\d+\.\d+\.\d+$/.test(chromiumVersion) ? chromiumVersion : '148.0.7778.280'
+  const safeVer = /^\d+\.\d+\.\d+\.\d+$/.test(chromiumVersion) ? chromiumVersion : '156.0.8078.159'
   return `https://clients2.google.com/service/update2/crx?response=redirect&prodversion=${encodeURIComponent(safeVer)}&acceptformat=crx3&x=id%3D${extensionId}%26uc`
 }
 

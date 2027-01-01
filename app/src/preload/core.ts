@@ -1,6 +1,6 @@
 import { ipcRenderer as documentIPC, webUtils as documentWebUtils } from 'electron'
 
-import { clipboard, contextBridge, ipcRenderer } from 'electron'
+import { contextBridge, ipcRenderer } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
 
 import path from 'path'
@@ -856,21 +856,17 @@ const api = {
     IPC_EVENTS_RENDERER.resetPrompt.send(id)
   },
 
-  copyToClipboard: (content: any) => {
+  copyToClipboard: async (content: string): Promise<void> => {
     try {
-      clipboard.writeText(content)
+      await IPC_EVENTS_RENDERER.clipboardWriteText.invoke(content)
     } catch (err) {
       console.error('Failed to copy: ', err)
     }
   },
 
-  readClipboardText: (): string => {
+  readClipboardText: async (): Promise<string> => {
     try {
-      return clipboard
-        .readText()
-        .trim()
-        .replace(/[\r\n]+/g, ' ')
-        .slice(0, 4096)
+      return (await IPC_EVENTS_RENDERER.clipboardReadText.invoke()) ?? ''
     } catch {
       return ''
     }

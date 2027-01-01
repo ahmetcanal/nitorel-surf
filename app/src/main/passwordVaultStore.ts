@@ -1,8 +1,9 @@
-import { app, clipboard, safeStorage } from 'electron'
+import { app, safeStorage } from 'electron'
 import { randomUUID } from 'node:crypto'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { pickLang } from '@deta/utils/i18n'
+import { clearClipboardIfUnchanged, writeClipboardText } from './clipboard'
 import {
   PASSWORD_VAULT_VERSION,
   decryptVaultExport,
@@ -56,7 +57,6 @@ let cachedSnapshot: PasswordVaultSnapshot | null = null
 let writeQueue: Promise<unknown> = Promise.resolve()
 const pendingPrompts = new Map<string, PendingSavePromptRecord>()
 let clipboardClearTimer: ReturnType<typeof setTimeout> | null = null
-let lastCopiedSecret: string | null = null
 
 function getVaultPath(): string {
   return path.join(app.getPath('userData'), VAULT_FILENAME)
@@ -174,25 +174,18 @@ export async function revealPasswordById(id: string): Promise<string | null> {
 export async function copyPasswordById(id: string): Promise<boolean> {
   const secret = await revealPasswordById(id)
   if (!secret) return false
-  copySecretTemporarily(secret)
+  await copySecretTemporarily(secret)
   return true
 }
 
-export function copySecretTemporarily(secret: string): void {
-  clipboard.writeText(secret)
-  lastCopiedSecret = secret
+export async function copySecretTemporarily(secret: string): Promise<void> {
+  await writeClipboardText(secret)
   if (clipboardClearTimer) clearTimeout(clipboardClearTimer)
   clipboardClearTimer = setTimeout(() => {
-    try {
-      if (lastCopiedSecret && clipboard.readText() === lastCopiedSecret) {
-        clipboard.clear()
-      }
-    } catch {
+    clipboardClearTimer = null
+    clearClipboardIfUnchanged(secret).catch(() => {
       // ignore clipboard access issues on exit
-    } finally {
-      lastCopiedSecret = null
-      clipboardClearTimer = null
-    }
+    })
   }, CLIPBOARD_CLEAR_MS)
   clipboardClearTimer.unref?.()
 }

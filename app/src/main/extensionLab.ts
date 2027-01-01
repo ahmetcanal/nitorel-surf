@@ -1,7 +1,8 @@
-import { BrowserWindow, Menu, clipboard, dialog, session, type Session } from 'electron'
+import { BrowserWindow, Menu, dialog, session, type Session } from 'electron'
 import { realpath, open } from 'node:fs/promises'
 import { join, dirname } from 'node:path'
 import { pickLang } from '@deta/utils/i18n'
+import { readClipboardText } from './clipboard'
 import {
   EXTENSION_LAB_PARTITION,
   labWebUrl,
@@ -151,8 +152,9 @@ function refreshLabMenu() {
           },
           {
             label: pickLang('Panodaki web adresini aç', 'Open web URL from clipboard'),
-            click: () => {
-              const url = labWebUrl(clipboard.readText().trim())
+            click: async () => {
+              const url = labWebUrl((await readClipboardText()).trim())
+              if (win.isDestroyed()) return
               if (url)
                 void win
                   .loadURL(url)
