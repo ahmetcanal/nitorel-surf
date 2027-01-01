@@ -38,6 +38,11 @@ test('release workflow builds Linux AppImage + deb and hashes all release artifa
   assert.match(workflow, /app\/dist\/\*\.exe/)
   assert.match(workflow, /-name '\*\.deb'/)
   assert.match(workflow, /build\/\*\*\/\*\.deb/)
+  assert.match(
+    workflow,
+    /target_commitish: \$\{\{ github\.sha \}\}/,
+    'the release tag must point to the commit that was built'
+  )
 })
 
 test('packaging names its release repository instead of reading it from .git/config', () => {
@@ -76,7 +81,9 @@ test('packages ship the release backend and never the surf-backend-dev debug bin
 })
 
 test('generate-winget-manifests emits valid machine-scope WinGet 1.6.0 manifests synced with version.json', () => {
-  const versionJson = JSON.parse(fs.readFileSync(path.join(ROOT, 'site/public/version.json'), 'utf8'))
+  const versionJson = JSON.parse(
+    fs.readFileSync(path.join(ROOT, 'site/public/version.json'), 'utf8')
+  )
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nitorel-winget-'))
   try {
     execFileSync(

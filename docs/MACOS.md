@@ -25,7 +25,7 @@ yarn build:desktop:mac:arm   # Intel: yarn build:desktop:mac:x64
 
 Build each architecture on its own kind of Mac: the Rust backend is compiled for the machine it runs on.
 
-Without a Developer ID the app is signed ad hoc. macOS blocks the first launch of a downloaded copy; open **System Settings → Privacy & Security** and choose **Open Anyway**. macOS may ask for Keychain access again after each such build, and notifications need a properly signed app.
+Without a Developer ID the app is signed ad hoc. macOS blocks the first launch of a downloaded copy; open **System Settings → Privacy & Security** and choose **Open Anyway**. macOS asks for Keychain access again after each such build; choose **Always Allow**, because saved passwords and sign-ins cannot be read without it. Notifications need a properly signed app.
 
 ## Signed release
 
