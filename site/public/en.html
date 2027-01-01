@@ -442,27 +442,32 @@ h1, h2, h3 { font-family: var(--display); font-weight: 460; letter-spacing: -0.0
   align-items: center;
   justify-content: center;
   gap: 10px;
-  padding: 14px 24px;
-  border-radius: 15px;
-  border: 1.8px solid var(--line);
-  font: 600 0.98rem/1 var(--sans);
+  min-height: 50px;
+  padding: 12px 22px;
+  border-radius: 14px;
+  border: 1.6px solid var(--line);
+  font: 600 0.96rem/1 var(--sans);
+  letter-spacing: -0.008em;
   cursor: pointer;
-  transition: transform 0.16s var(--ease), box-shadow 0.16s var(--ease), background 0.2s;
+  transition: transform 0.16s var(--ease), box-shadow 0.16s var(--ease), background 0.2s, border-color 0.2s;
   user-select: none;
 }
 .btn-tactile:focus-visible { outline: 2.5px solid var(--sky); outline-offset: 3px; }
+.btn-tactile svg { flex: none; transition: transform 0.2s var(--ease); }
 
 .btn-wave {
-  background: linear-gradient(180deg, #98d7f7 0%, #6cbbe9 100%);
-  color: #141a20;
-  box-shadow: 0 4.5px 0 #1b1712, inset 0 1.5px 0 rgba(255, 255, 255, 0.7);
+  background: linear-gradient(180deg, #a2dcf9 0%, #71bfe9 58%, #5caad9 100%);
+  color: #13191f;
+  border-color: #1b1712;
+  box-shadow: 0 4px 0 #1b1712, 0 14px 28px -12px rgba(90, 169, 220, 0.58), inset 0 1.5px 0 rgba(255, 255, 255, 0.78);
 }
 .btn-wave:hover {
   transform: translateY(-2px);
-  box-shadow: 0 6.5px 0 #1b1712, 0 10px 24px -8px rgba(90, 169, 220, 0.55), inset 0 1.5px 0 rgba(255, 255, 255, 0.8);
+  box-shadow: 0 6px 0 #1b1712, 0 18px 34px -10px rgba(90, 169, 220, 0.65), inset 0 1.5px 0 rgba(255, 255, 255, 0.88);
 }
+.btn-wave:hover .cta-arrow { transform: translateX(3px); }
 .btn-wave:active {
-  transform: translateY(3px);
+  transform: translateY(2.5px);
   box-shadow: 0 1.5px 0 #1b1712, inset 0 1px 0 rgba(255, 255, 255, 0.5);
 }
 .btn-wave::after {
@@ -477,10 +482,24 @@ h1, h2, h3 { font-family: var(--display); font-weight: 460; letter-spacing: -0.0
 }
 .btn-wave:hover::after { transform: rotate(22deg) translateX(360%); }
 
+.btn-install-hero { padding: 11px 18px 11px 22px; gap: 11px; }
+.cta-os-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 9px;
+  border-radius: 999px;
+  background: rgba(19, 25, 31, 0.11);
+  border: 1px solid rgba(19, 25, 31, 0.16);
+  font: 600 0.67rem/1 var(--mono);
+  letter-spacing: 0.02em;
+  color: #13191f;
+}
+
 .btn-paper {
   background: var(--card);
   color: var(--ink);
-  box-shadow: 0 4px 0 var(--shadow);
+  box-shadow: 0 3.5px 0 var(--shadow), 0 10px 22px -14px rgba(27, 23, 18, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.65);
 }
 .btn-paper:hover {
   transform: translateY(-2px);
@@ -706,14 +725,53 @@ html[data-theme="dark"] .hero::before {
   font-size: clamp(1.02rem, 1.9vw, 1.2rem);
   line-height: 1.62;
 }
-.btn-android .btn-beta { font: 700 .64rem/1 var(--mono, monospace); letter-spacing: .1em; text-transform: uppercase; color: #1b1712; background: #f2c48d; border: 1.5px solid #1b1712; border-radius: 999px; padding: 4px 6px 3px; }
+.btn-android { padding: 12px 18px; gap: 9px; }
+.btn-android .btn-beta {
+  font: 700 0.6rem/1 var(--mono, monospace);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: #1b1712;
+  background: linear-gradient(180deg, #f6cfa0 0%, #eeb97a 100%);
+  border: 1.2px solid rgba(27, 23, 18, 0.65);
+  border-radius: 999px;
+  padding: 4px 7px 3px;
+}
+.btn-ghost {
+  background: rgba(255, 253, 248, 0.55);
+  color: var(--ink-soft);
+  border: 1.5px solid var(--line-mid);
+  box-shadow: none;
+  padding: 12px 18px;
+}
+html[data-theme="dark"] .btn-ghost { background: rgba(36, 32, 26, 0.55); }
+.btn-ghost:hover {
+  transform: translateY(-1.5px);
+  background: var(--card);
+  color: var(--ink);
+  border-color: var(--line);
+  box-shadow: 0 3px 0 var(--shadow);
+}
+.btn-ghost:hover .cta-down { transform: translateY(2.5px); }
+.btn-ghost:active { transform: translateY(1px); box-shadow: 0 1px 0 var(--shadow); }
 .hero-ctas {
   margin-top: 28px;
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 12px;
+  align-items: center;
+  gap: 11px;
 }
+.hero-meta {
+  margin-top: 14px;
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  font: 500 0.73rem/1.3 var(--mono);
+  color: var(--ink-faint);
+}
+.hero-meta-dot { opacity: 0.45; }
 
 /* Margin handwritten annotation pointing to the live desk */
 .desk-wrap {
@@ -1953,72 +2011,204 @@ html[data-theme="dark"] .hero::before {
 .letter-author span { font: 500 0.74rem/1 var(--mono); color: var(--ink-faint); }
 
 /* Install section */
-.install-sec { padding: 40px 0 80px; }
+.install-sec { padding: 44px 0 84px; scroll-margin-top: 96px; }
 .install-grid {
   display: grid;
-  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.15fr);
-  gap: 28px;
+  grid-template-columns: minmax(0, 0.86fr) minmax(0, 1.18fr);
+  gap: 34px;
   align-items: start;
 }
-.install-pills { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
-.install-pill {
-  display: inline-flex; align-items: center; gap: 7px;
-  padding: 7px 12px; border-radius: 10px;
-  border: 1.4px solid var(--line); background: var(--card);
-  font: 550 0.78rem/1 var(--mono);
+.install-grid > * { min-width: 0; }
+
+.install-trust {
+  margin-top: 24px;
+  padding: 18px 20px;
+  border-radius: 18px;
+  border: 1.6px solid var(--line);
+  background: var(--card);
+  box-shadow: 0 5px 0 var(--shadow), 0 14px 30px -18px rgba(27, 23, 18, 0.18);
 }
-.install-pill i { width: 8px; height: 8px; border-radius: 50%; background: var(--p-c, var(--sky)); border: 1px solid #1b1712; }
+.trust-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 13px;
+  border-bottom: 1px dashed var(--line-mid);
+}
+.trust-ver {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font: 650 0.82rem/1 var(--mono);
+  color: var(--ink);
+}
+.trust-ver i {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--sage);
+  box-shadow: 0 0 0 3px var(--sage-wash);
+}
+.trust-lic {
+  font: 600 0.68rem/1 var(--mono);
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: var(--paper-2);
+  border: 1px solid var(--line-mid);
+  color: var(--ink-soft);
+}
+.trust-meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 14px 0;
+}
+.trust-item small {
+  display: block;
+  font: 600 0.65rem/1 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-faint);
+  margin-bottom: 5px;
+}
+.trust-item code,
+.trust-item a {
+  display: inline-block;
+  font: 600 0.76rem/1.3 var(--mono);
+  color: var(--ink);
+  text-decoration: none;
+}
+.trust-item a:hover { color: var(--sky-deep); text-decoration: underline; text-underline-offset: 3px; }
+.trust-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-soft);
+}
+.trust-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 10px;
+  border: 1.4px solid var(--line-mid);
+  background: var(--paper-2);
+  font: 600 0.74rem/1 var(--mono);
+  color: var(--ink);
+  text-decoration: none;
+  transition: transform 0.14s var(--ease), background 0.18s, border-color 0.18s;
+}
+.trust-link:hover {
+  transform: translateY(-1px);
+  background: var(--sky-wash);
+  border-color: var(--line);
+}
+
+/* Interactive OS Download Hub */
+.dl-hub {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.dl-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+  padding: 5px;
+  border-radius: 16px;
+  border: 1.6px solid var(--line);
+  background: var(--paper-2);
+  box-shadow: inset 0 1.5px 3px rgba(27, 23, 18, 0.06);
+}
+.dl-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 10px 10px;
+  border-radius: 11px;
+  border: 1.4px solid transparent;
+  background: transparent;
+  color: var(--ink-soft);
+  font: 600 0.84rem/1 var(--sans);
+  cursor: pointer;
+  transition: background 0.18s var(--ease), color 0.18s, border-color 0.18s, box-shadow 0.18s, transform 0.14s;
+}
+.dl-tab svg { width: 15px; height: 15px; flex: none; opacity: 0.75; }
+.dl-tab:hover { color: var(--ink); background: rgba(255, 253, 248, 0.55); }
+html[data-theme="dark"] .dl-tab:hover { background: rgba(255, 255, 255, 0.05); }
+.dl-tab[aria-selected="true"] {
+  background: var(--card);
+  color: var(--ink);
+  border-color: var(--line);
+  box-shadow: 0 2.5px 0 var(--shadow);
+}
+.dl-tab[aria-selected="true"] svg { opacity: 1; }
+.dl-tab:focus-visible { outline: 2.5px solid var(--sky); outline-offset: 2px; }
+
+.dl-panel { display: none; flex-direction: column; gap: 12px; }
+.dl-panel[data-active="true"] { display: flex; animation: dlFade 0.22s var(--ease); }
+@keyframes dlFade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 
 .term-card {
-  border-radius: 20px;
-  border: 2px solid var(--line);
-  background: #181512;
+  border-radius: 18px;
+  border: 1.8px solid var(--line);
+  background: #171411;
   color: #f3eadb;
-  box-shadow: 0 7px 0 var(--shadow);
+  box-shadow: 0 6px 0 var(--shadow);
   overflow: hidden;
 }
 .term-top {
   display: flex; align-items: center; justify-content: space-between;
   padding: 10px 14px;
-  background: #231f1a;
-  border-bottom: 1px solid rgba(243, 234, 219, 0.14);
-  font: 500 0.74rem/1 var(--mono); color: #b7ab99;
+  background: #221e19;
+  border-bottom: 1px solid rgba(243, 234, 219, 0.12);
+  font: 500 0.72rem/1 var(--mono); color: #b7ab99;
 }
-.install-grid > * { min-width: 0; }
+.term-top-left { display: inline-flex; align-items: center; gap: 10px; }
+.term-dots { display: inline-flex; gap: 5px; }
+.term-dots i { width: 8px; height: 8px; border-radius: 50%; display: block; opacity: 0.85; }
 .term-body {
-  padding: 16px 18px;
-  font: 400 0.8rem/1.7 var(--mono);
-  min-height: 162px;
+  padding: 15px 18px;
+  font: 400 0.78rem/1.72 var(--mono);
+  min-height: 154px;
   overflow-x: auto;
+  scrollbar-width: none;
   word-break: break-word;
 }
+.term-body::-webkit-scrollbar { display: none; }
 .term-body .p { color: #8fd0f2; font-weight: 700; }
 .term-body .ok { color: #86d8b0; }
 .term-body .dim { color: #9c9181; }
 
-.cmd-stack { margin-top: 14px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.cmd-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .cmd-row {
-  display: flex; align-items: center; gap: 10px;
+  display: flex; align-items: center; gap: 12px;
   padding: 12px 14px;
   border-radius: 14px;
-  border: 1.6px solid var(--line);
+  border: 1.5px solid var(--line);
   background: var(--card);
-  box-shadow: 0 3.5px 0 var(--shadow);
+  box-shadow: 0 3px 0 var(--shadow);
 }
-.cmd-row-main { flex: 1; min-width: 0; }
-.cmd-row-main small { display: block; font: 600 0.68rem/1 var(--mono); color: var(--ink-faint); margin-bottom: 4px; }
+.cmd-row-main { flex: 1; min-width: 0; position: relative; }
+.cmd-row-main small { display: block; font: 600 0.67rem/1.2 var(--mono); color: var(--ink-faint); margin-bottom: 4px; }
 .cmd-row-main code {
-  display: block; font: 500 0.8rem/1.35 var(--mono); color: var(--ink);
+  display: block; font: 500 0.78rem/1.35 var(--mono); color: var(--ink);
   overflow-x: auto; white-space: nowrap;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
 }
+.cmd-row-main code::-webkit-scrollbar { display: none; }
 .cmd-copy {
   flex: none;
-  padding: 8px 12px;
+  padding: 8px 13px;
   border-radius: 10px;
-  border: 1.5px solid var(--line);
+  border: 1.4px solid var(--line);
   background: var(--paper-2);
   box-shadow: 0 2px 0 var(--shadow);
-  font: 600 0.74rem/1 var(--mono);
+  font: 600 0.73rem/1 var(--mono);
+  color: var(--ink);
+  text-decoration: none;
   cursor: pointer;
   transition: transform 0.14s, background 0.18s;
 }
@@ -2026,13 +2216,135 @@ html[data-theme="dark"] .hero::before {
 .cmd-copy:active { transform: translateY(1.5px); }
 .cmd-copy[data-done="true"] { background: var(--sage); color: #1b1712; }
 
-@media (max-width: 860px) {
-  .install-grid { grid-template-columns: minmax(0, 1fr); }
-  .install-grid > * { min-width: 0; }
+.dl-alt-grid,
+.dl-arch-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.dl-alt-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 13px 15px;
+  border-radius: 14px;
+  border: 1.5px solid var(--line);
+  background: var(--card);
+  box-shadow: 0 3px 0 var(--shadow);
+  text-decoration: none;
+  color: var(--ink);
+  transition: transform 0.15s var(--ease), box-shadow 0.15s var(--ease), background 0.18s;
+}
+.dl-alt-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 5px 0 var(--shadow);
+  background: var(--sky-wash);
+}
+.dl-alt-card strong { display: block; font: 650 0.88rem/1.2 var(--sans); }
+.dl-alt-card > div > span { display: block; margin-top: 3px; font: 500 0.7rem/1.2 var(--mono); color: var(--ink-faint); }
+.dl-alt-arrow {
+  width: 32px; height: 32px; flex: none;
+  border-radius: 10px;
+  border: 1.4px solid var(--line-mid);
+  background: var(--paper-2);
+  display: inline-flex; align-items: center; justify-content: center;
+  color: var(--ink);
+  transition: transform 0.16s var(--ease), background 0.18s, border-color 0.18s;
+}
+.dl-alt-card:hover .dl-alt-arrow { background: var(--card); border-color: var(--line); transform: translateY(1.5px); }
+
+.dl-hero-card {
+  padding: 20px;
+  border-radius: 18px;
+  border: 1.6px solid var(--line);
+  background: var(--card);
+  box-shadow: 0 5px 0 var(--shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.dl-hero-top {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.dl-os-badge {
+  width: 46px; height: 46px; flex: none;
+  border-radius: 13px;
+  border: 1.5px solid var(--line);
+  background: var(--os-bg, var(--sky-wash));
+  display: grid; place-items: center;
+  color: var(--ink);
+  box-shadow: 0 2.5px 0 var(--shadow);
+}
+.dl-hero-top h3 { font: 650 1.06rem/1.2 var(--display); margin: 0; }
+.dl-hero-top p { margin: 4px 0 0; font: 500 0.75rem/1.3 var(--mono); color: var(--ink-faint); }
+.dl-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.dl-hero-actions .btn-tactile { min-height: 44px; padding: 10px 18px; font-size: 0.88rem; }
+
+.dl-arch-card {
+  padding: 18px;
+  border-radius: 16px;
+  border: 1.6px solid var(--line);
+  background: var(--card);
+  box-shadow: 0 4px 0 var(--shadow);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+}
+.dl-arch-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.dl-arch-card h3 { font: 650 0.98rem/1.2 var(--display); margin: 0; }
+.dl-arch-tag {
+  font: 700 0.62rem/1 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 4px 7px;
+  border-radius: 999px;
+  background: var(--sky-wash);
+  border: 1px solid var(--line-mid);
+  color: var(--sky-deep);
+}
+.dl-arch-meta { font: 500 0.72rem/1.35 var(--mono); color: var(--ink-faint); margin-top: 4px; }
+.dl-arch-card .btn-tactile { width: 100%; min-height: 42px; padding: 9px 14px; font-size: 0.84rem; }
+.dl-arch-sig {
+  display: block;
+  margin-top: 6px;
+  text-align: center;
+  font: 500 0.68rem/1 var(--mono);
+  color: var(--ink-faint);
+  text-decoration: none;
+}
+.dl-arch-sig:hover { color: var(--ink); text-decoration: underline; }
+
+.dl-note-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 13px;
+  border: 1.4px solid var(--line-mid);
+  background: var(--peach-wash);
+  font: 500 0.78rem/1.5 var(--sans);
+  color: var(--ink);
+}
+.dl-note-box svg { flex: none; margin-top: 2px; color: var(--peach-deep); }
+.dl-note-box code { font: 600 0.74rem/1 var(--mono); }
+
+@media (max-width: 900px) {
+  .install-grid { grid-template-columns: minmax(0, 1fr); gap: 24px; }
 }
 @media (max-width: 560px) {
+  .dl-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dl-alt-grid, .dl-arch-grid, .trust-meta { grid-template-columns: minmax(0, 1fr); }
   .cmd-row { flex-direction: column; align-items: stretch; gap: 10px; }
-  .cmd-row-main code { white-space: pre-wrap; word-break: break-all; font-size: 0.76rem; }
+  .cmd-row-main code { white-space: pre-wrap; word-break: break-all; font-size: 0.75rem; }
   .cmd-copy { width: 100%; text-align: center; }
   .term-top { flex-wrap: wrap; gap: 6px; }
   .term-body { padding: 14px; font-size: 0.74rem; }
@@ -2244,18 +2556,29 @@ html[data-theme="dark"] .hero::before {
           <strong>Ask Surf</strong> in the right sidebar as you read; send clean <strong>Markdown</strong>, <strong>Dump</strong>, and <strong>Marks</strong> captures in one keystroke.
         </p>
         <div class="hero-ctas">
-          <a class="btn-tactile btn-wave" href="#install">
-            Install Surf · Linux & Windows
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          <a class="btn-tactile btn-wave btn-install-hero" href="#install">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5M4 19h16"/></svg>
+            <span>Download Surf</span>
+            <span class="cta-os-pill">Linux · Win · macOS</span>
+            <svg class="cta-arrow" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
           </a>
           <a class="btn-tactile btn-paper btn-android" href="/android">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.6 9.48l1.84-3.18a.38.38 0 0 0-.66-.38l-1.87 3.22A11.4 11.4 0 0 0 12 8.12c-1.77 0-3.42.38-4.91 1.02L5.22 5.92a.38.38 0 0 0-.66.38L6.4 9.48A10.8 10.8 0 0 0 1 18h22a10.8 10.8 0 0 0-5.4-8.52zM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5z"/></svg>
-            Android <span class="btn-beta">Beta</span>
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.6 9.48l1.84-3.18a.38.38 0 0 0-.66-.38l-1.87 3.22A11.4 11.4 0 0 0 12 8.12c-1.77 0-3.42.38-4.91 1.02L5.22 5.92a.38.38 0 0 0-.66.38L6.4 9.48A10.8 10.8 0 0 0 1 18h22a10.8 10.8 0 0 0-5.4-8.52zM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5z"/></svg>
+            <span>Android</span>
+            <span class="btn-beta">Beta</span>
           </a>
-          <a class="btn-tactile btn-paper" href="#live-desk">
-            Try it live below
+          <a class="btn-tactile btn-ghost" href="#live-desk">
+            <span>Try live</span>
+            <svg class="cta-down" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg>
           </a>
         </div>
+        <p class="hero-meta">
+          <span>v0.2.0-76</span>
+          <span class="hero-meta-dot" aria-hidden="true">·</span>
+          <span>Free &amp; Open Source</span>
+          <span class="hero-meta-dot" aria-hidden="true">·</span>
+          <span>No account required</span>
+        </p>
       </div>
 
       <!-- Interactive Playable Mini Nitorel Surf -->
@@ -3276,73 +3599,214 @@ html[data-theme="dark"] .hero::before {
       <div class="reveal">
         <span class="section-kicker" style="--k-tone:var(--sage)"><i></i>05 · Install</span>
         <h2 class="sec-title">One command. <em style="--hl:var(--sage)">Ready on your desk.</em></h2>
-        <p class="sec-sub">Official GPG-signed Pacman packages for Arch Linux and Omarchy (Wayland / Hyprland, kept up to date via <code>pacman -Syu</code>), GPG-signed <code>.AppImage</code>/<code>.deb</code> for other Linux distros, Windows 10/11 x64 NSIS <code>.exe</code>, and ad-hoc + GPG-signed macOS 12+ (Apple Silicon &amp; Intel) <code>.dmg</code> packages on GitHub Releases (verified with <code>SHA256SUMS.txt.asc</code>).</p>
-        <div class="install-pills">
-          <span class="install-pill"><i style="--p-c:var(--sky)"></i>Arch + Omarchy (GPG Pacman) Linux v0.2.0-76</span>
-          <span class="install-pill"><i style="--p-c:var(--sage)"></i>Windows v0.2.0-76 (.exe · SHA-256)</span>
-          <span class="install-pill"><i style="--p-c:var(--peach)"></i>macOS 12+ v0.2.0-76 (.dmg · ARM &amp; Intel · Beta)</span>
-          <span class="install-pill"><i style="--p-c:var(--lavender)"></i>Android Beta v0.1.22</span>
+        <p class="sec-sub">GPG-signed Pacman packages for Arch Linux and Omarchy, <code>.AppImage</code>/<code>.deb</code> for other Linux distros, Windows 10/11 x64 <code>.exe</code> installer, and macOS 12+ preview <code>.dmg</code> builds.</p>
+
+        <div class="install-trust">
+          <div class="trust-head">
+            <span class="trust-ver"><i></i>v0.2.0-76 · Android v0.1.22</span>
+            <span class="trust-lic">Apache-2.0</span>
+          </div>
+          <div class="trust-meta">
+            <div class="trust-item">
+              <small>Nitorel GPG Key</small>
+              <code>EE58 0BE2 … 181A A3E1</code>
+            </div>
+            <div class="trust-item">
+              <small>Signed Checksums</small>
+              <a href="https://github.com/ahmetcanal/nitorel-surf/releases/download/0.2.0-76/SHA256SUMS.txt.asc" target="_blank" rel="noopener">SHA256SUMS.txt.asc ↗</a>
+            </div>
+          </div>
+          <div class="trust-links">
+            <a class="trust-link" href="/yenilikler">Release Notes</a>
+            <a class="trust-link" href="https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-76" target="_blank" rel="noopener">GitHub Releases ↗</a>
+          </div>
         </div>
       </div>
 
-      <div class="reveal" style="--d:1">
-        <div class="term-card" aria-hidden="true">
-          <div class="term-top">
-            <span>~ zsh · nitorel-surf</span>
-            <span>packages.nitorel.com</span>
-          </div>
-          <div class="term-body" id="term-body"></div>
+      <div class="reveal dl-hub" style="--d:1">
+        <div class="dl-tabs" role="tablist" aria-label="Choose platform">
+          <button type="button" class="dl-tab" role="tab" id="tab-os-linux" aria-controls="panel-os-linux" aria-selected="true" data-os="linux">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2.5"/><path d="M7 9l3 2.5L7 14M12 14h4"/></svg>
+            <span>Linux</span>
+          </button>
+          <button type="button" class="dl-tab" role="tab" id="tab-os-windows" aria-controls="panel-os-windows" aria-selected="false" data-os="windows">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.5L10.8 4.4V11.4H3V5.5ZM11.8 4.25L21 3V11.4H11.8V4.25ZM3 12.4H10.8V19.4L3 18.3V12.4ZM11.8 12.4H21V20.8L11.8 19.55V12.4Z"/></svg>
+            <span>Windows</span>
+          </button>
+          <button type="button" class="dl-tab" role="tab" id="tab-os-macos" aria-controls="panel-os-macos" aria-selected="false" data-os="macos">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.5 12.6c0-2 1.6-3 1.7-3.1-1-1.4-2.4-1.6-2.9-1.6-1.2-.1-2.4.7-3 .7-.6 0-1.6-.7-2.6-.7-1.3 0-2.6.8-3.3 2-1.4 2.4-.4 6 1 8 .7 1 1.5 2 2.5 2 1 0 1.4-.6 2.6-.6 1.2 0 1.6.6 2.6.6 1.1 0 1.8-1 2.4-2 .8-1.1 1.1-2.2 1.1-2.3 0 0-2.1-.8-2.1-3zM14.4 6.4c.5-.7.9-1.6.8-2.6-.8 0-1.8.5-2.3 1.2-.5.6-.9 1.5-.8 2.5.9.1 1.8-.4 2.3-1.1z"/></svg>
+            <span>macOS</span>
+          </button>
+          <button type="button" class="dl-tab" role="tab" id="tab-os-android" aria-controls="panel-os-android" aria-selected="false" data-os="android">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.6 9.48l1.84-3.18a.38.38 0 0 0-.66-.38l-1.87 3.22A11.4 11.4 0 0 0 12 8.12c-1.77 0-3.42.38-4.91 1.02L5.22 5.92a.38.38 0 0 0-.66.38L6.4 9.48A10.8 10.8 0 0 0 1 18h22a10.8 10.8 0 0 0-5.4-8.52zM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5z"/></svg>
+            <span>Android</span>
+          </button>
         </div>
 
-        <div class="cmd-stack">
-          <div class="cmd-row">
-            <div class="cmd-row-main">
-              <small># Install via signed Pacman package (Arch / Omarchy)</small>
-              <code>curl -fsSL https://nitorel.com/linux/install.sh | sh -s nitorel-surf</code>
+        <!-- LINUX PANEL -->
+        <div class="dl-panel" role="tabpanel" id="panel-os-linux" aria-labelledby="tab-os-linux" data-os-panel="linux" data-active="true">
+          <div class="term-card" aria-hidden="true">
+            <div class="term-top">
+              <span class="term-top-left">
+                <span class="term-dots"><i style="background:#f0a9b0"></i><i style="background:#f2c48d"></i><i style="background:#86d8b0"></i></span>
+                <span>~ zsh · nitorel-surf</span>
+              </span>
+              <span>packages.nitorel.com</span>
             </div>
-            <button type="button" class="cmd-copy" data-copy="curl -fsSL https://nitorel.com/linux/install.sh | sh -s nitorel-surf">Copy</button>
+            <div class="term-body" id="term-body"></div>
           </div>
-          <div class="cmd-row">
-            <div class="cmd-row-main">
-              <small># Update (also works with omarchy update)</small>
-              <code>sudo pacman -Syu</code>
+
+          <div class="cmd-stack">
+            <div class="cmd-row">
+              <div class="cmd-row-main">
+                <small># Arch / Omarchy · Install via signed Pacman repository</small>
+                <code>curl -fsSL https://nitorel.com/linux/install.sh | sh -s nitorel-surf</code>
+              </div>
+              <button type="button" class="cmd-copy" data-copy="curl -fsSL https://nitorel.com/linux/install.sh | sh -s nitorel-surf">Copy</button>
             </div>
-            <button type="button" class="cmd-copy" data-copy="sudo pacman -Syu">Copy</button>
+            <div class="cmd-row">
+              <div class="cmd-row-main">
+                <small># Update (also works with omarchy update)</small>
+                <code>sudo pacman -Syu</code>
+              </div>
+              <button type="button" class="cmd-copy" data-copy="sudo pacman -Syu">Copy</button>
+            </div>
           </div>
-          <div class="cmd-row">
-            <div class="cmd-row-main">
-              <small># Other Linux distros (.AppImage / .deb · GPG .sig)</small>
-              <code>https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-76</code>
-            </div>
-            <a class="cmd-copy" href="https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-76" target="_blank" rel="noopener">AppImage / .deb</a>
+
+          <div class="dl-alt-grid">
+            <a class="dl-alt-card" href="https://github.com/ahmetcanal/nitorel-surf/releases/download/0.2.0-76/Nitorel.Surf-0.2.0-76.x86_64.AppImage" target="_blank" rel="noopener">
+              <div>
+                <strong>Linux .AppImage (x64)</strong>
+                <span>208 MB · GPG .sig · Any distro</span>
+              </div>
+              <span class="dl-alt-arrow" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v13m0 0l-5-5m5 5l5-5M5 20h14"/></svg></span>
+            </a>
+            <a class="dl-alt-card" href="https://github.com/ahmetcanal/nitorel-surf/releases/download/0.2.0-76/Nitorel.Surf-0.2.0-76.amd64.deb" target="_blank" rel="noopener">
+              <div>
+                <strong>Ubuntu / Debian .deb</strong>
+                <span>141 MB · GPG .sig · amd64</span>
+              </div>
+              <span class="dl-alt-arrow" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v13m0 0l-5-5m5 5l5-5M5 20h14"/></svg></span>
+            </a>
           </div>
-          <div class="cmd-row">
-            <div class="cmd-row-main">
-              <small># Windows 10/11 x64 installer (GitHub Releases · SHA256SUMS.txt)</small>
-              <code>https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-76</code>
+        </div>
+
+        <!-- WINDOWS PANEL -->
+        <div class="dl-panel" role="tabpanel" id="panel-os-windows" aria-labelledby="tab-os-windows" data-os-panel="windows" data-active="false">
+          <div class="dl-hero-card">
+            <div class="dl-hero-top">
+              <span class="dl-os-badge" style="--os-bg:var(--sage-wash)">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.5L10.8 4.4V11.4H3V5.5ZM11.8 4.25L21 3V11.4H11.8V4.25ZM3 12.4H10.8V19.4L3 18.3V12.4ZM11.8 12.4H21V20.8L11.8 19.55V12.4Z"/></svg>
+              </span>
+              <div>
+                <h3>Windows 10 / 11 (x64)</h3>
+                <p>NSIS Installer (.exe) · Windows v0.2.0-76 · 158 MB</p>
+              </div>
             </div>
-            <a class="cmd-copy" href="https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-76" target="_blank" rel="noopener">Download (.exe)</a>
+            <div class="dl-hero-actions">
+              <a class="btn-tactile btn-wave" href="https://github.com/ahmetcanal/nitorel-surf/releases/download/0.2.0-76/Nitorel.Surf-0.2.0-76-setup.exe" target="_blank" rel="noopener">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d="M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5M4 19h16"/></svg>
+                <span>Download installer (.exe)</span>
+              </a>
+              <a class="btn-tactile btn-paper" href="https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-76" target="_blank" rel="noopener">
+                <span>Release page ↗</span>
+              </a>
+            </div>
           </div>
+
           <div class="cmd-row">
             <div class="cmd-row-main">
-              <small># macOS 12+ Apple Silicon &amp; Intel (.dmg · ad-hoc + GPG .sig · first launch: System Settings → Privacy &amp; Security → Open Anyway)</small>
-              <code>https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-76</code>
+              <small># Verify SHA-256 in PowerShell (compare with SHA256SUMS.txt)</small>
+              <code>Get-FileHash -Algorithm SHA256 .\Nitorel.Surf-0.2.0-76-setup.exe</code>
             </div>
-            <a class="cmd-copy" href="https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-76" target="_blank" rel="noopener">Download (.dmg)</a>
+            <button type="button" class="cmd-copy" data-copy="Get-FileHash -Algorithm SHA256 .\Nitorel.Surf-0.2.0-76-setup.exe">Copy</button>
           </div>
-          <div class="cmd-row">
-            <div class="cmd-row-main">
-              <small># Android 10+ · Beta v0.1.22 (GitHub Releases · signed APK)</small>
-              <code>https://nitorel.surf/android</code>
-            </div>
-            <a class="cmd-copy" href="/android">Android (Beta)</a>
+
+          <div class="dl-note-box">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+            <span>The installer does not carry an Authenticode certificate yet; verify integrity with <code>SHA256SUMS.txt.asc</code>.</span>
           </div>
+        </div>
+
+        <!-- MACOS PANEL -->
+        <div class="dl-panel" role="tabpanel" id="panel-os-macos" aria-labelledby="tab-os-macos" data-os-panel="macos" data-active="false">
+          <div class="dl-arch-grid">
+            <div class="dl-arch-card">
+              <div>
+                <div class="dl-arch-head">
+                  <h3>Apple Silicon</h3>
+                  <span class="dl-arch-tag">M1–M4</span>
+                </div>
+                <p class="dl-arch-meta">macOS 12+ · arm64 · 186 MB</p>
+              </div>
+              <div>
+                <a class="btn-tactile btn-wave" href="https://github.com/ahmetcanal/nitorel-surf/releases/download/0.2.0-76/Nitorel.Surf-0.2.0-76.arm64.dmg" target="_blank" rel="noopener">
+                  <span>Download (.arm64.dmg)</span>
+                </a>
+                <a class="dl-arch-sig" href="https://github.com/ahmetcanal/nitorel-surf/releases/download/0.2.0-76/Nitorel.Surf-0.2.0-76.arm64.dmg.sig" target="_blank" rel="noopener">Download GPG .sig ↗</a>
+              </div>
+            </div>
+
+            <div class="dl-arch-card">
+              <div>
+                <div class="dl-arch-head">
+                  <h3>Intel Mac</h3>
+                  <span class="dl-arch-tag">x64</span>
+                </div>
+                <p class="dl-arch-meta">macOS 12+ · x86_64 · 195 MB</p>
+              </div>
+              <div>
+                <a class="btn-tactile btn-paper" href="https://github.com/ahmetcanal/nitorel-surf/releases/download/0.2.0-76/Nitorel.Surf-0.2.0-76.x64.dmg" target="_blank" rel="noopener">
+                  <span>Download (.x64.dmg)</span>
+                </a>
+                <a class="dl-arch-sig" href="https://github.com/ahmetcanal/nitorel-surf/releases/download/0.2.0-76/Nitorel.Surf-0.2.0-76.x64.dmg.sig" target="_blank" rel="noopener">Download GPG .sig ↗</a>
+              </div>
+            </div>
+          </div>
+
+          <div class="dl-note-box">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+            <span><strong>Preview (ad-hoc + GPG signed):</strong> Apple notarization is not active yet. On first launch after downloading, open <strong>System Settings → Privacy &amp; Security → Open Anyway</strong>.</span>
+          </div>
+
           <div class="cmd-row">
             <div class="cmd-row-main">
-              <small># See what changed in every release</small>
-              <code>https://nitorel.surf/yenilikler</code>
+              <small># Verify SHA-256 in Terminal</small>
+              <code>shasum -a 256 Nitorel.Surf-0.2.0-76.arm64.dmg</code>
             </div>
-            <a class="cmd-copy" href="/yenilikler">Release Notes</a>
+            <button type="button" class="cmd-copy" data-copy="shasum -a 256 Nitorel.Surf-0.2.0-76.arm64.dmg">Copy</button>
+          </div>
+        </div>
+
+        <!-- ANDROID PANEL -->
+        <div class="dl-panel" role="tabpanel" id="panel-os-android" aria-labelledby="tab-os-android" data-os-panel="android" data-active="false">
+          <div class="dl-hero-card">
+            <div class="dl-hero-top">
+              <span class="dl-os-badge" style="--os-bg:var(--peach-wash)">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.6 9.48l1.84-3.18a.38.38 0 0 0-.66-.38l-1.87 3.22A11.4 11.4 0 0 0 12 8.12c-1.77 0-3.42.38-4.91 1.02L5.22 5.92a.38.38 0 0 0-.66.38L6.4 9.48A10.8 10.8 0 0 0 1 18h22a10.8 10.8 0 0 0-5.4-8.52zM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5z"/></svg>
+              </span>
+              <div>
+                <h3>Android 10+ (Beta v0.1.22)</h3>
+                <p>Signed APK · 2.8 MB · E2EE sync with desktop</p>
+              </div>
+            </div>
+            <div class="dl-hero-actions">
+              <a class="btn-tactile btn-wave" href="https://github.com/ahmetcanal/nitorel-surf/releases/download/android-0.1.22/nitorel-surf-android-0.1.22.apk" target="_blank" rel="noopener">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d="M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5M4 19h16"/></svg>
+                <span>Download APK (0.1.22)</span>
+              </a>
+              <a class="btn-tactile btn-paper" href="/android">
+                <span>Android page →</span>
+              </a>
+            </div>
+          </div>
+
+          <div class="cmd-row">
+            <div class="cmd-row-main">
+              <small># Verify signing certificate (EA:BE:F7:E4…)</small>
+              <code>apksigner verify --print-certs nitorel-surf-android-0.1.22.apk</code>
+            </div>
+            <button type="button" class="cmd-copy" data-copy="apksigner verify --print-certs nitorel-surf-android-0.1.22.apk">Copy</button>
           </div>
         </div>
       </div>
@@ -3856,7 +4320,28 @@ html[data-theme="dark"] .hero::before {
     });
   });
 
-  // 7. INSTALL TERMINAL + COPY BUTTONS
+  // 7. INSTALL OS TABS + TERMINAL + COPY BUTTONS
+  const dlTabs = [...document.querySelectorAll(".dl-tab[data-os]")];
+  const dlPanels = [...document.querySelectorAll(".dl-panel[data-os-panel]")];
+  const activateOs = (os) => {
+    dlTabs.forEach((t) => t.setAttribute("aria-selected", String(t.dataset.os === os)));
+    dlPanels.forEach((p) => { p.dataset.active = String(p.dataset.osPanel === os); });
+  };
+  dlTabs.forEach((t, idx) => {
+    t.addEventListener("click", () => activateOs(t.dataset.os));
+    t.addEventListener("keydown", (e) => {
+      if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+      e.preventDefault();
+      const next = dlTabs[(idx + (e.key === "ArrowRight" ? 1 : -1) + dlTabs.length) % dlTabs.length];
+      activateOs(next.dataset.os);
+      next.focus();
+    });
+  });
+  const ua = navigator.userAgent || "";
+  if (/Android/i.test(ua)) activateOs("android");
+  else if (/Macintosh|Mac OS X/i.test(ua)) activateOs("macos");
+  else if (/Windows/i.test(ua)) activateOs("windows");
+
   const termBody = document.getElementById("term-body");
   const cmdStr = "curl -fsSL https://nitorel.com/linux/install.sh | sh -s nitorel-surf";
   const staticTerm = `<div><span class="p">❯</span> ${cmdStr}</div><div class="dim">:: packages.nitorel.com GPG key verified</div><div class="dim">:: downloading nitorel-surf 0.2.0-76 [##########] 100%</div><div class="ok">✓ signature valid · Nitorel Release</div><div class="ok">✓ nitorel-surf installed</div><div>Super+Space → <b>Nitorel Surf</b></div>`;
