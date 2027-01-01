@@ -1,18 +1,18 @@
 {
-  "version": "0.2.0-75",
+  "version": "0.2.0-76",
   "url": "https://nitorel.surf/#kurulum",
-  "notes": "%100 Türkçe ve İngilizce uygulama arayüzü, Ayarlar > Uygulama Dili seçici, ilk kurulumda dil seçimi ve bire bir nitorel.surf/en sayfası.",
+  "notes": "macOS derleme altyapısı ön hazırlığı, platforma özel güncelleme kanalı ayrımı ve pencere/belge açma yaşam döngüsü iyileştirmeleri.",
   "windows": {
-    "version": "0.2.0-75",
-    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-75",
-    "sha256": "55e978ae6c172c0c7782f7560a3ec7747e2b30e36a964dfed838479f8ca6044b",
-    "notes": "%100 Türkçe ve İngilizce uygulama arayüzü, Ayarlar > Uygulama Dili seçici ve ilk kurulumda / kurucuda dil seçimi."
+    "version": "0.2.0-76",
+    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-76",
+    "sha256": "31ad6abf9c475f9e7781a235228c995b8d581b83ce7645da428911dd04907585",
+    "notes": "Platforma özel güncelleme kanalı iyileştirmeleri ve Android 0.1.22 eşlikçi sürümü."
   },
   "android": {
-    "version": "0.1.21",
-    "versionCode": 22,
-    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/download/android-0.1.21/nitorel-surf-android-0.1.21.apk",
-    "sha256": "3a2cb8580a8a8cf66527b8e223be70fd37bc299e48824e45bb2a23f96513d1cf",
-    "notes": "Uygulama içi Türkçe / İngilizce dil seçici (Ayarlar > Uygulama dili) ve ilk açılışta dil seçimi."
+    "version": "0.1.22",
+    "versionCode": 23,
+    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/download/android-0.1.22/nitorel-surf-android-0.1.22.apk",
+    "sha256": "131198a940530f8ca9d57b0cc286f7c36c16376ed7c845c20d0109ca22b6b27c",
+    "notes": "Tek ekranda gruplanmış Ayarlar (⋮ → Ayarlar), arama önerileri aç/kapat, tüm site verilerini/önbelleği temizleme ve manuel güncelleme kontrolü."
   }
 }
