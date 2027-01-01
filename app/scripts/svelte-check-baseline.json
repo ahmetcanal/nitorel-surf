@@ -77,7 +77,7 @@
   "app/src/renderer/Resource/components/Surflet.svelte": 3,
   "app/src/renderer/Resource/components/SurfletRenderer.svelte": 10,
   "app/src/renderer/Resource/components/TextResource.svelte": 55,
-  "app/src/renderer/Resource/components/WebSearch.svelte": 3,
+  "app/src/renderer/Resource/components/WebSearch.svelte": 2,
   "app/src/renderer/Resource/components/notebook/NotebookCard.svelte": 2,
   "app/src/renderer/Resource/components/notebook/NotebookContents.svelte": 44,
   "app/src/renderer/Resource/components/notebook/NotebookEditor/NotebookEditor.svelte": 15,
