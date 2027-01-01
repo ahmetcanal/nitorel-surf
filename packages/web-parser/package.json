@@ -14,9 +14,7 @@
     "@horizon/typescript-config": "*",
     "@deta/utils": "*",
     "@types/dompurify": "^3.0.5",
-    "@types/html-minifier-terser": "^7.0.2",
     "dompurify": "^3.5.0",
-    "html-minifier-terser": "^7.2.0",
     "typescript": "^5.2.2"
   },
   "dependencies": {

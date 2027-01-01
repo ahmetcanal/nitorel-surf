@@ -1,5 +1,4 @@
 import DOMPurify from 'dompurify'
-import { minify } from 'html-minifier-terser/dist/htmlminifier.esm.bundle'
 
 export const generateNameFromURL = (url: string) => {
   try {
@@ -22,19 +21,21 @@ export const sanitizeHTML = (html: string) => {
   return DOMPurify.sanitize(html, { USE_PROFILES: { html: true } })
 }
 
-export const minifyHTML = (html: string, opts?: any) => {
-  return minify(html, {
-    collapseBooleanAttributes: true,
-    collapseWhitespace: true,
-    collapseInlineTagWhitespace: true,
-    continueOnParseError: true,
-    removeComments: true,
-    removeEmptyAttributes: true,
-    removeEmptyElements: true,
-    removeOptionalTags: true,
-    removeRedundantAttributes: true,
-    removeScriptTypeAttributes: true,
-    removeStyleLinkTypeAttributes: true,
-    ...opts
-  })
+const KEEPS_WHITESPACE = 'pre, code, textarea'
+
+/**
+ * Sanitizes page HTML and collapses its whitespace for storage. The whitespace is changed on the
+ * tree DOMPurify returns, never on its HTML string: rewriting sanitized markup as text can turn it
+ * back into something a browser reads as script.
+ */
+export const sanitizeAndMinifyHTML = (html: string): string => {
+  const body = DOMPurify.sanitize(html, { USE_PROFILES: { html: true }, RETURN_DOM: true })
+  const texts = body.ownerDocument.createTreeWalker(body, NodeFilter.SHOW_TEXT)
+  while (texts.nextNode()) {
+    const node = texts.currentNode as Text
+    if (node.parentElement?.closest(KEEPS_WHITESPACE)) continue
+    const collapsed = node.data.replace(/[ \t\r\n\f]+/g, ' ')
+    if (collapsed !== node.data) node.data = collapsed
+  }
+  return body.innerHTML.trim()
 }

@@ -40,6 +40,16 @@ test('release workflow builds Linux AppImage + deb and hashes all release artifa
   assert.match(workflow, /build\/\*\*\/\*\.deb/)
 })
 
+test('packaging names its release repository instead of reading it from .git/config', () => {
+  const require = createRequire(import.meta.url)
+  const config = require('../build/electron-builder-config.js')()
+  assert.deepEqual(config.publish, {
+    provider: 'github',
+    owner: 'ahmetcanal',
+    repo: 'nitorel-surf'
+  })
+})
+
 test('packages ship the release backend and never the surf-backend-dev debug binary', () => {
   const require = createRequire(import.meta.url)
   const config = require('../build/electron-builder-config.js')()

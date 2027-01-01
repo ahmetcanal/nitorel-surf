@@ -1,4 +1,4 @@
-import { minifyHTML, sanitizeHTML } from '../utils'
+import { sanitizeAndMinifyHTML, sanitizeHTML } from '../utils'
 
 export class DOMExtractor {
   document: Document
@@ -24,13 +24,10 @@ export class DOMExtractor {
     const html = this.getRawHTML()
     const plain = this.getInnerText()
 
-    const cleanHTML = sanitizeHTML(html)
     const cleanPlain = sanitizeHTML(plain)
 
-    const minimizedHTML = await minifyHTML(cleanHTML)
-
     return {
-      html: minimizedHTML,
+      html: sanitizeAndMinifyHTML(html),
       plain: cleanPlain
     }
   }

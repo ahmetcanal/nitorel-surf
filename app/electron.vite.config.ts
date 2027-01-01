@@ -124,10 +124,7 @@ export default defineConfig({
           resource: resolve(__dirname, 'src/renderer/Resource/resource.html'),
           incognito: resolve(__dirname, 'src/renderer/Incognito/incognito.html')
         },
-        external: [
-          'html-minifier-terser/dist/htmlminifier.esm.bundle.js',
-          '@internationalized/date'
-        ],
+        external: ['@internationalized/date'],
         output: {
           format: 'es',
           chunkFileNames: 'assets/[name]-[hash].js',

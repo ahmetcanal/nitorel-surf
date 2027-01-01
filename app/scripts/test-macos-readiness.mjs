@@ -62,7 +62,8 @@ test('macOS builds are ad-hoc signed by default and notarized with MAC_SIGN', ()
   })
   assert.equal('identity' in signed.mac, false)
   assert.equal(signed.mac.hardenedRuntime, true)
-  assert.deepEqual(signed.mac.notarize, { teamId: 'TEAM123456' })
+  // electron-builder 26 reads the Apple team from APPLE_TEAM_ID.
+  assert.equal(signed.mac.notarize, true)
   assert.equal(signed.forceCodeSigning, true)
 
   const afterPack = read('../build/afterpack.js')
