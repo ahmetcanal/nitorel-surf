@@ -12,6 +12,7 @@ import {
   getViewManager,
   getWebContentsViews
 } from './mainWindow'
+import { readClipboardLocationText, writeClipboardText } from './clipboard'
 import { getUserConfig, updateUserConfig, updateUserConfigSettings } from './config'
 import { fetchSearchSuggestions } from './searchSuggestions'
 import { clearGeminiApiKey, getGeminiKeyStatus, saveGeminiApiKey } from './pageSummarizer'
@@ -843,6 +844,18 @@ function setupIpcHandlers(backendRootPath: string) {
     dismissedMobileTabIds.add(id)
     latestMobileTabs = latestMobileTabs.filter((m) => m.id !== id)
     return true
+  })
+
+  // Renderers have no clipboard module: the preload script asks the main process.
+  IPC_EVENTS_MAIN.clipboardWriteText.handle(async (event, text) => {
+    if (!validateIPCSender(event)) throw new Error('invalid_sender')
+    await writeClipboardText(String(text ?? ''))
+  })
+
+  // Only the address bar reads the clipboard, for its "Paste and go" item.
+  IPC_EVENTS_MAIN.clipboardReadText.handle(async (event) => {
+    if (!validateIPCSender(event) || !isCoreDocument(event.senderFrame?.url ?? '')) return ''
+    return readClipboardLocationText()
   })
 
   IPC_EVENTS_MAIN.nitorelClipperSettingsGet.handle(async (event) => {

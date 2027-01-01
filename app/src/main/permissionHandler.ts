@@ -86,6 +86,15 @@ const handlers: Partial<Record<string, PermissionHandler>> = {
       ),
     getDialogBoxType: () => 'info'
   },
+  'geolocation-approximate': {
+    getName: () => pickLang('Yaklaşık Konum', 'Approximate Location'),
+    getMessage: () =>
+      pickLang(
+        'Bu web sitesi yaklaşık konumunu öğrenmek istiyor.',
+        'This website wants to know your approximate location.'
+      ),
+    getDialogBoxType: () => 'info'
+  },
   notifications: {
     getName: () => pickLang('Bildirimler', 'Notifications'),
     getMessage: () =>
@@ -246,6 +255,39 @@ async function askExternalProtocolConsent(
 }
 
 /**
+ * Asks before every screen capture; the answer is never remembered. Electron asks for this one
+ * permission both for getDisplayMedia(), where the user then picks a screen or window, and for the
+ * legacy getUserMedia({ chromeMediaSource: 'desktop' }), which starts without any picker. So
+ * "Allow" can mean the whole screen, and the text has to say so.
+ */
+async function askScreenCaptureConsent(
+  contents: Electron.WebContents | null | undefined,
+  requestingUrl: string
+): Promise<boolean> {
+  if (!contents || contents.isDestroyed() || getUrlOrigin(requestingUrl) === null) return false
+  const parent = BrowserWindow.fromWebContents(contents)
+  const options: Electron.MessageBoxOptions = {
+    type: 'warning',
+    buttons: [pickLang('İzin Ver', 'Allow'), pickLang('Reddet', 'Deny')],
+    defaultId: 1,
+    cancelId: 1,
+    title: pickLang('Ekran Paylaşımı İzni', 'Screen Sharing Permission'),
+    message: pickLang(
+      `${formatWebsiteInfo(requestingUrl)} ekranını yakalamak istiyor.`,
+      `${formatWebsiteInfo(requestingUrl)} wants to capture your screen.`
+    ),
+    detail: pickLang(
+      'İzin verirsen bu site ekranının tamamını görebilir. Yalnızca güvendiğin sitelere izin ver.',
+      'If you allow this, the site may see your entire screen. Only allow sites you trust.'
+    )
+  }
+  const response = await (parent
+    ? dialog.showMessageBox(parent, options)
+    : dialog.showMessageBox(options))
+  return response.response === 0 && !contents.isDestroyed()
+}
+
+/**
  * Handles external desktop-app links triggered via `window.open()` / `target="_blank"` or
  * popup redirects (which bypass Chromium's `openExternal` permission callback when denied).
  */
@@ -293,6 +335,10 @@ export function setupPermissionHandlers(session: Electron.Session) {
     const permission = normalizePermissionType(request.type, request.details)
     if (permission === 'media') {
       callback(false)
+      return
+    }
+    if (permission === 'display-capture') {
+      callback(await askScreenCaptureConsent(_contents, details.requestingUrl))
       return
     }
     const shortCircuit = shouldShortCircuit(permission)

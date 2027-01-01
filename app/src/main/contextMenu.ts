@@ -1,4 +1,10 @@
-import { clipboard, ipcMain } from 'electron'
+import { ipcMain } from 'electron'
+import {
+  readClipboardLocationText,
+  readClipboardText,
+  writeClipboardLink,
+  writeClipboardText
+} from './clipboard'
 import { isCoreDocument, isTopFrame } from './ipcSenderPolicy'
 import { ipcSenders } from './ipcHandlers'
 import { getCachedSpaces } from './spaces'
@@ -99,9 +105,9 @@ async function runAction(
       if (
         params.isEditable &&
         params.selectionText &&
-        clipboard.readText() !== params.selectionText
+        (await readClipboardText()) !== params.selectionText
       ) {
-        clipboard.writeText(params.selectionText)
+        await writeClipboardText(params.selectionText)
       }
       return
     case 'paste':
@@ -150,7 +156,7 @@ async function runAction(
       ipcSenders.openGlance(linkURL)
       return
     case 'copy-link':
-      clipboard.write({ bookmark: params.linkText, text: linkURL })
+      await writeClipboardLink(params.linkText, linkURL)
       return
     case 'link-to-marks':
       notifyResult(
@@ -165,7 +171,7 @@ async function runAction(
     case 'copy-image':
       return contents.copyImageAt(params.x, params.y)
     case 'copy-media-address':
-      clipboard.write({ bookmark: srcURL, text: srcURL })
+      await writeClipboardLink(srcURL, srcURL)
       return
     case 'save-media':
       return contents.session.downloadURL(srcURL)
@@ -222,15 +228,12 @@ export function attachContextMenu(contents: Electron.WebContents): void {
 
 export function attachChromeContextMenu(contents: Electron.WebContents): void {
   ensureAddressBarEditingIpc()
-  contents.on('context-menu', (_event, params) => {
+  const showMenu = async (params: Electron.ContextMenuParams) => {
     const clipText =
       params.isEditable && addressBarEditingWebContentsId === contents.id
-        ? clipboard
-            .readText()
-            .trim()
-            .replace(/[\r\n]+/g, ' ')
-            .slice(0, 4096)
+        ? await readClipboardLocationText()
         : ''
+    if (contents.isDestroyed()) return
     const pasteAndGoLabel = clipText ? pasteAndGoLabelForClipboard(clipText) : undefined
     const entries = buildChromeEditMenu({
       isEditable: params.isEditable,
@@ -257,7 +260,8 @@ export function attachChromeContextMenu(contents: Electron.WebContents): void {
         log.error(`chrome menu action ${id} failed`, error)
       })
     })
-  })
+  }
+  contents.on('context-menu', (_event, params) => void showMenu(params))
 }
 
 export function attachIsolatedContextMenu(

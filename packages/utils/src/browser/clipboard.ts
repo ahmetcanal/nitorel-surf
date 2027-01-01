@@ -21,7 +21,7 @@ export const copyToClipboard = async (content: any) => {
     // @ts-ignore
     if (window.api?.copyToClipboard) {
       // @ts-ignore
-      window.api.copyToClipboard(content)
+      await window.api.copyToClipboard(content)
     } else {
       await navigator.clipboard.writeText(content)
     }

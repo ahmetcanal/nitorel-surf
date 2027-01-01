@@ -181,6 +181,16 @@ export interface NitorelClipPickFolder extends IPCEvent {
   output: NitorelClipperSettings
 }
 
+export interface ClipboardWriteText extends IPCEvent {
+  payload: string
+  output: void
+}
+
+export interface ClipboardReadText extends IPCEvent {
+  payload: void
+  output: string
+}
+
 export interface NitorelClipOpenFolder extends IPCEvent {
   payload: void
   output: void
@@ -932,6 +942,8 @@ const IPC_EVENTS = ipcService.registerEvents({
   selectionOverlayAction: ipcService.addEvent<SelectionOverlayActionPayload>(
     'selection-overlay-action'
   ),
+  clipboardWriteText: ipcService.addEventWithReturn<ClipboardWriteText>('clipboard-write-text'),
+  clipboardReadText: ipcService.addEventWithReturn<ClipboardReadText>('clipboard-read-text'),
   nitorelClip: ipcService.addEventWithReturn<NitorelClip>('nitorel-clip'),
   nitorelClipperSettingsGet: ipcService.addEventWithReturn<NitorelClipperSettingsGet>(
     'nitorel-clipper-settings-get'

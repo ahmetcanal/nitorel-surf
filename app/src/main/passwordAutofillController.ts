@@ -540,7 +540,7 @@ export function registerPasswordAndMigrationIpc(
         expectedOrigin: origin,
         password
       })
-      copySecretTemporarily(password)
+      await copySecretTemporarily(password)
       return { ok: true, copied: true }
     }
   )

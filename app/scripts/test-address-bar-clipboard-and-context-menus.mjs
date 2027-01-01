@@ -179,3 +179,14 @@ test('address bar, context menus, clipboard helpers and Android copy wiring stay
   assert.match(androidMain, /binding\.miniHost\.setOnLongClickListener/)
   assert.match(androidMain, /SRC_IMAGE_ANCHOR_TYPE/)
 })
+
+// Electron 44 removed the clipboard module from renderers, preload scripts included.
+test('preload scripts reach the clipboard only through the main process', () => {
+  for (const name of ['core', 'resource', 'overlay', 'incognito', 'localDocument', 'webcontents']) {
+    const preload = read(`app/src/preload/${name}.ts`)
+    assert.doesNotMatch(preload, /import \{[^}]*\bclipboard\b[^}]*\} from 'electron'/, name)
+  }
+  const handlers = read('app/src/main/ipcHandlers.ts')
+  const readHandler = handlers.slice(handlers.indexOf('IPC_EVENTS_MAIN.clipboardReadText.handle('))
+  assert.match(readHandler.slice(0, 220), /!validateIPCSender\(event\) \|\| !isCoreDocument\(/)
+})

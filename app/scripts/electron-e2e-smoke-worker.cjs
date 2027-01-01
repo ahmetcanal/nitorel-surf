@@ -1,4 +1,4 @@
-// Real Electron 42 E2E smoke worker: verifies address-bar style <input> selection,
+// Real Electron E2E smoke worker: verifies address-bar style <input> selection,
 // clipboard copy/paste, selectAll, and focus stability without touching real user data.
 const { app, BrowserWindow, clipboard } = require('electron')
 const assert = require('node:assert/strict')
@@ -31,9 +31,9 @@ app.whenReady().then(async () => {
   await win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`)
 
   // 1. Focus input, select all, and copy using native webContents.copy()
-  const prevClip = clipboard.readText()
+  const prevClip = await clipboard.readText()
   try {
-    clipboard.writeText('sentinel-before-copy')
+    await clipboard.writeText('sentinel-before-copy')
     await win.webContents.executeJavaScript(`(() => {
       const el = document.getElementById('addr');
       el.focus();
@@ -43,10 +43,10 @@ app.whenReady().then(async () => {
 
     win.webContents.copy()
     await new Promise((r) => setTimeout(r, 120))
-    assert.equal(clipboard.readText(), 'https://nitorel.surf/yenilikler')
+    assert.equal(await clipboard.readText(), 'https://nitorel.surf/yenilikler')
 
     // 2. Paste a new URL into the focused input and verify value replaces cleanly
-    clipboard.writeText('https://nitorel.com/marks')
+    await clipboard.writeText('https://nitorel.com/marks')
     win.webContents.paste()
     await new Promise((r) => setTimeout(r, 120))
     const afterPaste = await win.webContents.executeJavaScript(
@@ -63,11 +63,11 @@ app.whenReady().then(async () => {
     })()`, true)
     win.webContents.copy()
     await new Promise((r) => setTimeout(r, 120))
-    assert.equal(clipboard.readText(), 'nitorel.com')
+    assert.equal(await clipboard.readText(), 'nitorel.com')
 
-    console.log('PASS: Electron 42 E2E address input copy/paste/selection verified')
+    console.log('PASS: Electron E2E address input copy/paste/selection verified')
   } finally {
-    clipboard.writeText(prevClip || '')
+    await clipboard.writeText(prevClip || '')
     win.destroy()
     app.quit()
   }

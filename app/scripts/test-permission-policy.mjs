@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { checkPermission, getUrlOrigin, normalizePermissionType } from '../src/main/permissionPolicy.ts'
 
@@ -32,4 +33,21 @@ test('explicit policy wins and external requests require validation', () => {
   assert.equal(checkPermission('fullscreen', origin, {}, undefined), true)
   assert.equal(checkPermission('display-capture', origin, {}, decisions), false)
   assert.equal(checkPermission('openExternal', origin, {}, decisions), false)
+})
+
+// Electron 45 uses 'display-capture' for getDisplayMedia() and for the legacy
+// chromeMediaSource:'desktop' constraint, which captures the whole screen without a picker.
+test('every screen capture request needs a fresh answer from the user', () => {
+  const source = readFileSync(new URL('../src/main/permissionHandler.ts', import.meta.url), 'utf8')
+  const handler = source.slice(source.indexOf('session.setPermissionRequestHandler('))
+  const consent = handler.indexOf('callback(await askScreenCaptureConsent(')
+  assert.ok(consent > 0, 'display-capture is decided by a dialog')
+  assert.ok(consent < handler.indexOf('shouldShortCircuit('), 'before the static policy')
+  assert.ok(consent < handler.indexOf('cachedDecision'), 'before any remembered decision')
+  const ask = source.slice(
+    source.indexOf('async function askScreenCaptureConsent('),
+    source.indexOf('export async function openExternalProtocolWithConsent(')
+  )
+  assert.match(ask, /defaultId: 1,\s*cancelId: 1/)
+  assert.doesNotMatch(ask, /updatePermissionConfig|checkboxLabel/)
 })

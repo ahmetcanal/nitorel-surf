@@ -98,8 +98,8 @@ function electronBuilderConfig() {
     mac: {
       target: ['dmg'],
       category: 'public.app-category.productivity',
-      // The oldest macOS that Electron 42 runs on.
-      minimumSystemVersion: '12.0',
+      // The oldest macOS that Electron 45 runs on (44 dropped macOS 12).
+      minimumSystemVersion: '13.0',
       darkModeSupport: true,
       hardenedRuntime: true,
       entitlements: `${buildResources}/entitlements.mac.plist`,

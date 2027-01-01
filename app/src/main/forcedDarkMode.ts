@@ -10,7 +10,7 @@ import {
  * Delivers forced-dark state over the isolated main-to-preload IPC channel so
  * toggling ON and OFF updates the live page immediately without relying on
  * Electron's `removeInsertedCSS` (which leaves inserted stylesheets active in
- * Electron 42) and without executing page JavaScript.
+ * Electron 45) and without executing page JavaScript.
  */
 export function syncForcedDark(contents: WebContents, settings: UserSettings): Promise<void> {
   if (contents.isDestroyed()) return Promise.resolve()

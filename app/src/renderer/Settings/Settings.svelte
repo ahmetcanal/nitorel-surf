@@ -181,6 +181,7 @@
     'media:video': ['Kamera', 'Camera'],
     'media:audio:video': ['Kamera ve Mikrofon', 'Camera and Microphone'],
     geolocation: ['Konum', 'Location'],
+    'geolocation-approximate': ['Yaklaşık Konum', 'Approximate Location'],
     notifications: ['Bildirimler', 'Notifications'],
     'clipboard-read': ['Pano Okuma', 'Clipboard Read'],
     'window-management': ['Pencere Yönetimi', 'Window Management'],
