@@ -201,6 +201,8 @@ jobs:
           draft: false
           prerelease: ${{ inputs.is_prerelease }}
           tag_name: ${{ inputs.app_version }}
+          # Without this the tag goes to the newest commit on main, not to the one that was built.
+          target_commitish: ${{ github.sha }}
           files: |
             build/**/*.dmg
             build/**/*.exe
