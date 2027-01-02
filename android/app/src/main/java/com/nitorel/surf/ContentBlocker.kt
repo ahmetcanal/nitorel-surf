@@ -152,6 +152,8 @@ class ContentBlocker(context: Context) {
             "twimg.com",
             "chat.mistral.ai",
             "poe.com",
+            "kick.com",
+            "live-video.net",
         )
         const val REFRESH_MS = 7L * 24 * 60 * 60 * 1000
         private val HOST_RULE = Regex("^\\|\\|([a-z0-9.-]+\\.[a-z]{2,})\\^(\\${'$'}third-party)?$")

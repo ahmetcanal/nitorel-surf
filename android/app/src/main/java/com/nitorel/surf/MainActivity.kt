@@ -276,6 +276,7 @@ class MainActivity : AppCompatActivity() {
         AddressInput.loadSearchEngine(this)
         marks = MarksPanel(this, bridge, favicons::get, openUrl = { openTab(it) }, signIn = ::signInToNitorel, notify = { notify(it) })
         buildChrome()
+        applyThemePaletteColors()
         onBackPressedDispatcher.addCallback(this, backCallback)
         // Added last, so it is asked first: back closes the find bar before leaving the page.
         onBackPressedDispatcher.addCallback(this, findBack)
@@ -291,6 +292,8 @@ class MainActivity : AppCompatActivity() {
         if (savedInstanceState == null) {
             if (!AppLanguage.hasBeenSelected(this)) {
                 binding.root.post { showFirstRunLanguagePrompt() }
+            } else if (!Appearance.isIntroCompleted(this)) {
+                binding.root.postDelayed({ showWelcomeIntroTour(replay = false) }, 600)
             } else {
                 binding.root.postDelayed({ maybeAskDefault() }, 1_500)
             }
@@ -479,7 +482,7 @@ class MainActivity : AppCompatActivity() {
             .setOnMenuItemClickListener {
                 readSelection(tab) { selection ->
                     mode.finish()
-                    if (selection.isNotBlank()) askSurf("selection", selection)
+                    if (selection.isNotBlank()) askSurfOrCustomAi(tab, "selection", selection)
                 }
                 true
             }
@@ -1903,7 +1906,13 @@ class MainActivity : AppCompatActivity() {
                 Sheet.Tile(R.drawable.ic_private, getString(R.string.tile_private)) { openTab(null, isPrivate = true); focusAddress() },
                 Sheet.Tile(R.drawable.ic_article, getString(R.string.tile_reader)) { openReader(tab) },
                 Sheet.Tile(R.drawable.ic_sparkle, getString(R.string.ask_surf)) {
-                    readSelection(tab) { sel -> if (sel.isNotBlank()) askSurf("selection", sel) else askSurfPage(tab) }
+                    readSelection(tab) { sel ->
+                        if (sel.isNotBlank()) {
+                            askSurfOrCustomAi(tab, "selection", sel)
+                        } else {
+                            askSurfPageOrCustomAi(tab)
+                        }
+                    }
                 },
                 Sheet.Tile(R.drawable.ic_cut, getString(R.string.tile_clip)) { clipMenu(tab) },
             )
@@ -1912,6 +1921,7 @@ class MainActivity : AppCompatActivity() {
         }
         if (onPage && tab != null) {
             sheet.action(R.drawable.ic_copy, getString(R.string.copy_address)) { copyText(tab.displayUrl, R.string.address_copied) }
+            sheet.action(R.drawable.ic_article, getString(R.string.copy_citation)) { showCitationPicker(tab) }
             if (account.signedIn) {
                 sheet.action(R.drawable.ic_desktop, getString(R.string.send_to_desktop)) {
                     sync.sendTabToDesktop(tab.title, tab.displayUrl) { outcome ->
@@ -1945,7 +1955,7 @@ class MainActivity : AppCompatActivity() {
             val allowed = blocker.isAllowed(host)
             sheet.action(
                 R.drawable.ic_shield,
-                getString(if (allowed) R.string.blocker_resume_site else R.string.blocker_pause_site),
+                getString(if (allowed) R.string.blocker_broken_site_resume else R.string.blocker_broken_site_pause),
                 host.removePrefix("www."),
             ) {
                 val allow = !blocker.isAllowed(host)
@@ -2450,16 +2460,59 @@ class MainActivity : AppCompatActivity() {
         section(getString(R.string.settings_section_general))
         link(getString(R.string.language), getString(AppLanguage.current(this@MainActivity).label)) { showLanguagePicker() }
         link(getString(R.string.appearance), getString(Appearance.current(this@MainActivity).label)) { showAppearance() }
+        link(getString(R.string.theme_palette), getString(Appearance.currentPalette(this@MainActivity).label)) { showThemePalettePicker() }
+        val accentHex = Appearance.currentAccentHex(this@MainActivity)
+        link(
+            getString(R.string.accent_color),
+            accentHex.ifEmpty { getString(R.string.accent_color_default) },
+        ) { showAccentColorPicker() }
         link(getString(R.string.text_size), getString(R.string.text_size_value, BrowserTools.textZoom(this@MainActivity))) { showTextSize() }
         link(
             getString(R.string.default_browser),
             getString(if (isDefaultBrowser()) R.string.default_browser_yes else R.string.default_browser_no),
         ) { askDefault() }
+        link(getString(R.string.intro_tour), getString(R.string.intro_tour_body)) {
+            dialog.dismiss()
+            showWelcomeIntroTour(replay = true)
+        }
+        link(getString(R.string.settings_bundle), getString(R.string.settings_bundle_body)) { showSettingsBundleMenu() }
 
         section(getString(R.string.settings_section_search))
         link(getString(R.string.search_engine), AddressInput.activeEngineLabel(this@MainActivity)) { showSearchEnginePicker() }
+        link(
+            getString(R.string.search_bangs),
+            getString(R.string.search_bangs_value, AddressInput.BUILT_IN_BANGS.size, AddressInput.customBangs.size),
+        ) { showSearchBangsManager() }
         toggle(R.string.search_suggestions, R.string.search_suggestions_body, searchSuggest.isEnabled(this@MainActivity)) { on ->
             searchSuggest.setEnabled(this@MainActivity, on)
+        }
+
+        section(getString(R.string.settings_section_ai))
+        toggle(R.string.ai_server_enable, R.string.ai_server_enable_body, OpenAiClient.isEnabled(this@MainActivity)) { on ->
+            if (on && !OpenAiClient.isConfigured(this@MainActivity)) {
+                showAiServerConfigDialog()
+            } else {
+                OpenAiClient.saveConfig(
+                    this@MainActivity,
+                    enabled = on,
+                    baseUrlRaw = OpenAiClient.baseUrl(this@MainActivity),
+                    modelRaw = OpenAiClient.model(this@MainActivity),
+                )
+                render()
+            }
+        }
+        val aiSummaryValue = if (OpenAiClient.isConfigured(this@MainActivity)) {
+            "${OpenAiClient.model(this@MainActivity)} · ${OpenAiClient.baseUrl(this@MainActivity)}"
+        } else {
+            getString(R.string.ai_server_default)
+        }
+        link(getString(R.string.ai_server_title), aiSummaryValue) { showAiServerConfigDialog() }
+        val aiProfiles = OpenAiClient.listProfiles(this@MainActivity)
+        if (aiProfiles.isNotEmpty()) {
+            link(
+                getString(R.string.ai_server_profiles),
+                getString(R.string.ai_server_profiles_count, aiProfiles.size),
+            ) { showAiProfilesPicker() }
         }
 
         section(getString(R.string.privacy_security))
@@ -2689,9 +2742,440 @@ class MainActivity : AppCompatActivity() {
         ) {
             AppLanguage.set(this, AppLanguage.Mode.SYSTEM)
         }
-        sheet.dialog.setOnCancelListener { AppLanguage.markPrompted(this) }
+        sheet.dialog.setOnCancelListener {
+            AppLanguage.markPrompted(this)
+            if (!Appearance.isIntroCompleted(this)) {
+                binding.root.postDelayed({ showWelcomeIntroTour(replay = false) }, 350)
+            }
+        }
         sheet.dialog.setOnDismissListener { if (languageSheet === sheet.dialog) languageSheet = null }
         languageSheet = sheet.dialog
+        sheet.show()
+    }
+
+    private fun applyThemePaletteColors() {
+        val colors = Appearance.resolvedColors(this)
+        binding.root.setBackgroundColor(colors.bg)
+        if (::startPage.isInitialized) startPage.render()
+    }
+
+    private fun showThemePalettePicker() {
+        val sheet = Sheet(this)
+        sheet.title(getString(R.string.theme_palette))
+        val current = Appearance.currentPalette(this)
+        Appearance.ThemePalette.entries.forEach { palette ->
+            sheet.action(
+                if (palette == current) R.drawable.ic_check_circle else R.drawable.ic_contrast,
+                getString(palette.label),
+            ) {
+                Appearance.setPalette(this, palette)
+                applyThemePaletteColors()
+                settings?.takeIf { it.showing }?.render()
+            }
+        }
+        sheet.show()
+    }
+
+    private fun showAccentColorPicker() {
+        val sheet = Sheet(this)
+        sheet.title(getString(R.string.accent_color))
+        val current = Appearance.currentAccentHex(this)
+        sheet.action(
+            if (current.isEmpty()) R.drawable.ic_check_circle else R.drawable.ic_contrast,
+            getString(R.string.accent_color_reset),
+            getString(R.string.accent_color_default),
+        ) {
+            Appearance.setAccentHex(this, "")
+            applyThemePaletteColors()
+            settings?.takeIf { it.showing }?.render()
+            notify(getString(R.string.accent_color_saved))
+        }
+        Appearance.ACCENT_SWATCHES.forEach { hex ->
+            sheet.action(
+                if (current.equals(hex, ignoreCase = true)) R.drawable.ic_check_circle else R.drawable.ic_sparkle,
+                hex.uppercase(),
+            ) {
+                Appearance.setAccentHex(this, hex)
+                applyThemePaletteColors()
+                settings?.takeIf { it.showing }?.render()
+                notify(getString(R.string.accent_color_saved))
+            }
+        }
+        sheet.divider()
+        sheet.action(R.drawable.ic_add, getString(R.string.accent_color_hint)) {
+            val input = EditText(this).apply {
+                hint = "#2563eb"
+                setText(current)
+                inputType = InputType.TYPE_CLASS_TEXT
+            }
+            val box = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(20), dp(12), dp(20), dp(4))
+                addView(input)
+            }
+            MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.accent_color)
+                .setView(box)
+                .setNegativeButton(R.string.action_cancel, null)
+                .setPositiveButton(R.string.action_save_short) { _, _ ->
+                    val hex = Appearance.sanitizeAccentHex(input.text?.toString())
+                    if (hex.isNotEmpty()) {
+                        Appearance.setAccentHex(this, hex)
+                        applyThemePaletteColors()
+                        settings?.takeIf { it.showing }?.render()
+                        notify(getString(R.string.accent_color_saved))
+                    }
+                }
+                .show()
+        }
+        sheet.show()
+    }
+
+    private fun showWelcomeIntroTour(replay: Boolean, step: Int = 0) {
+        if (isFinishing || isDestroyed) return
+        val titles = listOf(R.string.intro_step1_title, R.string.intro_step2_title, R.string.intro_step3_title)
+        val bodies = listOf(R.string.intro_step1_body, R.string.intro_step2_body, R.string.intro_step3_body)
+        val idx = step.coerceIn(0, titles.lastIndex)
+        val isLast = idx == titles.lastIndex
+        val builder = MaterialAlertDialogBuilder(this)
+            .setTitle("${idx + 1}/3 · ${getString(titles[idx])}")
+            .setMessage(bodies[idx])
+            .setNegativeButton(R.string.action_cancel) { _, _ ->
+                if (!replay) Appearance.setIntroCompleted(this, true)
+            }
+            .setPositiveButton(if (isLast) R.string.intro_done else R.string.intro_next) { _, _ ->
+                if (isLast) {
+                    Appearance.setIntroCompleted(this, true)
+                    if (!replay) binding.root.postDelayed({ maybeAskDefault() }, 1_000)
+                } else {
+                    showWelcomeIntroTour(replay, idx + 1)
+                }
+            }
+        builder.setOnCancelListener {
+            if (!replay) Appearance.setIntroCompleted(this, true)
+        }
+        builder.show()
+    }
+
+    private fun showSearchBangsManager() {
+        val sheet = Sheet(this)
+        sheet.title(getString(R.string.search_bangs))
+        sheet.action(R.drawable.ic_add, getString(R.string.search_bangs_add)) { showAddCustomBangDialog() }
+        sheet.divider()
+        AddressInput.CUSTOM_BANG_PRESETS.forEach { preset ->
+            val exists = AddressInput.customBangs.any { it.shortcut == preset.shortcut }
+            sheet.action(
+                if (exists) R.drawable.ic_check_circle else R.drawable.ic_flash,
+                "@${preset.shortcut} · ${preset.name}",
+                preset.template,
+            ) {
+                if (exists) {
+                    AddressInput.removeCustomBang(this, preset.shortcut)
+                    notify(getString(R.string.search_bangs_removed, preset.shortcut))
+                } else if (AddressInput.addCustomBang(this, preset.shortcut, preset.name, preset.template)) {
+                    notify(getString(R.string.search_bangs_added, preset.shortcut))
+                }
+                settings?.takeIf { it.showing }?.render()
+            }
+        }
+        val extra = AddressInput.customBangs.filter { b -> AddressInput.CUSTOM_BANG_PRESETS.none { it.shortcut == b.shortcut } }
+        if (extra.isNotEmpty()) {
+            sheet.divider()
+            extra.forEach { bang ->
+                sheet.action(R.drawable.ic_remove, "@${bang.shortcut} · ${bang.name}", bang.template) {
+                    AddressInput.removeCustomBang(this, bang.shortcut)
+                    notify(getString(R.string.search_bangs_removed, bang.shortcut))
+                    settings?.takeIf { it.showing }?.render()
+                }
+            }
+        }
+        sheet.divider()
+        AddressInput.BUILT_IN_BANGS.take(8).forEach { b ->
+            sheet.action(R.drawable.ic_search, "@${b.shortcut} · ${b.name}", b.template) {
+                binding.address.setText("@${b.shortcut} ")
+                binding.address.setSelection(binding.address.text.length)
+                focusAddress()
+            }
+        }
+        sheet.show()
+    }
+
+    private fun showAddCustomBangDialog() {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(12), dp(20), dp(4))
+        }
+        val shortcutInput = EditText(this).apply {
+            hint = getString(R.string.search_bangs_shortcut_hint)
+            inputType = InputType.TYPE_CLASS_TEXT
+        }
+        val nameInput = EditText(this).apply {
+            hint = getString(R.string.search_bangs_name_hint)
+            inputType = InputType.TYPE_CLASS_TEXT
+        }
+        val templateInput = EditText(this).apply {
+            hint = getString(R.string.search_bangs_template_hint)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+        }
+        box.addView(shortcutInput)
+        box.addView(nameInput)
+        box.addView(templateInput)
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.search_bangs_add)
+            .setView(box)
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(R.string.action_save_short) { _, _ ->
+                val sc = shortcutInput.text?.toString().orEmpty().trim().lowercase().trimStart('@', '!')
+                val nm = nameInput.text?.toString().orEmpty()
+                val tpl = templateInput.text?.toString().orEmpty()
+                if (AddressInput.addCustomBang(this, sc, nm, tpl)) {
+                    notify(getString(R.string.search_bangs_added, sc))
+                    settings?.takeIf { it.showing }?.render()
+                } else {
+                    notify(getString(R.string.search_bangs_invalid))
+                }
+            }
+            .show()
+    }
+
+    private fun showAiServerConfigDialog(preset: OpenAiClient.Preset? = null) {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(12), dp(20), dp(4))
+        }
+        val presetsRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, 0, 0, dp(8))
+        }
+        val urlInput = EditText(this).apply {
+            hint = getString(R.string.ai_server_url_hint)
+            setText(preset?.baseUrl ?: OpenAiClient.baseUrl(this@MainActivity))
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+        }
+        val modelInput = EditText(this).apply {
+            hint = getString(R.string.ai_server_model_hint)
+            setText(preset?.sampleModel ?: OpenAiClient.model(this@MainActivity))
+            inputType = InputType.TYPE_CLASS_TEXT
+        }
+        val keyInput = EditText(this).apply {
+            hint = getString(R.string.ai_server_key_hint)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        val profileNameInput = EditText(this).apply {
+            hint = getString(R.string.ai_server_profile_name_hint)
+            inputType = InputType.TYPE_CLASS_TEXT
+        }
+        OpenAiClient.PRESETS.forEach { p ->
+            presetsRow.addView(
+                MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+                    text = p.id.replaceFirstChar { it.uppercase() }
+                    textSize = 11f
+                    setPadding(dp(8), 0, dp(8), 0)
+                    setOnClickListener {
+                        urlInput.setText(p.baseUrl)
+                        modelInput.setText(p.sampleModel)
+                        if (profileNameInput.text.isNullOrBlank()) profileNameInput.setText(p.label)
+                    }
+                },
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginEnd = dp(4)
+                },
+            )
+        }
+        box.addView(presetsRow)
+        box.addView(urlInput)
+        box.addView(modelInput)
+        box.addView(keyInput)
+        box.addView(profileNameInput)
+
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.ai_server_title)
+            .setView(box)
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(R.string.action_save_short) { _, _ ->
+                val url = urlInput.text?.toString().orEmpty().trim()
+                val model = modelInput.text?.toString().orEmpty().trim()
+                val key = keyInput.text?.toString()?.trim().takeIf { !it.isNullOrEmpty() }
+                val profileName = profileNameInput.text?.toString().orEmpty().trim()
+                val ok = if (profileName.isNotEmpty()) {
+                    OpenAiClient.upsertProfile(this, profileName, url, model, key)
+                } else {
+                    OpenAiClient.sanitizeBaseUrl(url) != null &&
+                        model.isNotEmpty() &&
+                        OpenAiClient.saveConfig(this, enabled = true, baseUrlRaw = url, modelRaw = model, apiKeyRaw = key)
+                }
+                if (ok) {
+                    notify(getString(R.string.ai_server_saved))
+                    settings?.takeIf { it.showing }?.render()
+                } else {
+                    notify(getString(R.string.ai_server_invalid))
+                }
+            }
+            .show()
+    }
+
+    private fun showAiProfilesPicker() {
+        val sheet = Sheet(this)
+        sheet.title(getString(R.string.ai_server_profiles))
+        val activeId = OpenAiClient.activeProfileId(this)
+        OpenAiClient.listProfiles(this).forEach { profile ->
+            sheet.action(
+                if (profile.id == activeId) R.drawable.ic_check_circle else R.drawable.ic_sparkle,
+                profile.name,
+                "${profile.model} · ${profile.baseUrl}",
+            ) {
+                OpenAiClient.activateProfile(this, profile.id)
+                notify(getString(R.string.ai_server_profile_switched, profile.name))
+                settings?.takeIf { it.showing }?.render()
+            }
+        }
+        sheet.divider()
+        sheet.action(R.drawable.ic_add, getString(R.string.ai_server_title)) { showAiServerConfigDialog() }
+        sheet.show()
+    }
+
+    private fun askSurfPageOrCustomAi(tab: Tab) {
+        if (!OpenAiClient.isConfigured(this)) {
+            askSurfPage(tab)
+            return
+        }
+        PageTools.mainText(tab.webView) { text ->
+            if (text.isBlank()) {
+                notify(getString(R.string.no_page_text))
+            } else {
+                showCustomAiSummarySheet(tab, "page", text)
+            }
+        }
+    }
+
+    private fun askSurfOrCustomAi(tab: Tab, kind: String, text: String) {
+        if (OpenAiClient.isConfigured(this)) {
+            showCustomAiSummarySheet(tab, kind, text)
+        } else {
+            askSurf(kind, text)
+        }
+    }
+
+    private fun showCustomAiSummarySheet(tab: Tab, kind: String, contentText: String) {
+        val modelName = OpenAiClient.model(this).ifBlank { "AI" }
+        val cancelled = java.util.concurrent.atomic.AtomicBoolean(false)
+        val outputView = TextView(this).apply {
+            text = getString(R.string.ai_summary_generating)
+            textSize = 14f
+            setTextIsSelectable(true)
+            setPadding(dp(20), dp(12), dp(20), dp(12))
+        }
+        val scroll = androidx.core.widget.NestedScrollView(this).apply {
+            addView(outputView)
+        }
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle(getString(R.string.ai_summary_title, modelName))
+            .setView(scroll)
+            .setNeutralButton(R.string.ai_summary_use_surf) { _, _ ->
+                cancelled.set(true)
+                askSurf(kind, contentText)
+            }
+            .setNegativeButton(R.string.action_cancel) { _, _ -> cancelled.set(true) }
+            .setPositiveButton(R.string.ai_summary_copy) { _, _ ->
+                copyText(outputView.text.toString(), R.string.ai_summary_copied)
+            }
+            .create()
+        dialog.setOnDismissListener { cancelled.set(true) }
+        dialog.show()
+
+        val prompt = getString(R.string.ai_summary_prompt_brief)
+        val sb = StringBuilder()
+        Thread {
+            val result = OpenAiClient.streamSummarize(
+                context = applicationContext,
+                kind = kind,
+                title = tab.title,
+                contentText = contentText,
+                prompt = prompt,
+                cancelled = cancelled,
+            ) { chunk ->
+                sb.append(chunk)
+                val snapshot = sb.toString()
+                runOnUiThread {
+                    if (dialog.isShowing && !isDestroyed) {
+                        outputView.text = snapshot
+                    }
+                }
+            }
+            runOnUiThread {
+                if (!dialog.isShowing || isDestroyed) return@runOnUiThread
+                when (result) {
+                    is OpenAiClient.StreamResult.Ok -> outputView.text = result.text
+                    is OpenAiClient.StreamResult.Error -> {
+                        if (sb.isEmpty()) outputView.text = result.message
+                    }
+                }
+            }
+        }.start()
+    }
+
+    private fun showCitationPicker(tab: Tab) {
+        readSelection(tab) { selection ->
+            val input = CitationFormatter.Input(
+                title = tab.title,
+                url = tab.displayUrl,
+                quote = selection,
+                lang = AppLanguage.activeLanguageCode(),
+            )
+            val sheet = Sheet(this)
+            sheet.title(getString(R.string.copy_citation))
+            sheet.subtitle(shortUrl(tab.displayUrl))
+            sheet.action(R.drawable.ic_article, getString(R.string.copy_citation_apa)) {
+                val cited = CitationFormatter.format(CitationFormatter.Style.APA, input)
+                copyText(cited, R.string.citation_copied)
+            }
+            sheet.action(R.drawable.ic_copy, getString(R.string.copy_citation_bibtex)) {
+                val cited = CitationFormatter.format(CitationFormatter.Style.BIBTEX, input)
+                copyText(cited, R.string.citation_copied)
+            }
+            sheet.action(R.drawable.ic_book, getString(R.string.copy_citation_footnote)) {
+                val cited = CitationFormatter.format(CitationFormatter.Style.FOOTNOTE, input)
+                copyText(cited, R.string.citation_copied)
+            }
+            sheet.show()
+        }
+    }
+
+    private fun showSettingsBundleMenu() {
+        val sheet = Sheet(this)
+        sheet.title(getString(R.string.settings_bundle))
+        sheet.action(R.drawable.ic_copy, getString(R.string.settings_bundle_export)) {
+            val json = SettingsBundle.exportJson(this, blocker, rules)
+            copyText(json, R.string.settings_bundle_exported)
+        }
+        sheet.action(R.drawable.ic_download, getString(R.string.settings_bundle_import)) {
+            val input = EditText(this).apply {
+                hint = getString(R.string.settings_bundle_import_hint)
+                minLines = 5
+                maxLines = 10
+                gravity = Gravity.TOP or Gravity.START
+            }
+            val box = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(20), dp(12), dp(20), dp(4))
+                addView(input)
+            }
+            MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.settings_bundle_import)
+                .setView(box)
+                .setNegativeButton(R.string.action_cancel, null)
+                .setPositiveButton(R.string.action_save_short) { _, _ ->
+                    val res = SettingsBundle.importJson(this, input.text?.toString().orEmpty(), blocker, rules)
+                    if (res.ok) {
+                        applyThemePaletteColors()
+                        settings?.takeIf { it.showing }?.render()
+                        notify(getString(R.string.settings_bundle_imported, res.appliedCount))
+                    } else {
+                        notify(getString(R.string.settings_bundle_invalid))
+                    }
+                }
+                .show()
+        }
         sheet.show()
     }
 
