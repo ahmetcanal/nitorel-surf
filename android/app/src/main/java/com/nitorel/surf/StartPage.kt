@@ -99,7 +99,29 @@ class StartPage(
                 compoundDrawablePadding = dp(12)
                 // The right and bottom 3dp hold the card's hard shadow.
                 setPaddingRelative(dp(20), 0, dp(23), dp(3))
-                setBackgroundResource(if (actions.private()) R.drawable.search_card_private else R.drawable.search_card)
+                if (actions.private()) {
+                    setBackgroundResource(R.drawable.search_card_private)
+                } else {
+                    val dark = Appearance.isDarkActive(context)
+                    val shadowColor = if (dark) 0xFF090806.toInt() else colors.ink
+                    val strokeColor = if (dark) colors.dot else colors.ink
+                    background = android.graphics.drawable.LayerDrawable(
+                        arrayOf(
+                            android.graphics.drawable.GradientDrawable().apply {
+                                setColor(shadowColor)
+                                cornerRadius = dp(999).toFloat()
+                            },
+                            android.graphics.drawable.GradientDrawable().apply {
+                                setColor(colors.surface)
+                                setStroke(dp(1) + dp(1) / 2, strokeColor)
+                                cornerRadius = dp(999).toFloat()
+                            },
+                        ),
+                    ).apply {
+                        setLayerInset(0, dp(3), dp(3), 0, 0)
+                        setLayerInset(1, 0, 0, dp(3), dp(3))
+                    }
+                }
                 isClickable = true
                 isFocusable = true
                 setOnClickListener { actions.focusAddress() }

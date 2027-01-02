@@ -329,9 +329,20 @@
     }
   }
 
-  const handleFinishWelcomeIntro = async () => {
+  const handleFinishWelcomeIntro = async (preset?: 'minimal' | 'standard' | 'full' | null) => {
     welcomeIntroOpen = false
-    await config.updateSettings({ intro_completed: true })
+    const patch: Record<string, unknown> = { intro_completed: true }
+    if (preset) {
+      const current = normalizeDeskCustomization(config.settingsValue?.desk_customization)
+      const next =
+        preset === 'minimal'
+          ? applyMinimalToolbarPreset(current)
+          : preset === 'full'
+            ? applyFullToolbarPreset(current)
+            : resetDeskCustomization()
+      patch.desk_customization = JSON.parse(JSON.stringify(normalizeDeskCustomization(next)))
+    }
+    await config.updateSettings(patch)
   }
 
   const handleIntroSelectTheme = (theme: AppThemeId) => {
@@ -960,6 +971,7 @@
   }
 
   const toggleTabSearchModal = (initial = '') => {
+    if (languageSetupOpen || welcomeIntroOpen) return
     window.api.focusMainRenderer()
     const openingCommands = initial.startsWith('>')
     const next = tabSearchModalOpen && tabSearchInitialQuery === initial ? false : true
@@ -2331,6 +2343,7 @@
 
   // Listen for settings changes and apply color scheme, theme preset, accent, font, and intro replay trigger
   onMount(() => {
+    let prevIntroCompleted = config.settingsValue?.intro_completed
     const unsubscribe = config.settings.subscribe((settings) => {
       const appStyle = settings?.app_style || 'light'
       document.documentElement.dataset.colorScheme = appStyle
@@ -2340,9 +2353,14 @@
         accentColor: settings?.app_accent_color,
         fontPreset: settings?.app_font_preset
       })
-      if (settings?.language_selected !== false && settings?.intro_completed === false) {
+      if (
+        settings?.language_selected !== false &&
+        settings?.intro_completed === false &&
+        prevIntroCompleted === true
+      ) {
         welcomeIntroOpen = true
       }
+      prevIntroCompleted = settings?.intro_completed
     })
     return unsubscribe
   })
@@ -3432,7 +3450,7 @@
     }}
   />
   <TabSearchModal
-    open={tabSearchModalOpen}
+    open={tabSearchModalOpen && !languageSetupOpen && !welcomeIntroOpen}
     initialQuery={tabSearchInitialQuery}
     commands={paletteCommands}
     onClose={() => {

@@ -424,11 +424,11 @@
     <string name="citation_copied">Kaynakça kopyalandı</string>
     <string name="blocker_broken_site_pause">Site bozuk mu? Kalkanı duraklat ve yenile</string>
     <string name="blocker_broken_site_resume">Kalkanı geri aç ve yenile</string>
-    <string name="settings_bundle">Dotfiles ayar paketi (JSON)</string>
-    <string name="settings_bundle_body">Taşınabilir ayarları dışa/içe aktar (parola ve API anahtarı hariç)</string>
+    <string name="settings_bundle">Taşınabilir ayar paketi (JSON)</string>
+    <string name="settings_bundle_body">Ayarlarını dışa/içe aktar (parola ve API anahtarı hariç)</string>
     <string name="settings_bundle_export">Ayar JSON’unu kopyala</string>
     <string name="settings_bundle_import">Ayar JSON’u içe aktar</string>
-    <string name="settings_bundle_exported">Ayar JSON’u panoya kopyalandı (sır içermez)</string>
+    <string name="settings_bundle_exported">Ayar JSON’u panoya kopyalandı (parola ve anahtar içermez)</string>
     <string name="settings_bundle_import_hint">Nitorel Surf ayar JSON’unu yapıştır (nitorel-surf-settings-v1)</string>
     <string name="settings_bundle_imported">%1$d ayar içe aktarıldı</string>
     <string name="settings_bundle_invalid">Geçerli bir Nitorel Surf ayar JSON paketi değil</string>

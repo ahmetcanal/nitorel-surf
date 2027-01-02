@@ -22,7 +22,7 @@
     onSelectTheme: (theme: AppThemeId) => void
     onSelectDarkMode: (dark: boolean) => void
     onSelectToolbarPreset: (preset: 'minimal' | 'standard' | 'full') => void
-    onFinish: () => void | Promise<void>
+    onFinish: (preset?: 'minimal' | 'standard' | 'full' | null) => void | Promise<void>
   } = $props()
 
   const langState = fromStore(appLanguage)
@@ -79,10 +79,10 @@
     },
     {
       icon: 'gear',
-      title: L('Çark (⚙) ve Ayarlar', 'Gear (⚙) & Settings'),
+      title: L('Özelleştir ve Ayarlar', 'Customize & Settings'),
       desc: L(
-        'Ana sayfadaki çarktan ya da Ayarlar → Genel’den tüm düğmeleri, temaları, yerel SearXNG motorunu ve AI sunucunu dilediğin gibi özelleştir.',
-        'Customize all buttons, themes, local SearXNG search engine, and AI servers from the home gear or Settings → General.'
+        'Ana sayfadaki Özelleştir düğmesinden ya da Ayarlar → Genel’den tüm düğmeleri, temaları, yerel SearXNG motorunu ve AI sunucunu dilediğin gibi düzenle.',
+        'Customize all buttons, themes, local SearXNG search engine, and AI servers from the home Customize button or Settings → General.'
       )
     }
   ])
@@ -106,10 +106,7 @@
     if (finishing) return
     finishing = true
     try {
-      if (applyPreset && step === 2) {
-        onSelectToolbarPreset(toolbarPreset)
-      }
-      await onFinish()
+      await onFinish(applyPreset && step === 2 ? toolbarPreset : null)
     } finally {
       finishing = false
     }

@@ -299,6 +299,8 @@ class MainActivity : AppCompatActivity() {
             }
         } else if (savedInstanceState.getBoolean(STATE_SETTINGS_OPEN)) {
             binding.root.post { if (!isFinishing && !isDestroyed) showSettings() }
+        } else if (AppLanguage.hasBeenSelected(this) && !Appearance.isIntroCompleted(this)) {
+            binding.root.postDelayed({ showWelcomeIntroTour(replay = false) }, 450)
         }
     }
 
@@ -2730,7 +2732,11 @@ class MainActivity : AppCompatActivity() {
                 getString(mode.label),
                 subtitle,
             ) {
+                val previous = AppLanguage.current(this)
                 AppLanguage.set(this, mode)
+                if (mode == previous && !Appearance.isIntroCompleted(this)) {
+                    binding.root.postDelayed({ showWelcomeIntroTour(replay = false) }, 350)
+                }
             }
         }
         sheet.divider()
@@ -2739,7 +2745,11 @@ class MainActivity : AppCompatActivity() {
             getString(R.string.language_setup_system),
             getString(R.string.language_setup_system_body),
         ) {
+            val previous = AppLanguage.current(this)
             AppLanguage.set(this, AppLanguage.Mode.SYSTEM)
+            if (previous == AppLanguage.Mode.SYSTEM && !Appearance.isIntroCompleted(this)) {
+                binding.root.postDelayed({ showWelcomeIntroTour(replay = false) }, 350)
+            }
         }
         sheet.dialog.setOnCancelListener {
             AppLanguage.markPrompted(this)
@@ -2754,24 +2764,27 @@ class MainActivity : AppCompatActivity() {
 
     private fun applyThemePaletteColors() {
         val colors = Appearance.resolvedColors(this)
+        val dark = Appearance.isDarkActive(this)
+        val shadowColor = if (dark) 0xFF090806.toInt() else colors.ink
+        val strokeColor = if (dark) colors.dot else colors.ink
         binding.root.setBackgroundColor(colors.bg)
         binding.statusStrip.setBackgroundColor(colors.bg)
         binding.progress.setIndicatorColor(colors.accent)
         binding.tabCount.setTextColor(Appearance.contrastInk(colors.accent))
         binding.tabCount.background = android.graphics.drawable.GradientDrawable().apply {
             setColor(colors.accent)
-            setStroke(dp(1) + dp(1) / 2, colors.ink)
+            setStroke(dp(1) + dp(1) / 2, strokeColor)
             cornerRadius = dp(7).toFloat()
         }
         val dockBg = android.graphics.drawable.LayerDrawable(
             arrayOf(
                 android.graphics.drawable.GradientDrawable().apply {
-                    setColor(colors.ink)
+                    setColor(shadowColor)
                     cornerRadius = dp(26).toFloat()
                 },
                 android.graphics.drawable.GradientDrawable().apply {
                     setColor(colors.surface)
-                    setStroke(dp(1) + dp(1) / 2, colors.ink)
+                    setStroke(dp(1) + dp(1) / 2, strokeColor)
                     cornerRadius = dp(26).toFloat()
                 },
             ),
@@ -2781,16 +2794,22 @@ class MainActivity : AppCompatActivity() {
         }
         binding.dock.background = dockBg
         binding.address.setTextColor(colors.ink)
+        binding.address.setHintTextColor(colors.muted)
+        binding.address.background = android.graphics.drawable.GradientDrawable().apply {
+            setColor(colors.bg)
+            setStroke(dp(1), strokeColor)
+            cornerRadius = dp(18).toFloat()
+        }
         binding.miniHost.setTextColor(colors.ink)
         binding.miniHost.background = android.graphics.drawable.LayerDrawable(
             arrayOf(
                 android.graphics.drawable.GradientDrawable().apply {
-                    setColor(colors.ink)
+                    setColor(shadowColor)
                     cornerRadius = dp(999).toFloat()
                 },
                 android.graphics.drawable.GradientDrawable().apply {
                     setColor(colors.surface)
-                    setStroke(dp(1) + dp(1) / 2, colors.ink)
+                    setStroke(dp(1) + dp(1) / 2, strokeColor)
                     cornerRadius = dp(999).toFloat()
                 },
             ),
@@ -2970,9 +2989,10 @@ class MainActivity : AppCompatActivity() {
         box.addView(shortcutInput)
         box.addView(nameInput)
         box.addView(templateInput)
+        val scroll = androidx.core.widget.NestedScrollView(this).apply { addView(box) }
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.search_bangs_add)
-            .setView(box)
+            .setView(scroll)
             .setNegativeButton(R.string.action_cancel, null)
             .setPositiveButton(R.string.action_save_short) { _, _ ->
                 val sc = shortcutInput.text?.toString().orEmpty().trim().lowercase().trimStart('@', '!')
@@ -3037,10 +3057,11 @@ class MainActivity : AppCompatActivity() {
         box.addView(modelInput)
         box.addView(keyInput)
         box.addView(profileNameInput)
+        val scroll = androidx.core.widget.NestedScrollView(this).apply { addView(box) }
 
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.ai_server_title)
-            .setView(box)
+            .setView(scroll)
             .setNegativeButton(R.string.action_cancel, null)
             .setPositiveButton(R.string.action_save_short) { _, _ ->
                 val url = urlInput.text?.toString().orEmpty().trim()
