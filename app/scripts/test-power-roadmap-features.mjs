@@ -149,9 +149,10 @@ test('shared Web + PDF citation formatter generates valid APA, BibTeX, and Markd
     pageNumber: 42,
     lang: 'en'
   })
-  assert.ok(apa.includes('Sönke Ahrens (2022)'))
-  assert.ok(apa.includes('p. 42'))
-  assert.ok(apa.includes('https://example.com/smart-notes'))
+  assert.equal(
+    apa.split('\n').at(-1),
+    'Sönke Ahrens (2022). How to Take Smart Notes. example.com. (p. 42). https://example.com/smart-notes'
+  )
 
   const bib = formatCitation('bibtex', {
     title: 'Nitorel PKM Rehberi',
@@ -173,9 +174,12 @@ test('shared Web + PDF citation formatter generates valid APA, BibTeX, and Markd
     accessedDate: '2027-01-02',
     lang: 'tr'
   })
-  assert.ok(note.includes('> “You own your data.”[^1]'))
-  assert.ok(note.includes('[^1]: [Local-First Software](https://inkandswitch.com/local-first/)'))
-  assert.ok(note.includes('s. 3'))
+  const noteLines = note.split('\n')
+  assert.equal(noteLines[0], '> “You own your data.”[^1]')
+  assert.equal(
+    noteLines.at(-1),
+    '[^1]: [Local-First Software](https://inkandswitch.com/local-first/) — inkandswitch.com · s. 3 · 2027-01-02'
+  )
 })
 
 test('site worker, macOS swipe, broken-site recovery, PDF citations, and Command Palette wiring stay intact', () => {
