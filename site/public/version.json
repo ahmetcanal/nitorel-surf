@@ -1,22 +1,22 @@
 {
-  "version": "0.2.0-79",
+  "version": "0.2.0-80",
   "url": "https://nitorel.surf/#kurulum",
-  "notes": "İlk açılış tanıtımı, 7 tema, sade üst çubuk, yerel SearXNG, OpenAI uyumlu AI (Ollama/LM Studio), Kick.com, orta tıkla sekme kapatma ve kontrast düzeltmeleri.",
-  "notes_en": "First-run intro tour, 7 themes, minimal top bar, local SearXNG, OpenAI-compatible AI (Ollama/LM Studio), Kick.com, middle-click tab close, and contrast fixes.",
+  "notes": "Özel aksan & yazı tipi, çoklu akışlı AI profili, çoklu sekme sentezi, Dotfiles JSON, yerel Markdown kasası, APA/BibTeX/Dipnot kaynakça ve bozuk site kurtarma.",
+  "notes_en": "Custom accent & fonts, streaming multi-profile AI, multi-tab synthesis, Dotfiles JSON, local Markdown vault, APA/BibTeX/Footnote citations, and shield recovery.",
   "windows": {
-    "version": "0.2.0-79",
-    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-79",
-    "sha256": "fec429d340d6fef2948624e09970b20f755f0d1e21dbfc2ee5d9abbe952cfa39",
-    "notes": "İlk açılış tanıtımı, 7 tema, sade üst çubuk, yerel SearXNG, OpenAI uyumlu AI (Ollama/LM Studio), Kick.com ve orta tıkla sekme kapatma.",
-    "notes_en": "First-run intro tour, 7 themes, minimal top bar, local SearXNG, OpenAI-compatible AI (Ollama/LM Studio), Kick.com, and middle-click tab close."
+    "version": "0.2.0-80",
+    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-80",
+    "sha256": "7065df3d258a5f1924892a758c5721bc0a0bd380a31d3b8cae845d4a52b13cd1",
+    "notes": "Özel aksan & yazı tipi, akışlı çoklu AI profili, çoklu sekme sentezi, Dotfiles JSON, yerel kasa, APA/BibTeX/Dipnot kaynakça ve tek tık kalkan kurtarma.",
+    "notes_en": "Custom accent & fonts, streaming multi-profile AI, multi-tab synthesis, Dotfiles JSON, local vault, APA/BibTeX/Footnote citations, and shield recovery."
   },
   "macos": {
-    "version": "0.2.0-79",
-    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-79",
-    "sha256": "bb89e02645d21ecf5bd8bc6d059a9c27f845a9003aaf416d6dc9deca70af50b3",
-    "sha256_x64": "2230fd8ab37826450667c1f7226e102119f33a9d12984467d85fd26ecd52b3e5",
-    "notes": "macOS 13+ Apple Silicon & Intel (.dmg) — tanıtım turu, 7 tema, yerel SearXNG, OpenAI uyumlu AI, popover ve koyu tema kontrast düzeltmeleri.",
-    "notes_en": "macOS 13+ Apple Silicon & Intel (.dmg) — intro tour, 7 themes, local SearXNG, OpenAI-compatible AI, popover and dark-mode contrast fixes."
+    "version": "0.2.0-80",
+    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-80",
+    "sha256": "2a16d33d71a1538fb398cd439c3bdaccb0baa0a89aaadb14e4f4e9aa2e2a3118",
+    "sha256_x64": "7ebe42ed49e2d725588ab69297b0573cfbfe0d99f0c28010fcce498dd5a3d89c",
+    "notes": "macOS 13+ (hiddenInset + iki parmak kaydırma), akışlı AI profilleri, çoklu sekme sentezi, özel aksan/yazı tipi, Dotfiles JSON ve APA/BibTeX/Dipnot kaynakça.",
+    "notes_en": "macOS 13+ (hiddenInset + two-finger swipe), streaming AI profiles, multi-tab synthesis, custom accent/fonts, Dotfiles JSON, and APA/BibTeX/Footnote citations."
   },
   "android": {
     "version": "0.1.23",
