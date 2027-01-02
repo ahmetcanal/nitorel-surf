@@ -52,11 +52,13 @@ class StartPage(
         isFillViewport = true
         addView(column)
     }
-    private val ink = ContextCompat.getColor(context, R.color.surf_ink)
-    private val muted = ContextCompat.getColor(context, R.color.surf_muted)
+    private val paletteColors get() = Appearance.resolvedColors(context)
+    private val ink get() = paletteColors.ink
+    private val muted get() = paletteColors.muted
     private val onPeach = ContextCompat.getColor(context, R.color.surf_on_peach)
 
     fun render() {
+        view.background = DotGrid(context)
         column.removeAllViews()
         // Date as a small peach tag, then the serif title: desktop Surf's library header.
         column.addView(
