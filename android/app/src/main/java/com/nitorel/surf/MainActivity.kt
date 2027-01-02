@@ -2461,10 +2461,9 @@ class MainActivity : AppCompatActivity() {
         link(getString(R.string.language), getString(AppLanguage.current(this@MainActivity).label)) { showLanguagePicker() }
         link(getString(R.string.appearance), getString(Appearance.current(this@MainActivity).label)) { showAppearance() }
         link(getString(R.string.theme_palette), getString(Appearance.currentPalette(this@MainActivity).label)) { showThemePalettePicker() }
-        val accentHex = Appearance.currentAccentHex(this@MainActivity)
         link(
             getString(R.string.accent_color),
-            accentHex.ifEmpty { getString(R.string.accent_color_default) },
+            Appearance.accentLabel(this@MainActivity),
         ) { showAccentColorPicker() }
         link(getString(R.string.text_size), getString(R.string.text_size_value, BrowserTools.textZoom(this@MainActivity))) { showTextSize() }
         link(
@@ -2756,7 +2755,51 @@ class MainActivity : AppCompatActivity() {
     private fun applyThemePaletteColors() {
         val colors = Appearance.resolvedColors(this)
         binding.root.setBackgroundColor(colors.bg)
+        binding.statusStrip.setBackgroundColor(colors.bg)
+        binding.progress.setIndicatorColor(colors.accent)
+        binding.tabCount.setTextColor(Appearance.contrastInk(colors.accent))
+        binding.tabCount.background = android.graphics.drawable.GradientDrawable().apply {
+            setColor(colors.accent)
+            setStroke(dp(1) + dp(1) / 2, colors.ink)
+            cornerRadius = dp(7).toFloat()
+        }
+        val dockBg = android.graphics.drawable.LayerDrawable(
+            arrayOf(
+                android.graphics.drawable.GradientDrawable().apply {
+                    setColor(colors.ink)
+                    cornerRadius = dp(26).toFloat()
+                },
+                android.graphics.drawable.GradientDrawable().apply {
+                    setColor(colors.surface)
+                    setStroke(dp(1) + dp(1) / 2, colors.ink)
+                    cornerRadius = dp(26).toFloat()
+                },
+            ),
+        ).apply {
+            setLayerInset(0, dp(3), dp(3), 0, 0)
+            setLayerInset(1, 0, 0, dp(3), dp(3))
+        }
+        binding.dock.background = dockBg
+        binding.address.setTextColor(colors.ink)
+        binding.miniHost.setTextColor(colors.ink)
+        binding.miniHost.background = android.graphics.drawable.LayerDrawable(
+            arrayOf(
+                android.graphics.drawable.GradientDrawable().apply {
+                    setColor(colors.ink)
+                    cornerRadius = dp(999).toFloat()
+                },
+                android.graphics.drawable.GradientDrawable().apply {
+                    setColor(colors.surface)
+                    setStroke(dp(1) + dp(1) / 2, colors.ink)
+                    cornerRadius = dp(999).toFloat()
+                },
+            ),
+        ).apply {
+            setLayerInset(0, dp(3), dp(3), 0, 0)
+            setLayerInset(1, 0, 0, dp(3), dp(3))
+        }
         if (::startPage.isInitialized) startPage.render()
+        settings?.takeIf { it.showing }?.render()
     }
 
     private fun showThemePalettePicker() {
@@ -2764,13 +2807,16 @@ class MainActivity : AppCompatActivity() {
         sheet.title(getString(R.string.theme_palette))
         val current = Appearance.currentPalette(this)
         Appearance.ThemePalette.entries.forEach { palette ->
-            sheet.action(
-                if (palette == current) R.drawable.ic_check_circle else R.drawable.ic_contrast,
-                getString(palette.label),
+            val preview = Appearance.previewColorsFor(this, palette)
+            sheet.swatchAction(
+                swatchColor = preview.bg,
+                strokeColor = preview.ink,
+                title = getString(palette.label),
+                selected = palette == current,
+                previewDots = listOf(preview.bg, preview.surface, preview.accent),
             ) {
                 Appearance.setPalette(this, palette)
                 applyThemePaletteColors()
-                settings?.takeIf { it.showing }?.render()
             }
         }
         sheet.show()
@@ -2780,24 +2826,29 @@ class MainActivity : AppCompatActivity() {
         val sheet = Sheet(this)
         sheet.title(getString(R.string.accent_color))
         val current = Appearance.currentAccentHex(this)
-        sheet.action(
-            if (current.isEmpty()) R.drawable.ic_check_circle else R.drawable.ic_contrast,
-            getString(R.string.accent_color_reset),
-            getString(R.string.accent_color_default),
+        val paletteDefault = Appearance.previewColorsFor(this, Appearance.currentPalette(this))
+        sheet.swatchAction(
+            swatchColor = paletteDefault.accent,
+            strokeColor = paletteDefault.ink,
+            title = getString(R.string.accent_color_reset),
+            subtitle = getString(R.string.accent_color_default),
+            selected = current.isEmpty(),
         ) {
             Appearance.setAccentHex(this, "")
             applyThemePaletteColors()
-            settings?.takeIf { it.showing }?.render()
             notify(getString(R.string.accent_color_saved))
         }
-        Appearance.ACCENT_SWATCHES.forEach { hex ->
-            sheet.action(
-                if (current.equals(hex, ignoreCase = true)) R.drawable.ic_check_circle else R.drawable.ic_sparkle,
-                hex.uppercase(),
+        sheet.divider()
+        Appearance.ACCENT_OPTIONS.forEach { swatch ->
+            sheet.swatchAction(
+                swatchColor = swatch.color,
+                strokeColor = paletteDefault.ink,
+                title = getString(swatch.label),
+                subtitle = swatch.hex.uppercase(),
+                selected = current.equals(swatch.hex, ignoreCase = true),
             ) {
-                Appearance.setAccentHex(this, hex)
+                Appearance.setAccentHex(this, swatch.hex)
                 applyThemePaletteColors()
-                settings?.takeIf { it.showing }?.render()
                 notify(getString(R.string.accent_color_saved))
             }
         }
@@ -2822,7 +2873,6 @@ class MainActivity : AppCompatActivity() {
                     if (hex.isNotEmpty()) {
                         Appearance.setAccentHex(this, hex)
                         applyThemePaletteColors()
-                        settings?.takeIf { it.showing }?.render()
                         notify(getString(R.string.accent_color_saved))
                     }
                 }

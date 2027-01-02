@@ -27,30 +27,36 @@ open class FullScreenPanel(context: Context, title: CharSequence) {
         maxLines = 1
         ellipsize = android.text.TextUtils.TruncateAt.END
         setTypeface(typeface, Typeface.BOLD)
-        setTextColor(ContextCompat.getColor(context, R.color.surf_ink))
+        setTextColor(Appearance.resolvedColors(context).ink)
     }
     val content = android.widget.FrameLayout(context)
-    private val root = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+    private val closeButton = ImageButton(context).apply {
+        setImageResource(R.drawable.ic_close)
+        contentDescription = context.getString(R.string.action_close)
+        setBackgroundResource(android.R.color.transparent)
+        setOnClickListener { dialog.dismiss() }
+    }
+    protected val root = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
 
     init {
-        bar.addView(
-            ImageButton(context).apply {
-                setImageResource(R.drawable.ic_close)
-                contentDescription = context.getString(R.string.action_close)
-                setBackgroundResource(android.R.color.transparent)
-                setOnClickListener { dialog.dismiss() }
-            },
-            LinearLayout.LayoutParams(dp(48), dp(48)),
-        )
+        bar.addView(closeButton, LinearLayout.LayoutParams(dp(48), dp(48)))
         bar.addView(titleView, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         root.addView(bar)
         root.addView(content, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        applyPaletteTheme()
         dialog.setContentView(root)
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime())
             view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
             WindowInsetsCompat.CONSUMED
         }
+    }
+
+    fun applyPaletteTheme() {
+        val colors = Appearance.resolvedColors(context)
+        root.setBackgroundColor(colors.bg)
+        titleView.setTextColor(colors.ink)
+        closeButton.imageTintList = android.content.res.ColorStateList.valueOf(colors.ink)
     }
 
     fun action(icon: Int, label: Int, onClick: () -> Unit): ImageButton = ImageButton(context).apply {

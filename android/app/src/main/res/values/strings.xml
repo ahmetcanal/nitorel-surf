@@ -366,8 +366,16 @@
     <string name="accent_color">Custom accent color</string>
     <string name="accent_color_default">Theme default</string>
     <string name="accent_color_reset">Reset to default</string>
-    <string name="accent_color_hint">Hex color (e.g. #2563eb)</string>
+    <string name="accent_color_hint">Custom hex color (e.g. #2563eb)</string>
     <string name="accent_color_saved">Accent color updated</string>
+    <string name="accent_amber">Amber</string>
+    <string name="accent_cobalt">Cobalt Blue</string>
+    <string name="accent_emerald">Emerald Green</string>
+    <string name="accent_ocean">Ocean Blue</string>
+    <string name="accent_violet">Violet</string>
+    <string name="accent_crimson">Crimson</string>
+    <string name="accent_honey">Honey Gold</string>
+    <string name="accent_teal">Teal</string>
     <string name="intro_tour">Welcome intro tour</string>
     <string name="intro_tour_body">Philosophy, gestures, themes, and local-first tools</string>
     <string name="intro_step1_title">Welcome to Nitorel Surf</string>

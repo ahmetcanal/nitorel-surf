@@ -94,5 +94,9 @@ class PowerFeaturesTest {
         assertEquals("#2563eb", Appearance.sanitizeAccentHex(" #2563EB "))
         assertEquals("", Appearance.sanitizeAccentHex("red"))
         assertEquals("", Appearance.sanitizeAccentHex("#123"))
+
+        assertEquals(8, Appearance.ACCENT_OPTIONS.size)
+        assertEquals(0xFF1B1712.toInt(), Appearance.contrastInk(0xFFFBF6EC.toInt()))
+        assertEquals(0xFFFFFFFF.toInt(), Appearance.contrastInk(0xFF2563EB.toInt()))
     }
 }

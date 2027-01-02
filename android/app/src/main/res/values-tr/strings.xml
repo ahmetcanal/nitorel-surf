@@ -365,8 +365,16 @@
     <string name="accent_color">Özel vurgu rengi</string>
     <string name="accent_color_default">Tema varsayılanı</string>
     <string name="accent_color_reset">Varsayılana sıfırla</string>
-    <string name="accent_color_hint">Hex renk (ör. #2563eb)</string>
+    <string name="accent_color_hint">Özel renk kodu (ör. #2563eb)</string>
     <string name="accent_color_saved">Vurgu rengi güncellendi</string>
+    <string name="accent_amber">Kehribar</string>
+    <string name="accent_cobalt">Kobalt Mavi</string>
+    <string name="accent_emerald">Zümrüt Yeşil</string>
+    <string name="accent_ocean">Okyanus Mavi</string>
+    <string name="accent_violet">Menekşe Mor</string>
+    <string name="accent_crimson">Yakut Kırmızı</string>
+    <string name="accent_honey">Bal Sarısı</string>
+    <string name="accent_teal">Turkuaz</string>
     <string name="intro_tour">Başlangıç tanıtım turu</string>
     <string name="intro_tour_body">Felsefe, temalar, yerel arama ve AI araçları</string>
     <string name="intro_step1_title">Nitorel Surf’e Hoş Geldin</string>

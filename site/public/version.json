@@ -19,11 +19,11 @@
     "notes_en": "macOS 13+ (hiddenInset + two-finger swipe), streaming AI profiles, multi-tab synthesis, custom accent/fonts, Dotfiles JSON, and APA/BibTeX/Footnote citations."
   },
   "android": {
-    "version": "0.1.24",
-    "versionCode": 25,
-    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/download/android-0.1.24/nitorel-surf-android-0.1.24.apk",
-    "sha256": "b9d2bc34ad2924495c513abc08497c73b23e71953be405b48482db837982e8b3",
-    "notes": "7 tema ve vurgu rengi, 3 adımlı tanıtım, yerel SearXNG ve @bang kısayolları, çoklu AI profili, APA/BibTeX/Dipnot kaynakça, taşınabilir ayar paketi ve tek dokunuşla kalkan duraklatma.",
-    "notes_en": "7 themes + custom accent, 3-step intro, local SearXNG + @bangs, streaming multi-profile AI, APA/BibTeX/Footnote citations, Dotfiles JSON, and 1-tap shield recovery."
+    "version": "0.1.25",
+    "versionCode": 26,
+    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/download/android-0.1.25/nitorel-surf-android-0.1.25.apk",
+    "sha256": "245777d0d6bf9cee7621430f37dc168fa79784e71ac1a4b67e34a408d9b3559a",
+    "notes": "Tema paleti ve özel vurgu rengi seçicilerine gerçek renk daireleri, 3'lü tema önizleme noktaları, renk adları ve Ayarlar/dock/menülerde canlı tema uygulaması eklendi.",
+    "notes_en": "Theme palette and custom accent pickers now display real color swatches, 3-dot palette previews, named colors, and live theming across Settings, sheets, and the floating dock."
   }
 }
