@@ -273,3 +273,36 @@ html[data-nitorel] .library-container .category-tab {
 html[data-nitorel] .contents-wrapper {
   opacity: 0.85;
 }
+
+/* ---------- User Accent Override & Typography Presets ---------- */
+
+html[data-nitorel][data-nitorel-custom-accent='1'] {
+  --nt-peach: var(--nt-custom-accent);
+  --accent: var(--nt-custom-accent);
+  --accent-dark: var(--nt-custom-accent);
+  --primary: var(--nt-custom-accent);
+}
+
+html[data-nitorel][data-nitorel-font='serif'] body,
+html[data-nitorel][data-nitorel-font='serif'] button,
+html[data-nitorel][data-nitorel-font='serif'] input,
+html[data-nitorel][data-nitorel-font='serif'] select,
+html[data-nitorel][data-nitorel-font='serif'] textarea {
+  font-family: 'Fraunces', Georgia, 'Iowan Old Style', 'Times New Roman', serif;
+}
+
+html[data-nitorel][data-nitorel-font='sans'] body,
+html[data-nitorel][data-nitorel-font='sans'] button,
+html[data-nitorel][data-nitorel-font='sans'] input,
+html[data-nitorel][data-nitorel-font='sans'] select,
+html[data-nitorel][data-nitorel-font='sans'] textarea {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+html[data-nitorel][data-nitorel-font='mono'] body,
+html[data-nitorel][data-nitorel-font='mono'] button,
+html[data-nitorel][data-nitorel-font='mono'] input,
+html[data-nitorel][data-nitorel-font='mono'] select,
+html[data-nitorel][data-nitorel-font='mono'] textarea {
+  font-family: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+}

@@ -2,6 +2,7 @@
   import { onDestroy } from 'svelte'
   import { clsx } from 'clsx'
   import { appLanguage, pickLang } from '@deta/utils/i18n'
+  import { formatCitation, type CitationStyle } from '../../../../shared/citationFormat'
   import { pdfSlickStore, isThumbsbarOpen } from '../../store'
   import { Button } from '@deta/ui'
   import Splitter from './Splitter.svelte'
@@ -24,16 +25,12 @@
   const url = decodeURIComponent(urlParams.get('path'))
 
   let copiedPdfQuote = false
+  let copiedCitationStyle: CitationStyle | '' = ''
 
-  function copyPdfSelectionQuote() {
-    const raw = (window.getSelection()?.toString() ?? '').replace(/\s+/g, ' ').trim()
-    if (!raw) return
-    const pageNo = $pdfSlickStore?.pageNumber ?? 1
-    const docTitle = (document.title || L('Belge.pdf', 'Document.pdf')).replace(/\s+/g, ' ').trim()
-    const quote = `> “${raw}”\n— ${docTitle}, ${L('s.', 'p.')} ${pageNo}`
-    void navigator.clipboard?.writeText?.(quote).catch(() => {
+  function writeTextToClipboard(text: string) {
+    void navigator.clipboard?.writeText?.(text).catch(() => {
       const ta = document.createElement('textarea')
-      ta.value = quote
+      ta.value = text
       ta.style.position = 'fixed'
       ta.style.opacity = '0'
       document.body.appendChild(ta)
@@ -41,9 +38,36 @@
       document.execCommand('copy')
       ta.remove()
     })
+  }
+
+  function copyPdfSelectionQuote() {
+    const raw = (window.getSelection()?.toString() ?? '').replace(/\s+/g, ' ').trim()
+    if (!raw) return
+    const pageNo = $pdfSlickStore?.pageNumber ?? 1
+    const docTitle = (document.title || L('Belge.pdf', 'Document.pdf')).replace(/\s+/g, ' ').trim()
+    const quote = `> “${raw}”\n— ${docTitle}, ${L('s.', 'p.')} ${pageNo}`
+    writeTextToClipboard(quote)
     copiedPdfQuote = true
     setTimeout(() => {
       copiedPdfQuote = false
+    }, 1400)
+  }
+
+  function copyPdfCitation(style: CitationStyle) {
+    const raw = (window.getSelection()?.toString() ?? '').replace(/\s+/g, ' ').trim()
+    const pageNo = $pdfSlickStore?.pageNumber ?? 1
+    const docTitle = (document.title || L('Belge.pdf', 'Document.pdf')).replace(/\s+/g, ' ').trim()
+    const text = formatCitation(style, {
+      title: docTitle,
+      url: /^https?:\/\//i.test(url) ? url : undefined,
+      quote: raw || undefined,
+      pageNumber: pageNo,
+      lang: appLanguage.get()
+    })
+    writeTextToClipboard(text)
+    copiedCitationStyle = style
+    setTimeout(() => {
+      if (copiedCitationStyle === style) copiedCitationStyle = ''
     }, 1400)
   }
 
@@ -166,6 +190,33 @@
         {copiedPdfQuote ? L('Kopyalandı', 'Copied') : L('Alıntı (.md)', 'Quote (.md)')}
       </span>
     </Button>
+    <button
+      type="button"
+      class="pdf-cite-btn"
+      on:click={() => copyPdfCitation('apa')}
+      data-pdf-cite-apa
+      title={L('APA 7. baskı kaynakça olarak kopyala', 'Copy as APA 7th citation')}
+    >
+      {copiedCitationStyle === 'apa' ? '✓ APA' : 'APA'}
+    </button>
+    <button
+      type="button"
+      class="pdf-cite-btn"
+      on:click={() => copyPdfCitation('bibtex')}
+      data-pdf-cite-bibtex
+      title={L('BibTeX kaynakça olarak kopyala', 'Copy as BibTeX citation')}
+    >
+      {copiedCitationStyle === 'bibtex' ? '✓ BibTeX' : 'BibTeX'}
+    </button>
+    <button
+      type="button"
+      class="pdf-cite-btn"
+      on:click={() => copyPdfCitation('footnote')}
+      data-pdf-cite-footnote
+      title={L('Markdown dipnot olarak kopyala', 'Copy as Markdown footnote')}
+    >
+      {copiedCitationStyle === 'footnote' ? L('✓ Dipnot', '✓ Note') : L('Dipnot', 'Footnote')}
+    </button>
     <Button size="md" square onclick={() => $pdfSlickStore?.pdfSlick?.downloadOrSave()}>
       <iconify-icon height="1em" icon="tabler:download" />
       <Tooltip position="bottom" alignX="right">
@@ -200,5 +251,22 @@
     background: light-dark(#ffffff, #1d1914);
     border-bottom: 1px solid light-dark(rgba(27, 23, 18, 0.15), rgba(94, 90, 83, 0.4));
     color: light-dark(rgba(27, 23, 18, 0.9), rgba(255, 255, 255, 0.9));
+  }
+
+  .pdf-cite-btn {
+    padding: 4px 8px;
+    border-radius: 7px;
+    border: 1px solid light-dark(rgba(27, 23, 18, 0.18), rgba(244, 238, 227, 0.22));
+    background: light-dark(#faf3e5, #2b261f);
+    color: inherit;
+    font: inherit;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    line-height: 1.2;
+  }
+
+  .pdf-cite-btn:hover {
+    background: light-dark(#f2e4ce, #383127);
   }
 </style>

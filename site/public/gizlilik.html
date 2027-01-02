@@ -40,7 +40,7 @@
       "name": "Gizlilik Politikası · Nitorel Surf",
       "description": "Nitorel Surf masaüstü tarayıcısı ve nitorel.surf web sitesinde veri işleme ve ağ şeffaflığı politikası.",
       "inLanguage": "tr-TR",
-      "dateModified": "2026-12-21",
+      "dateModified": "2027-01-02",
       "isPartOf": { "@id": "https://nitorel.surf/#website" }
     },
     {
@@ -86,7 +86,7 @@
     <div class="sp-meta">
       <span>Veri Sorumlusu: Ahmet Canal (Nitorel)</span>
       <span>İletişim: hello@ahmetcanal.com</span>
-      <span>Son güncelleme: 19 Aralık 2026</span>
+      <span>Son güncelleme: 2 Ocak 2027</span>
     </div>
   </header>
 
@@ -174,9 +174,14 @@
               <td>Kapalıyken Enter'a basana kadar hiçbir şey gönderilmez. Açarsan yalnızca seçtiğin arama motoru (şu an Google çerezsiz öneri sunar) yazdığın sorguyu alır; başka motorlarda Google'a geri dönüş yapılmaz.</td>
             </tr>
             <tr>
-              <td><strong>Sağ tık sayfa ve seçim özeti</strong></td>
+              <td><strong>Sağ tık sayfa özeti &amp; özel AI sunucusu</strong></td>
               <td>Yalnızca kullanıcı tetiklediğinde (varsayılan yerel)</td>
-              <td>API anahtarı girilmeden özetleme tamamen bilgisayarda yerel olarak çalışır ve dışarı veri göndermez. İsteğe bağlı ücretsiz Google AI Studio Gemini API anahtarı eklersen anahtar <code>safeStorage</code> ile şifreli saklanır ve yalnızca sen özet istediğinde ilgili metin <code>generativelanguage.googleapis.com</code> adresine gönderilir.</td>
+              <td>API anahtarı girilmeden özetleme tamamen bilgisayarda yerel olarak çalışır ve dışarı veri göndermez. İstersen kendi yerel veya uzak OpenAI uyumlu sunucunu (Ollama, LM Studio, llama.cpp, vLLM, OpenRouter, OpenAI) ya da ücretsiz Google AI Studio Gemini API anahtarını bağlayabilirsin; anahtar <code>safeStorage</code> ile şifreli saklanır (yerel sunucularda zorunlu değil) ve metin yalnızca sen istediğinde seçtiğin uç noktaya gönderilir.</td>
+            </tr>
+            <tr>
+              <td><strong>Özel arama motoru &amp; yerel SearXNG</strong></td>
+              <td>Kullanıcı seçerse</td>
+              <td><code>%s</code> şablonuyla özel bir arama motoru veya <code>localhost</code> / yerel ağ (LAN) üzerinde çalışan kendi SearXNG örneğini tanımlayabilirsin; yerel ve LAN adresleri HTTPS-Only yükseltmesinden otomatik muaf tutulur.</td>
             </tr>
             <tr>
               <td><strong>Site simgeleri (favicon)</strong></td>

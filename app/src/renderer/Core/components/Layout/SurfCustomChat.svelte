@@ -29,8 +29,19 @@
     }>
     aiCustomChat?: (input: {
       messages: Array<{ role: 'user' | 'assistant'; content: string }>
-      context?: { kind: 'page' | 'selection'; text: string; title?: string } | null
+      context?: { kind: 'page' | 'selection' | 'multi-tab'; text: string; title?: string } | null
     }) => Promise<{ ok: boolean; answer?: string; model?: string; error?: string }>
+    aiCustomChatStream?: (input: {
+      requestId: string
+      profileId?: string
+      messages: Array<{ role: 'user' | 'assistant'; content: string }>
+      context?: { kind: 'page' | 'selection' | 'multi-tab'; text: string; title?: string } | null
+    }) => Promise<{ ok: boolean; answer?: string; model?: string; error?: string }>
+    aiCustomChatStreamAbort?: (requestId: string) => Promise<unknown>
+    onAiCustomStreamChunk?: (
+      handler: (payload: { requestId: string; delta: string }) => void
+    ) => () => void
+    aiCustomProfileActivate?: (profileId: string) => Promise<{ ok: boolean }>
     openSettings?: (tab?: string) => Promise<void> | void
   }
 
@@ -38,7 +49,7 @@
 
   type ChatEntry = { id: string; role: 'user' | 'assistant'; content: string; model?: string }
   type AttachedContext = {
-    kind: 'page' | 'selection'
+    kind: 'page' | 'selection' | 'multi-tab'
     text: string
     title: string
     truncated: boolean
@@ -48,12 +59,18 @@
   let messages = $state<ChatEntry[]>([])
   let input = $state('')
   let sending = $state(false)
+  let streamingDraft = $state('')
+  let activeStreamRequestId = $state<string | null>(null)
   let errorMsg = $state('')
   let attached = $state<AttachedContext | null>(null)
   let attaching = $state(false)
   let listEl = $state<HTMLDivElement | null>(null)
   let activeRequestGen = 0
 
+  const profiles = $derived(
+    Array.isArray(settingsState.current?.ai_profiles) ? settingsState.current.ai_profiles : []
+  )
+  const activeProfileId = $derived((settingsState.current?.ai_active_profile_id || '').trim())
   const baseUrl = $derived((settingsState.current?.ai_openai_base_url || '').trim())
   const modelName = $derived((settingsState.current?.ai_openai_model || '').trim())
   const isConfigured = $derived(Boolean(baseUrl && modelName))
@@ -106,6 +123,16 @@
     }
   }
 
+  export function attachPrebuiltContext(ctx: AttachedContext) {
+    errorMsg = ''
+    attached = ctx
+  }
+
+  async function handleSwitchProfile(nextId: string) {
+    if (!nextId) return
+    await getApi()?.aiCustomProfileActivate?.(nextId)
+  }
+
   async function sendMessage(preset?: string) {
     const text = (preset ?? input).trim()
     if (!text || sending || !isConfigured) return
@@ -120,11 +147,17 @@
     if (!preset) input = ''
     const contextToSend = attached
     sending = true
+    streamingDraft = ''
     const myGen = ++activeRequestGen
+    const reqId = `s-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+    activeStreamRequestId = reqId
     await scrollToBottom()
 
     try {
-      const res = await getApi()?.aiCustomChat?.({
+      const api = getApi()
+      const payload = {
+        requestId: reqId,
+        profileId: activeProfileId || undefined,
         messages: nextHistory.slice(-12).map((m) => ({ role: m.role, content: m.content })),
         context: contextToSend
           ? {
@@ -133,7 +166,10 @@
               title: contextToSend.title
             }
           : null
-      })
+      }
+      const res = api?.aiCustomChatStream
+        ? await api.aiCustomChatStream(payload)
+        : await api?.aiCustomChat?.(payload)
       if (myGen !== activeRequestGen) return
       if (!res) {
         errorMsg = L('Yanıt alınamadı.', 'Could not get a response.')
@@ -144,12 +180,13 @@
         return
       }
       if (attached === contextToSend) attached = null
+      const finalAnswer = (res.answer ?? streamingDraft).trim()
       messages = [
         ...messages,
         {
           id: `a-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
           role: 'assistant',
-          content: res.answer ?? '',
+          content: finalAnswer,
           model: res.model
         }
       ]
@@ -161,13 +198,20 @@
     } finally {
       if (myGen === activeRequestGen) {
         sending = false
+        streamingDraft = ''
+        activeStreamRequestId = null
       }
     }
   }
 
   function cancelPending() {
+    if (activeStreamRequestId) {
+      void getApi()?.aiCustomChatStreamAbort?.(activeStreamRequestId)
+      activeStreamRequestId = null
+    }
     activeRequestGen++
     sending = false
+    streamingDraft = ''
   }
 
   function clearChat() {
@@ -183,6 +227,12 @@
 
   onMount(() => {
     void scrollToBottom()
+    const unsub = getApi()?.onAiCustomStreamChunk?.(({ requestId, delta }) => {
+      if (requestId !== activeStreamRequestId) return
+      streamingDraft += delta
+      void scrollToBottom()
+    })
+    return () => unsub?.()
   })
 </script>
 
@@ -190,7 +240,19 @@
   <div class="chat-status-bar">
     <div class="chat-endpoint">
       <span class="status-dot" class:ready={isConfigured} aria-hidden="true"></span>
-      {#if isConfigured}
+      {#if profiles.length > 0}
+        <select
+          class="profile-select"
+          data-ai-profile-switcher
+          aria-label={L('AI profili seç', 'Select AI profile')}
+          value={activeProfileId || profiles[0]?.id}
+          onchange={(e) => void handleSwitchProfile(e.currentTarget.value)}
+        >
+          {#each profiles as p (p.id)}
+            <option value={p.id}>{p.name} · {p.model}</option>
+          {/each}
+        </select>
+      {:else if isConfigured}
         <strong>{modelName}</strong>
         <span class="endpoint-host">{hostBadge}</span>
       {:else}
@@ -276,9 +338,11 @@
         </article>
       {/each}
       {#if sending}
-        <article class="msg assistant thinking">
+        <article class="msg assistant thinking" data-streaming-msg>
           <span class="msg-role">{modelName}</span>
-          <div class="msg-body">{L('Yanıt oluşturuluyor…', 'Generating response…')}</div>
+          <div class="msg-body">
+            {streamingDraft || L('Yanıt oluşturuluyor…', 'Generating response…')}
+          </div>
         </article>
       {/if}
     {/if}
@@ -290,7 +354,9 @@
         <span>
           {attached.kind === 'selection'
             ? L('Seçili metin eklendi', 'Selected text attached')
-            : L('Açık sayfa eklendi', 'Active page attached')}
+            : attached.kind === 'multi-tab'
+              ? attached.title || L('Çoklu sekme sentezi eklendi', 'Multi-tab synthesis attached')
+              : L('Açık sayfa eklendi', 'Active page attached')}
           · {attached.text.length.toLocaleString(langState.current)}
           {L('karakter', 'chars')}
           {#if attached.truncated}
@@ -611,5 +677,20 @@
       opacity: 0.5;
       cursor: default;
     }
+  }
+
+  .profile-select {
+    max-width: 210px;
+    padding: 3px 8px;
+    border-radius: 7px;
+    border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+    background: var(--nt-card, light-dark(#fff, #26221c));
+    color: inherit;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 </style>

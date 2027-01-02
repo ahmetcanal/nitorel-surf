@@ -17,13 +17,23 @@ import { getUserConfig, updateUserConfig, updateUserConfigSettings } from './con
 import { fetchSearchSuggestions } from './searchSuggestions'
 import { clearGeminiApiKey, getGeminiKeyStatus, saveGeminiApiKey } from './pageSummarizer'
 import {
+  activateAiProfile,
+  deleteAiProfile,
   fetchOpenAICompatibleModels,
   getOpenAICompatibleStatus,
   requestOpenAICompatibleChat,
   saveOpenAICompatibleConfig,
-  testOpenAICompatibleConnection
+  streamOpenAICompatibleChat,
+  testOpenAICompatibleConnection,
+  upsertAiProfile
 } from './openaiCompatibleClient'
-import type { CustomChatContext, CustomChatMessage } from './openaiCompatiblePolicy'
+import {
+  buildMultiTabContextText,
+  type CustomChatContext,
+  type CustomChatMessage
+} from './openaiCompatiblePolicy'
+import { buildSettingsBundle, parseSettingsBundle } from './settingsBundlePolicy'
+import { buildThemeBundle, parseThemeBundle } from '../shared/themePresets'
 import { handleDragStart } from './drag'
 import { BrowserType, ElectronAppInfo, RightSidebarTab, UserSettings } from '@deta/types'
 import { getPackageRelease, getPlatform, isDefaultBrowser } from './utils'
@@ -177,6 +187,7 @@ import { isNitorelApp, openNitorelApp } from './nitorelApps'
 import {
   clipPageToClipboard,
   clipToMarks,
+  exportHighlightsToLocalVault,
   extractPage,
   getClipperSettings,
   notifyClip,
@@ -1184,6 +1195,403 @@ function setupIpcHandlers(backendRootPath: string) {
     } catch {
       return invalid
     }
+  })
+
+  const activeCustomStreams = new Map<string, AbortController>()
+
+  ipcMain.handle('surf-ai-custom:profile-upsert', async (event, raw: unknown) => {
+    if (!validateIPCSender(event) || !raw || typeof raw !== 'object' || Array.isArray(raw)) {
+      return { ok: false, error: pickLang('Geçersiz istek.', 'Invalid request.') }
+    }
+    const payload = raw as {
+      id?: string
+      name: string
+      baseUrl: string
+      model: string
+      apiKey?: string
+      clearApiKey?: boolean
+      activate?: boolean
+    }
+    const res = await upsertAiProfile(payload)
+    if (res.ok) {
+      ipcSenders.userConfigSettingsChange(getUserConfig().settings)
+    }
+    return res
+  })
+
+  ipcMain.handle('surf-ai-custom:profile-activate', async (event, raw: unknown) => {
+    if (!validateIPCSender(event) || typeof raw !== 'string') {
+      return { ok: false, error: pickLang('Geçersiz istek.', 'Invalid request.') }
+    }
+    const res = await activateAiProfile(raw)
+    if (res.ok) {
+      ipcSenders.userConfigSettingsChange(getUserConfig().settings)
+    }
+    return res
+  })
+
+  ipcMain.handle('surf-ai-custom:profile-delete', async (event, raw: unknown) => {
+    if (!validateIPCSender(event) || typeof raw !== 'string') {
+      return { ok: false }
+    }
+    const res = await deleteAiProfile(raw)
+    ipcSenders.userConfigSettingsChange(getUserConfig().settings)
+    return res
+  })
+
+  ipcMain.handle('surf-ai-custom:chat-stream', async (event, raw: unknown) => {
+    const mainWindow = getMainWindow()
+    if (
+      !validateIPCSender(event) ||
+      !mainWindow ||
+      mainWindow.isDestroyed() ||
+      event.sender.id !== mainWindow.webContents.id ||
+      !raw ||
+      typeof raw !== 'object' ||
+      Array.isArray(raw)
+    ) {
+      return { ok: false, error: pickLang('Geçersiz istek.', 'Invalid request.') }
+    }
+    const payload = raw as {
+      requestId?: unknown
+      profileId?: unknown
+      messages?: unknown
+      context?: unknown
+    }
+    const requestId =
+      typeof payload.requestId === 'string' && payload.requestId.trim()
+        ? payload.requestId.trim().slice(0, 64)
+        : `stream-${Date.now()}`
+    if (!Array.isArray(payload.messages) || payload.messages.length === 0) {
+      return { ok: false, error: pickLang('Mesaj boş olamaz.', 'Message cannot be empty.') }
+    }
+    const cleanMessages: CustomChatMessage[] = payload.messages
+      .filter(
+        (m): m is CustomChatMessage =>
+          Boolean(m) &&
+          typeof m === 'object' &&
+          ((m as CustomChatMessage).role === 'user' ||
+            (m as CustomChatMessage).role === 'assistant') &&
+          typeof (m as CustomChatMessage).content === 'string'
+      )
+      .slice(-12)
+
+    let cleanContext: CustomChatContext | null = null
+    if (payload.context && typeof payload.context === 'object' && !Array.isArray(payload.context)) {
+      const ctx = payload.context as { kind?: unknown; text?: unknown; title?: unknown }
+      if (
+        (ctx.kind === 'page' || ctx.kind === 'selection' || ctx.kind === 'multi-tab') &&
+        typeof ctx.text === 'string' &&
+        ctx.text.trim()
+      ) {
+        cleanContext = {
+          kind: ctx.kind,
+          text: ctx.text.slice(0, 12000),
+          title: typeof ctx.title === 'string' ? ctx.title.slice(0, 200) : undefined
+        }
+      }
+    }
+
+    const prev = activeCustomStreams.get(requestId)
+    if (prev) prev.abort()
+    const controller = new AbortController()
+    activeCustomStreams.set(requestId, controller)
+    try {
+      return await streamOpenAICompatibleChat(
+        {
+          messages: cleanMessages,
+          context: cleanContext,
+          profileId: typeof payload.profileId === 'string' ? payload.profileId : undefined
+        },
+        {
+          signal: controller.signal,
+          onChunk: (delta) => {
+            if (!event.sender.isDestroyed()) {
+              event.sender.send('surf-ai-custom:stream-chunk', { requestId, delta })
+            }
+          }
+        }
+      )
+    } finally {
+      if (activeCustomStreams.get(requestId) === controller) {
+        activeCustomStreams.delete(requestId)
+      }
+    }
+  })
+
+  ipcMain.handle('surf-ai-custom:chat-stream-abort', async (event, raw: unknown) => {
+    if (!validateIPCSender(event) || typeof raw !== 'string') return { ok: false }
+    const ctrl = activeCustomStreams.get(raw)
+    if (ctrl) {
+      ctrl.abort()
+      activeCustomStreams.delete(raw)
+    }
+    return { ok: true }
+  })
+
+  ipcMain.handle('surf-ai-custom:extract-multi-tab', async (event, raw: unknown) => {
+    const invalid = {
+      ok: false,
+      message: pickLang(
+        'Karşılaştırılacak en az 2 geçerli web sekmesi seç.',
+        'Select at least 2 valid web tabs to synthesize.'
+      )
+    }
+    const mainWindow = getMainWindow()
+    if (
+      !validateIPCSender(event) ||
+      !mainWindow ||
+      mainWindow.isDestroyed() ||
+      event.sender.id !== mainWindow.webContents.id ||
+      !raw ||
+      typeof raw !== 'object' ||
+      Array.isArray(raw)
+    ) {
+      return invalid
+    }
+    const { sourceIds } = raw as { sourceIds?: unknown }
+    if (!Array.isArray(sourceIds) || sourceIds.length < 2) return invalid
+    const ids = sourceIds
+      .filter((id): id is string => typeof id === 'string' && id.length > 0 && id.length <= 128)
+      .slice(0, 4)
+    if (ids.length < 2) return invalid
+
+    const extracted: Array<{ title: string; url: string; text: string }> = []
+    for (const sid of ids) {
+      const source = getSurfAssistantSourceContents(sid)
+      if (!source || source.isDestroyed()) continue
+      const sourceUrl = source.getURL()
+      if (!/^https?:\/\//i.test(sourceUrl) || sourceUrl === 'https://nitorel.surf/sor') continue
+      let text = ''
+      let title = source.getTitle() || ''
+      try {
+        const clip = await extractPage(source)
+        if (clip.title) title = clip.title
+        if (clip.content.trim()) text = clip.content.trim()
+      } catch {
+        // fallback below
+      }
+      if (!text && !source.isDestroyed()) {
+        try {
+          const fallback = await source.executeJavaScriptInIsolatedWorld(1213, [
+            {
+              code: "(() => { const roots = [...document.querySelectorAll('article, main, [role=main]')]; const root = roots.find(el => el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden' && el.innerText?.trim()); return (root?.innerText || document.body?.innerText || '').trim(); })()"
+            }
+          ])
+          if (typeof fallback === 'string') text = fallback.trim()
+        } catch {
+          // ignore
+        }
+      }
+      if (text) extracted.push({ title, url: sourceUrl, text })
+    }
+
+    const built = buildMultiTabContextText(extracted, 12000)
+    if (built.includedCount < 1 || !built.text) {
+      return {
+        ok: false,
+        message: pickLang(
+          'Seçili sekmelerden okunabilir metin çıkarılamadı.',
+          'Could not extract readable text from the selected tabs.'
+        )
+      }
+    }
+
+    return {
+      ok: true,
+      kind: 'multi-tab' as const,
+      text: built.text,
+      title: pickLang(
+        `${built.includedCount} sekme karşılaştırması`,
+        `Synthesis of ${built.includedCount} tabs`
+      ),
+      includedCount: built.includedCount,
+      truncated: built.truncated,
+      sourceLength: built.text.length
+    }
+  })
+
+  ipcMain.handle('surf-assistant:attach-multi-tab', async (event, raw: unknown) => {
+    const invalid = {
+      ok: false,
+      message: pickLang('Bağlam eklenemedi.', 'Could not attach context.')
+    }
+    const mainWindow = getMainWindow()
+    if (
+      !validateIPCSender(event) ||
+      !mainWindow ||
+      mainWindow.isDestroyed() ||
+      event.sender.id !== mainWindow.webContents.id ||
+      !raw ||
+      typeof raw !== 'object' ||
+      Array.isArray(raw)
+    ) {
+      return invalid
+    }
+    const { assistantViewId, text, title } = raw as {
+      assistantViewId?: unknown
+      text?: unknown
+      title?: unknown
+    }
+    if (typeof assistantViewId !== 'string' || typeof text !== 'string' || !text.trim()) {
+      return invalid
+    }
+    const assistant = getSurfAssistantSidebarContents(assistantViewId)
+    if (!assistant || assistant.isDestroyed()) return invalid
+    const cleanText = text.trim().slice(0, 12000)
+    const payload = JSON.stringify({
+      kind: 'page',
+      text: cleanText,
+      title: typeof title === 'string' ? title.slice(0, 160) : '',
+      truncated: false,
+      sourceLength: cleanText.length
+    })
+    try {
+      await assistant.executeJavaScriptInIsolatedWorld(1214, [
+        {
+          code: `document.dispatchEvent(new CustomEvent('surf-assistant-context', { detail: ${payload} }))`
+        }
+      ])
+      return { ok: true }
+    } catch {
+      return invalid
+    }
+  })
+
+  ipcMain.handle('settings-bundle:export', async (event) => {
+    if (!validateIPCSender(event)) return { ok: false }
+    const win = BrowserWindow.fromWebContents(event.sender) ?? getMainWindow() ?? undefined
+    const stamp = new Date().toISOString().slice(0, 10)
+    const saveRes = await dialog.showSaveDialog(win as BrowserWindow, {
+      title: pickLang(
+        'Nitorel Surf Ayar Paketini Dışa Aktar',
+        'Export Nitorel Surf Settings Bundle'
+      ),
+      defaultPath: path.join(app.getPath('documents'), `nitorel-surf-settings-${stamp}.json`),
+      filters: [{ name: 'JSON', extensions: ['json'] }]
+    })
+    if (saveRes.canceled || !saveRes.filePath) return { ok: false, canceled: true }
+    try {
+      const bundle = buildSettingsBundle(
+        getUserConfig().settings as unknown as Record<string, unknown>
+      )
+      await fs.writeFile(saveRes.filePath, JSON.stringify(bundle, null, 2), 'utf8')
+      return {
+        ok: true,
+        filePath: saveRes.filePath,
+        count: Object.keys(bundle.settings).length
+      }
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : String(err) }
+    }
+  })
+
+  ipcMain.handle('settings-bundle:import', async (event) => {
+    if (!validateIPCSender(event)) return { ok: false }
+    const win = BrowserWindow.fromWebContents(event.sender) ?? getMainWindow() ?? undefined
+    const openRes = await dialog.showOpenDialog(win as BrowserWindow, {
+      title: pickLang(
+        'Nitorel Surf Ayar Paketini İçe Aktar',
+        'Import Nitorel Surf Settings Bundle'
+      ),
+      properties: ['openFile'],
+      filters: [{ name: 'JSON', extensions: ['json'] }]
+    })
+    if (openRes.canceled || !openRes.filePaths[0]) return { ok: false, canceled: true }
+    try {
+      const stat = await fs.stat(openRes.filePaths[0])
+      if (stat.size > 1_048_576) {
+        return {
+          ok: false,
+          error: pickLang('Dosya 1 MB sınırını aşıyor.', 'File exceeds the 1 MB limit.')
+        }
+      }
+      const raw = await fs.readFile(openRes.filePaths[0], 'utf8')
+      const parsed = parseSettingsBundle(raw)
+      if (!parsed.ok) {
+        return {
+          ok: false,
+          error: pickLang(
+            'Geçerli bir Nitorel Surf ayar paketi değil.',
+            'Not a valid Nitorel Surf settings bundle.'
+          )
+        }
+      }
+      updateUserConfigSettings(parsed.patch as Partial<UserSettings>)
+      const updated = getUserConfig().settings
+      if (updated.app_language) {
+        setAppLanguage(normalizeAppLanguage(updated.app_language))
+      }
+      ipcSenders.userConfigSettingsChange(updated)
+      return { ok: true, count: parsed.count, settings: updated }
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : String(err) }
+    }
+  })
+
+  ipcMain.handle('theme-bundle:export', async (event) => {
+    if (!validateIPCSender(event)) return { ok: false }
+    const win = BrowserWindow.fromWebContents(event.sender) ?? getMainWindow() ?? undefined
+    const s = getUserConfig().settings
+    const themeSlug = s.app_theme || 'paper'
+    const saveRes = await dialog.showSaveDialog(win as BrowserWindow, {
+      title: pickLang('Temayı Dışa Aktar', 'Export Theme'),
+      defaultPath: path.join(app.getPath('documents'), `nitorel-surf-theme-${themeSlug}.json`),
+      filters: [{ name: 'JSON', extensions: ['json'] }]
+    })
+    if (saveRes.canceled || !saveRes.filePath) return { ok: false, canceled: true }
+    try {
+      const bundle = buildThemeBundle(s)
+      await fs.writeFile(saveRes.filePath, JSON.stringify(bundle, null, 2), 'utf8')
+      return { ok: true, filePath: saveRes.filePath }
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : String(err) }
+    }
+  })
+
+  ipcMain.handle('theme-bundle:import', async (event) => {
+    if (!validateIPCSender(event)) return { ok: false }
+    const win = BrowserWindow.fromWebContents(event.sender) ?? getMainWindow() ?? undefined
+    const openRes = await dialog.showOpenDialog(win as BrowserWindow, {
+      title: pickLang('Tema İçe Aktar', 'Import Theme'),
+      properties: ['openFile'],
+      filters: [{ name: 'JSON', extensions: ['json'] }]
+    })
+    if (openRes.canceled || !openRes.filePaths[0]) return { ok: false, canceled: true }
+    try {
+      const stat = await fs.stat(openRes.filePaths[0])
+      if (stat.size > 262_144) {
+        return {
+          ok: false,
+          error: pickLang('Tema dosyası çok büyük.', 'Theme file is too large.')
+        }
+      }
+      const raw = await fs.readFile(openRes.filePaths[0], 'utf8')
+      const bundle = parseThemeBundle(raw)
+      if (!bundle) {
+        return {
+          ok: false,
+          error: pickLang('Geçerli bir tema JSON dosyası değil.', 'Not a valid theme JSON file.')
+        }
+      }
+      updateUserConfigSettings({
+        app_style: bundle.app_style,
+        app_theme: bundle.app_theme,
+        app_accent_color: bundle.app_accent_color,
+        app_font_preset: bundle.app_font_preset,
+        reader_font_scale: bundle.reader_font_scale
+      })
+      const updated = getUserConfig().settings
+      ipcSenders.userConfigSettingsChange(updated)
+      return { ok: true, bundle, settings: updated }
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : String(err) }
+    }
+  })
+
+  ipcMain.handle('clipper:export-highlights-to-local', async (event, urlFilter?: unknown) => {
+    if (!validateIPCSender(event)) return { ok: false, count: 0 }
+    return exportHighlightsToLocalVault(typeof urlFilter === 'string' ? urlFilter : undefined)
   })
 
   // Sidebar agenda: the week's Marks tasks.

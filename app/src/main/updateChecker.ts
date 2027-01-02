@@ -1,7 +1,7 @@
 import { app, shell } from 'electron'
 import { pickLang } from '@deta/utils/i18n'
 import { createHash } from 'node:crypto'
-import { createWriteStream } from 'node:fs'
+import { createWriteStream, readFileSync } from 'node:fs'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { Readable } from 'node:stream'
@@ -19,14 +19,31 @@ export type SurfUpdateStatus = ResolvedSurfUpdateStatus
 
 const VERSION_ENDPOINT = 'https://nitorel.surf/version.json'
 const CHECK_TIMEOUT_MS = 5000
-const CACHE_TTL_MS = 30 * 60 * 1000
+const CACHE_TTL_MS = 5 * 60 * 1000
 
 let cachedStatus: SurfUpdateStatus | null = null
 let cachedAt = 0
 
+function readBundledPackageVersion(): string {
+  try {
+    const pkg = JSON.parse(readFileSync(path.join(app.getAppPath(), 'package.json'), 'utf8'))
+    if (typeof pkg?.version === 'string' && pkg.version.trim()) return pkg.version.trim()
+  } catch {
+    // fall back to app.getVersion()
+  }
+  return ''
+}
+
 export function getCurrentSurfVersion(): string {
   const pkgrel = process.platform === 'linux' ? getPackageRelease() : ''
-  return pkgrel ? `${app.getVersion()}-${pkgrel}` : app.getVersion()
+  const rawAppVersion = app.getVersion()
+  // On Windows/macOS, extraMetadata.version carries the full `0.2.0-79` release string;
+  // fall back to package.json if the OS binary metadata returned a 4-part or stripped version.
+  const baseVersion =
+    rawAppVersion.includes('-') || pkgrel
+      ? rawAppVersion
+      : readBundledPackageVersion() || rawAppVersion
+  return pkgrel ? `${baseVersion}-${pkgrel}` : baseVersion
 }
 
 async function fetchJsonWithTimeout(

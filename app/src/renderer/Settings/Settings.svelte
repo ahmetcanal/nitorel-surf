@@ -13,6 +13,7 @@
   } from '@deta/utils/i18n'
   import {
     BUILT_IN_SEARCH_BANGS,
+    CUSTOM_BANG_PRESETS,
     CUSTOM_SEARCH_ENGINE_KEY,
     CUSTOM_SEARCH_PRESETS,
     SEARCH_ENGINES,
@@ -20,11 +21,22 @@
   } from '@deta/utils/browser'
   import {
     type AiProviderMode,
+    type AppFontPreset,
     type AppThemeId,
     type SettingsWindowTab,
     type UserSettings
   } from '@deta/types'
-  import { APP_THEME_PRESETS, normalizeAppTheme } from '../../shared/themePresets'
+  import {
+    ACCENT_COLOR_SWATCHES,
+    APP_FONT_PRESETS,
+    APP_THEME_PRESETS,
+    READER_FONT_SCALES,
+    applyThemeAppearanceToDocument,
+    normalizeAppFontPreset,
+    normalizeAppTheme,
+    normalizeReaderFontScale,
+    sanitizeAccentColor
+  } from '../../shared/themePresets'
   import {
     applyFullToolbarPreset,
     applyMinimalToolbarPreset,
@@ -367,12 +379,34 @@
   let openaiStatusMsg = ''
   let openaiErrorMsg = ''
 
+  type StoredAiProfileRow = {
+    id: string
+    name: string
+    baseUrl: string
+    model: string
+    hasApiKey: boolean
+  }
+
+  let aiProfilesList: StoredAiProfileRow[] = []
+  let activeAiProfileId = ''
+  let newAiProfileName = ''
+  let themeBundleStatus = ''
+  let themeBundleError = ''
+  let settingsBundleStatus = ''
+  let settingsBundleError = ''
+  let localVaultFolder = ''
+  let localVaultStatus = ''
+  let localVaultError = ''
+  let exportingHighlights = false
+
   type CustomAiApi = {
     aiCustomStatus?: () => Promise<{
       provider: AiProviderMode
       baseUrl: string
       model: string
       hasApiKey: boolean
+      activeProfileId?: string
+      profiles?: StoredAiProfileRow[]
     }>
     aiCustomSave?: (input: {
       provider?: AiProviderMode
@@ -388,6 +422,51 @@
         baseUrl: string
         model: string
         hasApiKey: boolean
+        activeProfileId?: string
+        profiles?: StoredAiProfileRow[]
+      }
+    }>
+    aiCustomProfileUpsert?: (input: {
+      id?: string
+      name: string
+      baseUrl: string
+      model: string
+      apiKey?: string
+      clearApiKey?: boolean
+      activate?: boolean
+    }) => Promise<{
+      ok: boolean
+      error?: string
+      status?: {
+        provider: AiProviderMode
+        baseUrl: string
+        model: string
+        hasApiKey: boolean
+        activeProfileId?: string
+        profiles?: StoredAiProfileRow[]
+      }
+    }>
+    aiCustomProfileActivate?: (profileId: string) => Promise<{
+      ok: boolean
+      error?: string
+      status?: {
+        provider: AiProviderMode
+        baseUrl: string
+        model: string
+        hasApiKey: boolean
+        activeProfileId?: string
+        profiles?: StoredAiProfileRow[]
+      }
+    }>
+    aiCustomProfileDelete?: (profileId: string) => Promise<{
+      ok: boolean
+      status?: {
+        provider: AiProviderMode
+        baseUrl: string
+        model: string
+        hasApiKey: boolean
+        activeProfileId?: string
+        profiles?: StoredAiProfileRow[]
       }
     }>
     aiCustomFetchModels?: (override?: {
@@ -399,24 +478,254 @@
       model?: string
       apiKey?: string
     }) => Promise<{ ok: boolean; models: string[]; message: string }>
+    exportSettingsBundle?: () => Promise<{
+      ok: boolean
+      canceled?: boolean
+      filePath?: string
+      count?: number
+      error?: string
+    }>
+    importSettingsBundle?: () => Promise<{
+      ok: boolean
+      canceled?: boolean
+      count?: number
+      settings?: UserSettings
+      error?: string
+    }>
+    exportThemeBundle?: () => Promise<{
+      ok: boolean
+      canceled?: boolean
+      filePath?: string
+      error?: string
+    }>
+    importThemeBundle?: () => Promise<{
+      ok: boolean
+      canceled?: boolean
+      settings?: UserSettings
+      error?: string
+    }>
+    exportHighlightsToLocalVault?: (urlFilter?: string) => Promise<{
+      ok: boolean
+      filePath?: string
+      count: number
+      error?: string
+    }>
+    getClipperSettings?: () => Promise<{ localFolder?: string }>
+    pickClipperFolder?: () => Promise<{ localFolder?: string } | null>
+    openClipperFolder?: () => Promise<void>
     focusMainRenderer?: () => void
   }
 
   const getCustomApi = (): CustomAiApi | undefined =>
     (window as unknown as { api?: CustomAiApi }).api
 
+  const applyOpenAIStatusSnapshot = (status?: {
+    provider: AiProviderMode
+    baseUrl: string
+    model: string
+    hasApiKey: boolean
+    activeProfileId?: string
+    profiles?: StoredAiProfileRow[]
+  }) => {
+    if (!status) return
+    aiProvider = status.provider
+    openaiBaseUrl = status.baseUrl
+    openaiModel = status.model
+    openaiHasApiKey = status.hasApiKey
+    activeAiProfileId = status.activeProfileId ?? ''
+    aiProfilesList = Array.isArray(status.profiles) ? status.profiles : []
+  }
+
   const refreshOpenAIStatus = async () => {
     try {
       const status = await getCustomApi()?.aiCustomStatus?.()
-      if (status) {
-        aiProvider = status.provider
-        openaiBaseUrl = status.baseUrl
-        openaiModel = status.model
-        openaiHasApiKey = status.hasApiKey
-      }
+      applyOpenAIStatusSnapshot(status)
     } catch {
       // quiet
     }
+  }
+
+  const refreshLocalVaultFolder = async () => {
+    try {
+      const cfg = await getCustomApi()?.getClipperSettings?.()
+      if (cfg?.localFolder) localVaultFolder = cfg.localFolder
+    } catch {
+      // quiet
+    }
+  }
+
+  const handleSaveAsAiProfile = async () => {
+    if (openaiBusy) return
+    const name = newAiProfileName.trim() || openaiModel.trim() || 'Custom AI'
+    openaiBusy = true
+    openaiErrorMsg = ''
+    openaiStatusMsg = ''
+    try {
+      const res = await getCustomApi()?.aiCustomProfileUpsert?.({
+        name,
+        baseUrl: openaiBaseUrl,
+        model: openaiModel,
+        ...(openaiApiKeyInput.trim() ? { apiKey: openaiApiKeyInput.trim() } : {}),
+        activate: true
+      })
+      if (res?.ok) {
+        newAiProfileName = ''
+        openaiApiKeyInput = ''
+        applyOpenAIStatusSnapshot(res.status)
+        openaiStatusMsg = L(
+          `“${name}” profili kaydedildi ve etkinleştirildi.`,
+          `Profile “${name}” saved and activated.`
+        )
+      } else {
+        openaiErrorMsg = res?.error || L('Profil kaydedilemedi.', 'Could not save profile.')
+      }
+    } finally {
+      openaiBusy = false
+    }
+  }
+
+  const handleActivateAiProfile = async (id: string) => {
+    if (openaiBusy) return
+    openaiBusy = true
+    openaiErrorMsg = ''
+    openaiStatusMsg = ''
+    try {
+      const res = await getCustomApi()?.aiCustomProfileActivate?.(id)
+      if (res?.ok) {
+        applyOpenAIStatusSnapshot(res.status)
+        openaiStatusMsg = L('AI profili değiştirildi.', 'Switched active AI profile.')
+      } else {
+        openaiErrorMsg =
+          res?.error || L('Profil etkinleştirilemedi.', 'Could not activate profile.')
+      }
+    } finally {
+      openaiBusy = false
+    }
+  }
+
+  const handleDeleteAiProfile = async (id: string) => {
+    if (openaiBusy) return
+    openaiBusy = true
+    openaiErrorMsg = ''
+    openaiStatusMsg = ''
+    try {
+      const res = await getCustomApi()?.aiCustomProfileDelete?.(id)
+      applyOpenAIStatusSnapshot(res?.status)
+    } finally {
+      openaiBusy = false
+    }
+  }
+
+  const handleExportThemeBundle = async () => {
+    themeBundleStatus = ''
+    themeBundleError = ''
+    const res = await getCustomApi()?.exportThemeBundle?.()
+    if (!res || res.canceled) return
+    if (res.ok) {
+      themeBundleStatus = L('Tema JSON dosyası kaydedildi.', 'Theme JSON exported.')
+    } else {
+      themeBundleError = res.error || L('Tema dışa aktarılamadı.', 'Could not export theme.')
+    }
+  }
+
+  const handleImportThemeBundle = async () => {
+    themeBundleStatus = ''
+    themeBundleError = ''
+    const res = await getCustomApi()?.importThemeBundle?.()
+    if (!res || res.canceled) return
+    if (res.ok && res.settings) {
+      settings = res.settings
+      isDarkMode = settings.app_style === 'dark'
+      applyColorScheme(settings.app_style || 'light')
+      applyThemePreset(settings)
+      themeBundleStatus = L('Tema içe aktarıldı ve uygulandı.', 'Theme imported and applied.')
+    } else {
+      themeBundleError = res.error || L('Tema içe aktarılamadı.', 'Could not import theme.')
+    }
+  }
+
+  const handleExportSettingsBundle = async () => {
+    settingsBundleStatus = ''
+    settingsBundleError = ''
+    const res = await getCustomApi()?.exportSettingsBundle?.()
+    if (!res || res.canceled) return
+    if (res.ok) {
+      settingsBundleStatus = L(
+        `${res.count ?? 0} ayar dışa aktarıldı (parola ve API anahtarları hariç).`,
+        `Exported ${res.count ?? 0} settings (passwords and API keys excluded).`
+      )
+    } else {
+      settingsBundleError =
+        res.error || L('Ayar paketi dışa aktarılamadı.', 'Could not export settings bundle.')
+    }
+  }
+
+  const handleImportSettingsBundle = async () => {
+    settingsBundleStatus = ''
+    settingsBundleError = ''
+    const res = await getCustomApi()?.importSettingsBundle?.()
+    if (!res || res.canceled) return
+    if (res.ok && res.settings) {
+      settings = res.settings
+      isDarkMode = settings.app_style === 'dark'
+      applyColorScheme(settings.app_style || 'light')
+      applyThemePreset(settings)
+      customSearchName = settings.custom_search_name ?? ''
+      customSearchUrl = settings.custom_search_url ?? ''
+      void refreshOpenAIStatus()
+      settingsBundleStatus = L(
+        `${res.count ?? 0} ayar içe aktarıldı ve uygulandı.`,
+        `Imported and applied ${res.count ?? 0} settings.`
+      )
+    } else {
+      settingsBundleError =
+        res.error || L('Ayar paketi içe aktarılamadı.', 'Could not import settings bundle.')
+    }
+  }
+
+  const handlePickLocalVaultFolder = async () => {
+    localVaultStatus = ''
+    localVaultError = ''
+    const res = await getCustomApi()?.pickClipperFolder?.()
+    if (res?.localFolder) {
+      localVaultFolder = res.localFolder
+      localVaultStatus = L(
+        'Yerel Markdown kasa klasörü güncellendi.',
+        'Local Markdown vault folder updated.'
+      )
+    }
+  }
+
+  const handleOpenLocalVaultFolder = async () => {
+    await getCustomApi()?.openClipperFolder?.()
+  }
+
+  const handleExportHighlightsToVault = async () => {
+    if (exportingHighlights) return
+    exportingHighlights = true
+    localVaultStatus = ''
+    localVaultError = ''
+    try {
+      const res = await getCustomApi()?.exportHighlightsToLocalVault?.()
+      if (res?.ok) {
+        localVaultStatus = L(
+          `${res.count} vurgu yerel kasaya (.md) aktarıldı.`,
+          `Exported ${res.count} highlights to local vault (.md).`
+        )
+      } else {
+        localVaultError =
+          res?.error || L('Vurgular dışa aktarılamadı.', 'Could not export highlights.')
+      }
+    } finally {
+      exportingHighlights = false
+    }
+  }
+
+  const applyCustomBangPreset = (preset: { shortcut: string; name: string; template: string }) => {
+    newBangShortcut = `@${preset.shortcut}`
+    newBangName = preset.name
+    newBangTemplate = preset.template
+    bangError = ''
   }
 
   const setAiProviderMode = async (mode: AiProviderMode) => {
@@ -695,15 +1004,51 @@
     document.documentElement.style.colorScheme = scheme
   }
 
-  const applyThemePreset = (theme: unknown) => {
-    document.documentElement.dataset.nitorelTheme = normalizeAppTheme(theme)
+  const applyThemePreset = (source?: Partial<UserSettings> | AppThemeId | unknown) => {
+    if (source && typeof source === 'object') {
+      const s = source as Partial<UserSettings>
+      applyThemeAppearanceToDocument(document, {
+        appTheme: s.app_theme,
+        accentColor: s.app_accent_color,
+        fontPreset: s.app_font_preset
+      })
+    } else {
+      applyThemeAppearanceToDocument(document, {
+        appTheme: source,
+        accentColor: settings?.app_accent_color,
+        fontPreset: settings?.app_font_preset
+      })
+    }
   }
 
   const setAppTheme = (theme: AppThemeId) => {
     if (!settings) return
     const next = normalizeAppTheme(theme)
     settings = { ...settings, app_theme: next }
-    applyThemePreset(next)
+    applyThemePreset(settings)
+    save()
+  }
+
+  const setAppAccentColor = (raw: string) => {
+    if (!settings) return
+    const next = sanitizeAccentColor(raw)
+    settings = { ...settings, app_accent_color: next }
+    applyThemePreset(settings)
+    save()
+  }
+
+  const setAppFontPreset = (raw: string) => {
+    if (!settings) return
+    const next: AppFontPreset = normalizeAppFontPreset(raw)
+    settings = { ...settings, app_font_preset: next }
+    applyThemePreset(settings)
+    save()
+  }
+
+  const setReaderFontScale = (raw: string | number) => {
+    if (!settings) return
+    const next = normalizeReaderFontScale(raw)
+    settings = { ...settings, reader_font_scale: next }
     save()
   }
 
@@ -868,7 +1213,7 @@
     document.title = pickLang('Ayarlar — Nitorel Surf', 'Settings — Nitorel Surf', initialLang)
     isDarkMode = settings.app_style === 'dark'
     applyColorScheme(settings.app_style || 'light')
-    applyThemePreset(settings.app_theme)
+    applyThemePreset(settings)
     customSearchName = settings.custom_search_name ?? ''
     customSearchUrl = settings.custom_search_url ?? ''
 
@@ -881,7 +1226,7 @@
       }
       isDarkMode = next.app_style === 'dark'
       applyColorScheme(next.app_style || 'light')
-      applyThemePreset(next.app_theme)
+      applyThemePreset(next)
     })
 
     const info = await window.api.getAppInfo()
@@ -889,7 +1234,8 @@
     void refreshPermissions()
     void refreshGeminiKeyStatus()
     void refreshOpenAIStatus()
-    void checkUpdates(false)
+    void refreshLocalVaultFolder()
+    void checkUpdates(true)
   })
 </script>
 
@@ -1343,6 +1689,119 @@
                 {/each}
               </div>
             </div>
+
+            <div class="row" data-settings-accent-row>
+              <span class="row-text">
+                <strong>{L('Özel vurgu rengi', 'Custom accent color')}</strong>
+                <small>
+                  {L(
+                    'Seçili temanın üzerine kendi aksan rengini uygula veya sıfırla.',
+                    'Override the active theme accent color or reset to default.'
+                  )}
+                </small>
+              </span>
+              <div class="accent-controls">
+                {#each ACCENT_COLOR_SWATCHES as swatch (swatch)}
+                  <button
+                    type="button"
+                    class="accent-dot"
+                    class:active={sanitizeAccentColor(settings.app_accent_color) === swatch}
+                    style="background: {swatch}"
+                    title={swatch}
+                    aria-label={swatch}
+                    on:click={() => setAppAccentColor(swatch)}
+                  ></button>
+                {/each}
+                <input
+                  type="color"
+                  class="accent-color-input"
+                  value={sanitizeAccentColor(settings.app_accent_color) || '#c9853e'}
+                  on:input={(e) => setAppAccentColor(e.currentTarget.value)}
+                />
+                {#if sanitizeAccentColor(settings.app_accent_color)}
+                  <button type="button" class="btn small" on:click={() => setAppAccentColor('')}>
+                    {L('Sıfırla', 'Reset')}
+                  </button>
+                {/if}
+              </div>
+            </div>
+
+            <label class="row">
+              <span class="row-text">
+                <strong>{L('Arayüz ve okuyucu yazı tipi', 'UI & reader font family')}</strong>
+                <small>
+                  {L(
+                    'Tarayıcı arayüzü ve Okuyucu Modu için yazı tipi ailesi.',
+                    'Font family used across the interface and Reader Mode.'
+                  )}
+                </small>
+              </span>
+              <select
+                data-settings-font-preset
+                value={normalizeAppFontPreset(settings.app_font_preset)}
+                on:change={(e) => setAppFontPreset(e.currentTarget.value)}
+              >
+                {#each APP_FONT_PRESETS as f (f.id)}
+                  <option value={f.id}>{L(f.labelTr, f.labelEn)}</option>
+                {/each}
+              </select>
+            </label>
+
+            <label class="row">
+              <span class="row-text">
+                <strong>{L('Okuyucu Modu yazı boyutu', 'Reader Mode font scale')}</strong>
+                <small>
+                  {L(
+                    'Alt+R ile açılan Okuyucu Modu’nun başlangıç metin ölçeği.',
+                    'Default text scale when opening Reader Mode (Alt+R).'
+                  )}
+                </small>
+              </span>
+              <select
+                data-settings-reader-scale
+                value={String(normalizeReaderFontScale(settings.reader_font_scale))}
+                on:change={(e) => setReaderFontScale(e.currentTarget.value)}
+              >
+                {#each READER_FONT_SCALES as sc (sc)}
+                  <option value={String(sc)}>{Math.round(sc * 100)}%</option>
+                {/each}
+              </select>
+            </label>
+
+            <div class="row" data-settings-theme-io>
+              <span class="row-text">
+                <strong
+                  >{L('Tema paylaş / yedekle (.json)', 'Export / import theme (.json)')}</strong
+                >
+                <small>
+                  {L(
+                    'Tema, koyu mod, aksan rengi ve yazı tipini JSON dosyası olarak kaydet veya yükle.',
+                    'Save or load theme palette, dark mode, accent color, and typography as JSON.'
+                  )}
+                </small>
+              </span>
+              <div class="preset-btn-row">
+                <button
+                  type="button"
+                  class="btn small"
+                  on:click={() => void handleExportThemeBundle()}
+                >
+                  {L('Dışa aktar', 'Export')}
+                </button>
+                <button
+                  type="button"
+                  class="btn small"
+                  on:click={() => void handleImportThemeBundle()}
+                >
+                  {L('İçe aktar', 'Import')}
+                </button>
+              </div>
+            </div>
+            {#if themeBundleError}
+              <p class="error-note">{themeBundleError}</p>
+            {:else if themeBundleStatus}
+              <p class="status-note">{themeBundleStatus}</p>
+            {/if}
 
             <div class="row">
               <span class="row-text">
@@ -1883,6 +2342,18 @@
                 {/each}
               </div>
 
+              <div class="bang-chips">
+                {#each CUSTOM_BANG_PRESETS as preset (preset.shortcut)}
+                  <button
+                    type="button"
+                    class="preset-chip-btn"
+                    on:click={() => applyCustomBangPreset(preset)}
+                  >
+                    + @{preset.shortcut} · {preset.name}
+                  </button>
+                {/each}
+              </div>
+
               <form class="bang-form" on:submit|preventDefault={handleAddCustomBang}>
                 <input
                   type="text"
@@ -2092,6 +2563,75 @@
               {:else if openaiStatusMsg}
                 <p class="status-note">{openaiStatusMsg}</p>
               {/if}
+
+              <div class="ai-profiles-block" data-settings-ai-profiles>
+                <strong>
+                  {L('Kayıtlı AI Profilleri (Hızlı Geçiş)', 'Saved AI Profiles (Quick Switcher)')}
+                </strong>
+                <small class="muted">
+                  {L(
+                    'Yerel Ollama, OpenRouter veya OpenAI gibi birden çok sunucuyu adlandırıp kaydet; sağ panelden veya Ctrl+K ile tek tıkla geç.',
+                    'Save multiple endpoints (Local Ollama, OpenRouter, OpenAI, etc.) and switch in one click from the sidebar or Ctrl+K.'
+                  )}
+                </small>
+                <div class="model-row">
+                  <input
+                    type="text"
+                    class="search"
+                    placeholder={L(
+                      'Profil adı (ör. Yerel Ollama)',
+                      'Profile name (e.g. Local Ollama)'
+                    )}
+                    bind:value={newAiProfileName}
+                  />
+                  <button
+                    type="button"
+                    class="btn small"
+                    disabled={openaiBusy || !openaiBaseUrl.trim() || !openaiModel.trim()}
+                    on:click={() => void handleSaveAsAiProfile()}
+                  >
+                    {L('Profil olarak kaydet', 'Save as profile')}
+                  </button>
+                </div>
+
+                {#if aiProfilesList.length > 0}
+                  <ul class="privacy-list">
+                    {#each aiProfilesList as prof (prof.id)}
+                      <li>
+                        <div class="perm-info">
+                          <strong>
+                            {prof.name}
+                            {#if prof.id === activeAiProfileId}
+                              <em class="saved-tag">{L(' · Aktif', ' · Active')}</em>
+                            {/if}
+                          </strong>
+                          <small>{prof.model} · {prof.baseUrl}</small>
+                        </div>
+                        <div class="preset-btn-row">
+                          {#if prof.id !== activeAiProfileId}
+                            <button
+                              type="button"
+                              class="btn small"
+                              disabled={openaiBusy}
+                              on:click={() => void handleActivateAiProfile(prof.id)}
+                            >
+                              {L('Seç', 'Use')}
+                            </button>
+                          {/if}
+                          <button
+                            type="button"
+                            class="btn small"
+                            disabled={openaiBusy}
+                            on:click={() => void handleDeleteAiProfile(prof.id)}
+                          >
+                            {L('Sil', 'Delete')}
+                          </button>
+                        </div>
+                      </li>
+                    {/each}
+                  </ul>
+                {/if}
+              </div>
             </div>
 
             <div class="gemini-divider">
@@ -2169,6 +2709,100 @@
                 <p class="status-note">{geminiStatusMsg}</p>
               {/if}
             </div>
+          </section>
+          <section class="card" data-settings-vault-dotfiles-card>
+            <h3>
+              {L(
+                'Yerel Markdown Kasası & Dotfiles Ayar Paketi',
+                'Local Markdown Vault & Dotfiles Settings Bundle'
+              )}
+            </h3>
+
+            <div class="row">
+              <span class="row-text">
+                <strong>
+                  {L(
+                    'Yerel Markdown Kasası (Obsidian / Logseq — Hesap gerekmez)',
+                    'Local Markdown Vault (Obsidian / Logseq — No account needed)'
+                  )}
+                </strong>
+                <small>
+                  {localVaultFolder ||
+                    L(
+                      'Belgeler/Nitorel Surf/Marks · Ctrl+Shift+M kırpmaları ve vurgular buraya .md olarak yazılır.',
+                      'Documents/Nitorel Surf/Marks · Ctrl+Shift+M clips and highlights save here as .md.'
+                    )}
+                </small>
+              </span>
+              <div class="preset-btn-row">
+                <button
+                  type="button"
+                  class="btn small"
+                  on:click={() => void handlePickLocalVaultFolder()}
+                >
+                  {L('Klasör seç', 'Pick folder')}
+                </button>
+                <button
+                  type="button"
+                  class="btn small"
+                  on:click={() => void handleOpenLocalVaultFolder()}
+                >
+                  {L('Aç', 'Open')}
+                </button>
+                <button
+                  type="button"
+                  class="btn small"
+                  disabled={exportingHighlights}
+                  on:click={() => void handleExportHighlightsToVault()}
+                >
+                  {exportingHighlights
+                    ? L('Aktarılıyor…', 'Exporting…')
+                    : L('Vurguları aktar (.md)', 'Export highlights (.md)')}
+                </button>
+              </div>
+            </div>
+            {#if localVaultError}
+              <p class="error-note">{localVaultError}</p>
+            {:else if localVaultStatus}
+              <p class="status-note">{localVaultStatus}</p>
+            {/if}
+
+            <div class="row">
+              <span class="row-text">
+                <strong>
+                  {L('Tam Ayar Paketi (Dotfiles JSON)', 'Full Settings Bundle (Dotfiles JSON)')}
+                </strong>
+                <small>
+                  {L(
+                    'Tema, üst çubuk düzeni, özel arama motoru, bang’ler, AI profilleri ve kısayolları tek dosyaya aktar. Parolalar, çerezler ve API anahtarları asla dahil edilmez.',
+                    'Export theme, toolbar layout, custom search, bangs, AI profiles, and shortcuts into one JSON file. Passwords, cookies, and API keys are never included.'
+                  )}
+                </small>
+              </span>
+              <div class="preset-btn-row">
+                <button
+                  type="button"
+                  class="btn small"
+                  data-settings-bundle-export
+                  on:click={() => void handleExportSettingsBundle()}
+                >
+                  {L('Dışa aktar (.json)', 'Export (.json)')}
+                </button>
+                <button
+                  type="button"
+                  class="btn small"
+                  data-settings-bundle-import
+                  on:click={() => void handleImportSettingsBundle()}
+                >
+                  {L('İçe aktar (.json)', 'Import (.json)')}
+                </button>
+              </div>
+            </div>
+            {#if settingsBundleError}
+              <p class="error-note">{settingsBundleError}</p>
+            {:else if settingsBundleStatus}
+              <p class="status-note">{settingsBundleStatus}</p>
+            {/if}
           </section>
         {/if}
 
@@ -3223,6 +3857,45 @@
   .saved-tag {
     font-style: normal;
     color: #16a34a;
+  }
+
+  .accent-controls {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .accent-dot {
+    width: 20px;
+    height: 20px;
+    border-radius: 999px;
+    border: 2px solid transparent;
+    padding: 0;
+    cursor: pointer;
+
+    &.active {
+      border-color: var(--text);
+      transform: scale(1.1);
+    }
+  }
+
+  .accent-color-input {
+    width: 28px;
+    height: 24px;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .ai-profiles-block {
+    display: grid;
+    gap: 8px;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px dashed var(--line);
   }
 
   @media (max-width: 680px) {

@@ -721,6 +721,14 @@ const api = {
     baseUrl: string
     model: string
     hasApiKey: boolean
+    activeProfileId?: string
+    profiles?: Array<{
+      id: string
+      name: string
+      baseUrl: string
+      model: string
+      hasApiKey: boolean
+    }>
   }> => ipcRenderer.invoke('surf-ai-custom:status'),
   aiCustomSave: (input: {
     provider?: 'default' | 'gemini' | 'openai-compatible'
@@ -736,8 +744,29 @@ const api = {
       baseUrl: string
       model: string
       hasApiKey: boolean
+      activeProfileId?: string
+      profiles?: Array<{
+        id: string
+        name: string
+        baseUrl: string
+        model: string
+        hasApiKey: boolean
+      }>
     }
   }> => ipcRenderer.invoke('surf-ai-custom:save', input),
+  aiCustomProfileUpsert: (input: {
+    id?: string
+    name: string
+    baseUrl: string
+    model: string
+    apiKey?: string
+    clearApiKey?: boolean
+    activate?: boolean
+  }) => ipcRenderer.invoke('surf-ai-custom:profile-upsert', input),
+  aiCustomProfileActivate: (profileId: string) =>
+    ipcRenderer.invoke('surf-ai-custom:profile-activate', profileId),
+  aiCustomProfileDelete: (profileId: string) =>
+    ipcRenderer.invoke('surf-ai-custom:profile-delete', profileId),
   aiCustomFetchModels: (override?: {
     baseUrl?: string
     apiKey?: string
@@ -751,9 +780,32 @@ const api = {
     ipcRenderer.invoke('surf-ai-custom:test', override),
   aiCustomChat: (input: {
     messages: Array<{ role: 'user' | 'assistant'; content: string }>
-    context?: { kind: 'page' | 'selection'; text: string; title?: string } | null
+    context?: { kind: 'page' | 'selection' | 'multi-tab'; text: string; title?: string } | null
   }): Promise<{ ok: true; answer: string; model: string } | { ok: false; error: string }> =>
     ipcRenderer.invoke('surf-ai-custom:chat', input),
+  aiCustomChatStream: (input: {
+    requestId: string
+    profileId?: string
+    messages: Array<{ role: 'user' | 'assistant'; content: string }>
+    context?: { kind: 'page' | 'selection' | 'multi-tab'; text: string; title?: string } | null
+  }): Promise<{ ok: true; answer: string; model: string } | { ok: false; error: string }> =>
+    ipcRenderer.invoke('surf-ai-custom:chat-stream', input),
+  aiCustomChatStreamAbort: (requestId: string) =>
+    ipcRenderer.invoke('surf-ai-custom:chat-stream-abort', requestId),
+  onAiCustomStreamChunk: (
+    handler: (payload: { requestId: string; delta: string }) => void
+  ): (() => void) => {
+    const listener = (
+      _event: Electron.IpcRendererEvent,
+      payload: { requestId: string; delta: string }
+    ) => {
+      if (payload && typeof payload.requestId === 'string' && typeof payload.delta === 'string') {
+        handler(payload)
+      }
+    }
+    ipcRenderer.on('surf-ai-custom:stream-chunk', listener)
+    return () => ipcRenderer.removeListener('surf-ai-custom:stream-chunk', listener)
+  },
   aiCustomExtractContext: (
     sourceId: string,
     kind: 'page' | 'selection'
@@ -768,6 +820,16 @@ const api = {
       }
     | { ok: false; message: string }
   > => ipcRenderer.invoke('surf-ai-custom:extract-context', { sourceId, kind }),
+  aiCustomExtractMultiTab: (sourceIds: string[]) =>
+    ipcRenderer.invoke('surf-ai-custom:extract-multi-tab', { sourceIds }),
+  surfAssistantAttachMultiTab: (assistantViewId: string, text: string, title?: string) =>
+    ipcRenderer.invoke('surf-assistant:attach-multi-tab', { assistantViewId, text, title }),
+  exportSettingsBundle: () => ipcRenderer.invoke('settings-bundle:export'),
+  importSettingsBundle: () => ipcRenderer.invoke('settings-bundle:import'),
+  exportThemeBundle: () => ipcRenderer.invoke('theme-bundle:export'),
+  importThemeBundle: () => ipcRenderer.invoke('theme-bundle:import'),
+  exportHighlightsToLocalVault: (urlFilter?: string) =>
+    ipcRenderer.invoke('clipper:export-highlights-to-local', urlFilter),
   nitorelMarksAgenda: () => IPC_EVENTS_RENDERER.nitorelMarksAgenda.invoke(),
   nitorelMarksProjectCreate: (input: { version: number; title: string; due_date: string | null }) =>
     IPC_EVENTS_RENDERER.nitorelMarksProjectCreate.invoke(input),

@@ -74,6 +74,7 @@ test('a selection puts copy first and folds the page actions away', () => {
     '-',
     'selection-to-dump',
     'highlight',
+    '>Kaynakça olarak kopyala',
     'translate',
     'search-google',
     'search-perplexity',

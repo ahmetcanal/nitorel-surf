@@ -207,6 +207,13 @@ export const BUILT_IN_SEARCH_BANGS: readonly SearchBang[] = [
   { shortcut: 'ppx', name: 'Perplexity', template: 'https://www.perplexity.ai/search?q=%s' }
 ]
 
+export const CUSTOM_BANG_PRESETS: readonly SearchBang[] = [
+  { shortcut: 'sx', name: 'SearXNG (Local)', template: 'http://localhost:8080/search?q=%s' },
+  { shortcut: 'ek', name: 'Ekşi Sözlük', template: 'https://eksisozluk.com/?q=%s' },
+  { shortcut: 'tr', name: 'Tureng', template: 'https://tureng.com/tr/turkce-ingilizce/%s' },
+  { shortcut: 'doc', name: 'DevDocs', template: 'https://devdocs.io/#q=%s' }
+]
+
 export function sanitizeCustomSearchBangs(raw: unknown): SearchBang[] {
   if (!Array.isArray(raw)) return []
   const seen = new Set<string>()

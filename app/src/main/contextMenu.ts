@@ -30,7 +30,8 @@ import {
 } from './pageMenuPolicy'
 import { showPageMenu } from './pageMenu'
 import { useLogScope } from '@deta/utils'
-import { pickLang } from '@deta/utils/i18n'
+import { getAppLanguage, pickLang } from '@deta/utils/i18n'
+import { formatCitation, type CitationStyle } from '../shared/citationFormat'
 
 const log = useLogScope('ContextMenu')
 
@@ -124,6 +125,19 @@ async function runAction(
     case 'highlight':
       await captureAndSaveSelectionHighlight(contents, selection)
       return
+    case 'copy-citation:apa':
+    case 'copy-citation:bibtex':
+    case 'copy-citation:footnote': {
+      const style = id.split(':')[1] as CitationStyle
+      const formatted = formatCitation(style, {
+        title: contents.getTitle(),
+        url: contents.getURL(),
+        quote: selection || undefined,
+        lang: getAppLanguage()
+      })
+      await writeClipboardText(formatted)
+      return
+    }
     case 'translate':
       await translateSelectionOnWebContents(contents, selection, 'tr')
       return

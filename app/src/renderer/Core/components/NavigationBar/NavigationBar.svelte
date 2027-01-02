@@ -192,7 +192,7 @@
       const width = 328
       const x = Math.max(8, Math.min(Math.round(rect.left - 120), window.innerWidth - width - 8))
       const y = Math.max(40, Math.round(rect.bottom + 6))
-      siteInfoBounds = { x, y, width, height: 360 }
+      siteInfoBounds = { x, y, width, height: 410 }
     }
     siteDataFeedback = ''
     siteInfoOpen = true
@@ -317,8 +317,15 @@
     installHint?: string
   }
 
+  async function handleBrokenSiteRecovery() {
+    if (!canToggleSiteAdblock || !activePageHost) return
+    await window.api.setAdblockSiteExempt(activePageHost, adblockStatus !== 'user')
+    siteInfoOpen = false
+    view.webContents?.reload()
+  }
+
   const INITIAL_UPDATE_CHECK_DELAY_MS = 6000
-  const UPDATE_RECHECK_INTERVAL_MS = 4 * 60 * 60 * 1000
+  const UPDATE_RECHECK_INTERVAL_MS = 60 * 60 * 1000
 
   let updateBanner = $state<UpdateBannerState | null>(null)
   let updateCompact = $state(false)
@@ -837,6 +844,23 @@
                 : L('Bu sitede duraklat', 'Pause on this site')}
             </button>
           </div>
+
+          {#if canToggleSiteAdblock}
+            <div class="site-info-row site-recovery-row" data-site-broken-recovery>
+              <button
+                type="button"
+                class="site-info-btn recovery"
+                onclick={() => void handleBrokenSiteRecovery()}
+              >
+                {isSiteAdblockExempt
+                  ? L('Kalkanı geri aç ve yenile', 'Restore shield & reload')
+                  : L(
+                      'Bu site bozuk mu? Korumayı kapat ve yenile',
+                      'Site looks broken? Pause shield & reload'
+                    )}
+              </button>
+            </div>
+          {/if}
 
           <div class="site-info-row">
             <span>{L('Yakınlaştırma (kalıcı)', 'Zoom (persistent)')}</span>
@@ -1568,6 +1592,14 @@
       width: 100%;
       border-color: light-dark(rgba(156, 61, 72, 0.35), rgba(240, 169, 176, 0.35));
       color: light-dark(#9c3d48, #f0a9b0);
+    }
+
+    &.recovery {
+      width: 100%;
+      text-align: center;
+      border-color: light-dark(rgba(180, 110, 32, 0.45), rgba(242, 196, 141, 0.42));
+      background: light-dark(#fdf1df, #352a1e);
+      color: light-dark(#7a4510, #f5cf9c);
     }
   }
 
