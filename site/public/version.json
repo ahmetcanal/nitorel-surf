@@ -1,22 +1,22 @@
 {
-  "version": "0.2.0-78",
+  "version": "0.2.0-79",
   "url": "https://nitorel.surf/#kurulum",
-  "notes": "Electron 45.8.3 (Chromium 156.0.8078.159) yükseltmesi, güvenlik/paket güncellemeleri, çift dilli güncelleme notları ve ortalanmış ilk kurulum diyaloğu.",
-  "notes_en": "Upgraded to Electron 45.8.3 (Chromium 156.0.8078.159) with security dependency updates, bilingual update notes, and a centered first-run language dialog.",
+  "notes": "İlk açılış tanıtımı, 7 tema, sade üst çubuk, yerel SearXNG, OpenAI uyumlu AI (Ollama/LM Studio), Kick.com, orta tıkla sekme kapatma ve kontrast düzeltmeleri.",
+  "notes_en": "First-run intro tour, 7 themes, minimal top bar, local SearXNG, OpenAI-compatible AI (Ollama/LM Studio), Kick.com, middle-click tab close, and contrast fixes.",
   "windows": {
-    "version": "0.2.0-78",
-    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-78",
-    "sha256": "5bf06e9c1c0831b59f8c1b19125fb58f2e571a200f820ece13dee852a76265a3",
-    "notes": "Electron 45.8.3 (Chromium 156) yükseltmesi, güvenlik düzeltmeleri ve çift dilli güncelleme notları.",
-    "notes_en": "Upgraded to Electron 45.8.3 (Chromium 156) with security fixes and bilingual update notes."
+    "version": "0.2.0-79",
+    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-79",
+    "sha256": "fec429d340d6fef2948624e09970b20f755f0d1e21dbfc2ee5d9abbe952cfa39",
+    "notes": "İlk açılış tanıtımı, 7 tema, sade üst çubuk, yerel SearXNG, OpenAI uyumlu AI (Ollama/LM Studio), Kick.com ve orta tıkla sekme kapatma.",
+    "notes_en": "First-run intro tour, 7 themes, minimal top bar, local SearXNG, OpenAI-compatible AI (Ollama/LM Studio), Kick.com, and middle-click tab close."
   },
   "macos": {
-    "version": "0.2.0-78",
-    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-78",
-    "sha256": "ec5834e4ea2172652e2390e41152efdee447ad064c80fa532b445c9ff9e12860",
-    "sha256_x64": "68d0fcf75977f82631c61d0f37077e8e7862139c54e36a673d813c2eb5c9db91",
-    "notes": "macOS 13+ Apple Silicon ve Intel (.dmg) önizleme yayını — Electron 45.8.3 (Chromium 156) yükseltmesi (ad-hoc + GPG .sig).",
-    "notes_en": "macOS 13+ Apple Silicon & Intel (.dmg) preview upgraded to Electron 45.8.3 (Chromium 156), ad-hoc signed with GPG .sig."
+    "version": "0.2.0-79",
+    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-79",
+    "sha256": "bb89e02645d21ecf5bd8bc6d059a9c27f845a9003aaf416d6dc9deca70af50b3",
+    "sha256_x64": "2230fd8ab37826450667c1f7226e102119f33a9d12984467d85fd26ecd52b3e5",
+    "notes": "macOS 13+ Apple Silicon & Intel (.dmg) — tanıtım turu, 7 tema, yerel SearXNG, OpenAI uyumlu AI, popover ve koyu tema kontrast düzeltmeleri.",
+    "notes_en": "macOS 13+ Apple Silicon & Intel (.dmg) — intro tour, 7 themes, local SearXNG, OpenAI-compatible AI, popover and dark-mode contrast fixes."
   },
   "android": {
     "version": "0.1.23",
