@@ -19,11 +19,11 @@
     "notes_en": "macOS 13+ (hiddenInset + two-finger swipe), streaming AI profiles, multi-tab synthesis, custom accent/fonts, Dotfiles JSON, and APA/BibTeX/Footnote citations."
   },
   "android": {
-    "version": "0.1.25",
-    "versionCode": 26,
-    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/download/android-0.1.25/nitorel-surf-android-0.1.25.apk",
-    "sha256": "245777d0d6bf9cee7621430f37dc168fa79784e71ac1a4b67e34a408d9b3559a",
-    "notes": "Tema paleti ve özel vurgu rengi seçicilerine gerçek renk daireleri, 3'lü tema önizleme noktaları, renk adları ve Ayarlar/dock/menülerde canlı tema uygulaması eklendi.",
-    "notes_en": "Theme palette and custom accent pickers now display real color swatches, 3-dot palette previews, named colors, and live theming across Settings, sheets, and the floating dock."
+    "version": "0.1.26",
+    "versionCode": 27,
+    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/download/android-0.1.26/nitorel-surf-android-0.1.26.apk",
+    "sha256": "c6aad2636a786bcebb2904bef2b04e8806c28466f7befd97399d294debaa64c0",
+    "notes": "Dil seçiminden sonra 3 adımlı başlangıç turunun otomatik açılması, koyu modda yüzen dock gölgesi ve tema uyumlu arama kartı, klavyede kaydırılabilir @bang/AI formları ve Türkçe ifade düzeltmeleri.",
+    "notes_en": "Fixes first-run 3-step welcome tour after language selection, dark-mode floating dock shadow and palette-matched start page search card, scrollable custom @bang and AI server dialogs, and Turkish copy polish."
   }
 }
