@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { wait } from '@deta/utils'
-  import { normalizeAppTheme } from '../../shared/themePresets'
+  import { applyThemeAppearanceToDocument } from '../../shared/themePresets'
   import SelectionCaptureOverlay from './SelectionCaptureOverlay.svelte'
   import PageMenuOverlay from './PageMenuOverlay.svelte'
 
@@ -45,7 +45,11 @@
       const appStyle = settings?.app_style || 'light'
       document.documentElement.dataset.colorScheme = appStyle
       document.documentElement.style.colorScheme = appStyle
-      document.documentElement.dataset.nitorelTheme = normalizeAppTheme(settings?.app_theme)
+      applyThemeAppearanceToDocument(document, {
+        appTheme: settings?.app_theme,
+        accentColor: settings?.app_accent_color,
+        fontPreset: settings?.app_font_preset
+      })
 
       // Listen for theme changes
       // @ts-ignore - window.api is injected
@@ -54,13 +58,21 @@
           const newAppStyle = newSettings?.app_style || 'light'
           document.documentElement.dataset.colorScheme = newAppStyle
           document.documentElement.style.colorScheme = newAppStyle
-          document.documentElement.dataset.nitorelTheme = normalizeAppTheme(newSettings?.app_theme)
+          applyThemeAppearanceToDocument(document, {
+            appTheme: newSettings?.app_theme,
+            accentColor: newSettings?.app_accent_color,
+            fontPreset: newSettings?.app_font_preset
+          })
         }) ??
         window.api.onUserConfigSettingsChange?.((newSettings) => {
           const newAppStyle = newSettings?.app_style || 'light'
           document.documentElement.dataset.colorScheme = newAppStyle
           document.documentElement.style.colorScheme = newAppStyle
-          document.documentElement.dataset.nitorelTheme = normalizeAppTheme(newSettings?.app_theme)
+          applyThemeAppearanceToDocument(document, {
+            appTheme: newSettings?.app_theme,
+            accentColor: newSettings?.app_accent_color,
+            fontPreset: newSettings?.app_font_preset
+          })
         })
 
       return () => cleanup?.()

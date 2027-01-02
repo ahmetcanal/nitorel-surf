@@ -97,7 +97,7 @@ const files = {
   '/security.txt': [securityTxt, TEXT_TYPE, HOUR],
   '/indexnow-key.txt': [INDEXNOW_KEY, TEXT_TYPE, HOUR],
   [`/${INDEXNOW_KEY}.txt`]: [INDEXNOW_KEY, TEXT_TYPE, HOUR],
-  '/version.json': [versionJson, 'application/json; charset=utf-8', PAGE]
+  '/version.json': [versionJson, 'application/json; charset=utf-8', 'no-cache']
 }
 
 const redirects = {

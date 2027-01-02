@@ -119,9 +119,9 @@ export function createWindow() {
     show: false,
     autoHideMenuBar: true,
     frame: isMac() ? false : true,
-    titleBarStyle: 'hidden',
+    titleBarStyle: isMac() ? 'hiddenInset' : 'hidden',
     ...(process.platform === 'linux' ? { icon: appIcon } : {}),
-    trafficLightPosition: { x: 15, y: 13.5 },
+    trafficLightPosition: { x: 14, y: 13 },
     webPreferences: {
       preload: join(__dirname, '../preload/core.js'),
       additionalArguments: [
@@ -146,6 +146,19 @@ export function createWindow() {
   })
 
   setupZenMode(mainWindow)
+
+  if (isMac()) {
+    // Native two-finger trackpad swipe navigation on macOS.
+    mainWindow.on('swipe', (_event, direction) => {
+      const activeContents = getActiveViewWebContents()
+      if (!activeContents || activeContents.isDestroyed()) return
+      if (direction === 'left' && activeContents.navigationHistory.canGoBack()) {
+        activeContents.navigationHistory.goBack()
+      } else if (direction === 'right' && activeContents.navigationHistory.canGoForward()) {
+        activeContents.navigationHistory.goForward()
+      }
+    })
+  }
 
   const webviewSession = session.fromPartition('persist:horizon')
   const webviewSessionUserAgent = normalizeElectronUserAgent(webviewSession.getUserAgent(), false)

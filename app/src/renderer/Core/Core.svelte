@@ -77,7 +77,12 @@
   import WorkspaceLockModal from './components/NavigationBar/WorkspaceLockModal.svelte'
   import LanguageSetupModal from './components/NavigationBar/LanguageSetupModal.svelte'
   import WelcomeIntroModal from './components/NavigationBar/WelcomeIntroModal.svelte'
-  import { normalizeAppTheme } from '../../shared/themePresets'
+  import {
+    APP_FONT_PRESETS,
+    APP_THEME_PRESETS,
+    applyThemeAppearanceToDocument,
+    normalizeAppTheme
+  } from '../../shared/themePresets'
   import {
     applyFullToolbarPreset,
     applyMinimalToolbarPreset,
@@ -1321,6 +1326,173 @@
         run: () => setBookmarksBarMode(bookmarksBarVisible ? 'off' : 'always')
       },
       {
+        id: 'multi-tab-synthesis',
+        title: L(
+          'Çoklu Sekme Sentezi (2–4 Sekmeyi Karşılaştır)',
+          'Multi-Tab Synthesis (Compare 2–4 Tabs)'
+        ),
+        subtitle: L(
+          'Açık sekmelerin okunabilir metnini tek bağlamda toplayıp AI ile karşılaştır',
+          'Combine readable text from open tabs and synthesize with AI'
+        ),
+        category: cat('Araçlar', 'Tools'),
+        keywords: ['ai', 'sentez', 'synthesis', 'karşılaştır', 'compare', 'sekme', 'tabs', 'özet'],
+        run: () => {
+          void browser.navigateToUrl('https://nitorel.surf/sor', { target: 'sidebar' })
+          setTimeout(() => {
+            window.dispatchEvent(new CustomEvent('surf:open-multi-tab-synthesis'))
+          }, 120)
+        }
+      },
+      {
+        id: 'toolbar-preset-minimal',
+        title: L('Üst Çubuk Düzeni: Sade (Minimal)', 'Top Bar Layout: Minimal'),
+        subtitle: L(
+          'İsteğe bağlı tüm üst çubuk düğmelerini gizle',
+          'Hide all optional top bar buttons'
+        ),
+        category: cat('Görünüm', 'Appearance'),
+        keywords: ['minimal', 'sade', 'toolbar', 'üst çubuk', 'preset', 'clean'],
+        run: () => handleIntroSelectToolbarPreset('minimal')
+      },
+      {
+        id: 'toolbar-preset-standard',
+        title: L('Üst Çubuk Düzeni: Dengeli (Varsayılan)', 'Top Bar Layout: Balanced (Default)'),
+        subtitle: L(
+          'Varsayılan sade Araştırma Masası üst çubuğu',
+          'Default balanced Research Desk top bar'
+        ),
+        category: cat('Görünüm', 'Appearance'),
+        keywords: ['balanced', 'dengeli', 'toolbar', 'üst çubuk', 'preset', 'default'],
+        run: () => handleIntroSelectToolbarPreset('standard')
+      },
+      {
+        id: 'toolbar-preset-full',
+        title: L('Üst Çubuk Düzeni: Tam Araç Çubuğu', 'Top Bar Layout: Full Toolbar'),
+        subtitle: L(
+          'Okuyucu, Ekran Görüntüsü, Parola, Eklentiler ve tüm araçları göster',
+          'Show Reader, Screenshot, Passwords, Extensions, and all tools'
+        ),
+        category: cat('Görünüm', 'Appearance'),
+        keywords: ['full', 'tam', 'toolbar', 'üst çubuk', 'preset'],
+        run: () => handleIntroSelectToolbarPreset('full')
+      },
+      ...APP_THEME_PRESETS.map((preset) => ({
+        id: `theme-preset-${preset.id}`,
+        title: L(`Tema: ${preset.labelTr}`, `Theme: ${preset.labelEn}`),
+        subtitle: L(preset.descTr, preset.descEn),
+        category: cat('Görünüm', 'Appearance'),
+        keywords: ['tema', 'theme', 'renk', 'color', preset.id, preset.labelTr, preset.labelEn],
+        run: () => void config.updateSettings({ app_theme: preset.id })
+      })),
+      ...APP_FONT_PRESETS.map((font) => ({
+        id: `font-preset-${font.id}`,
+        title: L(`Yazı Tipi: ${font.labelTr}`, `Font: ${font.labelEn}`),
+        subtitle: L(font.sampleTr, font.sampleEn),
+        category: cat('Görünüm', 'Appearance'),
+        keywords: ['font', 'yazı tipi', 'typography', font.id, font.labelTr, font.labelEn],
+        run: () => void config.updateSettings({ app_font_preset: font.id })
+      })),
+      ...(Array.isArray(config.settingsValue?.ai_profiles)
+        ? config.settingsValue.ai_profiles.map((prof) => ({
+            id: `ai-profile-${prof.id}`,
+            title: L(`AI Profili: ${prof.name}`, `AI Profile: ${prof.name}`),
+            subtitle: `${prof.model} · ${prof.baseUrl}`,
+            category: cat('Araçlar', 'Tools'),
+            keywords: ['ai', 'model', 'ollama', 'llm', 'profile', 'profil', prof.name, prof.model],
+            run: () => {
+              const api = window as unknown as {
+                api?: { aiCustomProfileActivate?: (id: string) => Promise<unknown> }
+              }
+              void api.api?.aiCustomProfileActivate?.(prof.id)
+            }
+          }))
+        : []),
+      {
+        id: 'settings-bundle-export',
+        title: L(
+          'Ayar Paketini Dışa Aktar (.json / Dotfiles)',
+          'Export Settings Bundle (.json / Dotfiles)'
+        ),
+        subtitle: L(
+          'Tema, üst çubuk, bang, arama ve kısayolları şifresiz JSON olarak kaydet',
+          'Save theme, toolbar, bangs, search, and shortcuts as portable JSON (no secrets)'
+        ),
+        category: cat('Araçlar', 'Tools'),
+        keywords: ['export', 'dışa aktar', 'dotfiles', 'ayar', 'settings', 'json', 'backup'],
+        run: () => {
+          const api = window as unknown as {
+            api?: { exportSettingsBundle?: () => Promise<unknown> }
+          }
+          void api.api?.exportSettingsBundle?.()
+        }
+      },
+      {
+        id: 'settings-bundle-import',
+        title: L(
+          'Ayar Paketini İçe Aktar (.json / Dotfiles)',
+          'Import Settings Bundle (.json / Dotfiles)'
+        ),
+        subtitle: L(
+          'Başka makineden dışa aktarılan Nitorel Surf ayarlarını yükle',
+          'Restore Nitorel Surf settings exported from another machine'
+        ),
+        category: cat('Araçlar', 'Tools'),
+        keywords: ['import', 'içe aktar', 'dotfiles', 'ayar', 'settings', 'json', 'restore'],
+        run: () => {
+          const api = window as unknown as {
+            api?: { importSettingsBundle?: () => Promise<unknown> }
+          }
+          void api.api?.importSettingsBundle?.()
+        }
+      },
+      {
+        id: 'vault-export-highlights',
+        title: L(
+          'Web Vurgularını Yerel Markdown Kasasına Aktar',
+          'Export Web Highlights to Local Markdown Vault'
+        ),
+        subtitle: L(
+          'Kayıtlı vurguları Obsidian/Logseq uyumlu .md dosyası olarak yerel klasöre yaz',
+          'Write saved highlights as Obsidian/Logseq-compatible .md into your local folder'
+        ),
+        category: 'Nitorel',
+        keywords: ['vault', 'kasa', 'obsidian', 'logseq', 'markdown', 'vurgular', 'highlights'],
+        run: () => {
+          const api = window as unknown as {
+            api?: { exportHighlightsToLocalVault?: () => Promise<unknown> }
+          }
+          void api.api?.exportHighlightsToLocalVault?.()
+        }
+      },
+      {
+        id: 'replay-intro-tour',
+        title: L('İlk Açılış Tanıtım Turunu Aç', 'Open Welcome Intro Tour'),
+        subtitle: L(
+          'Nitorel Surf felsefesi, tema ve üst çubuk rehberini yeniden başlat',
+          'Replay Nitorel Surf philosophy, theme, and toolbar guide'
+        ),
+        category: cat('Araçlar', 'Tools'),
+        keywords: ['intro', 'tour', 'rehber', 'tanıtım', 'welcome', 'help'],
+        run: () => {
+          welcomeIntroOpen = true
+        }
+      },
+      {
+        id: 'open-privacy-center',
+        title: L('Gizlilik Merkezini Aç', 'Open Privacy Center'),
+        subtitle: L(
+          'Çerez, önbellek, izinler ve kalkan ayarlarını yönet',
+          'Manage cookies, cache, permissions, and shield settings'
+        ),
+        category: cat('Araçlar', 'Tools'),
+        keywords: ['gizlilik', 'privacy', 'çerez', 'cookie', 'cache', 'önbellek', 'temizle'],
+        run: () => {
+          const api = window as unknown as { api?: { openSettings?: (tab?: string) => void } }
+          api.api?.openSettings?.('privacy')
+        }
+      },
+      {
         id: 'site-customizations',
         title: L(
           'Site Özelleştirmeleri (CSS / JavaScript)',
@@ -2157,13 +2329,17 @@
     tabsService.activeTab?.view?.webContents.updatePageQuery(value)
   }, 100)
 
-  // Listen for settings changes and apply color scheme, theme preset, and intro replay trigger
+  // Listen for settings changes and apply color scheme, theme preset, accent, font, and intro replay trigger
   onMount(() => {
     const unsubscribe = config.settings.subscribe((settings) => {
       const appStyle = settings?.app_style || 'light'
       document.documentElement.dataset.colorScheme = appStyle
       document.documentElement.style.colorScheme = appStyle
-      document.documentElement.dataset.nitorelTheme = normalizeAppTheme(settings?.app_theme)
+      applyThemeAppearanceToDocument(document, {
+        appTheme: settings?.app_theme,
+        accentColor: settings?.app_accent_color,
+        fontPreset: settings?.app_font_preset
+      })
       if (settings?.language_selected !== false && settings?.intro_completed === false) {
         welcomeIntroOpen = true
       }

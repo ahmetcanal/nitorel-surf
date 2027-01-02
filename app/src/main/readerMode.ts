@@ -1,6 +1,7 @@
 import type { WebContents } from 'electron'
 import { pickLang } from '@deta/utils/i18n'
 import defuddleSource from './vendor/defuddle.full.js?raw'
+import { getUserConfig } from './config'
 import { READER_ALLOWED_TAGS, READER_DROP_WITH_CONTENT_TAGS } from './readerSanitize'
 
 // Distinct isolated world so Reader Mode never touches the page's main JS world.
@@ -25,6 +26,27 @@ export async function toggleReaderModeOnWebContents(
   if (!/^https?:\/\//i.test(url)) {
     return { ok: false, reason: 'unsupported' }
   }
+
+  const userSettings = getUserConfig().settings
+  const initialTheme = userSettings.app_style === 'dark' ? 'dark' : 'paper'
+  const readerScale =
+    typeof userSettings.reader_font_scale === 'number' &&
+    Number.isFinite(userSettings.reader_font_scale)
+      ? Math.max(0.8, Math.min(1.5, userSettings.reader_font_scale))
+      : 1
+  const initialFontSize = Math.round(19 * readerScale)
+  const fontPreset = userSettings.app_font_preset ?? 'default'
+  const initialFontFamily =
+    fontPreset === 'sans'
+      ? "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+      : fontPreset === 'mono'
+        ? "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace"
+        : "Georgia, 'Iowan Old Style', 'Times New Roman', serif"
+  const customAccent =
+    typeof userSettings.app_accent_color === 'string' &&
+    /^#[0-9a-f]{6}$/i.test(userSettings.app_accent_color.trim())
+      ? userSettings.app_accent_color.trim()
+      : ''
 
   const allowedJson = JSON.stringify(READER_ALLOWED_TAGS)
   const dropJson = JSON.stringify(READER_DROP_WITH_CONTENT_TAGS)
@@ -133,8 +155,8 @@ export async function toggleReaderModeOnWebContents(
     host.style.cssText = 'display:block;position:fixed;inset:0;z-index:2147483647;margin:0;padding:0;pointer-events:auto;';
     const shadow = host.attachShadow({ mode: 'closed' });
 
-    let theme = 'paper';
-    let fontSize = 19;
+    let theme = ${JSON.stringify(initialTheme)};
+    let fontSize = ${initialFontSize};
 
     const style = document.createElement('style');
     style.textContent = \`
@@ -144,12 +166,12 @@ export async function toggleReaderModeOnWebContents(
         inset: 0;
         overflow-y: auto;
         pointer-events: auto;
-        font-family: Georgia, 'Iowan Old Style', 'Times New Roman', serif;
+        font-family: ${initialFontFamily};
         transition: background 140ms ease, color 140ms ease;
       }
-      .shell[data-theme="paper"] { --bg: #fbf6ec; background: #fbf6ec; color: #1b1712; --muted: #6c6358; --line: rgba(27,23,18,0.16); --card: #f2e8d5; --accent: #b86f28; }
-      .shell[data-theme="light"] { --bg: #ffffff; background: #ffffff; color: #18181b; --muted: #6b7280; --line: rgba(0,0,0,0.12); --card: #f4f4f5; --accent: #2563eb; }
-      .shell[data-theme="dark"] { --bg: #181614; background: #181614; color: #ece6dc; --muted: #a1978b; --line: rgba(255,255,255,0.16); --card: #24211e; --accent: #e5a45c; }
+      .shell[data-theme="paper"] { --bg: #fbf6ec; background: #fbf6ec; color: #1b1712; --muted: #6c6358; --line: rgba(27,23,18,0.16); --card: #f2e8d5; --accent: ${customAccent || '#b86f28'}; }
+      .shell[data-theme="light"] { --bg: #ffffff; background: #ffffff; color: #18181b; --muted: #6b7280; --line: rgba(0,0,0,0.12); --card: #f4f4f5; --accent: ${customAccent || '#2563eb'}; }
+      .shell[data-theme="dark"] { --bg: #181614; background: #181614; color: #ece6dc; --muted: #a1978b; --line: rgba(255,255,255,0.16); --card: #24211e; --accent: ${customAccent || '#e5a45c'}; }
       .toolbar {
         position: sticky;
         top: 0;

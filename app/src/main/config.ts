@@ -104,9 +104,14 @@ export const getUserConfig = (configPath?: string): UserConfig => {
       tabs_orientation: 'vertical',
       app_style: 'light',
       app_theme: 'paper',
+      app_accent_color: '',
+      app_font_preset: 'default',
+      reader_font_scale: 1,
       ai_provider: 'default',
       ai_openai_base_url: '',
       ai_openai_model: '',
+      ai_profiles: [],
+      ai_active_profile_id: '',
       use_semantic_search: false,
       save_to_user_downloads: true,
       automatic_chat_prompt_generation: true,
@@ -282,6 +287,37 @@ export const getUserConfig = (configPath?: string): UserConfig => {
 
   if (!Array.isArray(storedConfig.settings.custom_search_bangs)) {
     storedConfig.settings.custom_search_bangs = []
+    changedConfig = true
+  }
+
+  if (typeof storedConfig.settings.app_accent_color !== 'string') {
+    storedConfig.settings.app_accent_color = ''
+    changedConfig = true
+  }
+
+  if (
+    typeof storedConfig.settings.app_font_preset !== 'string' ||
+    !['default', 'serif', 'sans', 'mono'].includes(storedConfig.settings.app_font_preset)
+  ) {
+    storedConfig.settings.app_font_preset = 'default'
+    changedConfig = true
+  }
+
+  if (
+    typeof storedConfig.settings.reader_font_scale !== 'number' ||
+    ![0.9, 1, 1.1, 1.25].includes(storedConfig.settings.reader_font_scale)
+  ) {
+    storedConfig.settings.reader_font_scale = 1
+    changedConfig = true
+  }
+
+  if (!Array.isArray(storedConfig.settings.ai_profiles)) {
+    storedConfig.settings.ai_profiles = []
+    changedConfig = true
+  }
+
+  if (typeof storedConfig.settings.ai_active_profile_id !== 'string') {
+    storedConfig.settings.ai_active_profile_id = ''
     changedConfig = true
   }
 

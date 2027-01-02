@@ -106,6 +106,112 @@
   let openingSidebarTab = $state(false)
   let attachingContext = $state(false)
   let assistantContextError = $state('')
+  let multiTabPickerOpen = $state(false)
+  let selectedSynthesisViewIds = $state<string[]>([])
+
+  type SidebarExtraApi = {
+    aiCustomExtractMultiTab?: (sourceIds: string[]) => Promise<{
+      ok: boolean
+      kind?: 'multi-tab'
+      text?: string
+      title?: string
+      includedCount?: number
+      truncated?: boolean
+      sourceLength?: number
+      message?: string
+    }>
+    surfAssistantAttachMultiTab?: (
+      assistantViewId: string,
+      text: string,
+      title?: string
+    ) => Promise<{ ok: boolean; message?: string }>
+  }
+  const getSidebarExtraApi = (): SidebarExtraApi | undefined =>
+    (window as unknown as { api?: SidebarExtraApi }).api
+
+  const synthesisCandidates = $derived(
+    tabsService.tabs
+      .filter((t) => {
+        const u = t.view?.urlValue || ''
+        return /^https?:\/\//i.test(u) && u !== 'https://nitorel.surf/sor' && Boolean(t.view?.id)
+      })
+      .slice(0, 12)
+      .map((t) => ({
+        viewId: t.view.id,
+        title: (t.customTitle || t.view.titleValue || t.view.urlValue || '').slice(0, 64)
+      }))
+  )
+
+  function toggleMultiTabPicker() {
+    multiTabPickerOpen = !multiTabPickerOpen
+    assistantContextError = ''
+    if (multiTabPickerOpen) {
+      const defaults = synthesisCandidates.slice(0, 3).map((c) => c.viewId)
+      selectedSynthesisViewIds = defaults
+    }
+  }
+
+  function toggleSynthesisCandidate(viewId: string) {
+    if (selectedSynthesisViewIds.includes(viewId)) {
+      selectedSynthesisViewIds = selectedSynthesisViewIds.filter((id) => id !== viewId)
+    } else if (selectedSynthesisViewIds.length < 4) {
+      selectedSynthesisViewIds = [...selectedSynthesisViewIds, viewId]
+    }
+  }
+
+  async function runMultiTabSynthesisAttach() {
+    if (attachingContext) return
+    if (selectedSynthesisViewIds.length < 2) {
+      assistantContextError = L(
+        'Sentez için en az 2 sekme seç.',
+        'Select at least 2 tabs to synthesize.'
+      )
+      return
+    }
+    attachingContext = true
+    assistantContextError = ''
+    try {
+      const extracted =
+        await getSidebarExtraApi()?.aiCustomExtractMultiTab?.(selectedSynthesisViewIds)
+      if (!extracted?.ok || !extracted.text) {
+        assistantContextError =
+          extracted?.message ||
+          L('Sekme metinleri birleştirilemedi.', 'Could not extract multi-tab context.')
+        return
+      }
+      if (useCustomChatPanel) {
+        customChatRef?.attachPrebuiltContext({
+          kind: 'multi-tab',
+          text: extracted.text,
+          title:
+            extracted.title ||
+            L(
+              `${extracted.includedCount ?? selectedSynthesisViewIds.length} sekme karşılaştırması`,
+              `Synthesis of ${extracted.includedCount ?? selectedSynthesisViewIds.length} tabs`
+            ),
+          truncated: Boolean(extracted.truncated),
+          sourceLength: extracted.sourceLength ?? extracted.text.length
+        })
+        multiTabPickerOpen = false
+      } else if (viewManager.activeSidebarView?.id) {
+        const res = await getSidebarExtraApi()?.surfAssistantAttachMultiTab?.(
+          viewManager.activeSidebarView.id,
+          extracted.text,
+          extracted.title
+        )
+        if (!res?.ok) {
+          assistantContextError =
+            res?.message || L('Bağlam asistan paneline aktarılamadı.', 'Could not attach context.')
+          return
+        }
+        multiTabPickerOpen = false
+      }
+    } catch {
+      assistantContextError = L('Çoklu sekme sentezi başarısız.', 'Multi-tab synthesis failed.')
+    } finally {
+      attachingContext = false
+    }
+  }
 
   async function attachAssistantContext(kind: 'page' | 'selection') {
     if (!surfAssistantMode || attachingContext) return
@@ -247,8 +353,15 @@
     const syncViewportWidth = () => {
       viewportWidth = window.innerWidth
     }
+    const handleOpenSynthesis = () => {
+      if (synthesisCandidates.length >= 2) {
+        multiTabPickerOpen = true
+        selectedSynthesisViewIds = synthesisCandidates.slice(0, 3).map((c) => c.viewId)
+      }
+    }
     syncViewportWidth()
     window.addEventListener('resize', syncViewportWidth)
+    window.addEventListener('surf:open-multi-tab-synthesis', handleOpenSynthesis)
 
     void (async () => {
       if ((await sidebarStore.read('cfg')) === undefined) {
@@ -275,6 +388,7 @@
 
     return () => {
       window.removeEventListener('resize', syncViewportWidth)
+      window.removeEventListener('surf:open-multi-tab-synthesis', handleOpenSynthesis)
     }
   })
 </script>
@@ -371,6 +485,18 @@
                 >
                   {L('Seçili metin', 'Selected text')}
                 </button>
+                <button
+                  type="button"
+                  disabled={attachingContext || synthesisCandidates.length < 2}
+                  data-multi-tab-synthesis-btn
+                  title={L(
+                    '2–4 açık sekmenin metnini tek bağlamda karşılaştır / sentezle',
+                    'Combine and compare 2–4 open tabs in one synthesis context'
+                  )}
+                  onclick={toggleMultiTabPicker}
+                >
+                  {L('Sekmeleri karşılaştır', 'Compare tabs')}
+                </button>
               </div>
               <div
                 class="assistant-provider-switch"
@@ -413,6 +539,51 @@
                 </button>
               {/if}
             </div>
+            {#if multiTabPickerOpen}
+              <div class="multi-tab-picker" data-multi-tab-picker>
+                <div class="multi-tab-picker-head">
+                  <strong>
+                    {L('Karşılaştırılacak sekmeleri seç (2–4)', 'Pick tabs to compare (2–4)')}
+                  </strong>
+                  <button
+                    type="button"
+                    class="mini-pill"
+                    onclick={() => (multiTabPickerOpen = false)}
+                  >
+                    ×
+                  </button>
+                </div>
+                <div class="multi-tab-picker-list">
+                  {#each synthesisCandidates as cand (cand.viewId)}
+                    <label class="multi-tab-item">
+                      <input
+                        type="checkbox"
+                        checked={selectedSynthesisViewIds.includes(cand.viewId)}
+                        disabled={!selectedSynthesisViewIds.includes(cand.viewId) &&
+                          selectedSynthesisViewIds.length >= 4}
+                        onchange={() => toggleSynthesisCandidate(cand.viewId)}
+                      />
+                      <span>{cand.title}</span>
+                    </label>
+                  {/each}
+                </div>
+                <div class="multi-tab-picker-foot">
+                  <button
+                    type="button"
+                    class="mini-pill primary"
+                    disabled={attachingContext || selectedSynthesisViewIds.length < 2}
+                    onclick={() => void runMultiTabSynthesisAttach()}
+                  >
+                    {attachingContext
+                      ? L('Toplanıyor…', 'Extracting…')
+                      : L(
+                          `${selectedSynthesisViewIds.length} sekmeyi bağlama ekle`,
+                          `Attach ${selectedSynthesisViewIds.length} tabs`
+                        )}
+                  </button>
+                </div>
+              </div>
+            {/if}
             {#if assistantContextError}<p class="feedcrumb-panel-error" role="alert">
                 {assistantContextError}
               </p>{/if}
@@ -828,6 +999,75 @@
     flex: 1;
     min-height: 0;
     padding: 0 0.4rem 0.4rem 0;
+  }
+
+  .multi-tab-picker {
+    margin: 0.25rem 0.4rem 0.35rem 0;
+    padding: 0.55rem 0.65rem;
+    border-radius: 10px;
+    border: 1px solid light-dark(rgba(27, 23, 18, 0.2), rgba(239, 228, 207, 0.24));
+    background: var(--nt-card, light-dark(#fffdf8, #26221c));
+    color: var(--nt-ink, light-dark(#1b1712, #efe4cf));
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    font-size: 0.78rem;
+  }
+
+  .multi-tab-picker-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem;
+  }
+
+  .multi-tab-picker-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.28rem;
+    max-height: 150px;
+    overflow-y: auto;
+  }
+
+  .multi-tab-item {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    cursor: pointer;
+
+    span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+
+  .multi-tab-picker-foot {
+    display: flex;
+    justify-content: flex-end;
+  }
+
+  .mini-pill {
+    padding: 3px 9px;
+    border-radius: 7px;
+    border: 1px solid color-mix(in srgb, currentColor 24%, transparent);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 0.76rem;
+    font-weight: 600;
+    cursor: pointer;
+
+    &.primary {
+      background: var(--nt-peach, #f2c48d);
+      color: #1b1712;
+      border-color: #1b1712;
+    }
+
+    &:disabled {
+      opacity: 0.48;
+      cursor: default;
+    }
   }
 
   aside {

@@ -552,3 +552,42 @@ test('Turkish (index.html) and English (en.html) landing pages maintain 1:1 visu
   const enFaq = enLd['@graph'].find((x) => x['@type'] === 'FAQPage')
   assert.equal(enFaq.mainEntity.length, faqPage.mainEntity.length)
 })
+
+test('0.2.0-79 intro tour, 7 theme presets, local SearXNG, and OpenAI-compatible AI are documented across TR/EN site, privacy, and llms', () => {
+  const enHtml = read('en.html')
+  const gizlilik = read('gizlilik.html')
+
+  for (const term of ['SearXNG', 'Ollama', 'LM Studio', 'llama.cpp', 'vLLM', 'OpenRouter', 'Midnight', 'Sepia']) {
+    assert.ok(html.includes(term), `index.html missing ${term}`)
+    assert.ok(enHtml.includes(term), `en.html missing ${term}`)
+    assert.ok(llmsFull.includes(term), `llms-full.txt missing ${term}`)
+  }
+  assert.match(html, /Minimal \/ Dengeli \/ Tam/)
+  assert.match(enHtml, /Minimal \/ Balanced \/ Full/)
+  assert.match(gizlilik, /SearXNG/)
+  assert.match(gizlilik, /Ollama, LM Studio/)
+  assert.match(llms, /SearXNG/)
+  assert.match(llms, /Ollama, LM Studio/)
+
+  const byoFaq = faqPage.mainEntity.find(
+    (q) => q.name === "Kendi yerel AI sunucumu (Ollama, LM Studio) veya SearXNG'mi bağlayabilir miyim?"
+  )
+  assert.ok(byoFaq, 'FAQPage JSON-LD missing local AI / SearXNG question')
+  const visibleByoFaq = html.match(
+    /<summary>Kendi yerel AI sunucumu \(Ollama, LM Studio\) veya SearXNG'mi bağlayabilir miyim\?<\/summary>\s*<p>([\s\S]*?)<\/p>/
+  )
+  assert.ok(visibleByoFaq, 'Visible FAQ missing local AI / SearXNG question')
+  let plainOut = ''
+  let inTag = false
+  for (let i = 0; i < visibleByoFaq[1].length; i += 1) {
+    const ch = visibleByoFaq[1][i]
+    if (ch === '<') {
+      inTag = true
+    } else if (ch === '>') {
+      inTag = false
+    } else if (!inTag) {
+      plainOut += ch
+    }
+  }
+  assert.equal(plainOut.replace(/\s+/g, ' ').trim(), byoFaq.acceptedAnswer.text)
+})

@@ -56,7 +56,11 @@ test('1. Theme presets normalize cleanly and are wired into nitorel-theme.css an
     'app/src/renderer/Overlay/Overlay.svelte'
   ]) {
     const src = fs.readFileSync(path.join(ROOT, rel), 'utf8')
-    assert.match(src, /dataset\.nitorelTheme/, `${rel} must sync data-nitorel-theme`)
+    assert.match(
+      src,
+      /dataset\.nitorelTheme|applyThemeAppearanceToDocument/,
+      `${rel} must sync data-nitorel-theme`
+    )
   }
 })
 

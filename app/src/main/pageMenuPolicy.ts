@@ -139,6 +139,16 @@ export function buildPageMenu(ctx: PageMenuContext): PageMenuEntry[] {
     )
     if (ctx.isWebPage) {
       entries.push(item('highlight', pickLang('Kalıcı vurgula', 'Highlight permanently'), 'marker'))
+      entries.push({
+        type: 'submenu',
+        label: pickLang('Kaynakça olarak kopyala', 'Copy citation'),
+        icon: 'book',
+        items: [
+          item('copy-citation:apa', pickLang('APA 7. baskı', 'APA 7th'), 'copy'),
+          item('copy-citation:bibtex', 'BibTeX (@misc)', 'copy'),
+          item('copy-citation:footnote', pickLang('Markdown dipnot', 'Markdown footnote'), 'copy')
+        ]
+      })
     }
     entries.push(item('translate', pickLang("Türkçe'ye çevir", 'Translate to Turkish'), 'language'))
     if (ctx.isWebPage && selection.length >= SUMMARY_MIN_SELECTION) {

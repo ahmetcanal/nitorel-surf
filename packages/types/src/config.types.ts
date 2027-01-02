@@ -11,7 +11,16 @@ export type BookmarksBarMode = 'horizontal' | 'always' | 'off'
 
 export type AppThemeId = 'paper' | 'snow' | 'sepia' | 'forest' | 'ocean' | 'nord' | 'midnight'
 
+export type AppFontPreset = 'default' | 'serif' | 'sans' | 'mono'
+
 export type AiProviderMode = 'default' | 'gemini' | 'openai-compatible'
+
+export type AiCustomProfile = {
+  id: string
+  name: string
+  baseUrl: string
+  model: string
+}
 
 export type DeskCustomizationSettings = {
   show_greeting?: boolean
@@ -55,9 +64,14 @@ export type UserSettings = {
   tabs_orientation: 'vertical' | 'horizontal'
   app_style: 'light' | 'dark' // Note intentionally used app_style as "app_theme" would be themes in the future?
   app_theme?: AppThemeId
+  app_accent_color?: string
+  app_font_preset?: AppFontPreset
+  reader_font_scale?: number
   ai_provider?: AiProviderMode
   ai_openai_base_url?: string
   ai_openai_model?: string
+  ai_profiles?: AiCustomProfile[]
+  ai_active_profile_id?: string
   custom_search_url?: string
   custom_search_name?: string
   use_semantic_search: boolean

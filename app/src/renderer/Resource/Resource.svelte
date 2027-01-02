@@ -20,7 +20,7 @@
   import { ViewLocation } from '@deta/types'
   import NotebookEditor from './components/notebook/NotebookEditor/NotebookEditor.svelte'
   import { Notebook } from '@deta/services/notebooks'
-  import { normalizeAppTheme } from '../../shared/themePresets'
+  import { applyThemeAppearanceToDocument } from '../../shared/themePresets'
 
   const langState = fromStore(appLanguage)
   const L = (tr: string, en: string) => pickLang(tr, en, langState.current)
@@ -135,7 +135,11 @@
       const appStyle = settings?.app_style || 'light'
       document.documentElement.dataset.colorScheme = appStyle
       document.documentElement.style.colorScheme = appStyle
-      document.documentElement.dataset.nitorelTheme = normalizeAppTheme(settings?.app_theme)
+      applyThemeAppearanceToDocument(document, {
+        appTheme: settings?.app_theme,
+        accentColor: settings?.app_accent_color,
+        fontPreset: settings?.app_font_preset
+      })
     })
 
     const unsubs = [

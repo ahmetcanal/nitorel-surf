@@ -164,9 +164,108 @@ export type CustomChatMessage = {
 }
 
 export type CustomChatContext = {
-  kind: 'page' | 'selection'
+  kind: 'page' | 'selection' | 'multi-tab'
   text: string
   title?: string
+}
+
+export interface MultiTabSourceEntry {
+  title: string
+  url: string
+  text: string
+}
+
+export function sanitizeAiProfileId(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null
+  const clean = raw.trim().slice(0, 64)
+  return /^[a-z0-9_-]{1,64}$/i.test(clean) ? clean : null
+}
+
+export function sanitizeAiProfileName(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null
+  const clean = raw.replace(/\s+/g, ' ').trim().slice(0, 64)
+  return clean || null
+}
+
+/**
+ * Combines readable text from 2–4 open tabs into a single bounded synthesis context,
+ * fairly splitting the character budget across tabs so no single page starves the rest.
+ */
+export function buildMultiTabContextText(
+  tabs: readonly MultiTabSourceEntry[],
+  maxTotalChars = MAX_CUSTOM_CHAT_CONTEXT_CHARS
+): { text: string; includedCount: number; truncated: boolean } {
+  const valid = tabs
+    .map((t) => ({
+      title: (t.title || '').replace(/\s+/g, ' ').trim().slice(0, 140),
+      url: (t.url || '').trim().slice(0, 300),
+      text: (t.text || '').trim()
+    }))
+    .filter((t) => t.text.length > 0)
+    .slice(0, 4)
+
+  if (valid.length === 0) {
+    return { text: '', includedCount: 0, truncated: false }
+  }
+
+  const headerReserve = valid.length * 180
+  const bodyBudget = Math.max(800, maxTotalChars - headerReserve)
+  const perTabBudget = Math.floor(bodyBudget / valid.length)
+
+  let truncated = false
+  const sections: string[] = []
+  valid.forEach((tab, idx) => {
+    let host = ''
+    try {
+      host = new URL(tab.url).hostname.replace(/^www\./, '')
+    } catch {
+      host = ''
+    }
+    const label = tab.title || host || `Tab ${idx + 1}`
+    const slice = tab.text.slice(0, perTabBudget)
+    if (tab.text.length > perTabBudget) truncated = true
+    sections.push(`### [${idx + 1}] ${label}${host ? ` (${host})` : ''}\n${slice}`)
+  })
+
+  const combined = sections.join('\n\n---\n\n').slice(0, maxTotalChars)
+  return { text: combined, includedCount: valid.length, truncated }
+}
+
+export function parseOpenAISseLine(line: string): { done: boolean; delta: string } {
+  const trimmed = line.trim()
+  if (!trimmed || !trimmed.startsWith('data:')) {
+    return { done: false, delta: '' }
+  }
+  const payload = trimmed.slice(5).trim()
+  if (!payload) return { done: false, delta: '' }
+  if (payload === '[DONE]') return { done: true, delta: '' }
+  try {
+    const json = JSON.parse(payload) as {
+      choices?: Array<{
+        delta?: { content?: unknown }
+        message?: { content?: unknown }
+        text?: unknown
+      }>
+    }
+    const first = json?.choices?.[0]
+    const raw = first?.delta?.content ?? first?.text ?? first?.message?.content
+    if (typeof raw === 'string') return { done: false, delta: raw }
+    if (Array.isArray(raw)) {
+      const joined = raw
+        .map((p) =>
+          typeof p === 'string'
+            ? p
+            : p && typeof p === 'object' && typeof (p as { text?: unknown }).text === 'string'
+              ? (p as { text: string }).text
+              : ''
+        )
+        .join('')
+      return { done: false, delta: joined }
+    }
+    return { done: false, delta: '' }
+  } catch {
+    return { done: false, delta: '' }
+  }
 }
 
 export interface OpenAIChatRequestSpec {
@@ -184,6 +283,7 @@ export function buildOpenAIChatRequest(opts: {
   systemPrompt?: string
   maxTokens?: number
   temperature?: number
+  stream?: boolean
 }): OpenAIChatRequestSpec {
   const url = buildOpenAIEndpoint(opts.baseUrl, 'chat/completions')
   const model = sanitizeOpenAIModel(opts.model)
@@ -224,7 +324,12 @@ export function buildOpenAIChatRequest(opts: {
     const contextHeader =
       opts.context.kind === 'selection'
         ? pickLang('Kullanıcının seçtiği metin:', 'Text selected by the user:')
-        : pickLang('Kullanıcının açık sekmesindeki sayfa içeriği:', 'Active tab page content:')
+        : opts.context.kind === 'multi-tab'
+          ? pickLang(
+              'Kullanıcının karşılaştırmak/sentezlemek için seçtiği açık sekmeler:',
+              'Open tabs selected by the user for synthesis/comparison:'
+            )
+          : pickLang('Kullanıcının açık sekmesindeki sayfa içeriği:', 'Active tab page content:')
     const titleLine = opts.context.title?.trim()
       ? `\n${pickLang('Başlık:', 'Title:')} ${opts.context.title.trim().slice(0, 200)}`
       : ''
@@ -246,7 +351,7 @@ export function buildOpenAIChatRequest(opts: {
       messages: apiMessages,
       temperature: opts.temperature ?? 0.35,
       max_tokens: opts.maxTokens ?? 1024,
-      stream: false
+      stream: Boolean(opts.stream)
     })
   }
 }

@@ -412,3 +412,92 @@ export async function clipPageToClipboard(
     ...(!clip.content.trim() ? { warning: getClipContentMissingText() } : {})
   }
 }
+
+/**
+ * Exports persistent web highlights directly into the configured local Markdown vault folder
+ * (Obsidian / Logseq compatible, works completely offline and without a Nitorel account).
+ */
+export async function exportHighlightsToLocalVault(urlFilter?: string): Promise<{
+  ok: boolean
+  filePath?: string
+  count: number
+  error?: string
+}> {
+  try {
+    const settings = getClipperSettings()
+    const all = await listWebHighlights()
+    const normalizedFilter = urlFilter ? normalizeHighlightUrl(urlFilter) : null
+    const matched = normalizedFilter ? all.filter((h) => h.normalizedUrl === normalizedFilter) : all
+    if (matched.length === 0) {
+      return {
+        ok: false,
+        count: 0,
+        error: pickLang(
+          'Dışa aktarılacak kayıtlı vurgu bulunamadı.',
+          'No saved highlights found to export.'
+        )
+      }
+    }
+
+    const byUrl = new Map<string, typeof matched>()
+    for (const h of matched) {
+      const key = h.url || h.normalizedUrl || 'unknown'
+      const group = byUrl.get(key) ?? []
+      group.push(h)
+      byUrl.set(key, group)
+    }
+
+    const created = today()
+    const lines: string[] = []
+    if (settings.frontmatter) {
+      lines.push('---')
+      lines.push(`title: "${pickLang('Web Vurguları', 'Web Highlights')} (${created})"`)
+      lines.push(`created: ${created}`)
+      lines.push(`highlights: ${matched.length}`)
+      lines.push(`tags:`)
+      lines.push(`  - highlights`)
+      if (settings.tags.trim()) {
+        for (const tag of settings.tags
+          .split(',')
+          .map((t) => t.trim())
+          .filter(Boolean)
+          .slice(0, 8)) {
+          lines.push(`  - ${tag}`)
+        }
+      }
+      lines.push('---', '')
+    }
+    lines.push(`# ${pickLang('Web Vurguları', 'Web Highlights')} (${created})`, '')
+
+    for (const [pageUrl, items] of byUrl) {
+      const pageTitle = items[0]?.title?.trim() || pageUrl
+      lines.push(`## [${pageTitle}](${pageUrl})`, '')
+      for (const item of items) {
+        const clean = item.text.replace(/\s+/g, ' ').trim()
+        if (!clean) continue
+        lines.push(`> ${clean}`, '')
+      }
+    }
+
+    const base = clipFileName(
+      normalizedFilter
+        ? `${matched[0]?.title || 'highlights'}-highlights`
+        : `web-highlights-${created}`
+    )
+    const filePath = await saveLocal(settings.localFolder, base, lines.join('\n'))
+    if (Notification.isSupported()) {
+      new Notification({
+        title: pickLang('Vurgular yerel kasaya kaydedildi', 'Highlights exported to local vault'),
+        body: `${matched.length} · ${path.basename(filePath)}`,
+        silent: true
+      }).show()
+    }
+    return { ok: true, filePath, count: matched.length }
+  } catch (err) {
+    return {
+      ok: false,
+      count: 0,
+      error: err instanceof Error ? err.message : String(err)
+    }
+  }
+}

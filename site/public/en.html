@@ -124,8 +124,10 @@
         "Pin up to three Dump lists (including shared lists) on the new tab page (free Nitorel account)",
         "Defuddle-based isolated Markdown (.md) web clipper",
         "One-key Nitorel Dump, Marks New Writing, Day, wide sidebar, open in new tab, live browser theme sync, and offline capture queue",
-        "Right-click page and selection summary (optional encrypted free Gemini API key + instant local summary with no key)",
-        "Customizable Research Desk (gear menu, quick tour, custom shortcuts, toggleable top-bar tools) and Your Bookmarks folder language",
+        "Right-click page and selection summary plus sidebar chat (local or remote OpenAI-compatible servers: Ollama, LM Studio, llama.cpp, vLLM, OpenRouter, OpenAI + optional Gemini + instant keyless local summary)",
+        "First-run 3-step intro tour and fully customizable Research Desk & top bar with Minimal/Balanced/Full presets (labeled Guide & Customize pills, toggle every toolbar button)",
+        "7 built-in light and dark theme presets (Paper, Snow, Sepia, Forest, Ocean, Nord, Midnight — synced live across every window)",
+        "Custom %s search engine and local/LAN SearXNG support (automatic HTTPS-Only exemption for localhost and LAN hosts)",
         "Markdown vault sync for Surf notebooks, PDF/document records, and Marks with a free Nitorel account",
         "Off-by-default cookieless search suggestions, blocked background Google dictionary fetches, direct site favicons, and HTTPS-first privacy",
         "Click and campaign tracking parameter stripping (utm_*, fbclid, gclid) and try-HTTPS-first with one-time HTTP fallback",
@@ -184,7 +186,15 @@
           "name": "Does the page summary feature share my data?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "No — by default nothing is sent anywhere. Right-click summarization produces an instant local summary without an API key. If you want, you can add your own free Google AI Studio Gemini API key encrypted with safeStorage in Settings; page or selection text is sent to Gemini only when you explicitly request a summary."
+            "text": "No — by default nothing is sent anywhere. Right-click summarization produces an instant local summary without an API key. If you want, you can connect your own local or remote OpenAI-compatible AI server (Ollama, LM Studio, llama.cpp, vLLM, OpenRouter, OpenAI) or add a free Google AI Studio Gemini API key encrypted with safeStorage in Settings; page or selection text is sent to your chosen endpoint only when you explicitly ask."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Can I connect my own local AI server (Ollama, LM Studio) or SearXNG?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. In Settings → General → AI, you can connect Ollama, LM Studio, llama.cpp, vLLM, OpenRouter, or any OpenAI-compatible endpoint URL and model name; local servers require no API key and both the right-sidebar chat and right-click summary use your server directly. In Search settings, you can add any %s custom search engine or your own SearXNG instance on localhost or your LAN — local and LAN addresses are automatically exempted from HTTPS-Only."
           }
         },
         {
@@ -3552,9 +3562,9 @@ html[data-theme="dark"] .assistant-feature-article {
   <!-- Dedicated assistant feature: visual example, not a live model call -->
   <section class="assistant-feature-sec" id="surf-assistant" aria-labelledby="surf-assistant-title">
     <div class="shell">
-      <span class="section-kicker reveal" style="--k-tone:var(--peach)"><i></i>Surf assistant · Linux</span>
+      <span class="section-kicker reveal" style="--k-tone:var(--peach)"><i></i>Surf assistant · Desktop & Local AI</span>
       <h2 class="sec-title reveal" id="surf-assistant-title">Ask as you read. <em style="--hl:var(--peach)">Stay on the page.</em></h2>
-      <p class="sec-sub reveal">Make sense of the open tab, unpack a highlighted quote, or pull out the key takeaway of a long article without breaking your flow. Surf lives in the right sidebar, completely under your control.</p>
+      <p class="sec-sub reveal">Make sense of the open tab, unpack a highlighted quote, or pull out the key takeaway of a long article without breaking your flow. Use the built-in Surf assistant or connect your own local <strong>Ollama / LM Studio</strong> or OpenAI-compatible server.</p>
 
       <div class="assistant-feature-visual reveal" aria-label="Surf assistant example view">
         <div class="assistant-feature-toolbar"><span class="af-dots" aria-hidden="true"><i></i><i></i><i></i></span><span>Research desk</span><span class="assistant-feature-address">Reading notes</span><span class="assistant-feature-sor">✧ Ask</span></div>
@@ -3594,7 +3604,7 @@ html[data-theme="dark"] .assistant-feature-article {
           <div class="trust-ico" style="--t-bg:var(--sage)">
             <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></svg>
           </div>
-          <h3>You stay in control</h3><p>Inspect and remove any attached text before sending. Cookies and browsing history are never shared.</p>
+          <h3>You control data &amp; model</h3><p>Inspect and remove attached text before sending; cookies and history are never shared. Switch to your own Ollama, LM Studio, llama.cpp, vLLM, or OpenRouter server anytime in Settings.</p>
         </article>
       </div>
       <p class="assistant-feature-foot"><a href="#live-desk">Try the interactive example ↗</a><a href="/gizlilik">Data sharing and privacy</a></p>
@@ -4137,7 +4147,7 @@ html[data-theme="dark"] .assistant-feature-article {
           <div class="bento-vis" style="--b-bg:var(--sky-wash)">
             <div class="bv-row">
               <span class="bv-pill on">Right click</span>
-              <span class="bv-pill sky">Gemini</span>
+              <span class="bv-pill sky">Ollama · Gemini</span>
               <span class="bv-pill sage">Local summary</span>
             </div>
           </div>
@@ -4145,24 +4155,24 @@ html[data-theme="dark"] .assistant-feature-article {
             <h3>Page & Selection Summary</h3>
             <span class="status-badge status-live">Live</span>
           </div>
-          <p>Right-click any long article or selection for an instant summary. Optionally add a free Google AI Studio Gemini key encrypted via <code>safeStorage</code>; works locally with no key too.</p>
-          <span class="bento-meta">Optional Gemini · Keyless local summary</span>
+          <p>Right-click any long article or selection for an instant summary. Works locally with no key, or connect your own <strong>Ollama / LM Studio / OpenAI-compatible</strong> server or a <code>safeStorage</code>-encrypted free Gemini key.</p>
+          <span class="bento-meta">OpenAI-compatible + Gemini · Keyless local summary</span>
         </article>
 
         <article class="bento-card reveal" style="--d:1">
           <div class="bento-vis" style="--b-bg:var(--peach-wash)">
             <div class="bv-row">
-              <span class="bv-pill on">⚙ Customize</span>
-              <span class="bv-pill sky">i Guide</span>
-              <span class="bv-pill">Custom shortcut</span>
+              <span class="bv-pill on">Minimal · Full</span>
+              <span class="bv-pill sky">Guide</span>
+              <span class="bv-pill">Customize</span>
             </div>
           </div>
           <div class="card-head-row">
-            <h3>Customizable Desk & Top Bar</h3>
+            <h3>First-Run Tour & Clean Top Bar</h3>
             <span class="status-badge status-live">Live</span>
           </div>
-          <p>Use the Research Desk gear (<code>⚙</code>) menu to toggle sections, custom shortcuts, and top-bar GitHub, Feedcrumb, Marks Writing, and Agenda tools; click <code>i</code> for a quick tour.</p>
-          <span class="bento-meta">Full workspace layout · Saved locally</span>
+          <p>A 3-step interactive intro welcomes first-time users. Pick <strong>Minimal / Balanced / Full</strong> presets or individually toggle Reader Mode, Screenshot, Password Vault, Bookmarks, Extensions, and Nitorel toolbar buttons.</p>
+          <span class="bento-meta">Clutter-free default · 3-step guide</span>
         </article>
 
         <article class="bento-card reveal" style="--d:2">
@@ -4306,6 +4316,54 @@ html[data-theme="dark"] .assistant-feature-article {
           </div>
           <p>Install directly from any Chrome Web Store page with the automatic <strong>+ Add to Surf</strong> address-bar button, or load a local <code>.crx</code> or Unpacked folder. Every package is verified via CRX3 publisher signature. <a href="#extensions" style="text-decoration:underline;text-underline-offset:3px">See setup steps →</a></p>
           <span class="bento-meta">*.nitorel.com protected · Toolbar pinning</span>
+        </article>
+
+        <article class="bento-card reveal" style="--d:2">
+          <div class="bento-vis" style="--b-bg:var(--blush-wash)">
+            <div class="bv-row">
+              <span class="bv-pill on">7 Themes · Accent</span>
+              <span class="bv-pill sage">Serif · Mono</span>
+              <span class="bv-pill sky">Dotfiles JSON</span>
+            </div>
+          </div>
+          <div class="card-head-row">
+            <h3>7 Themes, Custom Accent, Fonts & Dotfiles</h3>
+            <span class="status-badge status-live">Live</span>
+          </div>
+          <p>Customize <strong>Paper, Snow, Sepia, Forest, Ocean, Nord, and Midnight</strong> with your own accent color and font family (Serif / Sans / Mono), and export/import your theme or full browser setup as a secret-free <strong>Dotfiles JSON</strong> bundle.</p>
+          <span class="bento-meta">Theme + settings JSON · Zero secrets exported</span>
+        </article>
+
+        <article class="bento-card reveal">
+          <div class="bento-vis" style="--b-bg:var(--sage-wash)">
+            <div class="bv-row">
+              <span class="bv-pill on">SearXNG</span>
+              <span class="bv-pill sky">@sx · %s Bangs</span>
+              <span class="bv-pill sage">Obsidian · APA</span>
+            </div>
+          </div>
+          <div class="card-head-row">
+            <h3>Local SearXNG, Local Vault & Citation Cards</h3>
+            <span class="status-badge status-live">Live</span>
+          </div>
+          <p>Point to self-hosted <code>localhost</code> / LAN <strong>SearXNG</strong> and custom <code>@bang</code> shortcuts. Write clips &amp; highlights directly to any local <strong>Obsidian / Logseq</strong> folder with no account, and copy <strong>APA, BibTeX, or Markdown Footnote</strong> citations from both Web and PDFs.</p>
+          <span class="bento-meta">Self-hosted search · APA / BibTeX / Footnote</span>
+        </article>
+
+        <article class="bento-card reveal" style="--d:1">
+          <div class="bento-vis" style="--b-bg:var(--sky-wash)">
+            <div class="bv-row">
+              <span class="bv-pill on">Ollama · Streaming</span>
+              <span class="bv-pill sage">Multi-Profile</span>
+              <span class="bv-pill sky">2–4 Tab Synthesis</span>
+            </div>
+          </div>
+          <div class="card-head-row">
+            <h3>Streaming Multi-Profile AI & Tab Synthesis</h3>
+            <span class="status-badge status-live">Live</span>
+          </div>
+          <p>Switch between saved <strong>Ollama, LM Studio, llama.cpp, vLLM, OpenRouter, or OpenAI</strong> profiles in one click, stream live token-by-token replies, and synthesize 2–4 open tabs together in one bounded context. Local servers need no key.</p>
+          <span class="bento-meta">Streaming SSE · Ctrl+K power actions</span>
         </article>
       </div>
     </div>
@@ -4654,7 +4712,11 @@ html[data-theme="dark"] .assistant-feature-article {
         </details>
         <details class="faq-item reveal">
           <summary>Does the page summary feature share my data?</summary>
-          <p>No — by default nothing is sent anywhere. Right-click summarization produces an instant local summary without an API key. If you want, you can add your own free Google AI Studio Gemini API key encrypted with <code>safeStorage</code> in Settings; page or selection text is sent to Gemini only when you explicitly request a summary.</p>
+          <p>No — by default nothing is sent anywhere. Right-click summarization produces an instant local summary without an API key. If you want, you can connect your own local or remote OpenAI-compatible AI server (Ollama, LM Studio, llama.cpp, vLLM, OpenRouter, OpenAI) or add a free Google AI Studio Gemini API key encrypted with <code>safeStorage</code> in Settings; page or selection text is sent to your chosen endpoint only when you explicitly ask.</p>
+        </details>
+        <details class="faq-item reveal">
+          <summary>Can I connect my own local AI server (Ollama, LM Studio) or SearXNG?</summary>
+          <p>Yes. In Settings → General → AI, you can connect Ollama, LM Studio, llama.cpp, vLLM, OpenRouter, or any OpenAI-compatible endpoint URL and model name; local servers require no API key and both the right-sidebar chat and right-click summary use your server directly. In Search settings, you can add any <code>%s</code> custom search engine or your own SearXNG instance on <code>localhost</code> or your LAN — local and LAN addresses are automatically exempted from HTTPS-Only.</p>
         </details>
         <details class="faq-item reveal">
           <summary>Which operating systems are supported?</summary>

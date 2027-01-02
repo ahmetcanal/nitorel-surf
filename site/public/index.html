@@ -123,8 +123,10 @@
         "Yeni sekmeye sabitlenebilen Dump listesi (ücretsiz Nitorel hesabıyla)",
         "Defuddle tabanlı izole Markdown (.md) web kırpıcı",
         "Tek tuşla Nitorel Dump, Marks Yeni Yazı, Day, geniş yan panel, yeni sekmede açma, otomatik tarayıcı tema senkronu ve çevrimdışı yakalama kuyruğu",
-        "Sağ tıkla sayfa ve seçili metin özeti (isteğe bağlı şifreli ücretsiz Gemini API anahtarı + anahtarsız anında yerel özet)",
-        "Özelleştirilebilir Araştırma Masası (çark ayarı, hızlı tanıtım, özel kısayollar, üst çubuk araçlarını aç/kapa) ve Yer İmlerin klasör dili",
+        "Sağ tıkla sayfa ve seçili metin özeti ile sağ panel sohbeti (yerel veya uzak OpenAI uyumlu sunucular: Ollama, LM Studio, llama.cpp, vLLM, OpenRouter, OpenAI + isteğe bağlı Gemini + anahtarsız anında yerel özet)",
+        "İlk açılış 3 adımlı tanıtım turu, Minimal/Dengeli/Tam ön ayarlarıyla tamamen özelleştirilebilir Araştırma Masası ve üst çubuk (Rehber ve Özelleştir düğmeleri, tüm araç düğmelerini aç/kapa)",
+        "7 yerleşik açık/koyu tema ön ayarı (Paper, Snow, Sepia, Forest, Ocean, Nord, Midnight — tüm pencerelerde canlı senkron)",
+        "Özel %s arama motoru ve yerel/LAN SearXNG desteği (localhost ve yerel ağ adresleri için HTTPS-Only muafiyeti)",
         "Ücretsiz Nitorel hesabıyla Surf defterleri, PDF/belge kayıtları ve Marks için Markdown kasa senkronu",
         "Varsayılan kapalı çerezsiz canlı arama önerileri, engellenmiş arka plan Google sözlük istekleri, doğrudan siteden favicon ve HTTPS-önce gizlilik",
         "Tıklama ve kampanya izleme parametresi temizliği (utm_*, fbclid, gclid), önce HTTPS deneme (yüklenemezse tek seferlik HTTP yedeği)",
@@ -182,7 +184,15 @@
           "name": "Sayfa özetleme özelliği verilerimi paylaşır mı?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Hayır, varsayılan olarak hiçbir veri dışarı gönderilmez. Sağ tık özetleme API anahtarı olmadan tamamen yerelde hızlı özet üretir. İstersen Ayarlar üzerinden kendi ücretsiz Google AI Studio Gemini API anahtarını safeStorage ile şifreli ekleyebilirsin; sayfa veya seçim metni yalnızca sen özet istediğinde Gemini'ye gönderilir."
+            "text": "Hayır, varsayılan olarak hiçbir veri dışarı gönderilmez. Sağ tık özetleme API anahtarı olmadan tamamen yerelde hızlı özet üretir. İstersen Ayarlar üzerinden kendi yerel veya uzak OpenAI uyumlu AI sunucunu (Ollama, LM Studio, llama.cpp, vLLM, OpenRouter, OpenAI) ya da ücretsiz Google AI Studio Gemini API anahtarını safeStorage ile şifreli ekleyebilirsin; sayfa veya seçim metni yalnızca sen istediğinde seçtiğin sunucuya gönderilir."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Kendi yerel AI sunucumu (Ollama, LM Studio) veya SearXNG'mi bağlayabilir miyim?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Evet. Ayarlar → Genel → Yapay Zeka bölümünden Ollama, LM Studio, llama.cpp, vLLM, OpenRouter veya herhangi bir OpenAI uyumlu sunucu adresini ve model adını bağlayabilirsin; yerel sunucularda API anahtarı zorunlu değildir ve sağ panel sohbetiyle sağ tık özetleme doğrudan bu sunucuyu kullanır. Arama bölümünden ise %s şablonlu özel arama motoru veya localhost / yerel ağ (LAN) üzerinde çalışan kendi SearXNG örneğini ekleyebilirsin; yerel ve LAN adresleri HTTPS-Only kuralından otomatik muaf tutulur."
           }
         },
         {
@@ -3550,9 +3560,9 @@ html[data-theme="dark"] .assistant-feature-article {
   <!-- Dedicated assistant feature: visual example, not a live model call -->
   <section class="assistant-feature-sec" id="surf-asistan" aria-labelledby="surf-asistan-title">
     <div class="shell">
-      <span class="section-kicker reveal" style="--k-tone:var(--peach)"><i></i>Surf asistanı · Linux</span>
+      <span class="section-kicker reveal" style="--k-tone:var(--peach)"><i></i>Surf asistanı · Masaüstü & Yerel AI</span>
       <h2 class="sec-title reveal" id="surf-asistan-title">Okurken sor. <em style="--hl:var(--peach)">Sayfadan ayrılma.</em></h2>
-      <p class="sec-sub reveal">Araştırma akışını kesmeden açık sekmedeki metni anlamlandır, seçtiğin alıntıyı incele veya uzun bir yazının ana fikrini çıkar. Surf, sağ panelde ve senin kontrolünde.</p>
+      <p class="sec-sub reveal">Araştırma akışını kesmeden açık sekmedeki metni anlamlandır, seçtiğin alıntıyı incele veya uzun bir yazının ana fikrini çıkar. İster yerleşik Surf asistanıyla ister kendi yerel <strong>Ollama / LM Studio</strong> ya da OpenAI uyumlu sunucunla çalış.</p>
 
       <div class="assistant-feature-visual reveal" aria-label="Surf asistanı örnek kullanım görünümü">
         <div class="assistant-feature-toolbar"><span class="af-dots" aria-hidden="true"><i></i><i></i><i></i></span><span>Araştırma masası</span><span class="assistant-feature-address">Okuma notları</span><span class="assistant-feature-sor">✧ Sor</span></div>
@@ -3592,7 +3602,7 @@ html[data-theme="dark"] .assistant-feature-article {
           <div class="trust-ico" style="--t-bg:var(--sage)">
             <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></svg>
           </div>
-          <h3>Kontrol sende</h3><p>Paylaşılacak metni göndermeden önce gör ve kaldırabil. Çerezler ve tarama geçmişi paylaşılmaz.</p>
+          <h3>Kontrol ve model sende</h3><p>Paylaşılacak metni göndermeden önce gör ve kaldırabil; çerezler ve geçmiş paylaşılmaz. İstersen Ayarlar'dan kendi Ollama, LM Studio, llama.cpp, vLLM veya OpenRouter sunucuna geç.</p>
         </article>
       </div>
       <p class="assistant-feature-foot"><a href="#canli-masa">Etkileşimli örneği dene ↗</a><a href="/gizlilik">Veri paylaşımı ve gizlilik</a></p>
@@ -4135,7 +4145,7 @@ html[data-theme="dark"] .assistant-feature-article {
           <div class="bento-vis" style="--b-bg:var(--sky-wash)">
             <div class="bv-row">
               <span class="bv-pill on">Sağ tık</span>
-              <span class="bv-pill sky">Gemini</span>
+              <span class="bv-pill sky">Ollama · Gemini</span>
               <span class="bv-pill sage">Yerel özet</span>
             </div>
           </div>
@@ -4143,24 +4153,24 @@ html[data-theme="dark"] .assistant-feature-article {
             <h3>Sayfa & Seçim Özeti</h3>
             <span class="status-badge status-live">Canlı</span>
           </div>
-          <p>Uzun makale veya tanıtım sayfalarında sağ tıkla anında özet çıkar. İsteğe bağlı ücretsiz Google AI Studio Gemini anahtarı <code>safeStorage</code> ile şifreli saklanır; anahtar olmadan da yerelde anında hızlı özet üretir.</p>
-          <span class="bento-meta">İsteğe bağlı Gemini · Anahtarsız yerel özet</span>
+          <p>Uzun makale veya tanıtım sayfalarında sağ tıkla anında özet çıkar. Anahtarsız yerelde çalışır; dilersen kendi <strong>Ollama / LM Studio / OpenAI uyumlu</strong> sunucunu veya <code>safeStorage</code> şifreli ücretsiz Gemini anahtarını bağlayabilirsin.</p>
+          <span class="bento-meta">OpenAI uyumlu + Gemini · Anahtarsız yerel özet</span>
         </article>
 
         <article class="bento-card reveal" style="--d:1">
           <div class="bento-vis" style="--b-bg:var(--peach-wash)">
             <div class="bv-row">
-              <span class="bv-pill on">⚙ Özelleştir</span>
-              <span class="bv-pill sky">i Tanıtım</span>
-              <span class="bv-pill">Özel kısayol</span>
+              <span class="bv-pill on">Minimal · Tam</span>
+              <span class="bv-pill sky">Rehber</span>
+              <span class="bv-pill">Özelleştir</span>
             </div>
           </div>
           <div class="card-head-row">
-            <h3>Özelleştirilebilir Masa & Üst Çubuk</h3>
+            <h3>İlk Açılış Turu & Sade Üst Çubuk</h3>
             <span class="status-badge status-live">Canlı</span>
           </div>
-          <p>Araştırma Masası'ndaki çark (<code>⚙</code>) menüsüyle bölümleri, özel kısayollarını ve üst çubuktaki GitHub, Feedcrumb, Marks Yazı ve Ajanda düğmelerini tek tıkla açıp kapat; <code>i</code> düğmesiyle hızlı ana sayfa tanıtımını gör.</p>
-          <span class="bento-meta">Tam çalışma alanı ayarı · Yerel kayıt</span>
+          <p>İlk kurulumda 3 adımlı etkileşimli tanıtım turu karşılar. <strong>Minimal / Dengeli / Tam</strong> hazır düzenleriyle ya da tek tek düğme anahtarlarıyla Okuyucu, Ekran Görüntüsü, Parola, Yer İmi, Eklentiler ve Nitorel araçlarını gizleyip açabilirsin.</p>
+          <span class="bento-meta">Sade varsayılan · 3 adımlı rehber</span>
         </article>
 
         <article class="bento-card reveal" style="--d:2">
@@ -4304,6 +4314,54 @@ html[data-theme="dark"] .assistant-feature-article {
           </div>
           <p>Chrome Web Mağazası sayfalarında adres çubuğunda otomatik beliren <strong>+ Surf'e Ekle</strong> düğmesiyle tek tıkta kur; dilersen yerel <code>.crx</code> veya açık klasör (Unpacked) ekle. Her paket CRX3 kriptografik yayıncı imzasıyla doğrulanır. <a href="#eklentiler" style="text-decoration:underline;text-underline-offset:3px">Kurulum adımlarını gör →</a></p>
           <span class="bento-meta">*.nitorel.com korumalı · Araç çubuğu sabitleme</span>
+        </article>
+
+        <article class="bento-card reveal" style="--d:2">
+          <div class="bento-vis" style="--b-bg:var(--blush-wash)">
+            <div class="bv-row">
+              <span class="bv-pill on">7 Tema · Aksan</span>
+              <span class="bv-pill sage">Serif · Mono</span>
+              <span class="bv-pill sky">Dotfiles JSON</span>
+            </div>
+          </div>
+          <div class="card-head-row">
+            <h3>7 Tema, Özel Aksan, Yazı Tipi & Dotfiles</h3>
+            <span class="status-badge status-live">Canlı</span>
+          </div>
+          <p><strong>Paper, Snow, Sepia, Forest, Ocean, Nord ve Midnight</strong> temalarına kendi aksan rengini ve yazı tipini (Serif / Sans / Mono) ekle; tema veya tüm tarayıcı ayar paketini şifresiz <strong>Dotfiles JSON</strong> olarak dışa/içe aktar.</p>
+          <span class="bento-meta">Tema + ayar JSON · Parola/anahtar hariç</span>
+        </article>
+
+        <article class="bento-card reveal">
+          <div class="bento-vis" style="--b-bg:var(--sage-wash)">
+            <div class="bv-row">
+              <span class="bv-pill on">SearXNG</span>
+              <span class="bv-pill sky">@sx · %s Bang</span>
+              <span class="bv-pill sage">Obsidian · APA</span>
+            </div>
+          </div>
+          <div class="card-head-row">
+            <h3>Yerel SearXNG, Yerel Kasa & Kaynakça Kartı</h3>
+            <span class="status-badge status-live">Canlı</span>
+          </div>
+          <p><code>localhost</code> / LAN <strong>SearXNG</strong> ve özel <code>@bang</code> kısayolları tanımla. Hesapsız yerel <strong>Obsidian / Logseq</strong> klasörüne <code>.md</code> ve vurgular aktar; Web ve PDF'ten tek tıkla <strong>APA, BibTeX veya Dipnot</strong> alıntısı kopyala.</p>
+          <span class="bento-meta">Self-hosted arama · APA / BibTeX / Dipnot</span>
+        </article>
+
+        <article class="bento-card reveal" style="--d:1">
+          <div class="bento-vis" style="--b-bg:var(--sky-wash)">
+            <div class="bv-row">
+              <span class="bv-pill on">Ollama · Akışlı</span>
+              <span class="bv-pill sage">Çoklu Profil</span>
+              <span class="bv-pill sky">2–4 Sekme Sentezi</span>
+            </div>
+          </div>
+          <div class="card-head-row">
+            <h3>Akışlı Çoklu AI Profili & Çoklu Sekme Sentezi</h3>
+            <span class="status-badge status-live">Canlı</span>
+          </div>
+          <p><strong>Ollama, LM Studio, llama.cpp, vLLM, OpenRouter veya OpenAI</strong> profilleri arasında tek tıkla geç, akışlı (streaming) yanıt al ve 2–4 açık sekmeyi tek bağlamda birleştirip karşılaştır. Yerel modellerde anahtar gerekmez.</p>
+          <span class="bento-meta">Streaming SSE · Ctrl+K hızlı eylemler</span>
         </article>
       </div>
     </div>
@@ -4652,7 +4710,11 @@ html[data-theme="dark"] .assistant-feature-article {
         </details>
         <details class="faq-item reveal">
           <summary>Sayfa özetleme özelliği verilerimi paylaşır mı?</summary>
-          <p>Hayır, varsayılan olarak hiçbir veri dışarı gönderilmez. Sağ tık özetleme API anahtarı olmadan tamamen yerelde hızlı özet üretir. İstersen Ayarlar üzerinden kendi ücretsiz Google AI Studio Gemini API anahtarını <code>safeStorage</code> ile şifreli ekleyebilirsin; sayfa veya seçim metni yalnızca sen özet istediğinde Gemini'ye gönderilir.</p>
+          <p>Hayır, varsayılan olarak hiçbir veri dışarı gönderilmez. Sağ tık özetleme API anahtarı olmadan tamamen yerelde hızlı özet üretir. İstersen Ayarlar üzerinden kendi yerel veya uzak OpenAI uyumlu AI sunucunu (Ollama, LM Studio, llama.cpp, vLLM, OpenRouter, OpenAI) ya da ücretsiz Google AI Studio Gemini API anahtarını <code>safeStorage</code> ile şifreli ekleyebilirsin; sayfa veya seçim metni yalnızca sen istediğinde seçtiğin sunucuya gönderilir.</p>
+        </details>
+        <details class="faq-item reveal">
+          <summary>Kendi yerel AI sunucumu (Ollama, LM Studio) veya SearXNG'mi bağlayabilir miyim?</summary>
+          <p>Evet. Ayarlar → Genel → Yapay Zeka bölümünden Ollama, LM Studio, llama.cpp, vLLM, OpenRouter veya herhangi bir OpenAI uyumlu sunucu adresini ve model adını bağlayabilirsin; yerel sunucularda API anahtarı zorunlu değildir ve sağ panel sohbetiyle sağ tık özetleme doğrudan bu sunucuyu kullanır. Arama bölümünden ise <code>%s</code> şablonlu özel arama motoru veya <code>localhost</code> / yerel ağ (LAN) üzerinde çalışan kendi SearXNG örneğini ekleyebilirsin; yerel ve LAN adresleri HTTPS-Only kuralından otomatik muaf tutulur.</p>
         </details>
         <details class="faq-item reveal">
           <summary>Hangi işletim sistemleri destekleniyor?</summary>
