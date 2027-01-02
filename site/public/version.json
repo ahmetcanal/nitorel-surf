@@ -1,22 +1,22 @@
 {
-  "version": "0.2.0-80",
+  "version": "0.2.0-81",
   "url": "https://nitorel.surf/#kurulum",
-  "notes": "Özel vurgu rengi ve yazı tipi, çoklu AI profili, çoklu sekme özeti, taşınabilir ayar paketi (JSON), yerel klasöre aktarım, APA/BibTeX/Dipnot kaynakça ve tek tıkla kalkan duraklatma.",
-  "notes_en": "Custom accent & fonts, streaming multi-profile AI, multi-tab synthesis, Dotfiles JSON, local Markdown vault, APA/BibTeX/Footnote citations, and shield recovery.",
+  "notes": "İlk açılış tanıtım turunun bitişte yeniden açılması yarış durumu giderildi, dil seçimi ve tanıtım sırasında Ctrl+K çakışması engellendi ve Adım 2 başlığı sadeleştirildi.",
+  "notes_en": "Fixes the Welcome Intro modal race condition on finish, blocks Ctrl+K / Ctrl+Shift+K while onboarding modals are active, and polishes Intro Step 2 labels.",
   "windows": {
-    "version": "0.2.0-80",
-    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-80",
-    "sha256": "7065df3d258a5f1924892a758c5721bc0a0bd380a31d3b8cae845d4a52b13cd1",
-    "notes": "Özel vurgu rengi ve yazı tipi, çoklu AI profili, çoklu sekme özeti, taşınabilir ayar paketi (JSON), yerel klasör, APA/BibTeX/Dipnot kaynakça ve tek tıkla kalkan duraklatma.",
-    "notes_en": "Custom accent & fonts, streaming multi-profile AI, multi-tab synthesis, Dotfiles JSON, local vault, APA/BibTeX/Footnote citations, and shield recovery."
+    "version": "0.2.0-81",
+    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-81",
+    "sha256": "13bf4e9fe6291e48f0bc37cc144a0c33b2c3ad1b8e90a392d87f68aa583da7c6",
+    "notes": "İlk açılış tanıtım turunun bitişte yeniden açılması yarış durumu giderildi, dil seçimi ve tanıtım sırasında Ctrl+K çakışması engellendi ve Adım 2 başlığı sadeleştirildi.",
+    "notes_en": "Fixes the Welcome Intro modal race condition on finish, blocks Ctrl+K / Ctrl+Shift+K while onboarding modals are active, and polishes Intro Step 2 labels."
   },
   "macos": {
-    "version": "0.2.0-80",
-    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-80",
-    "sha256": "2a16d33d71a1538fb398cd439c3bdaccb0baa0a89aaadb14e4f4e9aa2e2a3118",
-    "sha256_x64": "7ebe42ed49e2d725588ab69297b0573cfbfe0d99f0c28010fcce498dd5a3d89c",
-    "notes": "macOS 13+ (iki parmakla geri/ileri kaydırma), çoklu AI profili, çoklu sekme özeti, özel vurgu rengi ve yazı tipi, taşınabilir ayar paketi (JSON) ve APA/BibTeX/Dipnot kaynakça.",
-    "notes_en": "macOS 13+ (hiddenInset + two-finger swipe), streaming AI profiles, multi-tab synthesis, custom accent/fonts, Dotfiles JSON, and APA/BibTeX/Footnote citations."
+    "version": "0.2.0-81",
+    "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-81",
+    "sha256": "e4dccd3dba55dad0763ae0824024c0e1becb574d2c1dfc06fdc23e1379d61b64",
+    "sha256_x64": "723fdbf85aa935075989dd6ed35970f686cf316d2eadea77bd88d070cf502bf8",
+    "notes": "İlk açılış tanıtım turunun bitişte yeniden açılması yarış durumu giderildi, dil seçimi ve tanıtım sırasında Ctrl+K / Cmd+K çakışması engellendi ve Adım 2 başlığı sadeleştirildi.",
+    "notes_en": "Fixes the Welcome Intro modal race condition on finish, blocks Ctrl+K / Cmd+K while onboarding modals are active, and polishes Intro Step 2 labels."
   },
   "android": {
     "version": "0.1.26",
