@@ -6,7 +6,7 @@ Ad-hoc signed preview `.dmg` builds (Apple Silicon + Intel) are published on [Gi
 | -------------------------------------- | ---------------------------------------------------------------- |
 | Apple silicon and Intel `.dmg` builds  | Live (preview, ad-hoc + GPG `.sig`, `macos-15`/`macos-15-intel`) |
 | Open links and files, Dock icon        | Ready                                                            |
-| Update check (`macos` in version.json) | Active (`0.2.0-80`)                                              |
+| Update check (`macos` in version.json) | Active (`0.2.0-81`)                                              |
 | Developer ID signing and notarization  | Ready, needs an Apple Developer Program membership               |
 | Test on a real Mac                     | To do (checklist below)                                          |
 
@@ -50,8 +50,8 @@ Add a `macos` section to `site/public/version.json`; macOS copies look only ther
 
 ```json
 "macos": {
-  "version": "0.2.0-80",
-  "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-80",
+  "version": "0.2.0-81",
+  "url": "https://github.com/ahmetcanal/nitorel-surf/releases/tag/0.2.0-81",
   "sha256": "<sha256 of the .dmg>",
   "notes": "…",
   "notes_en": "…"
