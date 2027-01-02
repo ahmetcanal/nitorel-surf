@@ -78,16 +78,20 @@ object Appearance {
         }
     }
 
-    val ACCENT_SWATCHES = listOf(
-        "#c9853e",
-        "#2563eb",
-        "#2f7d57",
-        "#0284c7",
-        "#7c3aed",
-        "#be123c",
-        "#d97706",
-        "#0d9488",
+    data class AccentSwatch(val hex: String, val color: Int, val label: Int)
+
+    val ACCENT_OPTIONS = listOf(
+        AccentSwatch("#c9853e", 0xFFC9853E.toInt(), R.string.accent_amber),
+        AccentSwatch("#2563eb", 0xFF2563EB.toInt(), R.string.accent_cobalt),
+        AccentSwatch("#2f7d57", 0xFF2F7D57.toInt(), R.string.accent_emerald),
+        AccentSwatch("#0284c7", 0xFF0284C7.toInt(), R.string.accent_ocean),
+        AccentSwatch("#7c3aed", 0xFF7C3AED.toInt(), R.string.accent_violet),
+        AccentSwatch("#be123c", 0xFFBE123C.toInt(), R.string.accent_crimson),
+        AccentSwatch("#d97706", 0xFFD97706.toInt(), R.string.accent_honey),
+        AccentSwatch("#0d9488", 0xFF0D9488.toInt(), R.string.accent_teal),
     )
+
+    val ACCENT_SWATCHES = ACCENT_OPTIONS.map { it.hex }
 
     private const val PREFS = "appearance"
     private const val KEY = "mode"
@@ -134,6 +138,28 @@ object Appearance {
         Mode.LIGHT -> false
         Mode.SYSTEM ->
             (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+    }
+
+    fun previewColorsFor(context: Context, palette: ThemePalette): PaletteColors =
+        if (isDarkActive(context)) palette.dark else palette.light
+
+    fun accentLabel(context: Context): String {
+        val hex = currentAccentHex(context)
+        if (hex.isEmpty()) return context.getString(R.string.accent_color_default)
+        val named = ACCENT_OPTIONS.firstOrNull { it.hex.equals(hex, ignoreCase = true) }
+        return if (named != null) {
+            "${context.getString(named.label)} (${hex.uppercase()})"
+        } else {
+            hex.uppercase()
+        }
+    }
+
+    fun contrastInk(color: Int): Int {
+        val r = ((color shr 16) and 0xFF) / 255.0
+        val g = ((color shr 8) and 0xFF) / 255.0
+        val b = (color and 0xFF) / 255.0
+        val luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b
+        return if (luminance > 0.56) 0xFF1B1712.toInt() else 0xFFFFFFFF.toInt()
     }
 
     fun resolvedColors(context: Context): PaletteColors {

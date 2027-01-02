@@ -58,16 +58,21 @@ class StartPage(
     private val onPeach = ContextCompat.getColor(context, R.color.surf_on_peach)
 
     fun render() {
+        val colors = paletteColors
         view.background = DotGrid(context)
         column.removeAllViews()
-        // Date as a small peach tag, then the serif title: desktop Surf's library header.
+        // Date as a small accent tag, then the serif title: desktop Surf's library header.
         column.addView(
             TextView(context).apply {
                 text = DateFormat.getDateInstance(DateFormat.FULL, AppLanguage.activeLocale()).format(Date())
                 textSize = 12f
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                setTextColor(onPeach)
-                setBackgroundResource(R.drawable.tag_peach)
+                setTextColor(Appearance.contrastInk(colors.accent))
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(colors.accent)
+                    setStroke(dp(1) + dp(1) / 2, colors.ink)
+                    cornerRadius = dp(999).toFloat()
+                }
                 setPadding(dp(10), dp(4), dp(10), dp(4))
             },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT),
